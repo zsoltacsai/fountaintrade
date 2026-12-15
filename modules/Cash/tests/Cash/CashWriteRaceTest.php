@@ -8,9 +8,11 @@ use App\Models\User;
 use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Cash\Tests\Concerns\InteractsWithCashTenants;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 final class CashWriteRaceTest extends TestCase
@@ -104,6 +106,45 @@ final class CashWriteRaceTest extends TestCase
         $this->assertSame(10000, (int) DB::table('cash_sessions')->where('id', $sessionA)->value('expected_cash'));
     }
 
+    public function test_the_reference_uniqueness_migration_renames_existing_duplicates_and_keeps_the_oldest(): void
+    {
+        [$tenantId, , , , $sessionB, $sessionA] = $this->twoOpenRegisters();
+        $migration = require database_path('../modules/Cash/database/migrations/2026_12_15_080000_add_reference_uniqueness_to_cash_movements.php');
+
+        $migration->down();
+
+        try {
+            $first = $this->insertRawMovement($tenantId, $sessionA, 'sale', '#9', 100);
+            $second = $this->insertRawMovement($tenantId, $sessionA, 'sale', '#9', 200);
+            $third = $this->insertRawMovement($tenantId, $sessionB, 'sale', '#9', 300);
+            $otherType = $this->insertRawMovement($tenantId, $sessionA, 'out', '#9', -50);
+            $unrelated = $this->insertRawMovement($tenantId, $sessionA, 'in', null, 10);
+            $alsoUnrelated = $this->insertRawMovement($tenantId, $sessionA, 'in', null, 20);
+
+            $migration->up();
+
+            $this->assertSame('#9', DB::table('cash_movements')->where('id', $first)->value('reference'));
+            $this->assertSame('#9#dup'.$second, DB::table('cash_movements')->where('id', $second)->value('reference'));
+            $this->assertSame('#9#dup'.$third, DB::table('cash_movements')->where('id', $third)->value('reference'));
+            $this->assertSame('#9', DB::table('cash_movements')->where('id', $otherType)->value('reference'));
+            $this->assertNull(DB::table('cash_movements')->where('id', $unrelated)->value('reference'));
+            $this->assertNull(DB::table('cash_movements')->where('id', $alsoUnrelated)->value('reference'));
+            $this->assertSame(10, (int) DB::table('cash_movements')->where('id', $unrelated)->value('amount'));
+            $this->assertSame(6, DB::table('cash_movements')->where('tenant_id', $tenantId)->count());
+
+            try {
+                $this->insertRawMovement($tenantId, $sessionA, 'sale', '#9', 400);
+                $this->fail('The unique index was not created.');
+            } catch (UniqueConstraintViolationException) {
+                $this->assertSame(6, DB::table('cash_movements')->where('tenant_id', $tenantId)->count());
+            }
+        } finally {
+            if (! $this->referenceIndexExists()) {
+                $migration->up();
+            }
+        }
+    }
+
     /**
      * @return array{0: int, 1: User, 2: CashBook, 3: int, 4: int, 5: int}
      */
@@ -120,6 +161,26 @@ final class CashWriteRaceTest extends TestCase
         $sessionB = $cash->open($cash->createRegister($locationB, 'B', 'HUF', $manager->id)->id, '10000', $manager->id)->id;
 
         return [$tenantId, $manager, $cash, $locationA, $sessionB, $sessionA];
+    }
+
+    private function insertRawMovement(int $tenantId, int $sessionId, string $type, ?string $reference, int $amount): int
+    {
+        return (int) DB::table('cash_movements')->insertGetId([
+            'tenant_id' => $tenantId,
+            'session_id' => $sessionId,
+            'type' => $type,
+            'amount' => $amount,
+            'reference' => $reference,
+            'note' => 'legacy',
+            'occurred_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function referenceIndexExists(): bool
+    {
+        return collect(Schema::getIndexes('cash_movements'))->contains(static fn (array $index): bool => $index['name'] === 'cash_movements_tenant_type_reference_unique');
     }
 
     private function insertRacedSale(int $tenantId, int $sessionId, string $reference, int $amount): void
