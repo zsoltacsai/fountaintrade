@@ -103,6 +103,13 @@ A kerekítés *forrása* a POS: a kasszának ténylegesen is a kerekített össz
 
 A POS kerekítését az élesben igazolni kell: **az éles beküldés fail-closed:** a `BuildReceiptDataReport` éles környezetben `pos_cash_rounding_missing` blokkolóval megáll, amíg a `RECEIPT_DATA_POS_CASH_ROUNDING_READY` (alapból `false`, üzemeltetői, `config/receipt-data.php`) nincs `true`-ra állítva, amit csak a POS-kerekítés megvalósítása és élesben igazolása után szabad; a sandbox nem érintett. A flag-bekapcsolás előtt az `ft:receipt-data:production-readiness <tenant>` mutatja meg (NAV-hívás nélkül) a POS-kerekítés, az éles hitelesítő és a beküldési flag állapotát. Az élesítési ellenőrzőlista kötelező pontja. A sandbox ezt nem tudja ellenőrizni (a NAV mindkét összeget elfogadná).
 
+## ÁFA-megfeleltetés helyreállítása (K2, 2026-12-14)
+
+- A mentés a **másik NAV-kezdőnapú, átfedő** sort (azonos bérlő, ÁFA-azonosító és Core-kulcs-kezdet) lecseréli, tranzakcióban és zárolva; a külön érvényességű (nem átfedő) sorok megmaradnak. A `findForRate` ezért egy érvényes napra nem ad `null`-t egy elírás javítása után.
+- A százalékos nevű NAV-kategória („5%”, „27 %”) csak olyan kulcshoz menthető, amelynek mértéke egyezik; a nem százalékos nevek („AAM”, „TAM”, …) továbbra is kézi választással mentődnek, a rendszer nem következtet százalékból.
+- Törlés: `DELETE /app/receipt-data/settings/vat-mappings/{mapping}` (`receipt-data.settings.vat-mappings.delete`, `nav-sandbox` limiter, bérlőre szűrt, `invoicing.invoices.manage`); a beállítások oldalon soronként „Törlés” gomb. Törlés után a nap `nav_vat_category_mapping` blokkolót kap, amíg a megfeleltetés újra fel nem vétele megtörténik.
+- Audit: `receipt_data.vat_mapping.saved` (az előző és a lecserélt sorok értékeivel) és `receipt_data.vat_mapping.deleted`.
+
 ## Éles környezet előkészítése (2026-12-07)
 
 **Az éles végpont alapból tiltott; a bekapcsolás külön tulajdonosi döntés. Éles NAV-hívás ebben a munkában nem történt, és a tesztkörnyezetre sem készült új hívás (a tesztek `Http::fake`-kel futnak).**

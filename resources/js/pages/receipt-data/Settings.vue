@@ -75,6 +75,7 @@ const props = defineProps<{
         validTo: string | null;
     }[];
     vatMappings: {
+        id: number;
         vat_rate_code: string;
         vat_treatment: string;
         core_rate_valid_from: string;
@@ -192,6 +193,12 @@ const saveVatMapping = (rateCode: string, validFrom: string): void => {
         },
         { preserveScroll: true },
     );
+};
+
+const deleteVatMapping = (id: number): void => {
+    router.delete(`/app/receipt-data/settings/vat-mappings/${id}`, {
+        preserveScroll: true,
+    });
 };
 
 const knownErrorCodes = [
@@ -374,17 +381,17 @@ const loadPreview = (): void => {
                     {{ t('receipt-data::receipt.vat_mapping_description') }}
                 </p>
             </div>
-            <template v-if="!referenceData?.vatCategories.length">
-                <ul
-                    v-if="vatMappings.length"
-                    class="grid gap-2"
-                    data-test="saved-vat-mappings"
+            <ul
+                v-if="vatMappings.length"
+                class="grid gap-2"
+                data-test="saved-vat-mappings"
+            >
+                <li
+                    v-for="mapping in vatMappings"
+                    :key="`${mapping.vat_rate_code}:${mapping.core_rate_valid_from}:${mapping.nav_valid_from}`"
+                    class="flex items-center justify-between gap-3 rounded-md border border-border p-3 text-sm"
                 >
-                    <li
-                        v-for="mapping in vatMappings"
-                        :key="`${mapping.vat_rate_code}:${mapping.core_rate_valid_from}:${mapping.nav_valid_from}`"
-                        class="rounded-md border border-border p-3 text-sm"
-                    >
+                    <span>
                         <span class="font-medium">{{
                             mapping.vat_rate_code
                         }}</span>
@@ -400,8 +407,19 @@ const loadPreview = (): void => {
                                     : ''
                             }}
                         </span>
-                    </li>
-                </ul>
+                    </span>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        data-test="delete-vat-mapping"
+                        @click="deleteVatMapping(mapping.id)"
+                    >
+                        {{ t('receipt-data::receipt.delete_vat_mapping') }}
+                    </Button>
+                </li>
+            </ul>
+            <template v-if="!referenceData?.vatCategories.length">
                 <p class="text-sm text-muted-foreground">
                     {{
                         t(
