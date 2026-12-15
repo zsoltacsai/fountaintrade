@@ -15,7 +15,7 @@ group() {
 }
 
 @test "without a shard the deploy step runs the shellcheck and every bats directory" {
-    run bash -c "cd '$REPO' && sh docker/ci/run.sh deploy"
+    run bash -c "cd '$REPO' && unset FT_CI_SHARD && sh docker/ci/run.sh deploy"
     [ "$status" -eq 0 ]
     [[ "$output" == *"shellcheck ran"* ]]
     for directory in ops/deploy/tests ops/backup/tests ops/release/tests docker/php/tests ops/monitor/tests ops/vps/tests loadtest/tests scripts/tests; do
