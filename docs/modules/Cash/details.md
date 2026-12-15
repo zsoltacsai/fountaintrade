@@ -41,12 +41,15 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | 23 | 20 kasszánál több, a legutóbbiak között nem szereplő nyitott kassza | oldal megnyitása | a nyitott kassza a mozgásűrlap választójában szerepel | Teszt |
 | 24 | a határt meghaladó összeg (nyitó, megszámolt, mozgás vagy a várt összeg) | rögzítés | 422 `amount_too_large`, nincs 500 és nincs elveszett POS-mozgás hallgatólagosan | Teszt |
 | 25 | kétszer beküldött azonos mozgás (azonos `operation_key`) | rögzítés | egy mozgás, azonos válasz (a kassza lezárása után is); eltérő adattal (összeg, típus, kassza, hivatkozás, megjegyzés) 422 | Teszt |
+| 26 | tizedesvesszős vagy a pénznem pontosságát meghaladó összeg | rögzítés | a vessző elfogadott; a túl pontos összeg 422, nincs néma kerekítés | Teszt |
+| 27 | inaktív telephely | kassza nyitása | 422, nincs kassza | Teszt |
 
 ## Nyilvános szerződések
 
 - `Contracts\CashBook`: `registers`, `register`, `createRegister`, `current`, `sessions`, `session`, `movements`, `open`, `close`, `recordMovement` (opcionális `reference`, `occurredAt` és `operationKey`), `recordSale` (opcionális `occurredAt`), `recordRefund`, `dailySummary`, `rangeSummary`, `windowSummary` (félig nyitott `[startsAt, endsAt)` időablak, a határ saját időzónájával; a POS napi zárása a bérlői napi ablakkal hívja); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
   - **Ablak-alapú összesítő:** minden ablakra az egyenleg az ablak elejéről indul (a pénztár első érintett kasszájának nyitó összege plusz az ablak előtti mozgások), a várt összeg az utolsó érintett kassza ablak végi egyenlege (nyitó + az ablak előtti és az ablakbeli mozgások). Megszámolt összeg és eltérés csak abba az ablakba kerül, amelyikbe a kassza `closed_at` ideje esik; a lezárt és nyitott kasszák darabszáma ugyanezt követi. Egy pénztáron egy ablakban több kassza esetén az összeg pénztáronként az első nyitóra és az utolsó várt összegre épül (ismert korlát, lásd Nyitott feladatok).
   - **Felső korlát (P10i):** minden összeg (nyitó, megszámolt, mozgás) és a kassza számított várt összege legfeljebb `CashLimits::MAX_MINOR_AMOUNT` (2 000 000 000) a pénznem legkisebb egységében; a kérés 9 egész számjegyet enged, a szolgáltatás pénznemenként is ellenőriz, túllépésnél `CashOperationRejected::amountTooLarge()` (422, a POS-eladásnál a listener naplózza és auditálja).
+  - **Összegek beolvasása:** a tizedesvessző és a pont is elfogadott (`1500,50` = `1500.50`); a pénznem tizedesjegyeinél pontosabb összeg (például forintnál `100.5`) elutasított (`invalid_amount`, 422), nem kerekítjük némán. A kassza nyitása csak aktív telephelyű pénztáron lehetséges, a pénztár-létrehozás egyidejű duplikátuma `register_exists`.
   - **Idempotencia:** a kézi mozgás űrlaponként generált `operation_key` kulcsot küld (bérlőnként egyedi); azonos kulcs és azonos adat (kassza, típus, összeg, hivatkozás, megjegyzés) a meglévő mozgást adja vissza, a kassza állapotának ellenőrzése előtt (lezárt kasszánál is), azonos kulcs eltérő adattal `duplicate_operation` (422). A `reference` bérlőnként egyedi (egyedi index): a `recordSale` és a `recordRefund` ugyanarra a hivatkozásra a meglévő mozgást adja, a kézi mozgás `duplicate_reference` hibát kap.
   - **Mozgás ideje:** az `occurredAt` a kassza nyitási idejére és az aktuális időre szorított; hiánya esetén a rögzítés ideje.
   - **Hiányzó pénztár vs. zárt kassza:** ha egy telephelyhez nincs aktív pénztár, a `recordSale` és a `recordRefund` `warning` naplót ír (`cash.sale_movement_skipped` / `cash.refund_movement_skipped`, `reason: no_active_register`) és `null`-t ad vissza. Ha van aktív pénztár, de nincs nyitott kassza, mindkettő `CashOperationRejected::noOpenSession()` kivételt dob (a visszárú hívója visszagördül; a `RecordCashSale` listener naplózza és auditálja). A `recordSale` ugyanarra a hivatkozásra idempotens: a második hívás a meglévő mozgást adja.
@@ -67,7 +70,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - `cash_registers` (`tenant_id`, `location_id`, `name`, `currency_code`, `active`; egyedi `(tenant_id, location_id)`, valamint `(tenant_id, id)`).
 - `cash_sessions` (`tenant_id`, `register_id`, `status`, `opening_float`, `expected_cash`, `counted_cash`, `difference`, `opened_by`, `opened_at`, `closed_by`, `closed_at`; kompozit FK a pénztárra, RESTRICT).
-- `cash_movements` (`tenant_id`, `session_id`, `type`, `amount` előjeles, `reference` (egyedi bérlőnként és típusonként), `operation_key` (egyedi bérlőnként, nullable), `note`, `actor_id`, `occurred_at`; kompozit FK a kasszára, cascade).
+- `cash_movements` (`tenant_id`, `session_id`, `type`, `amount` előjeles, `reference` (egyedi bérlőnként és típusonként), `operation_key` (egyedi bérlőnként, nullable), `note`, `actor_id`, `occurred_at`; kompozit FK a kasszára, cascade; listázó indexek `(tenant_id, occurred_at, id)` és `(tenant_id, session_id, occurred_at)`).
 
 ## Jogosultságok
 

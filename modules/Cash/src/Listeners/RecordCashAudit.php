@@ -43,6 +43,9 @@ final readonly class RecordCashAudit
         } catch (Throwable $exception) {
             $this->logger->error('audit.event_failed', [
                 'event' => $event::class,
+                'action' => $this->action($event),
+                'tenant_id' => $event->tenantId,
+                'context' => $event->toAuditContext(),
                 'error' => $exception::class,
             ]);
         }
