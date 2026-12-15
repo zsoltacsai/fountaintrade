@@ -156,7 +156,7 @@ final class PlatformInvoicePdfLocationTest extends TestCase
         $writtenContents = '';
         $writtenOptions = [];
         $disk = Mockery::mock(FilesystemAdapter::class);
-        $disk->shouldReceive('exists')->andReturn(false);
+        $disk->shouldReceive('exists')->andReturn(false, true);
         $disk->shouldReceive('put')->once()->withArgs(function (string $path, string $contents, array $options) use (&$writtenPath, &$writtenContents, &$writtenOptions): bool {
             [$writtenPath, $writtenContents, $writtenOptions] = [$path, $contents, $options];
 

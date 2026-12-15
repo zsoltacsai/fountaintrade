@@ -166,7 +166,7 @@ final class TenantInvoiceExportTest extends TestCase
             $names[] = (string) $archive->getNameIndex($index);
         }
 
-        sort($names);
+        sort($names, SORT_NATURAL);
 
         $this->assertSame(['invoice-'.$first->id.'.pdf', 'invoice-'.$second->id.'.pdf', 'manifest.csv'], $names);
 

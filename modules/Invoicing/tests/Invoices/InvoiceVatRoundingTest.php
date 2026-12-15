@@ -181,8 +181,8 @@ final class InvoiceVatRoundingTest extends TestCase
         $lines = array_fill(0, 3, ['description' => 'Item', 'quantity' => '1', 'unit_price' => '5', 'vat_rate_bp' => 2700]);
         $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload(['lines' => $lines]))->assertSessionHasNoErrors();
         $original = Invoice::withoutTenantScope()->firstOrFail();
-        DB::table('invoicing_invoices')->where('id', $original->id)->update(['vat_total' => 3, 'gross_total' => 18]);
-        DB::table('invoicing_invoice_lines')->where('invoice_id', $original->id)->update(['vat_total' => 1, 'gross_total' => 6]);
+        DB::table('invoicing_invoices')->where('id', $original->id)->update(['vat_total' => 3, 'gross_total' => 18, 'vat_minor' => 3, 'gross_minor' => 18]);
+        DB::table('invoicing_invoice_lines')->where('invoice_id', $original->id)->update(['vat_total' => 1, 'gross_total' => 6, 'vat_minor' => 1, 'gross_minor' => 6]);
         $this->issue($manager, $original);
 
         $this->actingAs($manager)->postJson(route('invoicing.storno', ['invoice' => $original->id]))->assertCreated();
