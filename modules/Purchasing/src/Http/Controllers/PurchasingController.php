@@ -91,6 +91,7 @@ final readonly class PurchasingController
         return Inertia::render('purchasing/Index', [
             ...$payload,
             'canManage' => Gate::allows('purchasing.manage'),
+            'canReverse' => Gate::allows('purchasing.receipts.reverse'),
         ]);
     }
 
@@ -129,7 +130,16 @@ final readonly class PurchasingController
         Gate::authorize('purchasing.manage');
 
         $name = $supplier->name;
-        $deletion->delete($supplier, $this->actorId($request));
+
+        try {
+            $deletion->delete($supplier, $this->actorId($request));
+        } catch (InvalidPurchase $exception) {
+            if ($request->wantsJson() && ! $request->inertia()) {
+                return response()->json(['message' => __('purchasing::purchasing.errors.supplier_has_open_orders'), 'reason' => $exception->reason], 409);
+            }
+
+            throw PurchaseErrors::toValidation($exception);
+        }
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['deleted' => true]);

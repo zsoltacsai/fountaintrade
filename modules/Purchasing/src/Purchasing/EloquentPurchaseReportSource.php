@@ -14,6 +14,7 @@ final readonly class EloquentPurchaseReportSource implements PurchaseReportSourc
     public function receiptsBetween(CarbonImmutable $from, CarbonImmutable $to): array
     {
         return array_values(Receipt::query()
+            ->whereDoesntHave('reversal')
             ->select(['id', 'tenant_id', 'supplier_name', 'received_at', 'net_total', 'vat_total', 'gross_total', 'currency_code'])
             ->where('received_at', '>=', $this->storedBound($from))
             ->where('received_at', '<', $this->storedBound($to))

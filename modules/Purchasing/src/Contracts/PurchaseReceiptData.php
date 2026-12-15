@@ -27,5 +27,6 @@ final readonly class PurchaseReceiptData
         public array $lines,
         public ?int $orderId = null,
         public ?string $deliveryNoteNumber = null,
+        public ?CarbonImmutable $reversedAt = null,
     ) {}
 }

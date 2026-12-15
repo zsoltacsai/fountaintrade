@@ -22,6 +22,8 @@ final readonly class PurchaseOrderChanged
 
     public const string CLOSED_SHORT = 'closed_short';
 
+    public const string RECEIPT_REVERSED = 'receipt_reversed';
+
     public function __construct(
         public string $action,
         public int $tenantId,

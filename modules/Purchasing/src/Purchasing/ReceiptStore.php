@@ -35,7 +35,7 @@ final readonly class ReceiptStore
             return null;
         }
 
-        $receipt = Receipt::query()->with('lines')->where('idempotency_key', $idempotencyKey)->first();
+        $receipt = Receipt::query()->with(['lines', 'reversal'])->where('idempotency_key', $idempotencyKey)->first();
 
         if ($receipt === null) {
             return null;

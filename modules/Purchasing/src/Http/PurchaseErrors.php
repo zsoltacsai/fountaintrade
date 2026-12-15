@@ -24,7 +24,9 @@ final class PurchaseErrors
             'unknown_product', 'inactive_product', 'empty_lines', 'invalid_line', 'amount_too_large', 'over_receipt', 'unknown_order_line' => 'lines',
             'order_not_editable', 'invalid_order_transition' => 'order',
             'idempotency_conflict' => 'idempotency_key',
-            'close_reason_required' => 'reason',
+            'close_reason_required', 'reversal_reason_required' => 'reason',
+            'reversal_stock_rejected' => 'receipt',
+            'supplier_has_open_orders' => 'supplier',
             'delivery_note_conflict' => 'delivery_note_conflict',
             default => 'purchase',
         };
@@ -48,6 +50,9 @@ final class PurchaseErrors
             'unknown_order_line' => __('purchasing::purchasing.errors.unknown_order_line'),
             'idempotency_conflict' => __('purchasing::purchasing.errors.idempotency_conflict'),
             'close_reason_required' => __('purchasing::purchasing.errors.close_reason_required'),
+            'reversal_reason_required' => __('purchasing::purchasing.errors.reversal_reason_required'),
+            'reversal_stock_rejected' => __('purchasing::purchasing.errors.reversal_stock_rejected'),
+            'supplier_has_open_orders' => __('purchasing::purchasing.errors.supplier_has_open_orders'),
             'delivery_note_conflict' => __('purchasing::purchasing.errors.delivery_note_conflict', [
                 'id' => $exception->context['receipt_id'] ?? '',
                 'supplier' => $exception->context['supplier_name'] ?? '-',

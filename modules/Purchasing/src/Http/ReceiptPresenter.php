@@ -11,7 +11,7 @@ use FountainTrade\Purchasing\Contracts\PurchaseReceiptLineData;
 final class ReceiptPresenter
 {
     /**
-     * @return array{id: int, order_id: int|null, supplier_id: int|null, supplier_name: string|null, location_id: int, currency: string, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, note: string|null, delivery_note_number: string|null, received_at: string, lines: list<array{id: int, product_id: int, order_line_id: int|null, description: string, quantity: string, unit_cost_net: int, unit_cost_net_formatted: string, vat_rate_bp: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string}>}
+     * @return array{id: int, order_id: int|null, supplier_id: int|null, supplier_name: string|null, location_id: int, currency: string, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, note: string|null, delivery_note_number: string|null, received_at: string, reversed_at: string|null, lines: list<array{id: int, product_id: int, order_line_id: int|null, description: string, quantity: string, unit_cost_net: int, unit_cost_net_formatted: string, vat_rate_bp: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string}>}
      */
     public static function present(PurchaseReceiptData $receipt, string $locale): array
     {
@@ -33,6 +33,7 @@ final class ReceiptPresenter
             'note' => $receipt->note,
             'delivery_note_number' => $receipt->deliveryNoteNumber,
             'received_at' => $receipt->receivedAt->toIso8601String(),
+            'reversed_at' => $receipt->reversedAt?->toIso8601String(),
             'lines' => array_map(static fn (PurchaseReceiptLineData $line): array => [
                 'id' => $line->id,
                 'product_id' => $line->productId,

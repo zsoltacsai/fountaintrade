@@ -70,6 +70,12 @@ final readonly class LastPurchasePrices
             })
             ->where('lines.tenant_id', $tenantId)
             ->where('receipts.currency_code', $currency)
+            ->whereNotExists(static function ($reversal): void {
+                $reversal->selectRaw('1')
+                    ->from('purchasing_receipt_reversals as reversals')
+                    ->whereColumn('reversals.tenant_id', 'receipts.tenant_id')
+                    ->whereColumn('reversals.receipt_id', 'receipts.id');
+            })
             ->whereIn('lines.product_id', $productIds)
             ->when($supplierId !== null, static fn ($query) => $query->where('receipts.supplier_id', $supplierId))
             ->selectRaw(

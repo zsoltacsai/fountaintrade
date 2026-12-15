@@ -96,6 +96,21 @@ final class InvalidPurchase extends RuntimeException
         return new self('close_reason_required');
     }
 
+    public static function reversalReasonRequired(): self
+    {
+        return new self('reversal_reason_required');
+    }
+
+    public static function reversalStockRejected(): self
+    {
+        return new self('reversal_stock_rejected');
+    }
+
+    public static function supplierHasOpenOrders(): self
+    {
+        return new self('supplier_has_open_orders');
+    }
+
     public static function deliveryNoteConflict(int $receiptId, ?string $supplierName, string $receivedOn): self
     {
         return new self('delivery_note_conflict', [

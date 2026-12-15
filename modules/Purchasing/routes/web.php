@@ -6,6 +6,7 @@ use FountainTrade\Purchasing\Http\Controllers\HelpController;
 use FountainTrade\Purchasing\Http\Controllers\LastPriceController;
 use FountainTrade\Purchasing\Http\Controllers\OrderController;
 use FountainTrade\Purchasing\Http\Controllers\PurchasingController;
+use FountainTrade\Purchasing\Http\Controllers\ReceiptReversalController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'verified', 'tenant', 'entitlement:purchasing'])
@@ -24,6 +25,9 @@ Route::middleware(['web', 'auth', 'verified', 'tenant', 'entitlement:purchasing'
             ->name('suppliers.destroy');
         Route::post('receipts', [PurchasingController::class, 'storeReceipt'])
             ->name('receipts.store');
+        Route::post('receipts/{receipt}/reverse', ReceiptReversalController::class)
+            ->whereNumber('receipt')
+            ->name('receipts.reverse');
         Route::get('help', [HelpController::class, 'show'])
             ->name('help');
     });
