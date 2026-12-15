@@ -12,6 +12,7 @@ use FountainTrade\Inventory\Services\LocationReferences;
 use FountainTrade\Inventory\Tests\Concerns\InteractsWithInventoryTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 final class LocationReferenceGuardTest extends TestCase
@@ -22,7 +23,7 @@ final class LocationReferenceGuardTest extends TestCase
     public function test_a_location_used_by_a_cash_register_cannot_be_deleted(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
-        $location = $this->createLocation($tenantId);
+        $location = $this->createLocation($tenantId, ['active' => false]);
         $this->actAsTenant($tenantId);
         DB::table('cash_registers')->insert([
             'tenant_id' => $tenantId,
@@ -43,12 +44,50 @@ final class LocationReferenceGuardTest extends TestCase
     public function test_an_unreferenced_location_is_still_deletable(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
-        $location = $this->createLocation($tenantId);
+        $location = $this->createLocation($tenantId, ['active' => false]);
         $this->actAsTenant($tenantId);
 
         $this->actingAs($manager)->deleteJson(route('inventory.locations.destroy', ['location' => $location->id]))->assertOk();
 
         $this->assertNull(Location::query()->find($location->id));
+    }
+
+    public function test_an_active_location_cannot_be_deleted_even_when_nothing_references_it(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $location = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)
+            ->deleteJson(route('inventory.locations.destroy', ['location' => $location->id]))
+            ->assertStatus(409)
+            ->assertJsonPath('message', __('inventory::inventory.locations.errors.must_be_inactive'));
+
+        $this->assertNotNull(Location::query()->find($location->id));
+    }
+
+    public function test_a_reference_created_between_the_check_and_the_delete_is_not_prevented_by_the_guard(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $location = $this->createLocation($tenantId, ['active' => false]);
+        $this->actAsTenant($tenantId);
+
+        Event::listen('eloquent.deleting: '.Location::class, static function (Location $deleting) use ($tenantId): void {
+            DB::table('cash_registers')->insert([
+                'tenant_id' => $tenantId,
+                'location_id' => $deleting->id,
+                'name' => 'Raced till',
+                'currency_code' => 'HUF',
+                'active' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        $this->actingAs($manager)->deleteJson(route('inventory.locations.destroy', ['location' => $location->id]))->assertOk();
+
+        $this->assertNull(Location::query()->find($location->id));
+        $this->assertSame(1, DB::table('cash_registers')->where('location_id', $location->id)->count());
     }
 
     public function test_the_table_guard_looks_only_at_the_current_tenant(): void
@@ -82,7 +121,11 @@ final class LocationReferenceGuardTest extends TestCase
         $columns = DB::select(
             "select table_name as table_name, column_name as column_name from information_schema.columns where table_schema = database() and (column_name = 'location_id' or column_name like '%\\_location\\_id') and table_name not like 'inventory\\_%'",
         );
-        $found = array_map(static fn (object $row): string => $row->table_name.'.'.$row->column_name, $columns);
+        $found = array_map(static function (object $row): string {
+            $values = (array) $row;
+
+            return $values['table_name'].'.'.$values['column_name'];
+        }, $columns);
         $declared = $this->app->make(LocationReferences::class)->declared();
         sort($found);
         sort($declared);

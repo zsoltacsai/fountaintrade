@@ -105,7 +105,7 @@ final class LocationManagementTest extends TestCase
     public function test_a_location_without_movements_can_be_deleted(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
-        $location = $this->createLocation($tenantId);
+        $location = $this->createLocation($tenantId, ['active' => false]);
         $this->actAsTenant($tenantId);
 
         $this->actingAs($manager)
@@ -119,7 +119,7 @@ final class LocationManagementTest extends TestCase
     public function test_a_location_with_movements_cannot_be_deleted(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
-        $location = $this->createLocation($tenantId);
+        $location = $this->createLocation($tenantId, ['active' => false]);
         [$productId] = $this->createProduct($tenantId);
         $this->createStockLevel($tenantId, $location->id, $productId, '0.000');
         DB::table('inventory_stock_movements')->insert([
@@ -149,7 +149,7 @@ final class LocationManagementTest extends TestCase
     public function test_a_location_with_stock_rows_but_no_movements_is_refused_by_the_database_guard(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
-        $location = $this->createLocation($tenantId);
+        $location = $this->createLocation($tenantId, ['active' => false]);
         [$productId] = $this->createProduct($tenantId);
         $this->createStockLevel($tenantId, $location->id, $productId, '0.000');
         $this->actAsTenant($tenantId);

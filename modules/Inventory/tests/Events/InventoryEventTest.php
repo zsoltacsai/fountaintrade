@@ -130,7 +130,7 @@ final class InventoryEventTest extends TestCase
     public function test_a_rolled_back_location_deletion_keeps_the_location_and_writes_no_audit(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
-        $location = $this->createLocation($tenantId, ['code' => 'DEL-1']);
+        $location = $this->createLocation($tenantId, ['code' => 'DEL-1', 'active' => false]);
         $this->actAsTenant($tenantId);
 
         $this->runAndRollBack(function () use ($manager, $location): void {
@@ -147,7 +147,7 @@ final class InventoryEventTest extends TestCase
     public function test_a_committed_location_deletion_writes_the_event_audit(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
-        $location = $this->createLocation($tenantId, ['code' => 'DEL-2']);
+        $location = $this->createLocation($tenantId, ['code' => 'DEL-2', 'active' => false]);
         $this->actAsTenant($tenantId);
 
         $this->actingAs($manager)->delete(route('inventory.locations.destroy', ['location' => $location->id]));

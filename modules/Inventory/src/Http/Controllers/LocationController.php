@@ -149,31 +149,37 @@ final readonly class LocationController
         $tenantId = $location->tenant_id;
 
         try {
-            $deleted = DB::connection()->transaction(static function () use ($locationId, $references): bool {
+            $outcome = DB::connection()->transaction(static function () use ($locationId, $references): string {
                 $locked = Location::query()->whereKey($locationId)->lockForUpdate()->firstOrFail();
 
+                if ($locked->active) {
+                    return 'active';
+                }
+
                 if (StockMovement::query()->where('location_id', $locked->id)->exists() || $references->isReferenced($locked->id)) {
-                    return false;
+                    return 'in_use';
                 }
 
                 $locked->delete();
 
-                return true;
+                return 'deleted';
             });
         } catch (QueryException $exception) {
             if (! self::isIntegrityConstraintViolation($exception)) {
                 throw $exception;
             }
 
-            $deleted = false;
+            $outcome = 'in_use';
         }
 
-        if (! $deleted) {
+        if ($outcome !== 'deleted') {
+            $message = __($outcome === 'active' ? 'inventory::inventory.locations.errors.must_be_inactive' : 'inventory::inventory.locations.errors.has_stock_data');
+
             if ($request->wantsJson() && ! $request->inertia()) {
-                return response()->json(['message' => __('inventory::inventory.locations.errors.has_stock_data')], 409);
+                return response()->json(['message' => $message], 409);
             }
 
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('inventory::inventory.locations.errors.has_stock_data')]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
 
             return back();
         }
