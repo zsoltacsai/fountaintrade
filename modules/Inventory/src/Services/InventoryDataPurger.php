@@ -21,6 +21,7 @@ final readonly class InventoryDataPurger implements TenantDataPurger
         'inventory_stock_transfers',
         'inventory_stock_take_lines',
         'inventory_stock_takes',
+        'inventory_operations',
         'inventory_locations',
     ];
 

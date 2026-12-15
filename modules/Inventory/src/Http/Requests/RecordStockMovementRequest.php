@@ -25,6 +25,7 @@ final class RecordStockMovementRequest extends FormRequest
             'note' => ['nullable', 'string', 'max:500'],
             'lot_number' => ['nullable', 'string', 'max:64'],
             'expires_on' => ['nullable', 'date_format:Y-m-d'],
+            'operation_key' => ['nullable', 'string', 'max:64'],
         ];
     }
 }

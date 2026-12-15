@@ -42,6 +42,7 @@ final class StoreStockTransferRequest extends FormRequest
         return [
             'from_location_id' => ['required', 'integer'],
             'to_location_id' => ['required', 'integer', 'different:from_location_id'],
+            'operation_key' => ['nullable', 'string', 'max:64'],
             'note' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1', 'max:200'],
             'lines.*.product_sku' => ['required', 'string', 'max:64'],

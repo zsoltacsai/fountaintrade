@@ -98,6 +98,7 @@ return [
             'inactive_location' => 'Inaktív telephelyen nem rögzíthető készlet.',
             'rejected' => 'A mozgás nem rögzíthető: a mennyiség érvénytelen, vagy a készlet negatívba menne.',
             'out_of_range' => 'A mozgás nem rögzíthető: a készlet meghaladná a támogatott tartományt.',
+            'operation_key_reused' => 'Ez az űrlap már más tartalommal el lett küldve. Töltsd újra az oldalt, és próbáld újra.',
             'lot_rejected' => 'A tétel elutasítva: a tételszám vagy a szavatossági idő érvénytelen, a tételen nincs elég készlet, vagy lejárt.',
         ],
     ],

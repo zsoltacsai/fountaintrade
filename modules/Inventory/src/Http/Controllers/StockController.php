@@ -14,17 +14,20 @@ use FountainTrade\Inventory\Contracts\InsufficientLotStock;
 use FountainTrade\Inventory\Contracts\InsufficientStock;
 use FountainTrade\Inventory\Contracts\InvalidStockLot;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
+use FountainTrade\Inventory\Contracts\OperationKeyReused;
 use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
 use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockLotQuantity;
 use FountainTrade\Inventory\Contracts\StockLots;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
+use FountainTrade\Inventory\Contracts\StockMovementData;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
 use FountainTrade\Inventory\Http\Requests\RecordStockMovementRequest;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Models\StockLevel;
 use FountainTrade\Inventory\Models\StockMovement;
+use FountainTrade\Inventory\Services\IdempotentOperations;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -42,6 +45,7 @@ final readonly class StockController
         private ProductIdLookup $productIds,
         private ProductCategoryCatalog $categories,
         private StockLots $lots,
+        private IdempotentOperations $operations,
     ) {}
 
     private const int PAGE_SIZE = 50;
@@ -186,7 +190,7 @@ final readonly class StockController
     {
         Gate::authorize('inventory.stock.manage');
 
-        /** @var array{product_sku: string, reason: string, quantity: string, note?: string|null, lot_number?: string|null, expires_on?: string|null} $validated */
+        /** @var array{product_sku: string, reason: string, quantity: string, note?: string|null, lot_number?: string|null, expires_on?: string|null, operation_key?: string|null} $validated */
         $validated = $request->validated();
 
         if (! $location->active) {
@@ -209,15 +213,27 @@ final readonly class StockController
         $lots = $lotNumber === null ? [] : [new StockLotQuantity($lotNumber, $validated['expires_on'] ?? null, ltrim($quantity, '+-'))];
 
         try {
-            $movement = $this->ledger->record(new StockMovementInput(
-                locationId: $location->id,
-                productId: $product->id,
-                quantity: $quantity,
-                reason: $reason,
-                note: $validated['note'] ?? null,
-                actorId: self::actorId($request),
-                lots: $lots,
-            ));
+            [$movement, $replayed] = $this->operations->run(
+                'movement',
+                $validated['operation_key'] ?? null,
+                ['location' => $location->id, 'product' => $product->id, 'reason' => $reason->value, 'quantity' => $quantity, 'note' => $validated['note'] ?? null, 'lot' => $lotNumber, 'expires_on' => $validated['expires_on'] ?? null],
+                function () use ($location, $product, $quantity, $reason, $validated, $request, $lots): array {
+                    $recorded = $this->ledger->record(new StockMovementInput(
+                        locationId: $location->id,
+                        productId: $product->id,
+                        quantity: $quantity,
+                        reason: $reason,
+                        note: $validated['note'] ?? null,
+                        actorId: self::actorId($request),
+                        lots: $lots,
+                    ));
+
+                    return [$recorded->id, $recorded];
+                },
+                static fn (int $id): StockMovementData => StockMovement::query()->with('allocations.lot')->findOrFail($id)->toData(),
+            );
+        } catch (OperationKeyReused) {
+            throw ValidationException::withMessages(['operation_key' => __('inventory::inventory.stock.errors.operation_key_reused')]);
         } catch (ProductNotInCatalog) {
             throw ValidationException::withMessages([
                 'product_sku' => __('inventory::inventory.stock.errors.unknown_product'),
@@ -250,7 +266,7 @@ final readonly class StockController
                 'note' => $movement->note,
                 'lots' => self::lotPayload($movement->lots),
                 'occurred_at' => $movement->occurredAt->toIso8601String(),
-            ]], 201);
+            ]], $replayed ? 200 : 201);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('inventory::inventory.stock.recorded', ['name' => $product->name])]);

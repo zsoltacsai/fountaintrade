@@ -98,6 +98,7 @@ return [
             'inactive_location' => 'Stock cannot be recorded at an inactive location.',
             'rejected' => 'The movement was rejected: the quantity is invalid or the stock would become negative.',
             'out_of_range' => 'The movement was rejected: the stock would exceed the supported range.',
+            'operation_key_reused' => 'This form was already submitted with different content. Reload the page and try again.',
             'lot_rejected' => 'The lot was rejected: the lot number or expiry date is invalid, the lot does not hold enough stock, or it is expired.',
         ],
     ],

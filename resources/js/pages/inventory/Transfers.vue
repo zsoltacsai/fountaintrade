@@ -44,11 +44,15 @@ const activeLocations = computed(() =>
     props.locations.filter((location) => location.active),
 );
 
+const newOperationKey = (): string =>
+    `ui-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
 const form = useForm({
     from_location_id: null as number | null,
     to_location_id: null as number | null,
     note: '',
     lines: [{ product_sku: '', quantity: '' }],
+    operation_key: newOperationKey(),
 });
 
 const locationName = (id: number): string =>
@@ -69,6 +73,7 @@ const submit = (): void => {
         preserveScroll: true,
         onSuccess: () => {
             form.reset('note', 'lines');
+            form.operation_key = newOperationKey();
         },
     });
 };
@@ -195,6 +200,10 @@ const lineError = (index: number, field: string): string | undefined =>
                 </div>
             </div>
             <InputError class="sm:col-span-2" :message="form.errors.lines" />
+            <InputError
+                class="sm:col-span-2"
+                :message="form.errors.operation_key"
+            />
 
             <div class="grid gap-2 sm:col-span-2">
                 <Label for="transfer-note">{{
