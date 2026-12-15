@@ -19,14 +19,13 @@ final readonly class CustomerDeleted
     ) {}
 
     /**
-     * @return array{tenant_id: int, customer_id: int, name: string, type: string, actor_id: int|null, occurred_at: string}
+     * @return array{tenant_id: int, customer_id: int, type: string, actor_id: int|null, occurred_at: string}
      */
     public function toAuditContext(): array
     {
         return [
             'tenant_id' => $this->tenantId,
             'customer_id' => $this->customerId,
-            'name' => $this->name,
             'type' => $this->type->value,
             'actor_id' => $this->actorId,
             'occurred_at' => $this->occurredAt->toIso8601String(),

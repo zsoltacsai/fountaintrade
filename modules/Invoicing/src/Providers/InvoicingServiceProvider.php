@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Providers;
 
+use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
 use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
@@ -42,6 +43,7 @@ use FountainTrade\Invoicing\Listeners\RecordProviderSelectionAudit;
 use FountainTrade\Invoicing\Privacy\ExpiredInvoiceAnonymizer;
 use FountainTrade\Invoicing\Privacy\InvoiceBuyerPersonalDataEraser;
 use FountainTrade\Invoicing\Privacy\InvoiceBuyerPersonalDataSource;
+use FountainTrade\Invoicing\Privacy\InvoiceCustomerReferenceGuard;
 use FountainTrade\Invoicing\Privacy\InvoicingTenantData;
 use FountainTrade\Invoicing\PrivateApi\Console\ListPrivateApiGrants;
 use FountainTrade\Invoicing\PrivateApi\Console\PrunePrivateApiCalls;
@@ -68,6 +70,7 @@ final class InvoicingServiceProvider extends ServiceProvider
         $this->app->singleton(PrivateApiAccess::class, EloquentPrivateApiAccess::class);
         $this->app->tag([InvoiceBuyerPersonalDataSource::class], PersonalDataSource::TAG);
         $this->app->tag([InvoiceBuyerPersonalDataEraser::class], PersonalDataEraser::TAG);
+        $this->app->tag([InvoiceCustomerReferenceGuard::class], ImportRevertGuard::TAG);
         $this->app->tag([InvoicingTenantData::class], TenantDataEraser::ERASER_TAG);
         $this->app->tag([InvoicingTenantData::class], TenantPersonalDataSource::SOURCE_TAG);
         $this->app->tag([ExpiredInvoiceAnonymizer::class], ExpiredRecordAnonymizer::TAG);

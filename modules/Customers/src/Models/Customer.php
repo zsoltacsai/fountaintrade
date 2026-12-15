@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $address_line
  * @property string|null $notes
  * @property bool $active
+ * @property Carbon|null $anonymized_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -57,7 +58,13 @@ final class Customer extends Model
         return [
             'type' => CustomerType::class,
             'active' => 'boolean',
+            'anonymized_at' => 'datetime',
         ];
+    }
+
+    public function isAnonymized(): bool
+    {
+        return $this->anonymized_at !== null;
     }
 
     public function toData(): CustomerData

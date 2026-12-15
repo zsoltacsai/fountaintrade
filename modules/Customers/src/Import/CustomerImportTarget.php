@@ -208,13 +208,13 @@ final readonly class CustomerImportTarget implements ImportTarget
     {
         $taxKey = CustomerInputNormalizer::taxNumberKey($this->stringOf($restored['tax_number'] ?? null));
 
-        if ($taxKey !== null && $taxKey !== '' && Customer::query()->where('tax_number_key', $taxKey)->whereKeyNot($customer->id)->exists()) {
+        if ($taxKey !== null && $taxKey !== '' && $this->exactKey(Customer::query(), 'tax_number_key', $taxKey)->whereKeyNot($customer->id)->exists()) {
             return true;
         }
 
         $emailKey = CustomerInputNormalizer::emailKey($this->stringOf($restored['email'] ?? null));
 
-        return $emailKey !== null && Customer::query()->where('email', $emailKey)->whereKeyNot($customer->id)->exists();
+        return $emailKey !== null && $this->exactKey(Customer::query(), 'email', $emailKey)->whereKeyNot($customer->id)->exists();
     }
 
     /**
@@ -251,11 +251,11 @@ final readonly class CustomerImportTarget implements ImportTarget
         $issues = [];
 
         if ($taxKey !== null) {
-            $matches = $this->lookup(fn ($query) => $query->where('tax_number_key', $taxKey), $lock);
+            $matches = $this->lookup(fn ($query) => $this->exactKey($query, 'tax_number_key', $taxKey), $lock);
             $key = 'tax:'.$taxKey;
             $ambiguousField = 'tax_number';
         } elseif ($emailKey !== null) {
-            $matches = $this->lookup(fn ($query) => $query->where('email', $emailKey), $lock);
+            $matches = $this->lookup(fn ($query) => $this->exactKey($query, 'email', $emailKey), $lock);
             $key = 'email:'.$emailKey;
             $ambiguousField = 'email';
         } elseif ($fallback) {
@@ -280,7 +280,7 @@ final readonly class CustomerImportTarget implements ImportTarget
         $existing = $matches[0] ?? null;
 
         if ($existing !== null && $taxKey !== null && $emailKey !== null) {
-            $sameEmail = $this->lookup(fn ($query) => $query->where('email', $emailKey), false);
+            $sameEmail = $this->lookup(fn ($query) => $this->exactKey($query, 'email', $emailKey), false);
 
             if (count($sameEmail) === 1 && $sameEmail[0]->id !== $existing->id) {
                 return Resolution::invalid([new ImportIssue('key_conflict', 'email')], $existing, $key);
@@ -459,6 +459,21 @@ final readonly class CustomerImportTarget implements ImportTarget
     {
         /** @var array{name: string, type: string, email?: string|null, phone?: string|null, tax_number?: string|null, country_code?: string|null, postal_code?: string|null, city?: string|null, address_line?: string|null, notes?: string|null, active?: bool} $merged */
         return [...$merged, 'type' => CustomerType::from($merged['type'])];
+    }
+
+    /**
+     * @param  Builder<Customer>  $query
+     * @return Builder<Customer>
+     */
+    private function exactKey(Builder $query, string $column, string $key): Builder
+    {
+        $query->where($column, $key);
+
+        if ($query->getModel()->getConnection()->getDriverName() !== 'sqlite') {
+            $query->whereRaw($column === 'email' ? 'BINARY `email` = ?' : 'BINARY `tax_number_key` = ?', [$key]);
+        }
+
+        return $query;
     }
 
     /**

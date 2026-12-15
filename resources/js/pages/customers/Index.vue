@@ -43,6 +43,7 @@ type CustomerItem = {
     address_line: string | null;
     notes: string | null;
     active: boolean;
+    anonymized: boolean;
     updated_at: string | null;
 };
 
@@ -130,6 +131,7 @@ const editForm = useForm({
     address_line: '',
     notes: '',
     active: true,
+    updated_at: null as string | null,
 });
 
 const submitSearch = (): void => {
@@ -183,6 +185,7 @@ const startEdit = (customer: CustomerItem): void => {
     editForm.address_line = customer.address_line ?? '';
     editForm.notes = customer.notes ?? '';
     editForm.active = customer.active;
+    editForm.updated_at = customer.updated_at;
 };
 
 const cancelEdit = (): void => {
@@ -647,7 +650,13 @@ const removeCustomer = (customer: CustomerItem): void => {
                                 {{ customer.type_label }}
                             </span>
                             <span
-                                v-if="!customer.active"
+                                v-if="customer.anonymized"
+                                class="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs"
+                            >
+                                {{ t('customers::customers.anonymized') }}
+                            </span>
+                            <span
+                                v-else-if="!customer.active"
                                 class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900"
                             >
                                 {{ t('customers::customers.inactive') }}
@@ -688,6 +697,7 @@ const removeCustomer = (customer: CustomerItem): void => {
                                 class="flex justify-end gap-2"
                             >
                                 <Button
+                                    v-if="!customer.anonymized"
                                     type="button"
                                     variant="outline"
                                     size="sm"

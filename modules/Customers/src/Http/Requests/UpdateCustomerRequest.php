@@ -17,6 +17,6 @@ final class UpdateCustomerRequest extends FormRequest
      */
     public function rules(): array
     {
-        return app(CustomerRules::class)->rules();
+        return [...app(CustomerRules::class)->rules(), 'updated_at' => ['nullable', 'date']];
     }
 }
