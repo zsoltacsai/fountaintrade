@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace FountainTrade\Inventory\Tests\Locations;
 
-use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Services\LocationQuota;
@@ -38,7 +37,6 @@ final class LocationQuotaLockTest extends TestCase
         ]);
 
         try {
-            $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, 'premium');
             $this->app->make(ManagesTenantContext::class)->set($tenantId);
             DB::statement('SET SESSION innodb_lock_wait_timeout = 1');
 
@@ -65,7 +63,6 @@ final class LocationQuotaLockTest extends TestCase
                 $probe->rollBack();
             }
 
-            DB::table('core_tenant_entitlements')->where('tenant_id', $tenantId)->delete();
             $probe->table('tenants')->where('id', $tenantId)->delete();
             $this->app->make(DatabaseManager::class)->purge('lock_probe');
         }
