@@ -90,11 +90,14 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 ## Nyitott feladatok
 
 - NAV adószám-lekérdezés és vevő-előtöltés; a magyar törzsszám ellenőrző számjegyének vizsgálata és az országelőtag-független (`HU12345678` és `12345678-2-42`) kulcsegyeztetés tulajdonosi döntés. A céges vevő adószáma nem kötelező; a kötelezővé tétel a számlázási szelet döntése.
-- Az audit napló vevőnevet tartalmazó sorainak (`customers.customer.*`) viszonya a törlési kéréshez: az S7 nem írja át őket, a megőrzésüket az S6 szabályai kezelik.
+- Az audit napló régebbi, vevőnevet tartalmazó sorainak (`customers.customer.*`) viszonya a törlési kéréshez: az új sorok a vevő nevét már nem hordozzák, a régieket az S7 nem írja át, a megőrzésüket az S6 szabályai kezelik.
+- Az `import_run_changes.before` (Import modul) a módosított vevő korábbi e-mail-címét, telefonszámát és címét a megőrzési idő végéig (90 nap) tartja; adatalanyi törlő nincs rá (az Import modul feladata).
+- A `RecordCustomerAudit` minden hibát elnyel, és az esemény commit után megy ki, ezért auditsor-hiba esetén a változás napló nélkül marad (csak `audit.event_failed` hibasor jelzi); az atomi audit Core-szerződés kérdése.
+- Importnál, ha a sorban van adószám és e-mail, az adószámra nincs találat, de az e-mail egy adószám nélküli meglévő vevőé, új vevő jön létre (`CustomerImportTarget::resolve`); hogy ez szándékos-e, tulajdonosi döntés kell (a másik lehetőség: a meglévő vevő frissítése az adószámmal).
 - POS/Loyalty integráció (vevő kiválasztása a kasszán, pontok, vásárlási előzmény), ehhez írási szerződés vagy esemény-alapú szinkron.
 - Vevői értesítések (e-mail/SMS sablonok, születésnap, visszahívás) a 8a. szakaszban.
 - Vevőimport: a CSV (I1) kész ([`Import`](../Import/details.md)); az XLS/XLSX az I2 szelet. A normalizált kulcs a `tax_number_key` (lásd Táblák); az e-mail- és adószám-kulcs egyezése bájtpontos: az `(tenant_id, email)` indexen az egyenlőségi keresés után `BINARY` összehasonlítás szűr (a `utf8mb4_unicode_ci` rendezés ékezet-érzéketlen, ezért a `józsef@…` és a `jozsef@…` két külön vevő); az e-mail tárolt értéke kisbetűsített, így a kis- és nagybetűs írásmód továbbra is egyezik. Ugyanez a `conflicts()` és a kulcsütközés-vizsgálat ágán; a `CustomerIntegrityTest` MariaDB-n igazolja.
 - Cím országonkénti strukturált bontása (utcatípus, házszám) és irányítószám-kereső.
 - Nagy adathalmaz: a lista lapozott, de a számolás (`total`) minden kérésnél lekérdezés; a lista és a szerződés `search` az inaktív vevőket is visszaadja, az aktívra szűrés a POS/értesítési szelet igénye.
-- Soft delete és a hivatkozó modulok (eladás, számla) viselkedése; most a törlés végleges.
+- Soft delete és a hivatkozó modulok (eladás, számla) viselkedése; most a törlés végleges, hivatkozott vevőnél pedig tiltott (409), az adatok anonimizálással kezelhetők.
 - Súgóoldal `en` és `hu` nyelven (DoD F5), a Core súgója után.

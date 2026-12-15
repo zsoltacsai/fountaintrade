@@ -55,7 +55,7 @@ A feature flag kezelése (`ft:flag:*`) platform-szintű, ezért nem bérlői jog
 | `customers.view` | ✓ | ✓ | – | – | a vevők listájának megtekintése |
 | `customers.manage` | ✓ | ✓ | – | – | vevő létrehozása, módosítása és törlése |
 
-A Pénztáros vevőhozzáférése a POS szeletével, a Könyvelő olvasási joga a számlázás/riportok szeletével jön; addig egyikük sem látja a vevőket.
+A Pénztáros és a Könyvelő a vevők listáját (`/app/customers`) nem látja. A POS vevőkeresője nem ezt a jogot kéri, hanem a `CustomerDirectory::search()` szerződésen át a POS saját jogosultságával fut, és nevet, e-mail-címet, telefonszámot ad vissza; a vevőmodul (`customers`) kikapcsolt csomagnál a keresés üres. A Könyvelő olvasási joga a számlázás/riportok szeletével jön.
 
 ## import
 

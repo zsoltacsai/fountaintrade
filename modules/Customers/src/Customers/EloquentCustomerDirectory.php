@@ -11,6 +11,7 @@ use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Customers\Contracts\CustomerData;
 use FountainTrade\Customers\Contracts\CustomerDirectory;
 use FountainTrade\Customers\Models\Customer;
+use FountainTrade\Customers\Services\LikePattern;
 
 final readonly class EloquentCustomerDirectory implements CustomerDirectory
 {
@@ -21,6 +22,10 @@ final readonly class EloquentCustomerDirectory implements CustomerDirectory
 
     public function find(int|string $id): ?CustomerData
     {
+        if (is_string($id) && preg_match('/^[0-9]+$/', $id) !== 1) {
+            return null;
+        }
+
         $customer = Customer::query()->whereNull('anonymized_at')->find($id);
 
         if (! $customer instanceof Customer) {
@@ -48,7 +53,7 @@ final readonly class EloquentCustomerDirectory implements CustomerDirectory
         }
 
         $limit = max(1, min($limit, 100));
-        $pattern = '%'.$term.'%';
+        $pattern = LikePattern::contains($term);
 
         /** @var list<CustomerData> $customers */
         $customers = Customer::query()
