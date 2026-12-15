@@ -31,7 +31,7 @@ final class CustomerValidationAndListingTest extends TestCase
         return array_merge([
             'name' => 'Cég Kft.',
             'type' => CustomerType::DomesticCompany->value,
-            'tax_number' => '12345678-2-42',
+            'tax_number' => '12345676-2-42',
             'country_code' => 'HU',
         ], $overrides);
     }
@@ -95,6 +95,9 @@ final class CustomerValidationAndListingTest extends TestCase
         yield 'domestic company with letters' => [['tax_number' => '1234567A-1-23'], 'tax_number'];
         yield 'eu company with another country prefix' => [['type' => 'eu_company', 'country_code' => 'DE', 'tax_number' => 'HU99'], 'tax_number'];
         yield 'seventeen sharp s' => [['type' => 'third_country_company', 'country_code' => null, 'tax_number' => str_repeat('ß', 17)], 'tax_number'];
+        yield 'domestic company with a wrong check digit' => [['tax_number' => '12345678-2-42'], 'tax_number'];
+        yield 'domestic company with a wrong check digit and a country prefix' => [['tax_number' => 'HU12345678'], 'tax_number'];
+        yield 'hungarian eu company with a wrong check digit' => [['type' => 'eu_company', 'country_code' => 'HU', 'tax_number' => 'HU12345678'], 'tax_number'];
     }
 
     /**
@@ -122,11 +125,11 @@ final class CustomerValidationAndListingTest extends TestCase
         DB::table('core_countries')->where('code', 'DE')->update(['tax_id_format' => json_encode(['eu_vat_pattern' => '^DE\d{9}$'])]);
 
         $this->actingAs($manager)->postJson(route('customers.store'), $this->company())->assertCreated();
-        $this->actingAs($manager)->postJson(route('customers.store'), $this->company(['name' => 'Másik Kft.', 'tax_number' => '98765432-1-23']))->assertCreated();
+        $this->actingAs($manager)->postJson(route('customers.store'), $this->company(['name' => 'Másik Kft.', 'tax_number' => '98765434-1-23']))->assertCreated();
         $this->actingAs($manager)->postJson(route('customers.store'), $this->company(['name' => 'Gmbh', 'type' => 'eu_company', 'country_code' => 'DE', 'tax_number' => 'DE 123 456 789']))->assertCreated();
     }
 
-    public function test_a_duplicate_tax_number_is_saved_with_a_warning(): void
+    public function test_a_duplicate_tax_number_is_rejected_with_a_conflict(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);
@@ -135,11 +138,44 @@ final class CustomerValidationAndListingTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('warnings', []);
 
-        $this->actingAs($manager)->postJson(route('customers.store'), $this->company(['name' => 'Ugyanaz', 'tax_number' => '12345678242']))
-            ->assertCreated()
+        $this->actingAs($manager)->postJson(route('customers.store'), $this->company(['name' => 'Ugyanaz', 'tax_number' => '12345676242']))
+            ->assertConflict()
+            ->assertJsonPath('reason', 'duplicate_tax_number')
+            ->assertJsonValidationErrors('tax_number');
+
+        $this->assertSame(1, Customer::withoutTenantScope()->where('tax_number_key', '12345676242')->count());
+    }
+
+    public function test_a_legacy_duplicate_is_still_editable_and_reported_with_a_warning(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+
+        $first = $this->createCustomer($tenantId, ['name' => 'Első', 'type' => CustomerType::DomesticCompany, 'tax_number' => '12345676-2-42', 'tax_number_key' => '12345676242']);
+        $second = $this->createCustomer($tenantId, ['name' => 'Második', 'type' => CustomerType::DomesticCompany, 'tax_number' => '12345676-2-42', 'tax_number_key' => '12345676242']);
+
+        $this->actingAs($manager)->putJson(route('customers.update', $second), $this->company(['name' => 'Második Kft.']))
+            ->assertOk()
             ->assertJsonPath('warnings.0', 'duplicate_tax_number');
 
-        $this->assertSame(2, Customer::withoutTenantScope()->where('tax_number_key', '12345678242')->count());
+        $this->assertSame('Második Kft.', $second->refresh()->name);
+        $this->assertNull($second->tax_number_claim);
+        $this->assertSame($first->tax_number_key, $second->tax_number_key);
+    }
+
+    public function test_an_unchanged_legacy_tax_number_with_a_wrong_check_digit_does_not_block_other_edits(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+
+        $legacy = $this->createCustomer($tenantId, ['name' => 'Régi', 'type' => CustomerType::DomesticCompany, 'tax_number' => '12345678-2-42', 'tax_number_key' => '12345678242']);
+
+        $this->actingAs($manager)->putJson(route('customers.update', $legacy), $this->company(['name' => 'Régi Kft.', 'tax_number' => '12345678-2-42']))
+            ->assertOk();
+
+        $this->actingAs($manager)->putJson(route('customers.update', $legacy), $this->company(['name' => 'Régi Kft.', 'tax_number' => '12345678-2-43']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('tax_number');
     }
 
     public function test_a_json_number_is_stored_as_text_and_not_dropped(): void
@@ -150,13 +186,13 @@ final class CustomerValidationAndListingTest extends TestCase
         $this->actingAs($manager)->postJson(route('customers.store'), [
             'name' => 'Numeric',
             'type' => CustomerType::DomesticCompany->value,
-            'tax_number' => 12345678242,
+            'tax_number' => 12345676242,
             'phone' => 36301234567,
             'postal_code' => 1051,
         ])->assertCreated();
 
         $customer = Customer::withoutTenantScope()->where('name', 'Numeric')->firstOrFail();
-        $this->assertSame('12345678242', $customer->tax_number);
+        $this->assertSame('12345676242', $customer->tax_number);
         $this->assertSame('36301234567', $customer->phone);
         $this->assertSame('1051', $customer->postal_code);
     }

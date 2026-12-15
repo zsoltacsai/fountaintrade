@@ -9,7 +9,9 @@ use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
+use FountainTrade\Customers\Console\BackfillCustomerTaxNumberClaims;
 use FountainTrade\Customers\Console\BackfillCustomerTaxNumberKeys;
+use FountainTrade\Customers\Console\ReportCustomerTaxDuplicates;
 use FountainTrade\Customers\Contracts\CustomerDirectory;
 use FountainTrade\Customers\Customers\EloquentCustomerDirectory;
 use FountainTrade\Customers\Events\CustomerCreated;
@@ -60,7 +62,7 @@ final class CustomersServiceProvider extends ServiceProvider
         ], RecordCustomerAudit::class);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([BackfillCustomerTaxNumberKeys::class]);
+            $this->commands([BackfillCustomerTaxNumberKeys::class, BackfillCustomerTaxNumberClaims::class, ReportCustomerTaxDuplicates::class]);
         }
     }
 }
