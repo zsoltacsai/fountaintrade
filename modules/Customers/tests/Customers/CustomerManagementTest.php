@@ -52,7 +52,7 @@ final class CustomerManagementTest extends TestCase
             ->post(route('customers.store'), $this->payload([
                 'name' => 'Példa Kft.',
                 'type' => CustomerType::DomesticCompany->value,
-                'tax_number' => '12345678-1-23',
+                'tax_number' => '12345676-1-23',
             ]))
             ->assertRedirect(route('customers.index'))
             ->assertSessionHasNoErrors();
@@ -61,7 +61,7 @@ final class CustomerManagementTest extends TestCase
 
         $this->assertSame($tenantId, $customer->tenant_id);
         $this->assertSame(CustomerType::DomesticCompany, $customer->type);
-        $this->assertSame('12345678-1-23', $customer->tax_number);
+        $this->assertSame('12345676-1-23', $customer->tax_number);
         $this->assertSame('HU', $customer->country_code);
         $this->assertTrue($customer->active);
     }

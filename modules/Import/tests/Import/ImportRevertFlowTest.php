@@ -415,9 +415,9 @@ final class ImportRevertFlowTest extends TestCase
 
     public function test_a_customer_email_that_another_customer_took_in_the_meantime_is_a_key_conflict(): void
     {
-        $this->customer(['name' => 'First', 'tax_number' => '12345678-1-23', 'tax_number_key' => '12345678123', 'email' => 'old@example.test']);
+        $this->customer(['name' => 'First', 'tax_number' => '12345676-1-23', 'tax_number_key' => '12345676123', 'email' => 'old@example.test']);
 
-        $run = $this->runImport('customers', "name;tax;email\nFirst;12345678-1-23;new@example.test\n", ['name' => 0, 'tax_number' => 1, 'email' => 2]);
+        $run = $this->runImport('customers', "name;tax;email\nFirst;12345676-1-23;new@example.test\n", ['name' => 0, 'tax_number' => 1, 'email' => 2]);
 
         $this->assertSame(1, $run->rows_updated);
 

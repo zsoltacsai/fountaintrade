@@ -70,5 +70,7 @@ return [
         'unknown_country' => 'Válassz országot a listából.',
         'tax_number_format' => 'Az adószám csak betűket és számjegyeket tartalmazhat (a szóközt és a kötőjelet figyelmen kívül hagyjuk).',
         'tax_number_country' => 'Az adószám nem felel meg a kiválasztott vevőtípus és ország formátumának.',
+        'tax_number_check_digit' => 'Az adószám törzsszámának ellenőrző számjegye hibás. Ellenőrizd az adószámot.',
+        'tax_number_taken' => 'Ez az adószám már egy másik vevőnél szerepel.',
     ],
 ];

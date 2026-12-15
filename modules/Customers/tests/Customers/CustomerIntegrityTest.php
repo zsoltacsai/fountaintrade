@@ -145,12 +145,12 @@ final class CustomerIntegrityTest extends TestCase
     public function test_an_accent_different_email_is_not_a_key_conflict_for_a_tax_number_match(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
-        $byTax = $this->createCustomer($tenantId, ['name' => 'Cég Kft.', 'type' => CustomerType::DomesticCompany, 'tax_number' => '12345678-2-42', 'tax_number_key' => '12345678242']);
+        $byTax = $this->createCustomer($tenantId, ['name' => 'Cég Kft.', 'type' => CustomerType::DomesticCompany, 'tax_number' => '12345676-2-42', 'tax_number_key' => '12345676242']);
         $this->createCustomer($tenantId, ['name' => 'Másik', 'email' => 'józsef@example.hu']);
         $this->actAsTenant($tenantId);
 
         $plan = $this->app->make(CustomerImportTarget::class)->plan(
-            new ImportRecord(1, ['name' => 'Cég Kft.', 'tax_number' => '12345678-2-42', 'email' => 'jozsef@example.hu']),
+            new ImportRecord(1, ['name' => 'Cég Kft.', 'tax_number' => '12345676-2-42', 'email' => 'jozsef@example.hu']),
             new ImportContext(1, $manager->id, ImportMode::Plan),
         );
 

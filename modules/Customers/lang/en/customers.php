@@ -70,5 +70,7 @@ return [
         'unknown_country' => 'Choose a country from the list.',
         'tax_number_format' => 'The tax number may only contain letters and digits (spaces and hyphens are ignored).',
         'tax_number_country' => 'The tax number does not match the format of the selected customer type and country.',
+        'tax_number_check_digit' => 'The check digit of the tax number base is wrong. Check the tax number.',
+        'tax_number_taken' => 'Another customer already has this tax number.',
     ],
 ];

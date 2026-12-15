@@ -29,10 +29,10 @@ final class CustomerTaxNumberKeyTest extends TestCase
     public static function taxNumbers(): iterable
     {
         yield 'null' => [null, null];
-        yield 'dashes' => ['12345678-1-23', '12345678123'];
-        yield 'spaces and nbsp' => [" 12345678 \u{00A0}1 23 ", '12345678123'];
-        yield 'en dash' => ["12345678\u{2013}1\u{2013}23", '12345678123'];
-        yield 'letters are uppercased' => ['hu12345678', 'HU12345678'];
+        yield 'dashes' => ['12345676-1-23', '12345676123'];
+        yield 'spaces and nbsp' => [" 12345676 \u{00A0}1 23 ", '12345676123'];
+        yield 'en dash' => ["12345676\u{2013}1\u{2013}23", '12345676123'];
+        yield 'letters are uppercased' => ['hu12345676', 'HU12345676'];
     }
 
     #[DataProvider('taxNumbers')]
@@ -56,22 +56,22 @@ final class CustomerTaxNumberKeyTest extends TestCase
         $this->actingAs($manager)->post(route('customers.store'), [
             'name' => 'Key customer',
             'type' => CustomerType::DomesticCompany->value,
-            'tax_number' => '12345678-1-23',
+            'tax_number' => '12345676-1-23',
             'country_code' => 'HU',
         ])->assertRedirect(route('customers.index'));
 
         $customer = Customer::withoutTenantScope()->where('name', 'Key customer')->firstOrFail();
-        $this->assertSame('12345678-1-23', $customer->tax_number);
-        $this->assertSame('12345678123', $customer->tax_number_key);
+        $this->assertSame('12345676-1-23', $customer->tax_number);
+        $this->assertSame('12345676123', $customer->tax_number_key);
 
         $this->actingAs($manager)->put(route('customers.update', ['customer' => $customer->id]), [
             'name' => 'Key customer',
             'type' => CustomerType::DomesticCompany->value,
-            'tax_number' => '98765432-2-11',
+            'tax_number' => '98765434-2-11',
             'country_code' => 'HU',
         ])->assertRedirect(route('customers.index'));
 
-        $this->assertSame('98765432211', $customer->refresh()->tax_number_key);
+        $this->assertSame('98765434211', $customer->refresh()->tax_number_key);
     }
 
     public function test_the_import_run_id_is_optional_on_the_events_and_only_audited_when_present(): void
@@ -87,14 +87,14 @@ final class CustomerTaxNumberKeyTest extends TestCase
     public function test_the_backfill_command_fills_missing_keys_and_leaves_set_ones(): void
     {
         [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
-        $legacy = $this->createCustomer($tenantId, ['name' => 'Legacy', 'tax_number' => '12345678-1-23']);
+        $legacy = $this->createCustomer($tenantId, ['name' => 'Legacy', 'tax_number' => '12345676-1-23']);
         $set = $this->createCustomer($tenantId, ['name' => 'Set', 'tax_number' => '11111111-1-11', 'tax_number_key' => 'KEPT']);
         $none = $this->createCustomer($tenantId, ['name' => 'None']);
         DB::table('customers_customers')->whereIn('id', [$legacy->id, $none->id])->update(['tax_number_key' => null]);
 
         $this->assertSame(0, Artisan::call('ft:customers:backfill-tax-number-key'));
 
-        $this->assertSame('12345678123', DB::table('customers_customers')->where('id', $legacy->id)->value('tax_number_key'));
+        $this->assertSame('12345676123', DB::table('customers_customers')->where('id', $legacy->id)->value('tax_number_key'));
         $this->assertSame('KEPT', DB::table('customers_customers')->where('id', $set->id)->value('tax_number_key'));
         $this->assertNull(DB::table('customers_customers')->where('id', $none->id)->value('tax_number_key'));
     }
@@ -103,14 +103,14 @@ final class CustomerTaxNumberKeyTest extends TestCase
     {
         [$tenantA] = $this->tenantWithMember(SystemRole::Manager);
         [$tenantB] = $this->tenantWithMember(SystemRole::Manager);
-        $a = $this->createCustomer($tenantA, ['name' => 'A', 'tax_number' => '12345678-1-23']);
-        $b = $this->createCustomer($tenantB, ['name' => 'B', 'tax_number' => '12345678-1-23']);
+        $a = $this->createCustomer($tenantA, ['name' => 'A', 'tax_number' => '12345676-1-23']);
+        $b = $this->createCustomer($tenantB, ['name' => 'B', 'tax_number' => '12345676-1-23']);
         DB::table('customers_customers')->whereIn('id', [$a->id, $b->id])->update(['tax_number_key' => null]);
 
         $this->actAsTenant($tenantA);
         $this->app->make(CustomerTaxKeyRepair::class)->ensure($tenantA);
 
-        $this->assertSame('12345678123', DB::table('customers_customers')->where('id', $a->id)->value('tax_number_key'));
+        $this->assertSame('12345676123', DB::table('customers_customers')->where('id', $a->id)->value('tax_number_key'));
         $this->assertNull(DB::table('customers_customers')->where('id', $b->id)->value('tax_number_key'));
     }
 }
