@@ -244,6 +244,7 @@ final readonly class ProductWriter
         }
 
         $product->load('barcodes');
+        $before = $product->barcodes->mapWithKeys(static fn (ProductBarcode $row): array => [$row->barcode_key => [$row->barcode, $row->is_primary]])->all();
 
         $primary = array_key_exists('barcode', $attributes) ? $this->canonical($attributes['barcode']) : $product->primaryBarcode();
         $secondary = array_key_exists('secondary_barcodes', $attributes)
@@ -298,6 +299,21 @@ final readonly class ProductWriter
         }
 
         $product->load('barcodes');
+
+        $after = $product->barcodes->mapWithKeys(static fn (ProductBarcode $row): array => [$row->barcode_key => [$row->barcode, $row->is_primary]])->all();
+
+        if ($before !== $after) {
+            $this->markChanged($product);
+        }
+    }
+
+    private function markChanged(Product $product): void
+    {
+        $now = $product->freshTimestamp();
+
+        $product->newQuery()->whereKey($product->getKey())->toBase()->update([$product->getUpdatedAtColumn() => $product->fromDateTime($now)]);
+        $product->setAttribute($product->getUpdatedAtColumn(), $now);
+        $product->syncOriginalAttribute($product->getUpdatedAtColumn());
     }
 
     private function canonical(mixed $value): ?string

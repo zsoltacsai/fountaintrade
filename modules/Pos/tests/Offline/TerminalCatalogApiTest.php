@@ -122,6 +122,41 @@ final class TerminalCatalogApiTest extends TestCase
         $this->assertFalse($delta->json('products.0.active'));
     }
 
+    public function test_the_final_page_hands_out_a_resume_cursor_that_rereads_a_recent_same_second_change(): void
+    {
+        [$tenantId, , $token] = $this->terminal();
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 10:00:00'));
+        $first = $this->createProduct($tenantId, ['sku' => 'P-1', 'updated_at' => '2026-12-01 10:00:00']);
+        $second = $this->createProduct($tenantId, ['sku' => 'P-2', 'updated_at' => '2026-12-01 10:00:00']);
+
+        $page = $this->fetchCatalog($token)->assertOk();
+        $this->assertTrue($page->json('complete'));
+        $this->assertNull($page->json('resume.after_id'));
+        $resumeAt = CarbonImmutable::parse($page->json('resume.updated_after'));
+        $this->assertTrue($resumeAt->lessThan(CarbonImmutable::parse('2026-12-01 10:00:00')));
+
+        DB::table('catalog_products')->where('id', $first)->update(['name' => 'Renamed', 'updated_at' => '2026-12-01 10:00:00']);
+
+        $legacy = $this->fetchCatalog($token, '?'.http_build_query(['updated_after' => '2026-12-01T10:00:00+00:00', 'after_id' => $second]))->assertOk();
+        $this->assertSame([], $legacy->json('products'));
+
+        $resumed = $this->fetchCatalog($token, '?'.http_build_query(['updated_after' => $page->json('resume.updated_after')]))->assertOk();
+        $this->assertContains($first, array_column($resumed->json('products'), 'id'));
+    }
+
+    public function test_the_resume_cursor_of_an_old_final_page_points_at_the_last_product(): void
+    {
+        [$tenantId, , $token] = $this->terminal();
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 10:00:00'));
+        $this->createProduct($tenantId, ['sku' => 'P-1', 'updated_at' => '2026-12-01 09:00:00']);
+        $last = $this->createProduct($tenantId, ['sku' => 'P-2', 'updated_at' => '2026-12-01 09:30:00']);
+
+        $page = $this->fetchCatalog($token)->assertOk();
+
+        $this->assertSame($last, $page->json('resume.after_id'));
+        $this->assertSame(CarbonImmutable::parse('2026-12-01 09:30:00')->toIso8601String(), CarbonImmutable::parse($page->json('resume.updated_after'))->toIso8601String());
+    }
+
     public function test_the_sale_sound_follows_the_flag_and_the_setting(): void
     {
         [$tenantId, , $token] = $this->terminal();

@@ -121,3 +121,7 @@ Az állapot a helyi kódra és tesztekre vonatkozik; a böngészős, eszközös 
 | PIN-es pénztáros váltás eszközön, offline szabad szövegű kézi tétel és vevőválasztás | **nyitott** | – | – |
 | `RECEIPT_DATA_POS_CASH_ROUNDING_READY` élesre állítása | tulajdonosi lépés | – | – |
 | Bankkártya-terminál, e-pénztárgép, Loyalty, Discounts, ExchangeRates, NTAK | nem része a munkának | – | – |
+
+## Katalógus-kurzor (resume)
+
+A katalógus-lekérés utolsó oldala `resume` mezőt ad (`updated_after`, `after_id`). A kliens az utolsó oldal után ezt tárolja a következő delta-kurzornak: ha az utolsó termék legalább 120 másodperce módosult, `(updated_at, id)`, különben `(most − 120 s, id nélkül)`. Így az olvasás pillanatában azonos másodpercben, de nagyobb azonosítóval módosuló termék a következő körben is megjön; az újraolvasott sort a kliens azonosító szerint felülírja. A régi kurzor (`next`) a lapozáshoz változatlan.

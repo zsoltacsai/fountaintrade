@@ -21,6 +21,8 @@ final readonly class TerminalCatalog
 {
     public const int PAGE_SIZE = 500;
 
+    public const int RESUME_LAG_SECONDS = 120;
+
     public function __construct(
         private ProductCatalog $products,
         private VatRateResolver $vatRates,
@@ -43,6 +45,7 @@ final readonly class TerminalCatalog
         $products = $this->products->changedSince($updatedAfter, $afterId, $limit);
         $last = $products === [] ? null : $products[array_key_last($products)];
         $complete = count($products) < $limit;
+        $horizon = CarbonImmutable::now()->subSeconds(self::RESUME_LAG_SECONDS);
 
         return [
             'products' => array_map($this->product(...), $products),
@@ -50,6 +53,7 @@ final readonly class TerminalCatalog
                 'updated_after' => $last->updatedAt?->toIso8601String(),
                 'after_id' => $last->id,
             ],
+            'resume' => $complete && $last !== null ? $this->resume($last, $horizon) : null,
             'complete' => $complete,
             'currency' => [
                 'code' => $currency,
@@ -70,6 +74,18 @@ final readonly class TerminalCatalog
             ],
             'server_time' => now()->toIso8601String(),
         ];
+    }
+
+    /**
+     * @return array{updated_after: string|null, after_id: int|null}
+     */
+    private function resume(ProductData $last, CarbonImmutable $horizon): array
+    {
+        if ($last->updatedAt === null || $last->updatedAt <= $horizon) {
+            return ['updated_after' => $last->updatedAt?->toIso8601String(), 'after_id' => $last->id];
+        }
+
+        return ['updated_after' => $horizon->toIso8601String(), 'after_id' => null];
     }
 
     /**

@@ -1,0 +1,1 @@
+- Javítva (Fable záró átvizsgálás): a terminál katalógus-lekérés az utolsó oldalon `resume` kurzort ad, így az azonos másodpercben módosított termék nem marad ki a következő szinkronból.

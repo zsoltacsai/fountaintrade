@@ -199,13 +199,18 @@ final class ProductPricing
             return null;
         }
 
-        if (preg_match(self::PRICE_PATTERN, $text) !== 1) {
+        if (preg_match(self::PRICE_PATTERN, $text) !== 1 || $this->isAmbiguousGrouping($text, $currency)) {
             $issues[] = new ProductIssue('invalid_price', $field);
 
             return null;
         }
 
         return $this->minor($text, $currency);
+    }
+
+    private function isAmbiguousGrouping(string $text, string $currency): bool
+    {
+        return preg_match('/^\d{1,3}\.\d{3}$/', $text) === 1 && Currency::of($currency)->fractionDigits < 3;
     }
 
     private function stringOrNull(mixed $value): ?string
