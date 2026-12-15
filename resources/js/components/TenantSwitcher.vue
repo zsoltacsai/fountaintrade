@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { Building2, Check, ChevronsUpDown, List } from '@lucide/vue';
+import { Check, ChevronsUpDown, List } from '@lucide/vue';
 import { computed } from 'vue';
+import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -17,6 +18,7 @@ import {
     useSidebar,
 } from '@/components/ui/sidebar';
 import { useI18n } from '@/composables/useI18n';
+import { dashboard } from '@/routes';
 import { index as tenantsIndex, switchMethod } from '@/routes/core/tenants';
 import type { TenantOption } from '@/types';
 
@@ -29,6 +31,7 @@ const tenants = computed<TenantOption[]>(() => tenancy.value?.tenants ?? []);
 const currentName = computed(
     () => tenancy.value?.current?.name ?? t('core::tenancy.switcher.none'),
 );
+const appName = computed(() => page.props.name);
 
 const switchTo = (tenant: TenantOption): void => {
     if (tenant.current) {
@@ -40,27 +43,43 @@ const switchTo = (tenant: TenantOption): void => {
 </script>
 
 <template>
-    <SidebarMenu v-if="tenants.length > 0">
+    <SidebarMenu>
         <SidebarMenuItem>
-            <DropdownMenu>
+            <DropdownMenu v-if="tenants.length > 1">
                 <DropdownMenuTrigger as-child>
                     <SidebarMenuButton
-                        class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                        size="lg"
+                        class="px-2 data-[state=open]:bg-sidebar-accent"
                         :aria-label="t('core::tenancy.switcher.switch')"
                         :tooltip="currentName"
                         data-test="tenant-switcher-trigger"
                     >
-                        <Building2 class="size-4" />
                         <span
-                            class="truncate"
-                            data-test="tenant-switcher-current"
-                            >{{ currentName }}</span
+                            class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/95"
                         >
-                        <ChevronsUpDown class="ml-auto size-4" />
+                            <AppLogoIcon class="w-6" />
+                        </span>
+                        <span
+                            class="grid min-w-0 flex-1 text-left leading-tight"
+                        >
+                            <span
+                                class="truncate text-xs text-sidebar-muted-foreground"
+                                >{{ appName }}</span
+                            >
+                            <span
+                                class="truncate text-sm font-semibold"
+                                data-test="tenant-switcher-current"
+                                >{{ currentName }}</span
+                            >
+                        </span>
+                        <ChevronsUpDown
+                            class="ml-auto size-4!"
+                            aria-hidden="true"
+                        />
                     </SidebarMenuButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
-                    class="w-(--reka-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+                    class="w-(--reka-dropdown-menu-trigger-width) min-w-56 rounded-xl"
                     :side="
                         isMobile
                             ? 'bottom'
@@ -82,7 +101,11 @@ const switchTo = (tenant: TenantOption): void => {
                         @click="switchTo(tenant)"
                     >
                         <span class="truncate">{{ tenant.name }}</span>
-                        <Check v-if="tenant.current" class="size-4" />
+                        <Check
+                            v-if="tenant.current"
+                            class="size-4"
+                            aria-hidden="true"
+                        />
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem as-child>
@@ -90,12 +113,41 @@ const switchTo = (tenant: TenantOption): void => {
                             :href="tenantsIndex()"
                             class="flex w-full cursor-pointer items-center gap-2"
                         >
-                            <List class="size-4" />
+                            <List class="size-4" aria-hidden="true" />
                             {{ t('core::tenancy.switcher.all') }}
                         </Link>
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
+            <SidebarMenuButton
+                v-else
+                size="lg"
+                as-child
+                class="px-2"
+                :tooltip="currentName"
+            >
+                <Link
+                    :href="dashboard()"
+                    data-test="tenant-switcher-current-link"
+                >
+                    <span
+                        class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/95"
+                    >
+                        <AppLogoIcon class="w-6" />
+                    </span>
+                    <span class="grid min-w-0 flex-1 text-left leading-tight">
+                        <span
+                            class="truncate text-xs text-sidebar-muted-foreground"
+                            >{{ appName }}</span
+                        >
+                        <span
+                            class="truncate text-sm font-semibold"
+                            data-test="tenant-switcher-current"
+                            >{{ currentName }}</span
+                        >
+                    </span>
+                </Link>
+            </SidebarMenuButton>
         </SidebarMenuItem>
     </SidebarMenu>
 </template>
