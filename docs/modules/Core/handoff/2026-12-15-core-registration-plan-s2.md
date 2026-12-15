@@ -1,0 +1,2 @@
+### 2026-12-15, Core szál, Core: a megerősítetlen regisztrációk lejárata és a meghívás-elfogadás jogi elfogadása (2. szelet)
+- Készült: `users.registration_expires_at`, `ft:registrations:prune-unverified` (óránként), a megerősítő hivatkozás 12 órás élettartama és a határidő kiírása, az új meghívott ÁSZF- és adatkezelési elfogadása. Részletek: [`docs/handoff/entries/2026-12-15-core-registration-plan-s2.md`](../../../handoff/entries/2026-12-15-core-registration-plan-s2.md).

@@ -22,6 +22,7 @@ use FountainTrade\Core\Events\TenantInvitationRevoked;
 use FountainTrade\Core\Mail\TenantInvitationMail;
 use FountainTrade\Core\Models\Tenant;
 use FountainTrade\Core\Models\TenantInvitation;
+use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
@@ -38,6 +39,7 @@ final readonly class TenantInvitationService
         private LocaleRegistry $locales,
         private TenantRoleManager $roles,
         private Entitlements $entitlements,
+        private ConfigRepository $config,
     ) {}
 
     /**
@@ -176,11 +178,12 @@ final readonly class TenantInvitationService
         ?User $authenticatedUser = null,
         ?string $name = null,
         #[SensitiveParameter] ?string $password = null,
+        bool $legalAccepted = false,
     ): User {
         $resolved = $this->resolvePending($token);
 
         /** @var array{user: User, invitation: TenantInvitation} $outcome */
-        $outcome = DB::transaction(function () use ($resolved, $authenticatedUser, $name, $password): array {
+        $outcome = DB::transaction(function () use ($resolved, $authenticatedUser, $name, $password, $legalAccepted): array {
             Tenant::query()->whereKey($resolved->tenant_id)->lockForUpdate()->first();
 
             $invitation = TenantInvitation::withoutTenantScope()
@@ -199,7 +202,7 @@ final readonly class TenantInvitationService
                 throw InvitationException::expired();
             }
 
-            $user = $this->resolveAcceptor($invitation, $authenticatedUser, $name, $password);
+            $user = $this->resolveAcceptor($invitation, $authenticatedUser, $name, $password, $legalAccepted);
 
             $this->tenantContextManager->runAs($invitation->tenant_id, function () use ($invitation, $user): void {
                 $tenant = Tenant::query()->findOrFail($invitation->tenant_id);
@@ -300,6 +303,7 @@ final readonly class TenantInvitationService
         ?User $authenticatedUser,
         ?string $name,
         #[SensitiveParameter] ?string $password,
+        bool $legalAccepted,
     ): User {
         if ($authenticatedUser !== null) {
             if (Str::lower($authenticatedUser->email) !== Str::lower($invitation->email)) {
@@ -307,7 +311,7 @@ final readonly class TenantInvitationService
             }
 
             if ($authenticatedUser->email_verified_at === null) {
-                $authenticatedUser->forceFill(['email_verified_at' => now()])->save();
+                $authenticatedUser->forceFill(['email_verified_at' => now(), 'registration_expires_at' => null])->save();
             }
 
             return $authenticatedUser;
@@ -328,14 +332,29 @@ final readonly class TenantInvitationService
             ]);
         }
 
+        $consent = $legalAccepted ? [
+            'terms_accepted_at' => now(),
+            'terms_version' => $this->legalVersion('terms_version'),
+            'privacy_accepted_at' => now(),
+            'privacy_version' => $this->legalVersion('privacy_version'),
+        ] : [];
+
         $user = User::create([
             'name' => trim($name),
             'email' => Str::lower($invitation->email),
             'password' => $password,
+            ...$consent,
         ]);
 
         $user->forceFill(['email_verified_at' => now()])->save();
 
         return $user;
+    }
+
+    private function legalVersion(string $key): string
+    {
+        $value = $this->config->get('core_tenancy.legal.'.$key, '2026-11');
+
+        return is_string($value) && $value !== '' ? $value : '2026-11';
     }
 }

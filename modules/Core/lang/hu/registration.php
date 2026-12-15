@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 return [
+    'verification' => [
+        'deadline' => 'A hivatkozás :hours órán át érvényes. Az az e-mail-cím, amelyet addig nem erősítenek meg, a fiókkal és a munkaterülettel együtt törlődik.',
+    ],
     'sections' => [
         'country' => 'Ország és alapértékek',
         'country_description' => 'Először válaszd ki a vállalkozásod országát. Az alapdeviza, az időzóna, az adószám-formátum és a mezők ehhez igazodnak.',

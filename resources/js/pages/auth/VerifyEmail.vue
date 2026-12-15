@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -14,11 +15,21 @@ defineOptions({
     },
 });
 
-defineProps<{
+const props = defineProps<{
     status?: string;
+    expiresAt?: string | null;
 }>();
 
 const { t } = useI18n();
+
+const deadline = computed<string | null>(() =>
+    props.expiresAt
+        ? new Intl.DateTimeFormat(undefined, {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+          }).format(new Date(props.expiresAt))
+        : null,
+);
 </script>
 
 <template>
@@ -30,6 +41,14 @@ const { t } = useI18n();
     >
         {{ t('auth.verify.sent') }}
     </div>
+
+    <p
+        v-if="deadline"
+        class="mb-4 text-center text-sm text-muted-foreground"
+        data-test="verify-deadline"
+    >
+        {{ t('auth.verify.deadline', { datetime: deadline }) }}
+    </p>
 
     <Form
         v-bind="send.form()"

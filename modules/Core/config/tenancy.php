@@ -10,6 +10,7 @@ return [
         'plans' => ['starter', 'business', 'premium'],
         'referral_flag' => 'billing.referrals',
         'backfill_plan' => 'business',
+        'unverified_ttl_hours' => 12,
     ],
     'legal' => [
         'terms_version' => '2026-11-29',

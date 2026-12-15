@@ -129,6 +129,8 @@ final class TenantInvitationTest extends TestCase
             'name' => 'New Manager',
             'password' => 'StrongPass123!',
             'password_confirmation' => 'StrongPass123!',
+            'terms_accepted' => true,
+            'privacy_accepted' => true,
         ])->assertRedirect(route('dashboard'));
 
         $newUser = User::query()->where('email', 'newbie@example.test')->firstOrFail();
@@ -366,6 +368,8 @@ final class TenantInvitationTest extends TestCase
             'name' => 'Deputy',
             'password' => 'StrongPass123!',
             'password_confirmation' => 'StrongPass123!',
+            'terms_accepted' => true,
+            'privacy_accepted' => true,
         ])->assertStatus(410)->assertJsonPath('message', __('core::invitations.errors.inviter_no_longer_allowed'));
 
         $this->assertFalse(User::query()->where('email', 'deputy@example.test')->exists());

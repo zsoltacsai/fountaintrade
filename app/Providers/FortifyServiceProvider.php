@@ -15,6 +15,7 @@ use App\Http\Controllers\TwoFactor\PendingSecretKeyController;
 use App\Http\Controllers\TwoFactor\RecoveryCodesController;
 use App\Http\Controllers\TwoFactor\TwoFactorChallengeController;
 use App\Http\Responses\RegisterResponse;
+use App\Models\User;
 use FountainTrade\Core\Contracts\Tenancy\TenantRegistration;
 use Illuminate\Http\Request;
 use Illuminate\Support\ServiceProvider;
@@ -93,6 +94,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/VerifyEmail', [
             'status' => $request->session()->get('status'),
+            'expiresAt' => $request->user() instanceof User ? $request->user()->registration_expires_at?->toIso8601String() : null,
         ]));
 
         Fortify::registerView(fn (Request $request) => Inertia::render('auth/Register', app(TenantRegistration::class)->viewData(

@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 return [
+    'verification' => [
+        'deadline' => 'This link is valid for :hours hours. An account whose email address is not verified by then is deleted together with its workspace.',
+    ],
     'sections' => [
         'country' => 'Country and defaults',
         'country_description' => 'Choose the country of your business first. Currency, timezone, tax ID format and available fields adapt automatically.',

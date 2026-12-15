@@ -204,6 +204,7 @@
     "auth.verify.description": "Please verify your email address by clicking on the link we just emailed to you.",
     "auth.verify.sent": "A new verification link has been sent to the email address you provided during registration.",
     "auth.verify.resend": "Resend verification email",
+    "auth.verify.deadline": "Verify your email address by :datetime. An account that is not verified by then is deleted together with its workspace.",
     "dashboard.name_days": "Name day today",
     "dashboard.name_days_empty": "No name day today",
     "welcome.meta.title": "Checkout, stock and invoicing in one place",

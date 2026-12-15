@@ -59,6 +59,7 @@ final readonly class TenantRegistrationService implements TenantRegistration
         private Entitlements $entitlements,
         private PlanRepository $plans,
         private FeatureFlags $features,
+        private UnverifiedRegistrationPolicy $unverified,
     ) {}
 
     public function register(array $input): User
@@ -113,6 +114,8 @@ final readonly class TenantRegistrationService implements TenantRegistration
                     ? $now
                     : null,
             ]);
+
+            $user->forceFill(['registration_expires_at' => $this->unverified->expiresAt($now)])->save();
 
             $shortName = $this->nullableString($validated['short_name'] ?? null);
             $legalName = (string) $validated['legal_name'];

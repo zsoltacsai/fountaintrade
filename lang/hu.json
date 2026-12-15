@@ -204,6 +204,7 @@
     "auth.verify.description": "Erősítsd meg az e-mail-címed a most elküldött levélben lévő hivatkozással.",
     "auth.verify.sent": "Új megerősítő hivatkozást küldtünk a regisztrációkor megadott e-mail-címre.",
     "auth.verify.resend": "Megerősítő levél újraküldése",
+    "auth.verify.deadline": "Erősítsd meg az e-mail-címed eddig: :datetime. Aki addig nem teszi meg, annak a fiókja a munkaterülettel együtt törlődik.",
     "dashboard.name_days": "Mai névnap",
     "dashboard.name_days_empty": "Ma nincs névnap",
     "welcome.meta.title": "Kassza, készlet és számlázás egy helyen",
