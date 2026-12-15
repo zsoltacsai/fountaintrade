@@ -82,4 +82,9 @@ final class CashOperationRejected extends RuntimeException
     {
         return new self('reference_required');
     }
+
+    public static function justificationRequired(): self
+    {
+        return new self('justification_required');
+    }
 }

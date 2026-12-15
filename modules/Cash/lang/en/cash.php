@@ -35,6 +35,7 @@ return [
         'note_placeholder' => 'Optional note',
         'reference' => 'Sale reference',
         'reference_placeholder' => 'e.g. #123 (backfill of a missed POS sale)',
+        'close_note_placeholder' => 'Justification (required if the count differs)',
         'add_movement' => 'Record movement',
     ],
     'registers' => 'Cash registers',
@@ -81,5 +82,6 @@ return [
         'module_unavailable' => 'Cash management is not available for this workspace.',
         'duplicate_reference' => 'A cash sale with this reference is already recorded.',
         'reference_required' => 'Enter the sale reference (for example #123).',
+        'justification_required' => 'The count differs from the expected cash: enter a justification.',
     ],
 ];

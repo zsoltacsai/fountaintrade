@@ -35,6 +35,7 @@ return [
         'note_placeholder' => 'Opcionális megjegyzés',
         'reference' => 'Eladás hivatkozása',
         'reference_placeholder' => 'pl. #123 (kihagyott POS-eladás pótlása)',
+        'close_note_placeholder' => 'Indoklás (eltérésnél kötelező)',
         'add_movement' => 'Mozgás rögzítése',
     ],
     'registers' => 'Pénztárak',
@@ -81,5 +82,6 @@ return [
         'module_unavailable' => 'A pénztárkezelés ennél a munkaterületnél nem érhető el.',
         'duplicate_reference' => 'Ezzel a hivatkozással már van rögzített készpénzes eladás.',
         'reference_required' => 'Add meg az eladás hivatkozását (például #123).',
+        'justification_required' => 'A számolt összeg eltér a várttól: add meg az indoklást.',
     ],
 ];

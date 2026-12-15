@@ -3,3 +3,4 @@
 - `CashBook::recordSale` és `recordMovement` új, opcionális `occurredAt` paramétert kap (az eladás ideje, a kassza nyitására és az aktuális időre szorítva); a `recordSale` ugyanarra a hivatkozásra idempotens, és nyitott kassza nélkül (aktív pénztárnál) `CashOperationRejected`-et dob. A `RecordCashSale` a hibát naplózza és `cash.sale_movement.missed` auditsorral rögzíti.
 - Kihagyott eladás kézi pótlása: `sale` típusú mozgás hivatkozással (egyszer rögzíthető).
 - `CashDataPurger` (mozgás, kassza, pénztár sorrend) és `CashTenantData` (export és törlési kérés): a bérlő végleges törlése már nem bukik FK-hibával.
+- Pénztárat csak a Tulajdonos és a Vezető hozhat létre (`cash-management.registers.manage`); eltérő számolt összeggel a Pénztáros csak kötelező indoklással zárhat (`closing_note`, bővítő migráció), az indoklás nélküli zárást a `cash-management.close.approve-difference` engedi (Tulajdonos, Vezető).

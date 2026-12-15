@@ -25,7 +25,7 @@ final readonly class CashTenantData implements TenantDataEraser, TenantPersonalD
         CashSession::query()
             ->withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
-            ->where(static fn ($query) => $query->whereNotNull('opened_by')->orWhereNotNull('closed_by'))
+            ->where(static fn ($query) => $query->whereNotNull('opened_by')->orWhereNotNull('closed_by')->orWhereNotNull('closing_note'))
             ->orderBy('id')
             ->each(function (CashSession $session) use (&$records): void {
                 $records[] = [
@@ -34,6 +34,7 @@ final readonly class CashTenantData implements TenantDataEraser, TenantPersonalD
                     'register_id' => $session->register_id,
                     'opened_by' => $session->opened_by,
                     'closed_by' => $session->closed_by,
+                    'closing_note' => $session->closing_note,
                     'opened_at' => $session->opened_at->toIso8601String(),
                     'closed_at' => $session->closed_at?->toIso8601String(),
                 ];
@@ -62,7 +63,7 @@ final readonly class CashTenantData implements TenantDataEraser, TenantPersonalD
 
     public function eraseTenant(int $tenantId): ErasureOutcome
     {
-        $cleared = CashSession::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->toBase()->update(['opened_by' => null, 'closed_by' => null])
+        $cleared = CashSession::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->toBase()->update(['opened_by' => null, 'closed_by' => null, 'closing_note' => null])
             + CashMovement::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->toBase()->update(['note' => null, 'actor_id' => null]);
 
         return new ErasureOutcome('cash', anonymized: $cleared);

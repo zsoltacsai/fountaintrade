@@ -32,6 +32,8 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | 14 | aktív pénztár, nincs nyitott kassza | `SaleCompleted` | hibanapló és `cash.sale_movement.missed` audit, nincs néma kihagyás | Teszt |
 | 15 | kihagyott POS-eladás | kézi sale mozgás hivatkozással | rögzül egyszer; ugyanaz a hivatkozás másodszor 422 | Teszt |
 | 16 | pénztárral és kasszával rendelkező bérlő | véglegesítés (purger) | a mozgások, kasszák és pénztárak törlődnek, a bérlősor törölhető | Teszt |
+| 17 | Pénztáros | pénztárat hozna létre | 403 (útvonal és szolgáltatás is); Tulajdonos és Vezető létrehozhat | Teszt |
+| 18 | Pénztáros | zárás eltéréssel, indoklás nélkül | 422 a `note` mezőn, a kassza nyitva marad; indoklással lezárul, a `closing_note` rögzül; Vezető indoklás nélkül is zárhat | Teszt |
 
 ## Nyilvános szerződések
 
@@ -60,7 +62,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 ## Jogosultságok
 
-- `cash-management.view` és `cash-management.manage` (Tulajdonos, Vezető, Pénztáros); a mátrix a `docs/permissions.md` `## cash-management` szakaszában. A korábbi `cash.view` és `cash.manage` sorok a visszagörgetési ablak végéig a helyükön maradnak; a Core `2026_12_27_100000_grant_cash_management_permissions_to_existing_holders` adatmigrációja az új nevekre másolja a meglévő egyedi szerepkör- és közvetlen jogosultság-kiosztásokat.
+- `cash-management.view` és `cash-management.manage` (Tulajdonos, Vezető, Pénztáros); `cash-management.registers.manage` és `cash-management.close.approve-difference` (Tulajdonos, Vezető); a mátrix a `docs/permissions.md` `## cash-management` szakaszában. A korábbi `cash.view` és `cash.manage` sorok a visszagörgetési ablak végéig a helyükön maradnak; a Core `2026_12_27_100000_grant_cash_management_permissions_to_existing_holders` adatmigrációja az új nevekre másolja a meglévő egyedi szerepkör- és közvetlen jogosultság-kiosztásokat.
 
 ## Adat életciklusa (P10j)
 

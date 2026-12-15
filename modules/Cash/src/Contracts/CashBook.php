@@ -61,7 +61,7 @@ interface CashBook
      * @throws CashOperationRejected
      * @throws MissingTenantContext
      */
-    public function close(int $sessionId, string $countedCash, ?int $actorId): CashSessionData;
+    public function close(int $sessionId, string $countedCash, ?int $actorId, ?string $note = null): CashSessionData;
 
     /**
      * @throws CashOperationRejected

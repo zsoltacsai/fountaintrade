@@ -14,8 +14,16 @@
             "roles": ["manager", "cashier"]
         },
         "cash-management.manage": {
-            "description": "Create registers, open and close sessions and record cash movements.",
+            "description": "Open and close sessions and record cash movements.",
             "roles": ["manager", "cashier"]
+        },
+        "cash-management.registers.manage": {
+            "description": "Create cash registers.",
+            "roles": ["manager"]
+        },
+        "cash-management.close.approve-difference": {
+            "description": "Close a cash session with a difference without a written justification.",
+            "roles": ["manager"]
         }
     },
     "plans": [],

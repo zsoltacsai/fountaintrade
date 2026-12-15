@@ -124,12 +124,13 @@ final readonly class CashController
         return Inertia::render('cash/Index', [
             ...$payload,
             'canManage' => Gate::allows('cash-management.manage'),
+            'canManageRegisters' => Gate::allows('cash-management.registers.manage'),
         ]);
     }
 
     public function storeRegister(StoreRegisterRequest $request): RedirectResponse|JsonResponse
     {
-        Gate::authorize('cash-management.manage');
+        Gate::authorize('cash-management.registers.manage');
 
         /** @var array{location_id: int, name: string} $validated */
         $validated = $request->validated();
@@ -194,7 +195,7 @@ final readonly class CashController
     {
         Gate::authorize('cash-management.manage');
 
-        /** @var array{session_id: int, counted_cash: string} $validated */
+        /** @var array{session_id: int, counted_cash: string, note?: string|null} $validated */
         $validated = $request->validated();
 
         try {
@@ -202,10 +203,11 @@ final readonly class CashController
                 sessionId: (int) $validated['session_id'],
                 countedCash: $validated['counted_cash'],
                 actorId: $this->actorId($request),
+                note: $validated['note'] ?? null,
             );
         } catch (CashOperationRejected $exception) {
             throw ValidationException::withMessages([
-                'counted_cash' => $this->cashErrorMessage($exception->reason),
+                $exception->reason === 'justification_required' ? 'note' : 'counted_cash' => $this->cashErrorMessage($exception->reason),
             ]);
         }
 
@@ -286,6 +288,7 @@ final readonly class CashController
             'module_unavailable' => __('cash-management::cash.errors.module_unavailable'),
             'duplicate_reference' => __('cash-management::cash.errors.duplicate_reference'),
             'reference_required' => __('cash-management::cash.errors.reference_required'),
+            'justification_required' => __('cash-management::cash.errors.justification_required'),
             default => __('cash-management::cash.errors.invalid_amount'),
         };
     }

@@ -26,6 +26,10 @@ final readonly class CashGate
 
     public const string MANAGE = 'cash-management.manage';
 
+    public const string MANAGE_REGISTERS = 'cash-management.registers.manage';
+
+    public const string APPROVE_DIFFERENCE = 'cash-management.close.approve-difference';
+
     public function __construct(
         private FeatureFlags $features,
         private Entitlements $entitlements,

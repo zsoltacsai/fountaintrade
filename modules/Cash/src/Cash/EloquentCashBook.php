@@ -68,7 +68,7 @@ final readonly class EloquentCashBook implements CashBook
 
     public function createRegister(int $locationId, string $name, string $currencyCode, ?int $actorId): CashRegisterData
     {
-        $this->gate->authorize(CashGate::MANAGE);
+        $this->gate->authorize(CashGate::MANAGE_REGISTERS);
 
         $location = $this->locations->find($locationId);
 
@@ -222,13 +222,16 @@ final readonly class EloquentCashBook implements CashBook
         return $session->toData();
     }
 
-    public function close(int $sessionId, string $countedCash, ?int $actorId): CashSessionData
+    public function close(int $sessionId, string $countedCash, ?int $actorId, ?string $note = null): CashSessionData
     {
         $this->gate->authorize(CashGate::MANAGE);
 
+        $note = $note === null ? null : trim($note);
+        $note = $note === '' ? null : $note;
+
         $connection = DB::connection();
 
-        $session = $connection->transaction(function () use ($connection, $sessionId, $countedCash, $actorId): CashSession {
+        $session = $connection->transaction(function () use ($connection, $sessionId, $countedCash, $actorId, $note): CashSession {
             $session = CashSession::query()->whereKey($sessionId)->lockForUpdate()->first();
 
             if ($session === null) {
@@ -249,10 +252,15 @@ final readonly class EloquentCashBook implements CashBook
             $expected = $this->expectedCash($session);
             $difference = $counted->minus($expected);
 
+            if (! $difference->isZero() && $note === null && ! Gate::allows(CashGate::APPROVE_DIFFERENCE)) {
+                throw CashOperationRejected::justificationRequired();
+            }
+
             $session->status = CashSessionStatus::Closed;
             $session->expected_cash = $expected->minorAmount();
             $session->counted_cash = $counted->minorAmount();
             $session->difference = $difference->minorAmount();
+            $session->closing_note = $note;
             $session->closed_by = $actorId;
             $session->closed_at = now();
             $session->save();

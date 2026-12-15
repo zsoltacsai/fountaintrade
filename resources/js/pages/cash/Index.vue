@@ -78,6 +78,7 @@ const props = defineProps<{
     open_sessions: { id: number; register_name: string }[];
     movement_types: MovementType[];
     canManage: boolean;
+    canManageRegisters: boolean;
 }>();
 
 const { t } = useI18n();
@@ -89,6 +90,8 @@ const registerForm = useForm({
 
 const openAmounts = reactive<Record<number, string>>({});
 const closeAmounts = reactive<Record<number, string>>({});
+const closeNotes = reactive<Record<number, string>>({});
+const closeErrors = reactive<Record<number, string>>({});
 
 const movementForm = useForm({
     session_id: props.open_sessions[0]?.id ?? null,
@@ -122,8 +125,15 @@ const closeSession = (session: CurrentSession): void => {
         {
             session_id: session.id,
             counted_cash: closeAmounts[session.id] ?? '0',
+            note: closeNotes[session.id] ?? '',
         },
-        { preserveScroll: true },
+        {
+            preserveScroll: true,
+            onStart: () => delete closeErrors[session.id],
+            onError: (errors) => {
+                closeErrors[session.id] = errors.note ?? errors.counted_cash ?? '';
+            },
+        },
     );
 };
 
@@ -155,14 +165,14 @@ const recordMovement = (): void => {
         </div>
 
         <p
-            v-if="canManage && locations.length === 0"
+            v-if="canManageRegisters && locations.length === 0"
             class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
         >
             {{ t('cash-management::cash.no_locations') }}
         </p>
 
         <form
-            v-if="canManage && locations.length > 0"
+            v-if="canManageRegisters && locations.length > 0"
             class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-3"
             @submit.prevent="createRegister"
         >
@@ -303,8 +313,9 @@ const recordMovement = (): void => {
                                         canManage &&
                                         register.current_session !== null
                                     "
-                                    class="flex gap-2"
+                                    class="flex flex-col gap-2"
                                 >
+                                    <div class="flex gap-2">
                                     <Input
                                         v-model="
                                             closeAmounts[
@@ -327,6 +338,27 @@ const recordMovement = (): void => {
                                     >
                                         {{ t('cash-management::cash.form.close') }}
                                     </Button>
+                                    </div>
+                                    <Input
+                                        v-model="
+                                            closeNotes[
+                                                register.current_session.id
+                                            ]
+                                        "
+                                        maxlength="500"
+                                        :placeholder="
+                                            t(
+                                                'cash-management::cash.form.close_note_placeholder',
+                                            )
+                                        "
+                                    />
+                                    <InputError
+                                        :message="
+                                            closeErrors[
+                                                register.current_session.id
+                                            ]
+                                        "
+                                    />
                                 </div>
                             </TableCell>
                         </TableRow>

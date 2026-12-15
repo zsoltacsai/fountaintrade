@@ -29,6 +29,15 @@ final class PermissionMatrixTest extends TestCase
             yield "cash-management.view {$role->value}" => ['cash-management.view', $role, $allowed];
             yield "cash-management.manage {$role->value}" => ['cash-management.manage', $role, $allowed];
         }
+
+        foreach ([
+            [SystemRole::Owner, true],
+            [SystemRole::Manager, true],
+            [SystemRole::Cashier, false],
+            [SystemRole::Accountant, false],
+        ] as [$role, $allowed]) {
+            yield "cash-management.registers.manage {$role->value}" => ['cash-management.registers.manage', $role, $allowed];
+        }
     }
 
     #[DataProvider('cells')]

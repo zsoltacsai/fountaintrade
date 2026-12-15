@@ -86,9 +86,11 @@ Az `import.run` önmagában nem elég: az adott import célja a saját jogosults
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
 |---|---|---|---|---|---|
 | `cash-management.view` | ✓ | ✓ | ✓ | – | pénztárak, kasszák és pénzmozgások megtekintése |
-| `cash-management.manage` | ✓ | ✓ | ✓ | – | pénztár létrehozása, kassza nyitása/zárása és pénzmozgás rögzítése |
+| `cash-management.manage` | ✓ | ✓ | ✓ | – | kassza nyitása/zárása és pénzmozgás rögzítése |
+| `cash-management.registers.manage` | ✓ | ✓ | – | – | pénztár létrehozása |
+| `cash-management.close.approve-difference` | ✓ | ✓ | – | – | a kassza zárása eltéréssel írásos indoklás nélkül; a többi szerepkör eltérésnél csak kötelező indoklással zárhat |
 
-A modul elérése három feltételhez kötött: a `cash-management.sessions` feature flag be van kapcsolva (alapból ki), a bérlő csomagja tartalmazza a `cash-management` modult és funkciót (Üzlet csomagtól), és a felhasználónak megvan a jogosultsága; a feltételeket az útvonalak és a szolgáltatás belépési pontjai is ellenőrzik. A régi `cash.view` és `cash.manage` nevet a Core adatmigrációja az új nevekre másolja az egyedi szerepköröknél (`2026_12_27_100000_grant_cash_management_permissions_to_existing_holders`).
+A modul elérése három feltételhez kötött: a `cash-management.sessions` feature flag be van kapcsolva (alapból ki), a bérlő csomagja tartalmazza a `cash-management` modult és funkciót (Üzlet csomagtól), és a felhasználónak megvan a jogosultsága; a feltételeket az útvonalak és a szolgáltatás belépési pontjai is ellenőrzik. A régi `cash.view` és `cash.manage` nevet a Core adatmigrációja az új nevekre másolja az egyedi szerepköröknél (`2026_12_27_100000_grant_cash_management_permissions_to_existing_holders`). Az egyedi szerepkörök a két új jogosultságot nem kapják meg automatikusan (pénztárat csak a Tulajdonos és a Vezető hoz létre, eltérést indoklás nélkül csak ők zárhatnak); a bérlő igény szerint kioszthatja.
 
 ## invoicing
 
