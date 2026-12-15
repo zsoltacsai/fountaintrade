@@ -9,11 +9,14 @@ use FountainTrade\Inventory\Contracts\InactiveLocation;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
 use FountainTrade\Inventory\Contracts\LowStockItem;
 use FountainTrade\Inventory\Contracts\LowStockMonitor;
+use FountainTrade\Inventory\Contracts\LowStockSummary;
 use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
 use FountainTrade\Inventory\Events\StockThresholdChanged;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Models\StockMovement;
 use FountainTrade\Inventory\Models\StockThreshold;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 final readonly class EloquentLowStockMonitor implements LowStockMonitor
@@ -96,15 +99,7 @@ final readonly class EloquentLowStockMonitor implements LowStockMonitor
 
     public function lowStock(int|string|null $locationId = null): array
     {
-        $query = StockThreshold::query()
-            ->leftJoin('inventory_stock_levels as levels', static function ($join): void {
-                $join->on('levels.tenant_id', '=', 'inventory_stock_thresholds.tenant_id')
-                    ->on('levels.location_id', '=', 'inventory_stock_thresholds.location_id')
-                    ->on('levels.product_id', '=', 'inventory_stock_thresholds.product_id');
-            })
-            ->whereRaw('COALESCE(levels.quantity, 0) <= inventory_stock_thresholds.min_quantity')
-            ->select('inventory_stock_thresholds.location_id', 'inventory_stock_thresholds.product_id', 'inventory_stock_thresholds.min_quantity')
-            ->selectRaw('COALESCE(levels.quantity, 0) as current_quantity')
+        $query = $this->lowStockQuery()
             ->orderBy('inventory_stock_thresholds.location_id')
             ->orderBy('inventory_stock_thresholds.product_id');
 
@@ -112,8 +107,49 @@ final readonly class EloquentLowStockMonitor implements LowStockMonitor
             $query->where('inventory_stock_thresholds.location_id', $locationId);
         }
 
-        $rows = $query->get();
+        return $this->items($query->get());
+    }
 
+    public function mostUrgent(int $limit): LowStockSummary
+    {
+        $total = $this->lowStockQuery()->toBase()->count();
+
+        if ($total === 0 || $limit < 1) {
+            return new LowStockSummary($total, []);
+        }
+
+        $rows = $this->lowStockQuery()
+            ->orderByRaw('CASE WHEN inventory_stock_thresholds.min_quantity > 0 THEN (COALESCE(levels.quantity, 0) * 1.0) / inventory_stock_thresholds.min_quantity ELSE COALESCE(levels.quantity, 0) END')
+            ->orderBy('inventory_stock_thresholds.location_id')
+            ->orderBy('inventory_stock_thresholds.product_id')
+            ->limit($limit)
+            ->get();
+
+        return new LowStockSummary($total, $this->items($rows));
+    }
+
+    /**
+     * @return Builder<StockThreshold>
+     */
+    private function lowStockQuery(): Builder
+    {
+        return StockThreshold::query()
+            ->leftJoin('inventory_stock_levels as levels', static function ($join): void {
+                $join->on('levels.tenant_id', '=', 'inventory_stock_thresholds.tenant_id')
+                    ->on('levels.location_id', '=', 'inventory_stock_thresholds.location_id')
+                    ->on('levels.product_id', '=', 'inventory_stock_thresholds.product_id');
+            })
+            ->whereRaw('COALESCE(levels.quantity, 0) <= inventory_stock_thresholds.min_quantity')
+            ->select('inventory_stock_thresholds.location_id', 'inventory_stock_thresholds.product_id', 'inventory_stock_thresholds.min_quantity')
+            ->selectRaw('COALESCE(levels.quantity, 0) as current_quantity');
+    }
+
+    /**
+     * @param  Collection<int, StockThreshold>  $rows
+     * @return list<LowStockItem>
+     */
+    private function items(Collection $rows): array
+    {
         if ($rows->isEmpty()) {
             return [];
         }

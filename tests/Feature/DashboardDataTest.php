@@ -4,17 +4,25 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Dashboard\DashboardLists;
+use App\Dashboard\Granularity;
+use App\Dashboard\SalesDashboard;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Tests\Concerns\InteractsWithTenants;
 use Tests\TestCase;
 
 final class DashboardDataTest extends TestCase
 {
+    private const array MODULES = ['reports', 'pos', 'inventory', 'purchasing'];
+
     use InteractsWithTenants;
     use RefreshDatabase;
 
@@ -34,7 +42,7 @@ final class DashboardDataTest extends TestCase
 
     public function test_the_summary_buckets_sales_by_the_tenant_calendar_day_and_compares_with_the_same_time_before(): void
     {
-        [$tenantId, $user] = $this->tenantWithMember(SystemRole::Manager);
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Manager);
         $locationId = $this->location($tenantId);
 
         $this->sale($tenantId, $locationId, '2026-12-14 23:30:00', 1000);
@@ -57,7 +65,7 @@ final class DashboardDataTest extends TestCase
 
     public function test_the_summary_leaves_the_change_empty_without_a_comparison_base(): void
     {
-        [$tenantId, $user] = $this->tenantWithMember(SystemRole::Manager);
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Manager);
         $locationId = $this->location($tenantId);
 
         $this->sale($tenantId, $locationId, '2026-12-15 07:00:00', 500);
@@ -72,8 +80,8 @@ final class DashboardDataTest extends TestCase
 
     public function test_sales_of_other_tenants_are_not_counted(): void
     {
-        [$tenantId, $user] = $this->tenantWithMember(SystemRole::Manager);
-        [$otherTenantId] = $this->tenantWithMember(SystemRole::Manager);
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Manager);
+        [$otherTenantId] = $this->entitledMember(SystemRole::Manager);
         $locationId = $this->location($tenantId);
         $otherLocationId = $this->location($otherTenantId);
 
@@ -93,7 +101,7 @@ final class DashboardDataTest extends TestCase
 
     public function test_the_series_returns_a_current_and_a_previous_window_for_each_granularity(): void
     {
-        [$tenantId, $user] = $this->tenantWithMember(SystemRole::Manager);
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Manager);
         $locationId = $this->location($tenantId);
 
         $this->sale($tenantId, $locationId, '2026-12-15 07:00:00', 500);
@@ -127,7 +135,7 @@ final class DashboardDataTest extends TestCase
 
     public function test_the_series_rejects_an_unknown_granularity(): void
     {
-        [$tenantId, $user] = $this->tenantWithMember(SystemRole::Manager);
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);
 
         $this->actingAs($user)->getJson(route('dashboard.series', ['granularity' => 'decade']))->assertStatus(422);
@@ -135,7 +143,7 @@ final class DashboardDataTest extends TestCase
 
     public function test_the_low_stock_card_lists_the_most_urgent_items_first_and_counts_all(): void
     {
-        [$tenantId, $user] = $this->tenantWithMember(SystemRole::Manager);
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Manager);
         $locationId = $this->location($tenantId);
 
         foreach (range(1, 7) as $number) {
@@ -157,7 +165,7 @@ final class DashboardDataTest extends TestCase
 
     public function test_recent_sales_are_limited_to_five_and_newest_first(): void
     {
-        [$tenantId, $user] = $this->tenantWithMember(SystemRole::Manager);
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Manager);
         $locationId = $this->location($tenantId);
 
         foreach (range(1, 7) as $hour) {
@@ -177,7 +185,7 @@ final class DashboardDataTest extends TestCase
 
     public function test_open_purchasing_counts_placed_orders_when_the_feature_is_on(): void
     {
-        [$tenantId, $user] = $this->tenantWithMember(SystemRole::Manager);
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Manager);
         $locationId = $this->location($tenantId);
         $this->enableFeature('purchasing.orders');
 
@@ -204,7 +212,7 @@ final class DashboardDataTest extends TestCase
 
     public function test_the_open_purchasing_card_is_off_without_the_feature(): void
     {
-        [$tenantId, $user] = $this->tenantWithMember(SystemRole::Manager);
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);
 
         $this->actingAs($user)->getJson(route('dashboard.open-purchasing'))->assertForbidden();
@@ -212,7 +220,7 @@ final class DashboardDataTest extends TestCase
 
     public function test_a_cashier_sees_only_the_recent_sales_list(): void
     {
-        [$tenantId, $user] = $this->tenantWithMember(SystemRole::Cashier);
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Cashier);
         $this->actAsTenant($tenantId);
 
         $this->actingAs($user)->getJson(route('dashboard.summary'))->assertForbidden();
@@ -233,11 +241,168 @@ final class DashboardDataTest extends TestCase
             );
     }
 
+    /**
+     * @return array<string, array{0: string, 1: list<string>}>
+     */
+    public static function modulesBehindTheWidgets(): array
+    {
+        return [
+            'reports module' => ['reports', ['dashboard.summary', 'dashboard.series']],
+            'pos module' => ['pos', ['dashboard.summary', 'dashboard.series', 'dashboard.recent-sales']],
+            'inventory module' => ['inventory', ['dashboard.low-stock']],
+            'purchasing module' => ['purchasing', ['dashboard.open-purchasing']],
+        ];
+    }
+
+    /**
+     * @param  list<string>  $routes
+     */
+    #[DataProvider('modulesBehindTheWidgets')]
+    public function test_a_workspace_without_the_module_gets_no_widget_and_no_data(string $missing, array $routes): void
+    {
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Owner, array_values(array_diff(self::MODULES, [$missing])));
+        $locationId = $this->location($tenantId);
+        $this->enableFeature('purchasing.orders');
+        $this->sale($tenantId, $locationId, '2026-12-15 07:00:00', 500);
+        $this->actAsTenant($tenantId);
+
+        foreach ($routes as $route) {
+            $this->actingAs($user)->getJson(route($route))->assertForbidden();
+        }
+
+        $hidden = ['reports' => 'revenue', 'pos' => 'recent_sales', 'inventory' => 'low_stock', 'purchasing' => 'open_purchasing'][$missing];
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('widgets.'.$hidden, false));
+    }
+
+    public function test_the_data_services_refuse_a_workspace_without_the_module_even_when_called_directly(): void
+    {
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Owner, []);
+        $this->enableFeature('purchasing.orders');
+        $this->actAsTenant($tenantId);
+        $this->actingAs($user);
+
+        $calls = [
+            fn () => $this->app->make(SalesDashboard::class)->summary('HUF'),
+            fn () => $this->app->make(SalesDashboard::class)->series(Granularity::Day, 'HUF'),
+            fn () => $this->app->make(DashboardLists::class)->lowStock(),
+            fn () => $this->app->make(DashboardLists::class)->recentSales('HUF'),
+            fn () => $this->app->make(DashboardLists::class)->openPurchasing(),
+        ];
+
+        foreach ($calls as $call) {
+            try {
+                $call();
+                $this->fail('The data service answered without the module entitlement.');
+            } catch (AccessDeniedHttpException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_sales_in_other_currencies_are_left_out_of_the_amounts_and_reported(): void
+    {
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Manager);
+        $locationId = $this->location($tenantId);
+
+        $this->sale($tenantId, $locationId, '2026-12-15 07:00:00', 500);
+        $this->sale($tenantId, $locationId, '2026-12-15 08:00:00', 90000, 'EUR');
+        $this->sale($tenantId, $locationId, '2026-12-14 08:00:00', 100, 'HUF');
+        $this->actAsTenant($tenantId);
+
+        $summary = $this->actingAs($user)->getJson(route('dashboard.summary'))->assertOk()->json();
+
+        $this->assertSame(500, $summary['today']['gross']['amount']);
+        $this->assertSame('HUF', $summary['today']['gross']['currency']);
+        $this->assertSame(2, $summary['today']['count']);
+        $this->assertSame(600, $summary['week']['gross']['amount']);
+        $this->assertSame(['EUR'], $summary['other_currencies']);
+
+        $series = $this->actingAs($user)->getJson(route('dashboard.series'))->assertOk()->json();
+
+        $this->assertSame(500, $series['current'][13]['gross']);
+        $this->assertSame(2, $series['current'][13]['count']);
+        $this->assertSame(['EUR'], $series['other_currencies']);
+    }
+
+    public function test_a_workspace_with_one_currency_reports_no_other_currencies(): void
+    {
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Manager);
+        $this->sale($tenantId, $this->location($tenantId), '2026-12-15 07:00:00', 500);
+        $this->actAsTenant($tenantId);
+
+        $this->assertSame([], $this->actingAs($user)->getJson(route('dashboard.summary'))->json('other_currencies'));
+    }
+
+    public function test_the_sales_figures_come_from_one_grouped_query_not_from_every_sale(): void
+    {
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Manager);
+        $locationId = $this->location($tenantId);
+
+        foreach (range(1, 20) as $minute) {
+            $this->sale($tenantId, $locationId, sprintf('2026-12-15 07:%02d:00', $minute), 100);
+        }
+
+        $this->actAsTenant($tenantId);
+        $this->actingAs($user);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $this->app->make(SalesDashboard::class)->series(Granularity::Month, 'HUF');
+        $this->app->make(SalesDashboard::class)->summary('HUF');
+
+        $saleQueries = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_contains($query['query'], 'pos_sales'));
+        DB::disableQueryLog();
+
+        $this->assertCount(2, $saleQueries);
+
+        foreach ($saleQueries as $query) {
+            $this->assertStringContainsString('group by', strtolower($query['query']));
+        }
+    }
+
+    public function test_the_buckets_follow_the_tenant_calendar_across_the_autumn_clock_change(): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-26 10:00:00', 'Europe/Budapest'));
+        [$tenantId, $user] = $this->entitledMember(SystemRole::Manager);
+        $locationId = $this->location($tenantId);
+
+        $this->sale($tenantId, $locationId, '2026-10-24 22:30:00', 100);
+        $this->sale($tenantId, $locationId, '2026-10-25 22:30:00', 200);
+        $this->sale($tenantId, $locationId, '2026-10-25 23:30:00', 400);
+        $this->actAsTenant($tenantId);
+
+        $series = $this->actingAs($user)->getJson(route('dashboard.series', ['granularity' => 'day']))->assertOk()->json();
+
+        $this->assertSame('2026-10-26', $series['current'][13]['start']);
+        $this->assertSame(400, $series['current'][13]['gross']);
+        $this->assertSame('2026-10-25', $series['current'][12]['start']);
+        $this->assertSame(300, $series['current'][12]['gross']);
+        $this->assertSame(0, $series['current'][11]['gross']);
+    }
+
     public function test_the_data_endpoints_need_a_signed_in_member_of_a_workspace(): void
     {
         $this->getJson(route('dashboard.summary'))->assertUnauthorized();
 
         $this->actingAs(User::factory()->create())->get(route('dashboard.summary'))->assertRedirect(route('core.tenants.index'));
+    }
+
+    /**
+     * @param  list<string>  $modules
+     * @return array{0: int, 1: User}
+     */
+    private function entitledMember(SystemRole $role = SystemRole::Owner, array $modules = self::MODULES): array
+    {
+        [$tenantId, $user] = $this->tenantWithMember($role);
+
+        foreach ($modules as $module) {
+            $this->app->make(Entitlements::class)->enableModuleForTenant($tenantId, $module);
+        }
+
+        return [$tenantId, $user];
     }
 
     private function location(int $tenantId): int
@@ -289,13 +454,13 @@ final class DashboardDataTest extends TestCase
         ]);
     }
 
-    private function sale(int $tenantId, int $locationId, string $completedAtUtc, int $gross): void
+    private function sale(int $tenantId, int $locationId, string $completedAtUtc, int $gross, string $currency = 'HUF'): void
     {
         $saleId = (int) DB::table('pos_sales')->insertGetId([
             'tenant_id' => $tenantId,
             'location_id' => $locationId,
             'customer_id' => null,
-            'currency_code' => 'HUF',
+            'currency_code' => $currency,
             'payment_method' => 'cash',
             'net_total' => $gross,
             'vat_total' => 0,

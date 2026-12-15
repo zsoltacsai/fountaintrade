@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Sales;
 
 use Carbon\CarbonImmutable;
-use FountainTrade\Pos\Contracts\SaleCompletion;
 use FountainTrade\Pos\Contracts\SaleDailyTotals;
 use FountainTrade\Pos\Contracts\SaleProductTotals;
 use FountainTrade\Pos\Contracts\SaleReportSource;
+use FountainTrade\Pos\Contracts\SaleWindowTotals;
 use FountainTrade\Pos\Models\Sale;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Query\JoinClause;
 
 final readonly class EloquentSaleReportSource implements SaleReportSource
@@ -67,19 +68,54 @@ final readonly class EloquentSaleReportSource implements SaleReportSource
         }
     }
 
-    public function completionsBetween(CarbonImmutable $startsAt, CarbonImmutable $endsAt): iterable
+    public function windowTotals(array $windows): array
     {
-        $sales = Sale::query()
-            ->select(['id', 'completed_at', 'gross_total'])
-            ->where('completed_at', '>=', $this->storedBound($startsAt))
-            ->where('completed_at', '<', $this->storedBound($endsAt))
-            ->orderBy('completed_at')
-            ->orderBy('id')
-            ->cursor();
-
-        foreach ($sales as $sale) {
-            yield new SaleCompletion($sale->completed_at->toImmutable(), $sale->gross_total);
+        if ($windows === []) {
+            return [];
         }
+
+        $earliest = $windows[0]->startsAt;
+        $latest = $windows[0]->endsAt;
+        $bindings = [];
+        $columns = [];
+
+        foreach ($windows as $index => $window) {
+            $earliest = $window->startsAt < $earliest ? $window->startsAt : $earliest;
+            $latest = $window->endsAt > $latest ? $window->endsAt : $latest;
+            $condition = 'pos_sales.completed_at >= ? AND pos_sales.completed_at < ?';
+            $bounds = [$this->databaseBound($window->startsAt), $this->databaseBound($window->endsAt)];
+            $columns[] = "SUM(CASE WHEN {$condition} THEN 1 ELSE 0 END) AS sale_count_{$index}";
+            $columns[] = "SUM(CASE WHEN {$condition} THEN pos_sales.gross_total ELSE 0 END) AS gross_total_{$index}";
+            array_push($bindings, ...$bounds, ...$bounds);
+        }
+
+        /** @var literal-string $columnList */
+        $columnList = implode(', ', $columns);
+
+        $rows = Sale::query()
+            ->toBase()
+            ->where('pos_sales.completed_at', '>=', $this->databaseBound($earliest))
+            ->where('pos_sales.completed_at', '<', $this->databaseBound($latest))
+            ->select('pos_sales.currency_code')
+            ->addSelect(new Expression($columnList))
+            ->addBinding($bindings, 'select')
+            ->groupBy('pos_sales.currency_code')
+            ->orderBy('pos_sales.currency_code')
+            ->get();
+
+        $totals = [];
+
+        foreach ($rows as $row) {
+            foreach (array_keys($windows) as $index) {
+                $count = (int) $row->{"sale_count_{$index}"};
+
+                if ($count > 0) {
+                    $totals[] = new SaleWindowTotals($index, (string) $row->currency_code, $count, (int) $row->{"gross_total_{$index}"});
+                }
+            }
+        }
+
+        return $totals;
     }
 
     /**
@@ -99,5 +135,10 @@ final readonly class EloquentSaleReportSource implements SaleReportSource
     private function storedBound(CarbonImmutable $bound): CarbonImmutable
     {
         return $bound->setTimezone((string) config('app.timezone'));
+    }
+
+    private function databaseBound(CarbonImmutable $bound): string
+    {
+        return $this->storedBound($bound)->format((new Sale)->getConnection()->getQueryGrammar()->getDateFormat());
     }
 }

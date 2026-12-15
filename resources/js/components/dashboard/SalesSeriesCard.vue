@@ -112,6 +112,7 @@ const total = computed(() =>
 const previousTotal = computed(() =>
     (data.value?.previous ?? []).reduce((sum, bucket) => sum + bucket.gross, 0),
 );
+const otherCurrencies = computed(() => data.value?.other_currencies ?? []);
 const isEmpty = computed(() => total.value === 0 && previousTotal.value === 0);
 
 const ariaLabel = computed(() =>
@@ -136,6 +137,17 @@ const ariaLabel = computed(() =>
                     class="text-sm text-muted-foreground"
                 >
                     {{ t('dashboard.series.total', { amount: money(total) }) }}
+                </p>
+                <p
+                    v-if="otherCurrencies.length > 0"
+                    class="text-sm text-muted-foreground"
+                    data-test="other-currencies-note"
+                >
+                    {{
+                        t('dashboard.other_currencies', {
+                            currencies: otherCurrencies.join(', '),
+                        })
+                    }}
                 </p>
             </div>
             <SegmentedControl

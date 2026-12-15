@@ -99,6 +99,41 @@ final class LowStockTest extends TestCase
             ->assertInertia(fn (Assert $page): Assert => $page->component('inventory/LowStock')->has('items', 2)->where('canManage', true));
     }
 
+    public function test_the_most_urgent_items_are_ordered_by_stock_relative_to_the_minimum_and_limited_in_the_database(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        [$otherTenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $location = $this->createLocation($tenantId);
+        $otherLocation = $this->createLocation($otherTenantId);
+        $levels = ['A-HALF' => ['4.000', '8'], 'B-EMPTY' => [null, '2'], 'C-ALMOST' => ['9.000', '10'], 'D-QUARTER' => ['1.000', '4'], 'E-FINE' => ['50.000', '5']];
+
+        foreach ($levels as $sku => [$quantity, $minimum]) {
+            [$productId] = $this->createProduct($tenantId, $sku, $sku);
+
+            if ($quantity !== null) {
+                $this->createStockLevel($tenantId, $location->id, $productId, $quantity);
+            }
+
+            $this->actAsTenant($tenantId);
+            $this->app->make(LowStockMonitor::class)->setThreshold($location->id, $productId, $minimum);
+        }
+
+        [$foreignProduct] = $this->createProduct($otherTenantId, 'FOREIGN', 'Foreign');
+        $this->actAsTenant($otherTenantId);
+        $this->app->make(LowStockMonitor::class)->setThreshold($otherLocation->id, $foreignProduct, '5');
+
+        $this->actAsTenant($tenantId);
+        $summary = $this->app->make(LowStockMonitor::class)->mostUrgent(3);
+
+        $this->assertSame(4, $summary->total);
+        $skus = DB::table('catalog_products')->pluck('sku', 'id');
+        $this->assertSame(
+            ['B-EMPTY', 'D-QUARTER', 'A-HALF'],
+            array_map(static fn ($item): string => (string) $skus[$item->productId], $summary->items),
+        );
+        $this->assertSame([], $this->app->make(LowStockMonitor::class)->mostUrgent(0)->items);
+    }
+
     public function test_crossing_the_minimum_dispatches_the_low_stock_event_once(): void
     {
         [$tenantId] = $this->tenantWithMember(SystemRole::Manager);

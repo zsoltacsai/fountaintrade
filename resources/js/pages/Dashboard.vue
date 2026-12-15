@@ -90,11 +90,17 @@ const sparkline = computed(() => summary.data.value?.sparkline ?? []);
 const weekNote = computed(() => {
     const data = summary.data.value;
 
-    return data
-        ? t('dashboard.revenue.week', {
-              amount: formatCurrency(data.week.gross),
-          })
-        : undefined;
+    if (!data) {
+        return undefined;
+    }
+
+    const week = t('dashboard.revenue.week', {
+        amount: formatCurrency(data.week.gross),
+    });
+
+    return data.other_currencies.length > 0
+        ? `${week}. ${t('dashboard.other_currencies', { currencies: data.other_currencies.join(', ') })}`
+        : week;
 });
 
 const salesCount = computed(() =>

@@ -1,1 +1,1 @@
-- Új `Contracts\SaleReportSource::completionsBetween()` és `SaleCompletion` a vezérlőpult idősoraihoz (félig nyitott időablak, időzóna-független).
+- Új `Contracts\SaleReportSource::windowTotals()`, `SaleWindow` és `SaleWindowTotals` a vezérlőpulthoz: ablakonkénti és pénznemenkénti összegzés egy lekérdezéssel, a hívó által számolt időzóna-helyes határokkal.

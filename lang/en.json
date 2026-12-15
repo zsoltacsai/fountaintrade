@@ -621,6 +621,7 @@
     "dashboard.none.title": "Nothing to show here yet",
     "dashboard.none.description": "Your role has no dashboard cards. Use the menu to open the areas you work in.",
     "dashboard.revenue.today": "Today's revenue",
+    "dashboard.other_currencies": "Sales recorded in other currencies are not included: :currencies",
     "dashboard.revenue.week": "This week: :amount",
     "dashboard.revenue.sparkline": "Revenue of the last seven days, today highlighted",
     "dashboard.sales.title": "Sales today",

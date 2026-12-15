@@ -19,6 +19,7 @@ export type SalesSummary = {
         gross_change: number | null;
     };
     sparkline: { date: string; gross: number }[];
+    other_currencies: string[];
     generated_at: string;
 };
 
@@ -31,6 +32,7 @@ export type SalesSeries = {
     currency: { code: string; fraction_digits: number };
     current: SeriesBucket[];
     previous: SeriesBucket[];
+    other_currencies: string[];
 };
 
 export type LowStockItem = {

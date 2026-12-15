@@ -621,6 +621,7 @@
     "dashboard.none.title": "Itt még nincs mit mutatni",
     "dashboard.none.description": "A szerepköröd nem lát vezérlőpult-kártyát. A menüből nyisd meg azokat a területeket, amelyeken dolgozol.",
     "dashboard.revenue.today": "Mai bevétel",
+    "dashboard.other_currencies": "A más pénznemben rögzített eladások nincsenek az összegben: :currencies",
     "dashboard.revenue.week": "Ezen a héten: :amount",
     "dashboard.revenue.sparkline": "Az utolsó hét nap bevétele, a mai kiemelve",
     "dashboard.sales.title": "Mai eladások",

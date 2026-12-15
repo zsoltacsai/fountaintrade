@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace FountainTrade\Pos\Contracts;
 
-use Carbon\CarbonImmutable;
-
-final readonly class SaleCompletion
+final readonly class SaleWindowTotals
 {
     public function __construct(
-        public CarbonImmutable $completedAt,
+        public int $window,
+        public string $currencyCode,
+        public int $count,
         public int $grossTotal,
     ) {}
 }
