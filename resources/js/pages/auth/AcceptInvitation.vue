@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
 import InputError from '@/components/InputError.vue';
+import LegalConsentFields from '@/components/LegalConsentFields.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
-import { login, privacy, terms } from '@/routes';
+import { login } from '@/routes';
 
 const props = defineProps<{
     token: string;
@@ -20,6 +20,7 @@ const props = defineProps<{
     expiresAt: string;
     userExists: boolean;
     isAuthenticated: boolean;
+    legalRequired: boolean;
     passwordRules: string;
     legalVersions: {
         terms: string;
@@ -36,7 +37,10 @@ defineOptions({
 
 const { t } = useI18n();
 
-const acceptForm = useForm({});
+const acceptForm = useForm({
+    terms_accepted: false,
+    privacy_accepted: false,
+});
 const registerForm = useForm({
     name: '',
     password: '',
@@ -95,6 +99,14 @@ const submitRegister = (): void => {
             class="flex flex-col gap-4"
             @submit.prevent="submitAccept"
         >
+            <LegalConsentFields
+                v-if="legalRequired"
+                v-model:terms="acceptForm.terms_accepted"
+                v-model:privacy="acceptForm.privacy_accepted"
+                :versions="legalVersions"
+                :terms-error="acceptForm.errors.terms_accepted"
+                :privacy-error="acceptForm.errors.privacy_accepted"
+            />
             <Button
                 type="submit"
                 class="w-full"
@@ -173,73 +185,13 @@ const submitRegister = (): void => {
                     />
                 </div>
 
-                <div class="grid gap-1.5">
-                    <Label
-                        for="terms_accepted"
-                        class="flex items-start gap-3 leading-snug"
-                    >
-                        <Checkbox
-                            id="terms_accepted"
-                            :model-value="registerForm.terms_accepted"
-                            data-test="invitation-terms-accepted"
-                            @update:model-value="
-                                (value) =>
-                                    (registerForm.terms_accepted =
-                                        value === true)
-                            "
-                        />
-                        <span>{{
-                            t('core::invitations.accept.terms_accepted', {
-                                version: legalVersions.terms,
-                            })
-                        }}</span>
-                    </Label>
-                    <p class="ps-7 text-xs text-muted-foreground">
-                        <a
-                            :href="terms().url"
-                            target="_blank"
-                            rel="noopener"
-                            class="underline underline-offset-4"
-                            >{{ t('core::registration.documents.terms') }}</a
-                        >
-                    </p>
-                    <InputError :message="registerForm.errors.terms_accepted" />
-                </div>
-
-                <div class="grid gap-1.5">
-                    <Label
-                        for="privacy_accepted"
-                        class="flex items-start gap-3 leading-snug"
-                    >
-                        <Checkbox
-                            id="privacy_accepted"
-                            :model-value="registerForm.privacy_accepted"
-                            data-test="invitation-privacy-accepted"
-                            @update:model-value="
-                                (value) =>
-                                    (registerForm.privacy_accepted =
-                                        value === true)
-                            "
-                        />
-                        <span>{{
-                            t('core::invitations.accept.privacy_accepted', {
-                                version: legalVersions.privacy,
-                            })
-                        }}</span>
-                    </Label>
-                    <p class="ps-7 text-xs text-muted-foreground">
-                        <a
-                            :href="privacy().url"
-                            target="_blank"
-                            rel="noopener"
-                            class="underline underline-offset-4"
-                            >{{ t('core::registration.documents.privacy') }}</a
-                        >
-                    </p>
-                    <InputError
-                        :message="registerForm.errors.privacy_accepted"
-                    />
-                </div>
+                <LegalConsentFields
+                    v-model:terms="registerForm.terms_accepted"
+                    v-model:privacy="registerForm.privacy_accepted"
+                    :versions="legalVersions"
+                    :terms-error="registerForm.errors.terms_accepted"
+                    :privacy-error="registerForm.errors.privacy_accepted"
+                />
 
                 <Button
                     type="submit"

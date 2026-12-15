@@ -93,12 +93,12 @@ final readonly class UnverifiedRegistrationPruner
      */
     private function expire(int $userId, CarbonImmutable $now, bool $dryRun): ?array
     {
-        return $this->database->transaction(function () use ($userId, $now, $dryRun): ?array {
-            $tenantIds = $this->membershipTenantIds($userId);
+        $plannedTenantIds = $this->membershipTenantIds($userId, false);
 
-            $tenants = $tenantIds === []
+        return $this->database->transaction(function () use ($userId, $now, $dryRun, $plannedTenantIds): ?array {
+            $tenants = $plannedTenantIds === []
                 ? new Collection
-                : Tenant::withTrashed()->whereIn('id', $tenantIds)->orderBy('id')->lockForUpdate()->get();
+                : Tenant::withTrashed()->whereIn('id', $plannedTenantIds)->orderBy('id')->lockForUpdate()->get();
 
             $user = User::query()->whereKey($userId)->lockForUpdate()->first();
 
@@ -109,7 +109,9 @@ final readonly class UnverifiedRegistrationPruner
                 return null;
             }
 
-            if ($this->membershipTenantIds($userId) !== $tenantIds) {
+            $tenantIds = $this->membershipTenantIds($userId, true);
+
+            if ($tenantIds !== $plannedTenantIds) {
                 return null;
             }
 
@@ -140,11 +142,17 @@ final readonly class UnverifiedRegistrationPruner
     /**
      * @return list<int>
      */
-    private function membershipTenantIds(int $userId): array
+    private function membershipTenantIds(int $userId, bool $locking): array
     {
-        return array_values($this->database->table('core_tenant_user')
+        $query = $this->database->table('core_tenant_user')
             ->where('user_id', $userId)
-            ->orderBy('tenant_id')
+            ->orderBy('tenant_id');
+
+        if ($locking) {
+            $query->lockForUpdate();
+        }
+
+        return array_values($query
             ->pluck('tenant_id')
             ->map(static fn (mixed $id): int => (int) $id)
             ->all());

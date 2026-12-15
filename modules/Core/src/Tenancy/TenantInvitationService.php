@@ -23,6 +23,7 @@ use FountainTrade\Core\Mail\TenantInvitationMail;
 use FountainTrade\Core\Models\Tenant;
 use FountainTrade\Core\Models\TenantInvitation;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
@@ -310,8 +311,16 @@ final readonly class TenantInvitationService
                 throw InvitationException::emailMismatch();
             }
 
+            $attributes = $this->requiresLegalAcceptance($authenticatedUser)
+                ? $this->legalAcceptance($legalAccepted)
+                : [];
+
             if ($authenticatedUser->email_verified_at === null) {
-                $authenticatedUser->forceFill(['email_verified_at' => now(), 'registration_expires_at' => null])->save();
+                $attributes = [...$attributes, 'email_verified_at' => now(), 'registration_expires_at' => null];
+            }
+
+            if ($attributes !== []) {
+                $authenticatedUser->forceFill($attributes)->save();
             }
 
             return $authenticatedUser;
@@ -332,23 +341,52 @@ final readonly class TenantInvitationService
             ]);
         }
 
-        $consent = $legalAccepted ? [
-            'terms_accepted_at' => now(),
-            'terms_version' => $this->legalVersion('terms_version'),
-            'privacy_accepted_at' => now(),
-            'privacy_version' => $this->legalVersion('privacy_version'),
-        ] : [];
+        $consent = $this->legalAcceptance($legalAccepted);
 
-        $user = User::create([
-            'name' => trim($name),
-            'email' => Str::lower($invitation->email),
-            'password' => $password,
-            ...$consent,
-        ]);
+        try {
+            $user = User::create([
+                'name' => trim($name),
+                'email' => Str::lower($invitation->email),
+                'password' => $password,
+                ...$consent,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            throw InvitationException::authenticationRequired();
+        }
 
         $user->forceFill(['email_verified_at' => now()])->save();
 
         return $user;
+    }
+
+    public function requiresLegalAcceptance(User $user): bool
+    {
+        return $user->terms_accepted_at === null
+            || $user->privacy_accepted_at === null
+            || $user->terms_version !== $this->legalVersion('terms_version')
+            || $user->privacy_version !== $this->legalVersion('privacy_version');
+    }
+
+    /**
+     * @return array{terms_accepted_at: CarbonImmutable, terms_version: string, privacy_accepted_at: CarbonImmutable, privacy_version: string}
+     */
+    private function legalAcceptance(bool $legalAccepted): array
+    {
+        if (! $legalAccepted) {
+            throw ValidationException::withMessages([
+                'terms_accepted' => [__('validation.accepted', ['attribute' => __('validation.attributes.terms_accepted')])],
+                'privacy_accepted' => [__('validation.accepted', ['attribute' => __('validation.attributes.privacy_accepted')])],
+            ]);
+        }
+
+        $acceptedAt = CarbonImmutable::now();
+
+        return [
+            'terms_accepted_at' => $acceptedAt,
+            'terms_version' => $this->legalVersion('terms_version'),
+            'privacy_accepted_at' => $acceptedAt,
+            'privacy_version' => $this->legalVersion('privacy_version'),
+        ];
     }
 
     private function legalVersion(string $key): string

@@ -52,6 +52,7 @@ final readonly class AcceptTenantInvitationController
             'expiresAt' => $invitation->expires_at->toIso8601String(),
             'userExists' => $userExists,
             'isAuthenticated' => $authenticatedUser instanceof User,
+            'legalRequired' => ! $authenticatedUser instanceof User || $this->invitations->requiresLegalAcceptance($authenticatedUser),
         ];
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -81,7 +82,11 @@ final readonly class AcceptTenantInvitationController
 
         if ($authenticatedUser instanceof User) {
             try {
-                $this->invitations->accept($token, authenticatedUser: $authenticatedUser);
+                $this->invitations->accept(
+                    $token,
+                    authenticatedUser: $authenticatedUser,
+                    legalAccepted: $request->boolean('terms_accepted') && $request->boolean('privacy_accepted'),
+                );
             } catch (InvitationException $exception) {
                 abort($exception->statusCode(), __($exception->translationKey()));
             }

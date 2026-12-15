@@ -16,6 +16,7 @@ use FountainTrade\Core\Tenancy\TenantInvitationService;
 use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -121,7 +122,7 @@ final class InvitationJoinsInviterWorkspaceTest extends TestCase
         $this->invite('pending@example.test');
 
         $this->actingAs($invitee)
-            ->post(route('invitations.accept', ['token' => self::TOKEN]))
+            ->post(route('invitations.accept', ['token' => self::TOKEN]), ['terms_accepted' => true, 'privacy_accepted' => true])
             ->assertRedirect(route('dashboard'));
 
         $fresh = $invitee->fresh();
@@ -130,14 +131,129 @@ final class InvitationJoinsInviterWorkspaceTest extends TestCase
         $this->assertNull($fresh->registration_expires_at);
     }
 
-    public function test_the_service_keeps_the_consent_empty_when_the_caller_did_not_collect_it(): void
+    public function test_an_existing_account_without_a_recorded_consent_must_accept_the_terms_to_join(): void
+    {
+        $invitee = User::factory()->create(['email' => 'existing@example.test']);
+        $this->invite('existing@example.test');
+
+        $this->actingAs($invitee)
+            ->post(route('invitations.accept', ['token' => self::TOKEN]))
+            ->assertSessionHasErrors(['terms_accepted', 'privacy_accepted']);
+
+        $this->actingAs($invitee)
+            ->post(route('invitations.accept', ['token' => self::TOKEN]), ['terms_accepted' => true])
+            ->assertSessionHasErrors(['privacy_accepted']);
+
+        $this->assertFalse(DB::table('core_tenant_user')->where('user_id', $invitee->id)->where('tenant_id', $this->tenant->id)->exists());
+        $this->assertNull(TenantInvitation::withoutTenantScope()->where('email', 'existing@example.test')->value('accepted_at'));
+        $this->assertNull($invitee->fresh()?->terms_accepted_at);
+    }
+
+    public function test_the_same_requirement_holds_on_the_json_endpoint(): void
+    {
+        $invitee = User::factory()->create(['email' => 'existing@example.test']);
+        $this->invite('existing@example.test');
+
+        $this->actingAs($invitee)
+            ->postJson(route('invitations.accept', ['token' => self::TOKEN]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['terms_accepted', 'privacy_accepted']);
+    }
+
+    public function test_an_existing_account_that_accepts_gets_the_current_legal_versions_recorded(): void
+    {
+        $invitee = User::factory()->create(['email' => 'existing@example.test']);
+        $this->invite('existing@example.test');
+
+        $this->actingAs($invitee)
+            ->post(route('invitations.accept', ['token' => self::TOKEN]), ['terms_accepted' => true, 'privacy_accepted' => true])
+            ->assertRedirect(route('dashboard'));
+
+        $fresh = $invitee->fresh();
+        $this->assertNotNull($fresh);
+        $this->assertNotNull($fresh->terms_accepted_at);
+        $this->assertNotNull($fresh->privacy_accepted_at);
+        $this->assertSame(config('core_tenancy.legal.terms_version'), $fresh->terms_version);
+        $this->assertSame(config('core_tenancy.legal.privacy_version'), $fresh->privacy_version);
+        $this->assertTrue(DB::table('core_tenant_user')->where('user_id', $invitee->id)->where('tenant_id', $this->tenant->id)->exists());
+    }
+
+    public function test_an_account_that_already_accepted_the_current_versions_joins_without_accepting_again(): void
+    {
+        $acceptedAt = now()->subMonth();
+        $invitee = User::factory()->create([
+            'email' => 'existing@example.test',
+            'terms_accepted_at' => $acceptedAt,
+            'terms_version' => config('core_tenancy.legal.terms_version'),
+            'privacy_accepted_at' => $acceptedAt,
+            'privacy_version' => config('core_tenancy.legal.privacy_version'),
+        ]);
+        $this->invite('existing@example.test');
+
+        $this->actingAs($invitee)
+            ->post(route('invitations.accept', ['token' => self::TOKEN]))
+            ->assertRedirect(route('dashboard'));
+
+        $this->assertSame($acceptedAt->getTimestamp(), $invitee->fresh()?->terms_accepted_at?->getTimestamp());
+    }
+
+    public function test_the_accept_page_tells_whether_the_acceptance_is_still_required(): void
+    {
+        $invitee = User::factory()->create(['email' => 'existing@example.test']);
+        $this->invite('existing@example.test');
+
+        $this->actingAs($invitee)->get(route('invitations.show', ['token' => self::TOKEN]))
+            ->assertInertia(fn (Assert $page) => $page->where('legalRequired', true));
+
+        $invitee->forceFill([
+            'terms_accepted_at' => now(),
+            'terms_version' => config('core_tenancy.legal.terms_version'),
+            'privacy_accepted_at' => now(),
+            'privacy_version' => config('core_tenancy.legal.privacy_version'),
+        ])->save();
+
+        $this->actingAs($invitee->fresh() ?? $invitee)->get(route('invitations.show', ['token' => self::TOKEN]))
+            ->assertInertia(fn (Assert $page) => $page->where('legalRequired', false));
+    }
+
+    public function test_the_service_refuses_a_new_user_whose_consent_was_not_collected(): void
     {
         $this->invite('direct@example.test');
 
-        $user = $this->app->make(TenantInvitationService::class)->accept(self::TOKEN, null, 'Direct User', 'a-long-password-123');
+        try {
+            $this->app->make(TenantInvitationService::class)->accept(self::TOKEN, null, 'Direct User', 'a-long-password-123');
+            $this->fail('A new user must not be created without the terms being accepted.');
+        } catch (ValidationException $exception) {
+            $this->assertEqualsCanonicalizing(['terms_accepted', 'privacy_accepted'], array_keys($exception->errors()));
+        }
 
-        $this->assertNull($user->terms_accepted_at);
-        $this->assertNull($user->privacy_accepted_at);
+        $this->assertFalse(User::query()->where('email', 'direct@example.test')->exists());
+    }
+
+    public function test_a_unique_email_conflict_while_creating_the_account_is_a_client_error_not_a_server_error(): void
+    {
+        $this->invite('raced@example.test');
+
+        User::creating(static function (User $user): void {
+            if ($user->email === 'raced@example.test') {
+                DB::table('users')->insert([
+                    'name' => 'Won The Race',
+                    'email' => 'raced@example.test',
+                    'password' => 'x',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        });
+
+        $this->post(route('invitations.accept', ['token' => self::TOKEN]), $this->consent([
+            'name' => 'Lost The Race',
+            'password' => 'StrongPass123!',
+            'password_confirmation' => 'StrongPass123!',
+        ]))->assertUnauthorized();
+
+        $this->assertFalse(DB::table('core_tenant_user')->where('tenant_id', $this->tenant->id)->where('user_id', '!=', $this->owner->id)->exists());
+        $this->assertNull(TenantInvitation::withoutTenantScope()->where('email', 'raced@example.test')->value('accepted_at'));
     }
 
     private function invite(string $email): void
