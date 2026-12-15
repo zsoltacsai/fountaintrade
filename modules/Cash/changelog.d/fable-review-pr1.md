@@ -4,3 +4,4 @@
 - Kihagyott eladás kézi pótlása: `sale` típusú mozgás hivatkozással (egyszer rögzíthető).
 - `CashDataPurger` (mozgás, kassza, pénztár sorrend) és `CashTenantData` (export és törlési kérés): a bérlő végleges törlése már nem bukik FK-hibával.
 - Pénztárat csak a Tulajdonos és a Vezető hozhat létre (`cash-management.registers.manage`); eltérő számolt összeggel a Pénztáros csak kötelező indoklással zárhat (`closing_note`, bővítő migráció), az indoklás nélküli zárást a `cash-management.close.approve-difference` engedi (Tulajdonos, Vezető).
+- A POS-hivatkozás (eladás és visszárú) bérlőnként egyedi (`(tenant_id, type, reference)` egyedi index, bővítő migráció): az ismételt vagy egyidejű rögzítés a meglévő mozgást adja vissza; az egyidejű pénztár-létrehozás 422 `register_exists`. Aktív pénztár nélkül is készül `cash.sale_movement.missed` audit (ha a modul engedélyezett).

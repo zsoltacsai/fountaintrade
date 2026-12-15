@@ -235,6 +235,9 @@ final class BarcodeLookupTest extends TestCase
 
         if ($plan !== null) {
             $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, $plan);
+        } else {
+            DB::table('core_tenant_entitlements')->where('tenant_id', $tenantId)->delete();
+            $this->app->make(Entitlements::class)->forget($tenantId);
         }
 
         $locationId = $this->createLocation($tenantId);

@@ -13,6 +13,7 @@ use FountainTrade\Pos\Sales\SaleQuote;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Tests\TestCase;
 
@@ -86,6 +87,9 @@ final class TillServiceGateTest extends TestCase
 
         if ($plan !== null) {
             $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, $plan);
+        } else {
+            DB::table('core_tenant_entitlements')->where('tenant_id', $tenantId)->delete();
+            $this->app->make(Entitlements::class)->forget($tenantId);
         }
 
         $locationId = $this->createLocation($tenantId);

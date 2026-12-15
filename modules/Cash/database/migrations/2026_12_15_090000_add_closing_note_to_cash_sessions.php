@@ -15,10 +15,5 @@ return new class extends Migration
         });
     }
 
-    public function down(): void
-    {
-        Schema::table('cash_sessions', function (Blueprint $table): void {
-            $table->dropColumn('closing_note');
-        });
-    }
+    public function down(): void {}
 };

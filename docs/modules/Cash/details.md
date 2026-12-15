@@ -34,6 +34,10 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | 16 | pénztárral és kasszával rendelkező bérlő | véglegesítés (purger) | a mozgások, kasszák és pénztárak törlődnek, a bérlősor törölhető | Teszt |
 | 17 | Pénztáros | pénztárat hozna létre | 403 (útvonal és szolgáltatás is); Tulajdonos és Vezető létrehozhat | Teszt |
 | 18 | Pénztáros | zárás eltéréssel, indoklás nélkül | 422 a `note` mezőn, a kassza nyitva marad; indoklással lezárul, a `closing_note` rögzül; Vezető indoklás nélkül is zárhat | Teszt |
+| 19 | két bérlő | azonos eladás-hivatkozás (`#5`) | mindkettő a saját mozgását kapja, a másik bérlőé nem ütközik | Teszt |
+| 20 | ugyanaz a hivatkozás másodszor (POS) | `recordSale` és `recordRefund` | a meglévő mozgás tér vissza, nincs második mozgás; egyidejű ütközésnél (másik kapcsolat) is | Teszt (valódi második kapcsolat) |
+| 21 | aktív pénztár nélküli telephely, a modul engedélyezett | készpénzes `SaleCompleted` | `cash.sale_movement.missed` audit `no_active_register` okkal; modul nélküli bérlőnél néma | Teszt |
+| 22 | két kapcsolat, azonos hely | egyidejű pénztár-létrehozás | 422 `register_exists`, nincs 500 | Teszt (valódi második kapcsolat) |
 
 ## Nyilvános szerződések
 
@@ -52,7 +56,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 ## Figyelt események
 
 - A saját eseményeit a `RecordCashAudit` naplózza (`cash.register.created`, `cash.session.opened`, `cash.session.closed`, `cash.movement.recorded`).
-- `Pos\Events\SaleCompleted` → `RecordCashSale`: készpénzes eladásnál mozgás a nyitott kasszában az eladás idejével; hiba esetén `cash.sale_movement_failed` hibanapló és `cash.sale_movement.missed` auditsor (ok, hivatkozás, összeg), az eladás megmarad, a listener nem dob.
+- `Pos\Events\SaleCompleted` → `RecordCashSale`: készpénzes eladásnál mozgás a nyitott kasszában az eladás idejével; hiba esetén `cash.sale_movement_failed` hibanapló és `cash.sale_movement.missed` auditsor (ok, hivatkozás, összeg), az eladás megmarad, a listener nem dob. Ha az eladás helyén nincs aktív pénztár, de a modul az adott bérlőnek engedélyezett, ugyanígy `no_active_register` okkal naplóz és auditál; modul nélküli bérlőnél a listener néma.
 
 ## Táblák
 

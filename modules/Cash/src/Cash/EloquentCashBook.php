@@ -29,6 +29,7 @@ use FountainTrade\Core\Contracts\Money\UnknownCurrency;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Psr\Log\LoggerInterface;
@@ -88,26 +89,30 @@ final readonly class EloquentCashBook implements CashBook
 
         $connection = DB::connection();
 
-        $register = $connection->transaction(function () use ($connection, $locationId, $name, $currencyCode, $actorId): CashRegister {
-            $register = CashRegister::query()->create([
-                'location_id' => $locationId,
-                'name' => $name,
-                'currency_code' => $currencyCode,
-                'active' => true,
-            ]);
+        try {
+            $register = $connection->transaction(function () use ($connection, $locationId, $name, $currencyCode, $actorId): CashRegister {
+                $register = CashRegister::query()->create([
+                    'location_id' => $locationId,
+                    'name' => $name,
+                    'currency_code' => $currencyCode,
+                    'active' => true,
+                ]);
 
-            $connection->afterCommit(static fn () => event(new CashRegisterCreated(
-                tenantId: $register->tenant_id,
-                registerId: $register->id,
-                locationId: $register->location_id,
-                name: $register->name,
-                currencyCode: $register->currency_code,
-                actorId: $actorId,
-                occurredAt: $register->created_at?->toImmutable() ?? now()->toImmutable(),
-            )));
+                $connection->afterCommit(static fn () => event(new CashRegisterCreated(
+                    tenantId: $register->tenant_id,
+                    registerId: $register->id,
+                    locationId: $register->location_id,
+                    name: $register->name,
+                    currencyCode: $register->currency_code,
+                    actorId: $actorId,
+                    occurredAt: $register->created_at?->toImmutable() ?? now()->toImmutable(),
+                )));
 
-            return $register;
-        });
+                return $register;
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw CashOperationRejected::registerExists();
+        }
 
         return $register->toData();
     }
@@ -308,13 +313,10 @@ final readonly class EloquentCashBook implements CashBook
             return null;
         }
 
-        $existing = CashMovement::query()
-            ->where('type', CashMovementType::Sale)
-            ->where('reference', $reference)
-            ->first();
+        $existing = $this->movementByReference(CashMovementType::Sale, $reference, $register->currency_code);
 
         if ($existing !== null) {
-            return $existing->toData($register->currency_code);
+            return $existing;
         }
 
         $session = CashSession::query()
@@ -326,7 +328,7 @@ final readonly class EloquentCashBook implements CashBook
             throw CashOperationRejected::noOpenSession();
         }
 
-        return $this->persistMovement($session->id, CashMovementType::Sale, $amount, 'POS sale '.$reference, $actorId, $reference, $occurredAt);
+        return $this->persistPosMovement($session->id, CashMovementType::Sale, $amount, 'POS sale '.$reference, $actorId, $reference, $occurredAt, $register->currency_code);
     }
 
     public function recordRefund(int $locationId, string $amount, string $reference, ?int $actorId): ?CashMovementData
@@ -348,6 +350,12 @@ final readonly class EloquentCashBook implements CashBook
             return null;
         }
 
+        $existing = $this->movementByReference(CashMovementType::Out, $reference, $register->currency_code);
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
         $session = CashSession::query()
             ->where('register_id', $register->id)
             ->where('status', CashSessionStatus::Open)
@@ -357,15 +365,7 @@ final readonly class EloquentCashBook implements CashBook
             throw CashOperationRejected::noOpenSession();
         }
 
-        return $this->persistMovement(
-            sessionId: $session->id,
-            type: CashMovementType::Out,
-            amount: $amount,
-            note: 'POS return '.$reference,
-            actorId: $actorId,
-            reference: $reference,
-            occurredAt: null,
-        );
+        return $this->persistPosMovement($session->id, CashMovementType::Out, $amount, 'POS return '.$reference, $actorId, $reference, null, $register->currency_code);
     }
 
     public function dailySummary(CarbonImmutable $date, ?int $locationId = null): CashDailySummaryData
@@ -510,7 +510,36 @@ final readonly class EloquentCashBook implements CashBook
         );
     }
 
+    private function persistPosMovement(int $sessionId, CashMovementType $type, string $amount, string $note, ?int $actorId, string $reference, ?CarbonImmutable $occurredAt, string $currency): CashMovementData
+    {
+        try {
+            return $this->persistMovement($sessionId, $type, $amount, $note, $actorId, $reference, $occurredAt);
+        } catch (CashOperationRejected $rejected) {
+            $existing = $rejected->reason === 'duplicate_reference' ? $this->movementByReference($type, $reference, $currency) : null;
+
+            if ($existing === null) {
+                throw $rejected;
+            }
+
+            return $existing;
+        }
+    }
+
+    private function movementByReference(CashMovementType $type, string $reference, string $currency): ?CashMovementData
+    {
+        return CashMovement::query()->where('type', $type)->where('reference', $reference)->first()?->toData($currency);
+    }
+
     private function persistMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId, ?string $reference, ?CarbonImmutable $occurredAt): CashMovementData
+    {
+        try {
+            return $this->insertMovement($sessionId, $type, $amount, $note, $actorId, $reference, $occurredAt);
+        } catch (UniqueConstraintViolationException) {
+            throw CashOperationRejected::duplicateReference();
+        }
+    }
+
+    private function insertMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId, ?string $reference, ?CarbonImmutable $occurredAt): CashMovementData
     {
         $connection = DB::connection();
 
@@ -531,14 +560,12 @@ final readonly class EloquentCashBook implements CashBook
                 throw CashOperationRejected::unknownRegister();
             }
 
-            if ($type === CashMovementType::Sale) {
-                if ($reference === null || trim($reference) === '') {
-                    throw CashOperationRejected::referenceRequired();
-                }
+            if ($type === CashMovementType::Sale && ($reference === null || trim($reference) === '')) {
+                throw CashOperationRejected::referenceRequired();
+            }
 
-                if (CashMovement::query()->where('type', CashMovementType::Sale)->where('reference', $reference)->exists()) {
-                    throw CashOperationRejected::duplicateReference();
-                }
+            if ($reference !== null && CashMovement::query()->where('type', $type)->where('reference', $reference)->exists()) {
+                throw CashOperationRejected::duplicateReference();
             }
 
             $cash = $this->amount($amount, $register->currency_code);

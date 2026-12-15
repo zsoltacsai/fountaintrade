@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Cash\Tests\Cash;
 
 use App\Models\User;
+use FountainTrade\Cash\Contracts\CashBook;
+use FountainTrade\Cash\Contracts\CashOperationRejected;
 use FountainTrade\Cash\Tests\Concerns\InteractsWithCashTenants;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -61,6 +63,36 @@ final class CashRoleRulesTest extends TestCase
         $this->expectException(AuthorizationException::class);
 
         $this->createRegister($locationId);
+    }
+
+    public function test_the_service_close_requires_the_manage_permission(): void
+    {
+        [$sessionId, $accountant] = $this->openSessionAs(SystemRole::Accountant);
+
+        $this->actingAs($accountant);
+
+        try {
+            $this->app->make(CashBook::class)->close($sessionId, '10000', $accountant->id);
+            $this->fail('The close was not denied.');
+        } catch (AuthorizationException) {
+            $this->assertSame('open', DB::table('cash_sessions')->where('id', $sessionId)->value('status'));
+        }
+    }
+
+    public function test_the_service_close_demands_the_justification_from_a_cashier_but_not_from_a_manager(): void
+    {
+        [$sessionId, $cashier] = $this->openSessionAs(SystemRole::Cashier);
+
+        $this->actingAs($cashier);
+
+        try {
+            $this->app->make(CashBook::class)->close($sessionId, '9900', $cashier->id);
+            $this->fail('The cashier closed with a difference and no justification.');
+        } catch (CashOperationRejected $exception) {
+            $this->assertSame('justification_required', $exception->reason);
+        }
+
+        $this->assertSame('open', DB::table('cash_sessions')->where('id', $sessionId)->value('status'));
     }
 
     public function test_a_cashier_cannot_close_with_a_difference_without_a_justification(): void

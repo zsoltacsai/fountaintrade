@@ -88,6 +88,38 @@ final class CashSaleMovementTest extends TestCase
         $this->assertSame($locationId, (int) DB::table('cash_registers')->value('location_id'));
     }
 
+    public function test_the_same_sale_reference_is_kept_separately_by_each_tenant(): void
+    {
+        [$locationA, $cashA, $actorA, $tenantA, $managerA] = $this->openRegister();
+        [$locationB, $cashB, $actorB, $tenantB] = $this->openRegister();
+
+        $movementB = $cashB->recordSale($locationB, '2000', '#5', $actorB);
+
+        $this->actAsTenant($tenantA);
+        $this->actingAs($managerA);
+        $movementA = $cashA->recordSale($locationA, '1000', '#5', $actorA);
+        $replayA = $cashA->recordSale($locationA, '1000', '#5', $actorA);
+
+        $this->assertNotSame($movementA->id, $movementB->id);
+        $this->assertSame($movementA->id, $replayA->id);
+        $this->assertSame(1000, $movementA->amount);
+        $this->assertSame(2000, $movementB->amount);
+        $this->assertSame(2, DB::table('cash_movements')->where('reference', '#5')->count());
+        $this->assertSame(1, DB::table('cash_movements')->where('reference', '#5')->where('tenant_id', $tenantA)->count());
+        $this->assertSame(1, DB::table('cash_movements')->where('reference', '#5')->where('tenant_id', $tenantB)->count());
+    }
+
+    public function test_a_refund_is_idempotent_per_reference(): void
+    {
+        [$locationId, $cash, $actor] = $this->openRegister();
+
+        $first = $cash->recordRefund($locationId, '300', 'return-4', $actor);
+        $second = $cash->recordRefund($locationId, '300', 'return-4', $actor);
+
+        $this->assertSame($first->id, $second->id);
+        $this->assertSame(9700, (int) DB::table('cash_sessions')->value('expected_cash'));
+    }
+
     public function test_a_cash_in_movement_ignores_a_reference(): void
     {
         [, , , , $manager] = $this->openRegister();

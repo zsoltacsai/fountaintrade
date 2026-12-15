@@ -255,7 +255,7 @@ final class CashManagementTest extends TestCase
         $this->actingAs($manager)->get(route('cash.help'))->assertOk();
     }
 
-    public function test_a_cash_sale_without_an_active_register_logs_a_warning(): void
+    public function test_a_cash_sale_without_an_active_register_logs_and_audits_the_miss(): void
     {
         $log = Log::spy();
 
@@ -277,6 +277,11 @@ final class CashManagementTest extends TestCase
             'location_id' => $locationId,
             'sale_id' => $saleId,
             'reason' => 'no_active_register',
+        ]);
+        $this->assertDatabaseHas('core_audit_logs', [
+            'action' => 'cash.sale_movement.missed',
+            'tenant_id' => $tenantId,
+            'subject_id' => (string) $saleId,
         ]);
     }
 
