@@ -11,9 +11,11 @@ use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use stdClass;
+use Throwable;
 
 final readonly class NavVatCategoryMappings
 {
@@ -188,14 +190,25 @@ final readonly class NavVatCategoryMappings
         for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
             try {
                 return $write();
-            } catch (QueryException $exception) {
-                if (! in_array((int) ($exception->errorInfo[1] ?? 0), self::CONFLICT_CODES, true)) {
+            } catch (QueryException|DeadlockException $exception) {
+                if (! in_array($this->conflictCode($exception), self::CONFLICT_CODES, true)) {
                     throw $exception;
                 }
             }
         }
 
         return false;
+    }
+
+    private function conflictCode(Throwable $exception): int
+    {
+        for ($current = $exception; $current !== null; $current = $current->getPrevious()) {
+            if ($current instanceof QueryException) {
+                return (int) ($current->errorInfo[1] ?? 0);
+            }
+        }
+
+        return 0;
     }
 
     public function categoryMatchesRate(string $navCategoryName, VatRateData $rate): bool
