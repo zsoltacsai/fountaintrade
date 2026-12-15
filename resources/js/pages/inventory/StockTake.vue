@@ -87,7 +87,9 @@ const cancel = (): void => {
 
 const removeLine = (line: StockTakeLine): void => {
     if (
-        !window.confirm(t('inventory::inventory.stock_takes.remove_line_confirm'))
+        !window.confirm(
+            t('inventory::inventory.stock_takes.remove_line_confirm'),
+        )
     ) {
         return;
     }
@@ -239,7 +241,11 @@ const format = (value: string): string =>
                                 size="sm"
                                 @click="removeLine(line)"
                             >
-                                {{ t('inventory::inventory.stock_takes.remove_line') }}
+                                {{
+                                    t(
+                                        'inventory::inventory.stock_takes.remove_line',
+                                    )
+                                }}
                             </Button>
                         </td>
                     </tr>
