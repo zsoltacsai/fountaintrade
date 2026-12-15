@@ -22,4 +22,13 @@ interface SaleReportSource
      * @throws MissingTenantContext
      */
     public function productTotals(CarbonImmutable $from, CarbonImmutable $to): iterable;
+
+    /**
+     * Completed sales with a completion instant in [$startsAt, $endsAt), in the order they completed.
+     *
+     * @return iterable<SaleCompletion>
+     *
+     * @throws MissingTenantContext
+     */
+    public function completionsBetween(CarbonImmutable $startsAt, CarbonImmutable $endsAt): iterable;
 }
