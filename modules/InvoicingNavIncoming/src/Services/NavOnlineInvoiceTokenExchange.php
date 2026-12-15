@@ -30,6 +30,7 @@ final readonly class NavOnlineInvoiceTokenExchange
             $requestId = 'FT'.strtoupper(bin2hex(random_bytes(12)));
             $response = Http::accept('application/xml')
                 ->withBody($this->requestXml($credentials, $requestId, $timestamp), 'application/xml')
+                ->withOptions(['allow_redirects' => false])
                 ->timeout(15)
                 ->post(config('invoicing-nav-incoming.sandbox_url'));
 

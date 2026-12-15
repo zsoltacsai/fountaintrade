@@ -16,6 +16,7 @@ final class BillingoClient
         try {
             $response = Http::acceptJson()
                 ->withHeaders(['X-API-KEY' => $apiKey])
+                ->withOptions(['allow_redirects' => false])
                 ->timeout((int) config('invoicing-billingo.timeout', 15))
                 ->get($this->baseUrl().'/'.ltrim($path, '/'), $query);
         } catch (ConnectionException) {
@@ -36,6 +37,7 @@ final class BillingoClient
             $response = Http::acceptJson()
                 ->asJson()
                 ->withHeaders(['X-API-KEY' => $apiKey])
+                ->withOptions(['allow_redirects' => false])
                 ->timeout((int) config('invoicing-billingo.timeout', 15))
                 ->post($this->baseUrl().'/'.ltrim($path, '/'), $payload);
         } catch (ConnectionException) {

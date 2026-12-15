@@ -13,6 +13,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
@@ -97,11 +98,32 @@ final class SzamlazzProviderTest extends TestCase
         try {
             $provider->issue($invoice, $this->credentials(), 'operation-invalid-123456');
             self::fail('Expected disabled provider issue.');
-        } catch (UnsupportedInvoiceData $exception) {
-            self::assertSame('provider_issue_disabled_until_account_seller_and_legal_contract_are_verified', $exception->reason);
+        } catch (InvoiceProviderRejected $rejection) {
+            self::assertSame('unsupported_invoice_data', $rejection->reason);
+            self::assertSame(['provider_issue_disabled_until_account_seller_and_legal_contract_are_verified'], $rejection->details);
         }
 
         Http::assertNothingSent();
+    }
+
+    public function test_the_two_reduced_hungarian_rates_map_to_their_own_provider_codes(): void
+    {
+        $rates = $this->createMock(VatRateResolver::class);
+        $rates->method('find')->willReturnCallback(static fn (string $country, string $code, CarbonImmutable $date): VatRateData => new VatRateData(
+            'HU',
+            $code,
+            'VAT',
+            'VAT',
+            $code === 'reduced_1' ? 1800 : 500,
+            VatTreatment::Reduced,
+            CarbonImmutable::parse('2009-07-01'),
+        ));
+        $mapper = new AgentXmlMapper($rates);
+        $eighteen = $this->completeInvoice(new InvoiceLineData(1, 'Line', '1', 100, 1800, 100, 18, 118, 'piece', 'reduced_1'));
+        $five = $this->completeInvoice(new InvoiceLineData(1, 'Line', '1', 100, 500, 100, 5, 105, 'piece', 'reduced_2'));
+
+        self::assertStringContainsString('<afakulcs>18</afakulcs>', $mapper->mapIssue($eighteen, 'operation-18-123456', 'agent-key', 'TST'));
+        self::assertStringContainsString('<afakulcs>5</afakulcs>', $mapper->mapIssue($five, 'operation-5-1234567', 'agent-key', 'TST'));
     }
 
     public function test_zero_tax_code_fails_closed_without_network_request(): void

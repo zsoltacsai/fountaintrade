@@ -10,6 +10,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
@@ -42,7 +43,7 @@ final readonly class SzamlazzInvoiceProvider implements InvoiceProvider, Invoice
 
     public function issue(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
-        throw new UnsupportedInvoiceData('provider_issue_disabled_until_account_seller_and_legal_contract_are_verified');
+        throw InvoiceProviderRejected::because('unsupported_invoice_data', null, ['provider_issue_disabled_until_account_seller_and_legal_contract_are_verified']);
     }
 
     public function isLocallyReady(
@@ -103,14 +104,14 @@ final readonly class SzamlazzInvoiceProvider implements InvoiceProvider, Invoice
 
     public function requestModification(InvoiceData $invoice, InvoiceData $original, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
-        $this->mapper->assertIssueable($invoice);
-        throw new UnsupportedInvoiceData('modification_reference_contract');
+        $this->assertIssueableOrReject($invoice);
+        throw InvoiceProviderRejected::because('unsupported_invoice_data', null, ['modification_reference_contract']);
     }
 
     public function requestStorno(InvoiceData $invoice, InvoiceData $original, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
-        $this->mapper->assertIssueable($invoice);
-        throw new UnsupportedInvoiceData('storno_reference_contract');
+        $this->assertIssueableOrReject($invoice);
+        throw InvoiceProviderRejected::because('unsupported_invoice_data', null, ['storno_reference_contract']);
     }
 
     public function reconcile(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
@@ -184,5 +185,14 @@ final readonly class SzamlazzInvoiceProvider implements InvoiceProvider, Invoice
         }
 
         return $key;
+    }
+
+    private function assertIssueableOrReject(InvoiceData $invoice): void
+    {
+        try {
+            $this->mapper->assertIssueable($invoice);
+        } catch (UnsupportedInvoiceData $exception) {
+            throw InvoiceProviderRejected::because('unsupported_invoice_data', null, [$exception->reason]);
+        }
     }
 }

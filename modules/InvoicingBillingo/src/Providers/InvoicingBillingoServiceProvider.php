@@ -15,6 +15,9 @@ use FountainTrade\InvoicingBillingo\Services\BillingoDocumentVerifier;
 use FountainTrade\InvoicingBillingo\Services\BillingoPartnerVerifier;
 use FountainTrade\InvoicingBillingo\Services\BillingoSellerProfileVerifier;
 use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 final class InvoicingBillingoServiceProvider extends ServiceProvider
@@ -37,6 +40,11 @@ final class InvoicingBillingoServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        RateLimiter::for('invoicing-billingo-api', static fn (Request $request): array => [
+            Limit::perMinute(6)->by('user:'.($request->user()?->getAuthIdentifier() ?? 'guest').'|'.$request->ip()),
+            Limit::perMinute(60)->by('ip:'.$request->ip()),
+        ]);
+
         if (config('invoicing-billingo.issuance_enabled') === true) {
             config(['invoicing.providers.billingo' => BillingoInvoiceProvider::class]);
         }
