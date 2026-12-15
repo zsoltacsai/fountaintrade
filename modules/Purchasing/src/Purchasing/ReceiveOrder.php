@@ -10,6 +10,8 @@ use FountainTrade\Purchasing\Contracts\InvalidPurchase;
 use FountainTrade\Purchasing\Events\PurchaseOrderChanged;
 use FountainTrade\Purchasing\Models\Order;
 use FountainTrade\Purchasing\Models\OrderLine;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -90,7 +92,7 @@ final readonly class ReceiveOrder
                         throw InvalidPurchase::overReceipt();
                     }
 
-                    $breakdown = $this->preparer->price(Money::ofMinor($line->unit_cost_net, $locked->currency_code), $quantity, $line->vat_rate_basis_points);
+                    $amounts = $this->amounts($line, $locked->currency_code, $quantity, $incoming === $remaining);
                     $prepared[] = [
                         'product_id' => $line->product_id,
                         'order_line_id' => $line->id,
@@ -98,9 +100,9 @@ final readonly class ReceiveOrder
                         'quantity' => $quantity,
                         'unit_cost_net' => Money::ofMinor($line->unit_cost_net, $locked->currency_code),
                         'vat_rate_bp' => $line->vat_rate_basis_points,
-                        'net' => $breakdown->net,
-                        'vat' => $breakdown->vat,
-                        'gross' => $breakdown->gross,
+                        'net' => $amounts['net'],
+                        'vat' => $amounts['vat'],
+                        'gross' => $amounts['gross'],
                     ];
                     $received[$line->id] = Quantity::thousandths($line->received_quantity) + $incoming;
                 }
@@ -153,6 +155,48 @@ final readonly class ReceiveOrder
         } catch (UniqueConstraintViolationException $exception) {
             return $this->store->replay($idempotencyKey, $fingerprint) ?? throw $exception;
         }
+    }
+
+    /**
+     * @return array{net: Money, vat: Money, gross: Money}
+     */
+    private function amounts(OrderLine $line, string $currency, string $quantity, bool $closesLine): array
+    {
+        $unitCost = Money::ofMinor($line->unit_cost_net, $currency);
+
+        if ($closesLine) {
+            $previous = DB::table('purchasing_receipt_lines as lines')
+                ->join('purchasing_receipts as receipts', static function (JoinClause $join): void {
+                    $join->on('receipts.tenant_id', '=', 'lines.tenant_id')
+                        ->on('receipts.id', '=', 'lines.receipt_id');
+                })
+                ->where('lines.tenant_id', $line->tenant_id)
+                ->where('lines.order_line_id', $line->id)
+                ->whereNotExists(static function (Builder $reversal): void {
+                    $reversal->selectRaw('1')
+                        ->from('purchasing_receipt_reversals as reversals')
+                        ->whereColumn('reversals.tenant_id', 'receipts.tenant_id')
+                        ->whereColumn('reversals.receipt_id', 'receipts.id');
+                })
+                ->selectRaw('COALESCE(SUM(lines.net_total), 0) as net, COALESCE(SUM(lines.vat_total), 0) as vat, COALESCE(SUM(lines.gross_total), 0) as gross')
+                ->first();
+
+            $net = $line->net_total - (int) ($previous->net ?? 0);
+            $vat = $line->vat_total - (int) ($previous->vat ?? 0);
+            $gross = $line->gross_total - (int) ($previous->gross ?? 0);
+
+            if ($net >= 0 && $vat >= 0 && $gross >= 0) {
+                return [
+                    'net' => Money::ofMinor($net, $currency),
+                    'vat' => Money::ofMinor($vat, $currency),
+                    'gross' => Money::ofMinor($gross, $currency),
+                ];
+            }
+        }
+
+        $breakdown = $this->preparer->price($unitCost, $quantity, $line->vat_rate_basis_points);
+
+        return ['net' => $breakdown->net, 'vat' => $breakdown->vat, 'gross' => $breakdown->gross];
     }
 
     /**
