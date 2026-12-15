@@ -78,14 +78,14 @@ final readonly class UnverifiedRegistrationPruner
      */
     private function candidateIds(CarbonImmutable $now): array
     {
-        return User::query()
+        return array_values(User::query()
             ->whereNull('email_verified_at')
             ->whereNotNull('registration_expires_at')
             ->where('registration_expires_at', '<=', $now)
             ->orderBy('id')
             ->pluck('id')
             ->map(static fn (mixed $id): int => (int) $id)
-            ->all();
+            ->all());
     }
 
     /**
@@ -142,12 +142,12 @@ final readonly class UnverifiedRegistrationPruner
      */
     private function membershipTenantIds(int $userId): array
     {
-        return $this->database->table('core_tenant_user')
+        return array_values($this->database->table('core_tenant_user')
             ->where('user_id', $userId)
             ->orderBy('tenant_id')
             ->pluck('tenant_id')
             ->map(static fn (mixed $id): int => (int) $id)
-            ->all();
+            ->all());
     }
 
     /**

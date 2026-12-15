@@ -70,7 +70,7 @@ final readonly class TenantRegistrationService implements TenantRegistration
 
         $validated = $this->validate($normalized, $countryCode, $country);
         $planSlug = (string) $validated['plan'];
-        $referralCode = $this->activeReferralCode($normalized['referral_code'] ?? null);
+        $referralCode = $this->activeReferralCode($input['referral_code'] ?? null);
 
         if (! $country instanceof CountryData) {
             throw ValidationException::withMessages([

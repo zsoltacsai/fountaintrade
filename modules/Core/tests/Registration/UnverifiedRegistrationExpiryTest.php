@@ -13,9 +13,11 @@ use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Testing\PendingCommand;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -69,6 +71,7 @@ final class UnverifiedRegistrationExpiryTest extends TestCase
         $user = $this->register();
 
         $message = (new VerifyEmail)->toMail($user);
+        $this->assertInstanceOf(MailMessage::class, $message);
 
         $this->assertContains(__('core::registration.verification.deadline', ['hours' => 12]), $message->introLines);
     }
@@ -78,6 +81,7 @@ final class UnverifiedRegistrationExpiryTest extends TestCase
         $user = User::factory()->unverified()->create();
 
         $message = (new VerifyEmail)->toMail($user);
+        $this->assertInstanceOf(MailMessage::class, $message);
 
         $this->assertNotContains(__('core::registration.verification.deadline', ['hours' => 12]), $message->introLines);
     }
@@ -117,7 +121,7 @@ final class UnverifiedRegistrationExpiryTest extends TestCase
 
         $this->travel(13)->hours();
 
-        $this->artisan(PruneUnverifiedRegistrations::NAME)
+        $this->command(PruneUnverifiedRegistrations::NAME)
             ->expectsOutput('Removed 1 unverified registration(s), skipped 0.')
             ->assertSuccessful();
 
@@ -140,7 +144,7 @@ final class UnverifiedRegistrationExpiryTest extends TestCase
 
         $this->travel(11)->hours();
 
-        $this->artisan(PruneUnverifiedRegistrations::NAME)->assertSuccessful();
+        $this->command(PruneUnverifiedRegistrations::NAME)->assertSuccessful();
 
         $this->assertNotNull(User::query()->find($user->id));
         $this->assertSame(1, Tenant::query()->count());
@@ -158,7 +162,7 @@ final class UnverifiedRegistrationExpiryTest extends TestCase
 
         $this->travel(48)->hours();
 
-        $this->artisan(PruneUnverifiedRegistrations::NAME)->assertSuccessful();
+        $this->command(PruneUnverifiedRegistrations::NAME)->assertSuccessful();
 
         $this->assertNotNull(User::query()->find($user->id));
         $this->assertSame(1, Tenant::query()->count());
@@ -172,7 +176,7 @@ final class UnverifiedRegistrationExpiryTest extends TestCase
 
         $this->travel(48)->hours();
 
-        $this->artisan(PruneUnverifiedRegistrations::NAME)->assertSuccessful();
+        $this->command(PruneUnverifiedRegistrations::NAME)->assertSuccessful();
 
         $this->assertNotNull(User::query()->find($user->id));
     }
@@ -183,7 +187,7 @@ final class UnverifiedRegistrationExpiryTest extends TestCase
 
         $this->travel(365)->days();
 
-        $this->artisan(PruneUnverifiedRegistrations::NAME)->assertSuccessful();
+        $this->command(PruneUnverifiedRegistrations::NAME)->assertSuccessful();
 
         $this->assertNotNull(User::query()->find($legacy->id));
     }
@@ -197,7 +201,7 @@ final class UnverifiedRegistrationExpiryTest extends TestCase
 
         $this->travel(13)->hours();
 
-        $this->artisan(PruneUnverifiedRegistrations::NAME)
+        $this->command(PruneUnverifiedRegistrations::NAME)
             ->expectsOutput('Removed 0 unverified registration(s), skipped 1.')
             ->assertSuccessful();
 
@@ -213,7 +217,7 @@ final class UnverifiedRegistrationExpiryTest extends TestCase
 
         $this->travel(13)->hours();
 
-        $this->artisan(PruneUnverifiedRegistrations::NAME, ['--dry-run' => true])
+        $this->command(PruneUnverifiedRegistrations::NAME, ['--dry-run' => true])
             ->expectsOutput('1 unverified registration(s) would be removed, 0 skipped.')
             ->assertSuccessful();
 
@@ -230,6 +234,17 @@ final class UnverifiedRegistrationExpiryTest extends TestCase
         $this->assertInstanceOf(Event::class, $event);
         $this->assertSame('0 * * * *', $event->expression);
         $this->assertTrue($event->withoutOverlapping);
+    }
+
+    /**
+     * @param  array<string, mixed>  $parameters
+     */
+    private function command(string $command, array $parameters = []): PendingCommand
+    {
+        $pending = $this->artisan($command, $parameters);
+        $this->assertInstanceOf(PendingCommand::class, $pending);
+
+        return $pending;
     }
 
     private function register(string $email = 'owner@example.test'): User

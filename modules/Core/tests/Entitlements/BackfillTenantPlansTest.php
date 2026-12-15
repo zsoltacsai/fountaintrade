@@ -33,7 +33,7 @@ final class BackfillTenantPlansTest extends TestCase
         Event::fake([PlanChanged::class]);
         $tenant = Tenant::create(['name' => 'Planless']);
 
-        $this->assertSame(0, Artisan::call('ft:tenants:backfill-plans'));
+        $this->assertSame(0, $this->backfill());
 
         $entitlement = TenantEntitlement::withoutTenantScope()->where('tenant_id', $tenant->id)->with('plan')->firstOrFail();
         $this->assertSame('business', $entitlement->plan->slug);
@@ -58,7 +58,7 @@ final class BackfillTenantPlansTest extends TestCase
         $tenant = Tenant::create(['name' => 'Friend Workspace']);
         $this->app->make(Entitlements::class)->assignPlanForTenant($tenant->id, 'friend', [], 'admin:1', 'admin');
 
-        $this->assertSame(0, Artisan::call('ft:tenants:backfill-plans'));
+        $this->assertSame(0, $this->backfill());
 
         $entitlement = TenantEntitlement::withoutTenantScope()->where('tenant_id', $tenant->id)->with('plan')->firstOrFail();
         $this->assertSame('friend', $entitlement->plan->slug);
@@ -69,11 +69,13 @@ final class BackfillTenantPlansTest extends TestCase
     {
         Tenant::create(['name' => 'Planless']);
 
-        $this->assertSame(0, Artisan::call('ft:tenants:backfill-plans'));
+        $first = $this->backfill();
 
         Event::fake([PlanChanged::class]);
 
-        $this->assertSame(0, Artisan::call('ft:tenants:backfill-plans'));
+        $second = $this->backfill();
+
+        $this->assertSame([0, 0], [$first, $second]);
         Event::assertNotDispatched(PlanChanged::class);
         $this->assertSame(1, TenantEntitlement::withoutTenantScope()->count());
     }
@@ -83,7 +85,7 @@ final class BackfillTenantPlansTest extends TestCase
         $tenant = Tenant::create(['name' => 'Gone']);
         $tenant->delete();
 
-        $this->assertSame(0, Artisan::call('ft:tenants:backfill-plans'));
+        $this->assertSame(0, $this->backfill());
 
         $this->assertSame(0, TenantEntitlement::withoutTenantScope()->count());
     }
@@ -117,10 +119,17 @@ final class BackfillTenantPlansTest extends TestCase
 
     public function test_nothing_is_required_when_the_plan_catalogue_is_empty_and_every_tenant_has_a_plan(): void
     {
-        $this->assertSame(0, Artisan::call('ft:tenants:backfill-plans'));
+        $withPlans = $this->backfill();
 
         Plan::query()->delete();
 
-        $this->assertSame(0, Artisan::call('ft:tenants:backfill-plans'));
+        $withoutPlans = $this->backfill();
+
+        $this->assertSame([0, 0], [$withPlans, $withoutPlans]);
+    }
+
+    private function backfill(): int
+    {
+        return Artisan::call('ft:tenants:backfill-plans');
     }
 }

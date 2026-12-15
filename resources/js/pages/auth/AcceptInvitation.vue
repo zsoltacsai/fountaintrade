@@ -114,7 +114,11 @@ const submitRegister = (): void => {
                 class="text-sm text-muted-foreground"
                 data-test="invitation-plan-note"
             >
-                {{ t('core::invitations.accept.plan_note', { tenant: tenantName }) }}
+                {{
+                    t('core::invitations.accept.plan_note', {
+                        tenant: tenantName,
+                    })
+                }}
             </p>
 
             <div class="grid gap-4">
@@ -229,9 +233,7 @@ const submitRegister = (): void => {
                             target="_blank"
                             rel="noopener"
                             class="underline underline-offset-4"
-                            >{{
-                                t('core::registration.documents.privacy')
-                            }}</a
+                            >{{ t('core::registration.documents.privacy') }}</a
                         >
                     </p>
                     <InputError

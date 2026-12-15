@@ -26,15 +26,16 @@ final readonly class EmailVerificationDeadline
 
         VerifyEmail::toMailUsing(static function (mixed $notifiable, string $url) use ($policy): MailMessage {
             $message = (new MailMessage)
-                ->subject(__('Verify Email Address'))
-                ->line(__('Please click the button below to verify your email address.'))
-                ->action(__('Verify Email Address'), $url);
+                ->subject(__('Verify your email address'))
+                ->line(__('Please click the button below to verify your email address.'));
 
             if ($notifiable instanceof User && $notifiable->registration_expires_at !== null) {
                 $message->line(__('core::registration.verification.deadline', ['hours' => $policy->ttlHours()]));
             }
 
-            return $message->line(__('If you did not create an account, no further action is required.'));
+            return $message
+                ->action(__('Verify Email Address'), $url)
+                ->line(__('If you did not create an account, no further action is required.'));
         });
     }
 }

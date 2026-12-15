@@ -190,13 +190,12 @@ final class RegistrationPlanTest extends TestCase
     public function test_a_malformed_referral_code_is_ignored_without_an_error(string $code): void
     {
         $this->enableFeature('billing.referrals');
+        Event::fake([TenantCreated::class]);
 
         $this->get(route('register', ['ref' => $code]))
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->where('referral.active', false)
                 ->where('referral.code', null));
-
-        Event::fake([TenantCreated::class]);
 
         $this->post(route('register.store'), $this->payload(['referral_code' => $code]))
             ->assertRedirect(route('dashboard', absolute: false));
