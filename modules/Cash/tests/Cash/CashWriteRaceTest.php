@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-final class CashConcurrencyTest extends TestCase
+final class CashWriteRaceTest extends TestCase
 {
     use DatabaseTruncation;
     use InteractsWithCashTenants;
