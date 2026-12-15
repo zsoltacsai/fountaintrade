@@ -17,7 +17,9 @@ const max = computed(() => Math.max(1, ...props.values));
                 v-for="(value, index) in values"
                 :key="index"
                 class="flex-1 rounded-sm transition-[height]"
-                :class="index === values.length - 1 ? 'bg-primary' : 'bg-primary/20'"
+                :class="
+                    index === values.length - 1 ? 'bg-primary' : 'bg-primary/20'
+                "
                 :style="{
                     height: `${Math.max(8, Math.round((value / max) * 100))}%`,
                 }"

@@ -20,7 +20,7 @@ const props = defineProps<{
     timezone: string;
 }>();
 
-const { t, formatCurrency, formatDateTime } = useI18n();
+const { t, intlLocale, formatCurrency, formatDateTime } = useI18n();
 const { data, status, reload } = useJsonResource<RecentSalesPayload>(() =>
     recentSales.url(),
 );
@@ -55,6 +55,15 @@ const when = (value: string): string =>
         dateStyle: 'medium',
         timeStyle: 'short',
     });
+
+const whenShort = (value: string): string =>
+    new Intl.DateTimeFormat(intlLocale.value, {
+        timeZone: props.timezone,
+        month: 'numeric',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    }).format(new Date(value));
 </script>
 
 <template>
@@ -108,9 +117,15 @@ const when = (value: string): string =>
                     </template>
                     <template #cell-completed_at="{ row }">
                         <span
-                            class="text-muted-foreground tabular sm:whitespace-nowrap"
-                            >{{ when(row.completed_at) }}</span
+                            class="whitespace-nowrap text-muted-foreground tabular"
                         >
+                            <span class="sm:hidden">{{
+                                whenShort(row.completed_at)
+                            }}</span>
+                            <span class="max-sm:hidden">{{
+                                when(row.completed_at)
+                            }}</span>
+                        </span>
                     </template>
                     <template #cell-first_line="{ row }">
                         <span class="block max-w-64 truncate">
