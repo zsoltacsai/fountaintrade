@@ -20,6 +20,7 @@ import { computed } from 'vue';
 import type { ComputedRef } from 'vue';
 import { useFeatures } from '@/composables/useFeatures';
 import { usePermissions } from '@/composables/usePermissions';
+import { filterNavSections } from '@/lib/navigationFilter';
 import { dashboard } from '@/routes';
 import { index as adminBillingIndex } from '@/routes/admin/billing';
 import { overview as billingOverview } from '@/routes/billing';
@@ -38,50 +39,6 @@ import { index as locationsIndex } from '@/routes/inventory/locations';
 import { index as stockIndex } from '@/routes/inventory/stock';
 import { index as posIndex } from '@/routes/pos';
 import type { NavItem, NavSection } from '@/types';
-
-function allowed(
-    item: NavItem,
-    features: ReturnType<typeof useFeatures>,
-    permissions: ReturnType<typeof usePermissions>,
-): boolean {
-    const featureOk =
-        item.feature === undefined ||
-        (typeof item.feature === 'string'
-            ? features.isActive(item.feature)
-            : item.feature.some(features.isActive));
-    const permissionOk =
-        item.permission === undefined || permissions.can(item.permission);
-
-    return featureOk && permissionOk;
-}
-
-function visible(
-    items: NavItem[],
-    features: ReturnType<typeof useFeatures>,
-    permissions: ReturnType<typeof usePermissions>,
-): NavItem[] {
-    const result: NavItem[] = [];
-
-    for (const item of items) {
-        if (!allowed(item, features, permissions)) {
-            continue;
-        }
-
-        if (item.children === undefined) {
-            result.push(item);
-
-            continue;
-        }
-
-        const children = visible(item.children, features, permissions);
-
-        if (children.length > 0) {
-            result.push({ ...item, href: children[0].href, children });
-        }
-    }
-
-    return result;
-}
 
 export function flattenNavigation(
     sections: NavSection[],
@@ -381,12 +338,10 @@ export function useNavigation(): {
     ]);
 
     const sections = computed<NavSection[]>(() =>
-        definition.value
-            .map((section) => ({
-                ...section,
-                items: visible(section.items, features, permissions),
-            }))
-            .filter((section) => section.items.length > 0),
+        filterNavSections(definition.value, {
+            isActive: features.isActive,
+            can: permissions.can,
+        }),
     );
 
     return { sections };
