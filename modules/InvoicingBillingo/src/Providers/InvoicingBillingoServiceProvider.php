@@ -18,9 +18,9 @@ final class InvoicingBillingoServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/invoicing-billingo.php', 'invoicing-billingo');
         $this->app->singleton(BillingoClient::class);
-        $this->app->singleton(BillingoBuyerFingerprint::class);
+        $this->app->scoped(BillingoBuyerFingerprint::class);
         $this->app->singleton(BillingoConfigurationCatalog::class);
-        $this->app->singleton(BillingoSellerProfileVerifier::class);
+        $this->app->scoped(BillingoSellerProfileVerifier::class);
         $this->app->scoped(BillingoDocumentMapper::class);
         $this->app->scoped(BillingoTenantMappingDirectory::class);
         $this->app->scoped(BillingoInvoiceProvider::class);

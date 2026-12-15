@@ -67,7 +67,7 @@ final class InvoicingServiceProvider extends ServiceProvider
         $this->app->bind(InvoicePdfStore::class, ArchivedInvoicePdfStore::class);
         $this->app->scoped(InvoiceProviderSettingsDirectory::class, EloquentInvoiceProviderSettingsDirectory::class);
         $this->app->scoped(NavTechnicalUserSettingsDirectory::class, EloquentNavTechnicalUserSettingsDirectory::class);
-        $this->app->singleton(PrivateApiAccess::class, EloquentPrivateApiAccess::class);
+        $this->app->scoped(PrivateApiAccess::class, EloquentPrivateApiAccess::class);
         $this->app->tag([InvoiceBuyerPersonalDataSource::class], PersonalDataSource::TAG);
         $this->app->tag([InvoiceBuyerPersonalDataEraser::class], PersonalDataEraser::TAG);
         $this->app->tag([InvoiceCustomerReferenceGuard::class], ImportRevertGuard::TAG);

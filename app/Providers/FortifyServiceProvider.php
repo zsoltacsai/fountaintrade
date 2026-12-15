@@ -24,6 +24,7 @@ use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
+use Laravel\Fortify\Contracts\CreatesNewUsers;
 use Laravel\Fortify\Contracts\RegisterResponse as RegisterResponseContract;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
@@ -39,7 +40,7 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->singleton(RegisterResponseContract::class, RegisterResponse::class);
+        $this->app->scoped(RegisterResponseContract::class, RegisterResponse::class);
 
         $this->app->bind(EnableTwoFactorAuthentication::class, EnableTwoFactor::class);
         $this->app->bind(ConfirmTwoFactorAuthentication::class, ConfirmTwoFactor::class);
@@ -67,6 +68,7 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
+        $this->app->scoped(CreatesNewUsers::class, CreateNewUser::class);
     }
 
     /**

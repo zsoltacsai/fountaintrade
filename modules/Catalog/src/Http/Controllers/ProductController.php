@@ -101,8 +101,7 @@ final readonly class ProductController
 
         $attributes = $this->attributes($request);
         $warnings = $this->warnings($attributes, null);
-        $this->quota->assertRoomForOne();
-        $product = $this->write(fn (): Product => $writer->create($attributes, $this->actorId($request)));
+        $product = $this->quota->guard(fn (): Product => $this->write(fn (): Product => $writer->create($attributes, $this->actorId($request))));
 
         $product->load(['category', 'brand', 'barcodes']);
         $product->loadCount('variants');
