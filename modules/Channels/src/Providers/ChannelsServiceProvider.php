@@ -23,7 +23,10 @@ use FountainTrade\Channels\Services\ChannelsDataPurger;
 use FountainTrade\Channels\Services\EloquentConnectionDirectory;
 use FountainTrade\Channels\Services\InMemoryConnectorRegistry;
 use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
+use FountainTrade\Inventory\Contracts\LocationReferenceGuard;
+use FountainTrade\Inventory\Contracts\TableLocationReferenceGuard;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\Request;
@@ -34,6 +37,8 @@ final class ChannelsServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->scoped('channels.location-references', fn (): TableLocationReferenceGuard => new TableLocationReferenceGuard($this->app->make(TenantContext::class), ['channels_connections.fulfilment_location_id', 'channels_connection_locations.location_id']));
+        $this->app->tag(['channels.location-references'], LocationReferenceGuard::TAG);
         $this->app->singleton(ConnectorRegistry::class, InMemoryConnectorRegistry::class);
         $this->app->bind(HostResolver::class, SystemHostResolver::class);
         $this->app->bind(OutboundTargets::class, SafeOutboundUrl::class);

@@ -13,6 +13,7 @@ use FountainTrade\Inventory\Http\Requests\UpdateLocationRequest;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Models\StockMovement;
 use FountainTrade\Inventory\Services\LocationQuota;
+use FountainTrade\Inventory\Services\LocationReferences;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -136,7 +137,7 @@ final readonly class LocationController
         return redirect()->route('inventory.locations.index');
     }
 
-    public function destroy(Request $request, Location $location): RedirectResponse|JsonResponse
+    public function destroy(Request $request, Location $location, LocationReferences $references): RedirectResponse|JsonResponse
     {
         Gate::authorize('inventory.locations.manage');
 
@@ -148,10 +149,10 @@ final readonly class LocationController
         $tenantId = $location->tenant_id;
 
         try {
-            $deleted = DB::connection()->transaction(static function () use ($locationId): bool {
+            $deleted = DB::connection()->transaction(static function () use ($locationId, $references): bool {
                 $locked = Location::query()->whereKey($locationId)->lockForUpdate()->firstOrFail();
 
-                if (StockMovement::query()->where('location_id', $locked->id)->exists()) {
+                if (StockMovement::query()->where('location_id', $locked->id)->exists() || $references->isReferenced($locked->id)) {
                     return false;
                 }
 
