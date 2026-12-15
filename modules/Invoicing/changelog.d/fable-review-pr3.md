@@ -1,0 +1,2 @@
+- Sztornózott vagy nyitott/kiállított módosítóval rendelkező eredetire nem készül új módosító vagy sztornó (`original_cancelled`, `original_modified`, `correction_in_progress`).
+- A piszkozat-módosítás a mentett állapotot adja vissza; a sztornó piszkozat dátuma helyi (`Europe/Budapest`) nap; a privát API napi kiállítási kvótája zár alatt számolódik; a szolgáltatóhívó útvonalakon ráta-korlát van.

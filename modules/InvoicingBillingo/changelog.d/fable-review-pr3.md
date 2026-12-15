@@ -1,0 +1,1 @@
+- A kimenő Billingo-hívások nem követnek átirányítást; a `catalog` és a `verify-seller` ráta-korlátos.
