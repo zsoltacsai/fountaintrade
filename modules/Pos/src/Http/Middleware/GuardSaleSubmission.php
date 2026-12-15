@@ -8,6 +8,7 @@ use Closure;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Http\Request;
+use Illuminate\Support\ViewErrorBag;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class GuardSaleSubmission
@@ -64,7 +65,7 @@ final readonly class GuardSaleSubmission
 
         $errors = $request->session()->get('errors');
 
-        return $errors !== null && $errors->any();
+        return $errors instanceof ViewErrorBag && $errors->any();
     }
 
     private function duplicate(Request $request): Response

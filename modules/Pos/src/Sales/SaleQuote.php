@@ -46,6 +46,7 @@ final readonly class SaleQuote
         $vat = Money::zero($currency);
         $gross = Money::zero($currency);
         $quotedLines = [];
+        /** @var array<string, array{vat_rate_code: string, rate_basis_points: int, net: Money, vat: Money, gross: Money}> $breakdown */
         $breakdown = [];
 
         foreach ($lines as $line) {
