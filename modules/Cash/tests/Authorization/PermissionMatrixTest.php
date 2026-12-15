@@ -26,8 +26,8 @@ final class PermissionMatrixTest extends TestCase
             [SystemRole::Cashier, true],
             [SystemRole::Accountant, false],
         ] as [$role, $allowed]) {
-            yield "cash.view {$role->value}" => ['cash.view', $role, $allowed];
-            yield "cash.manage {$role->value}" => ['cash.manage', $role, $allowed];
+            yield "cash-management.view {$role->value}" => ['cash-management.view', $role, $allowed];
+            yield "cash-management.manage {$role->value}" => ['cash-management.manage', $role, $allowed];
         }
     }
 
@@ -38,7 +38,7 @@ final class PermissionMatrixTest extends TestCase
         $locationId = $this->createLocation($tenantId);
         $this->actAsTenant($tenantId);
 
-        $response = $permission === 'cash.view'
+        $response = $permission === 'cash-management.view'
             ? $this->actingAs($user)->getJson(route('cash.index'))
             : $this->actingAs($user)->postJson(route('cash.registers.store'), [
                 'location_id' => $locationId,

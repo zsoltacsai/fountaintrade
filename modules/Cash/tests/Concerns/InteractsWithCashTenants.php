@@ -5,17 +5,22 @@ declare(strict_types=1);
 namespace FountainTrade\Cash\Tests\Concerns;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Cash\Contracts\CashRegisterData;
 use FountainTrade\Cash\Contracts\CashSessionData;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
+use FountainTrade\Pos\Contracts\PaymentMethod;
+use FountainTrade\Pos\Events\SaleCompleted;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\EnablesCashManagement;
 use Tests\Concerns\SeedsCoreVatReferenceData;
 
 trait InteractsWithCashTenants
 {
+    use EnablesCashManagement;
     use SeedsCoreVatReferenceData;
 
     /**
@@ -34,6 +39,8 @@ trait InteractsWithCashTenants
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $this->enableCashManagement($tenantId);
 
         $user = $role === SystemRole::Owner
             ? User::factory()->withTwoFactor()->create()
@@ -60,6 +67,8 @@ trait InteractsWithCashTenants
             'model_id' => $user->id,
             'tenant_id' => $tenantId,
         ]);
+
+        $this->actingAs($user);
 
         return [$tenantId, $user];
     }
@@ -105,6 +114,26 @@ trait InteractsWithCashTenants
     {
         return $this->app->make(CashBook::class)
             ->open($registerId, $openingFloat, null);
+    }
+
+    protected function completedSale(int $tenantId, int $locationId, int $saleId, int $gross, CarbonImmutable $at, int $rounding = 0): SaleCompleted
+    {
+        return new SaleCompleted(
+            tenantId: $tenantId,
+            saleId: $saleId,
+            locationId: $locationId,
+            customerId: null,
+            currencyCode: 'HUF',
+            paymentMethod: PaymentMethod::Cash,
+            netTotal: $gross,
+            vatTotal: 0,
+            grossTotal: $gross,
+            roundingTotal: $rounding,
+            manualLineCount: 0,
+            manualGrossTotal: 0,
+            actorId: null,
+            occurredAt: $at,
+        );
     }
 
     /**

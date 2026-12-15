@@ -162,6 +162,7 @@ final class OfflineReturnSyncTest extends TestCase
     {
         $this->actAsTenant($this->tenantId);
         $cash = $this->app->make(CashBook::class);
+        $this->actingAs($this->manager);
         $register = $cash->createRegister($this->locationId, 'Main', 'HUF', null);
         $cash->open($register->id, '10000', null);
 

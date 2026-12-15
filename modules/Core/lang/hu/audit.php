@@ -169,6 +169,7 @@ return [
         'cash_session_opened' => 'Kassza megnyitva',
         'cash_session_closed' => 'Kassza lezárva',
         'cash_movement_recorded' => 'Pénzmozgás rögzítve',
+        'cash_sale_movement_missed' => 'A készpénzes eladás nem került a kasszába',
         'purchasing_supplier_created' => 'Beszállító létrehozva',
         'purchasing_supplier_updated' => 'Beszállító módosítva',
         'purchasing_supplier_deleted' => 'Beszállító törölve',

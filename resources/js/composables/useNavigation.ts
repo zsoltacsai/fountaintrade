@@ -214,10 +214,11 @@ export function useNavigation(): {
             label: 'nav.section.finance',
             items: [
                 {
-                    title: 'cash::cash.nav',
+                    title: 'cash-management::cash.nav',
                     href: '/app/cash',
                     icon: Banknote,
-                    permission: 'cash.view',
+                    permission: 'cash-management.view',
+                    feature: 'cash-management.sessions',
                 },
                 {
                     title: 'invoicing::invoicing.nav',

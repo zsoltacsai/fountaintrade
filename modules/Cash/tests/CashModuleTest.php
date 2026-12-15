@@ -14,15 +14,15 @@ final class CashModuleTest extends TestCase
     {
         $modules = $this->app->make(ModuleManager::class);
 
-        $this->assertTrue($modules->has('cash'));
+        $this->assertTrue($modules->has('cash-management'));
 
-        $cash = $modules->get('cash');
+        $cash = $modules->get('cash-management');
 
         $this->assertSame(json_decode((string) file_get_contents(dirname(__DIR__).'/module.json'), true, 32, JSON_THROW_ON_ERROR)['version'], $cash->version);
         $this->assertSame(['core' => '^2.0', 'inventory' => '^2.0', 'pos' => '^2.0'], $cash->requires);
         $this->assertSame([CashServiceProvider::class], $cash->providers);
-        $this->assertArrayHasKey('cash.view', $cash->permissions);
-        $this->assertArrayHasKey('cash.manage', $cash->permissions);
+        $this->assertArrayHasKey('cash-management.view', $cash->permissions);
+        $this->assertArrayHasKey('cash-management.manage', $cash->permissions);
     }
 
     public function test_cash_service_provider_is_registered(): void

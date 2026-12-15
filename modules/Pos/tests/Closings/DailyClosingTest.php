@@ -36,6 +36,7 @@ final class DailyClosingTest extends TestCase
         $this->actAsTenant($tenantId);
 
         $cash = $this->app->make(CashBook::class);
+        $this->actingAs($manager);
         $register = $cash->createRegister($locationId, 'Front Desk', 'HUF', $manager->id);
         $session = $cash->open($register->id, '10000', $manager->id);
 
@@ -208,6 +209,7 @@ final class DailyClosingTest extends TestCase
         $day2 = $this->tenantToday();
 
         $cash = $this->app->make(CashBook::class);
+        $this->actingAs($manager);
         $register = $cash->createRegister($locationId, 'Main Desk', 'HUF', $manager->id);
 
         $session1 = $cash->open($register->id, '5000', $manager->id);

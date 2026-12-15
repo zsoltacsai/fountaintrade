@@ -33,6 +33,8 @@ return [
         'amount' => 'Amount',
         'note' => 'Note',
         'note_placeholder' => 'Optional note',
+        'reference' => 'Sale reference',
+        'reference_placeholder' => 'e.g. #123 (backfill of a missed POS sale)',
         'add_movement' => 'Record movement',
     ],
     'registers' => 'Cash registers',
@@ -76,5 +78,8 @@ return [
         'invalid_amount' => 'Enter a valid cash amount.',
         'negative_cash' => 'The cash amount cannot be negative.',
         'insufficient_cash' => 'There is not enough cash in the session for this cash out.',
+        'module_unavailable' => 'Cash management is not available for this workspace.',
+        'duplicate_reference' => 'A cash sale with this reference is already recorded.',
+        'reference_required' => 'Enter the sale reference (for example #123).',
     ],
 ];

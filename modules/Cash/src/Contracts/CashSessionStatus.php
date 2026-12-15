@@ -12,8 +12,8 @@ enum CashSessionStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Open => __('cash::cash.status.open'),
-            self::Closed => __('cash::cash.status.closed'),
+            self::Open => __('cash-management::cash.status.open'),
+            self::Closed => __('cash-management::cash.status.closed'),
         };
     }
 }
