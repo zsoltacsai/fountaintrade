@@ -1,0 +1,4 @@
+- Egyedi adószám bérlőn belül: új `tax_number_claim` oszlop és `(tenant_id, tax_number_claim)` egyedi index (bővítő migráció `2026_12_16_100000`; az előző kiadás kódja az új sémán is fut), a `CustomerWriter` ütközésnél `TaxNumberAlreadyUsed`-et dob (JSON 409 `duplicate_tax_number`, űrlapon mezőhiba, importnál `key_conflict`).
+- A meglévő duplikátumok kezelése: `BackfillCustomerTaxNumberClaim` sorfeladat (a kulcs-backfill végén indul, `ft:customers:backfill-tax-number-claim`; a legrégebbi vevő kapja a claimet) és jelentés: `ft:customers:report-tax-duplicates`.
+- A magyar törzsszám ellenőrző számjegye kötelező (űrlap, API, import és `CustomerWriter`); a nem módosított, régi adószám nem akadály a szerkesztésben.
+- Import (A8): az adószám nélküli, e-mail alapján létező vevőt az import az adószámmal frissíti, nem hoz létre mellé újat.

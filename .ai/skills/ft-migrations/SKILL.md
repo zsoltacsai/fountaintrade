@@ -152,6 +152,15 @@ return new #[UnusedSince('2.3.0')] class extends Migration
 
 MariaDB-n online nem megy (`int` → `bigint`: 1846 `INSTANT`-tal és `INPLACE`-szel is). Ezért átnevezésként: N-ben új oszlop az új típussal, kettős írás, átmásolás; N+1 csak az újat használja; N+2 contract a régit dobja. Ha a régi nevet kell megtartani, az egy újabb átnevezési kör.
 
+### Egyedi index meglévő adatra, amit az előző kiadás még duplikálhat
+
+Az egyedi index az előző kiadás kódját is köti: ha az még duplikátumot ír (és a kompatibilitási próba tesztje ezt elvárja), az új sémán elbukna. Ezért a meglévő oszlopra nem teszel egyedi indexet; helyette (minta: `customers_customers.tax_number_claim`):
+
+- N (expand): új nullable „claim” oszlop és rajta egyedi index (`OnlineAlgorithm::Instant`, majd `Inplace`); az előző kód a claimet nem írja (`NULL`), az index a `NULL`-okat nem veszi figyelembe, a meglévő duplikátum nem akadály.
+- Az új kód minden íráskor tölti a claimet, előbb ellenőriz (barátságos hiba), az index a verseny végső őre; ütközésnél 4xx, nem 500. A törlés, az anonimizálás és az érték törlése `NULL`-ra állítja a claimet. Az előző kiadás által hagyott elavult claimet (érték és claim eltér) a következő író felszabadítja.
+- A meglévő sorok claimelése `Backfill` sorfeladattal (a legrégebbi sor kapja, a többi claim nélkül marad), a maradék duplikátumot jelentő parancs és naplósor jelzi; törlés vagy összevonás automatikusan nincs.
+- A versenyt tranzakción kívüli, külön kapcsolatokkal, bekapcsolt `innodb_snapshot_isolation` mellett kell tesztelni; a zárolt olvasás a már pillanatképpel rendelkező tranzakcióban 1020-as hibát adhat, ezért az ütközés utáni vizsgálat nem zároló olvasás.
+
 ### Nagy tábla (eladás, tétel, készletmozgás)
 
 - Minden DDL az `App\Database\OnlineSchema`-n át, `OnlineAlgorithm::Instant` vagy `OnlineAlgorithm::Inplace` (`LOCK=NONE`): ha a szerver zárolna, `OnlineDdlUnavailable` kivétel jön, a tábla változatlan.
