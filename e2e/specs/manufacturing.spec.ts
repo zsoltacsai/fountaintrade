@@ -16,8 +16,7 @@ const requiredEnv = (name: string): string => {
     return value.trim();
 };
 
-const quantity = (value: number): RegExp =>
-    new RegExp(`^${value}([.,]0+)?$`);
+const quantity = (value: number): RegExp => new RegExp(`^${value}([.,]0+)?$`);
 
 const api = async (
     page: Page,
