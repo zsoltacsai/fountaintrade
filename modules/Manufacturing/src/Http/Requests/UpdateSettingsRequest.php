@@ -30,6 +30,7 @@ final class UpdateSettingsRequest extends FormRequest
             'over_completion_basis_points' => ['required', 'integer', 'min:0', 'max:'.self::MAX_OVER_COMPLETION_BASIS_POINTS],
             'labor_rate_per_hour' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_HOURLY_RATE],
             'overhead_rate_per_hour' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_HOURLY_RATE],
+            'allow_negative_stock' => ['nullable', 'boolean'],
         ];
     }
 }

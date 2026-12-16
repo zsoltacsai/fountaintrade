@@ -24,10 +24,11 @@ use Illuminate\Support\Carbon;
  * @property int|null $actor_id
  * @property string|null $source_type
  * @property int|null $source_id
+ * @property bool $resulted_negative
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['location_id', 'product_id', 'quantity', 'reason', 'note', 'actor_id', 'source_type', 'source_id'])]
+#[Fillable(['location_id', 'product_id', 'quantity', 'reason', 'note', 'actor_id', 'source_type', 'source_id', 'resulted_negative'])]
 final class StockMovement extends Model
 {
     use BelongsToTenant;
@@ -42,6 +43,7 @@ final class StockMovement extends Model
         return [
             'quantity' => 'decimal:3',
             'reason' => StockMovementReason::class,
+            'resulted_negative' => 'boolean',
         ];
     }
 
@@ -73,6 +75,7 @@ final class StockMovement extends Model
                 : []),
             sourceType: $this->source_type,
             sourceId: $this->source_id,
+            resultedNegative: (bool) $this->resulted_negative,
         );
     }
 }

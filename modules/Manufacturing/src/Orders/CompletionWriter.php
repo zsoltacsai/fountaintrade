@@ -148,7 +148,9 @@ final readonly class CompletionWriter
             $components = ProductionOrderComponent::query()->where('order_id', $locked->id)->orderBy('component_product_id')->lockForUpdate()->get();
             $plan = $this->plan(array_values($components->all()), $this->consumption(array_values($components->all()), $processed, $planned), $input->substitutions);
             $byProducts = $good > 0 ? $this->byProducts($locked, $good, $input->byProducts) : [];
-            $this->assertAvailable($locked, $plan);
+            if (! $this->settings->current()->allowNegativeStock) {
+                $this->assertAvailable($locked, $plan);
+            }
             $costs = $this->gate->enabled(self::COSTING_FLAG) ? $this->costs->forCompletion(
                 $locked->bom_id === null ? null : Bom::query()->find($locked->bom_id),
                 array_map(static fn (array $item): array => ['product_id' => $item['product_id'], 'quantity' => $item['quantity']], $plan),
@@ -187,7 +189,7 @@ final readonly class CompletionWriter
             $movementIds = [];
 
             foreach ($plan as $item) {
-                $movement = $this->record($locked, $item['product_id'], '-'.Quantity::fromMillis($item['quantity']), StockMovementReason::ProductionConsumption, $completion, []);
+                $movement = $this->record($locked, $item['product_id'], '-'.Quantity::fromMillis($item['quantity']), StockMovementReason::ProductionConsumption, $completion, [], $this->settings->current()->allowNegativeStock);
                 $this->line($completion, 'consumption', $item['product_id'], $movement, $item['component']->id, $item['substitute'] ? Quantity::fromMillis($item['equivalent']) : null);
                 $component = $item['component'];
                 $component->consumed_quantity = Quantity::fromMillis(Quantity::toMillis($component->consumed_quantity) + $item['equivalent']);
@@ -463,7 +465,7 @@ final readonly class CompletionWriter
     /**
      * @param  list<StockLotQuantity>  $lots
      */
-    private function record(ProductionOrder $order, int $productId, string $quantity, StockMovementReason $reason, Completion $completion, array $lots): StockMovementData
+    private function record(ProductionOrder $order, int $productId, string $quantity, StockMovementReason $reason, Completion $completion, array $lots, bool $allowNegativeProduction = false): StockMovementData
     {
         try {
             return $this->ledger->record(new StockMovementInput(
@@ -476,6 +478,7 @@ final readonly class CompletionWriter
                 lots: $lots,
                 sourceType: self::SOURCE_TYPE,
                 sourceId: $completion->id,
+                allowNegativeProduction: $allowNegativeProduction,
             ));
         } catch (InsufficientStock|InsufficientLotStock|InvalidStockLot $exception) {
             throw InvalidProduction::insufficientComponents([(string) $productId => 'insufficient']);

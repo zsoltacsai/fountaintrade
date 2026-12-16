@@ -25,6 +25,7 @@ use FountainTrade\Manufacturing\Models\CompletionLine;
 use FountainTrade\Manufacturing\Models\CompletionLineLot;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
+use FountainTrade\Manufacturing\Settings\SettingsStore;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -38,6 +39,7 @@ final readonly class ReversalWriter
         private OrderAnnouncer $announcer,
         private ModuleGate $gate,
         private OrderReservations $reservations,
+        private SettingsStore $settings,
     ) {}
 
     public function reverse(ProductionOrder $order, Completion $completion, string $operationKey, string $reason, ?int $actorId): Completion
@@ -201,6 +203,7 @@ final readonly class ReversalWriter
                 note: ProductionOrder::label($order->number),
                 actorId: $reversal->actor_id,
                 lots: $lots,
+                allowNegativeProduction: $this->settings->current()->allowNegativeStock,
                 sourceType: CompletionWriter::SOURCE_TYPE,
                 sourceId: $reversal->id,
             ));
