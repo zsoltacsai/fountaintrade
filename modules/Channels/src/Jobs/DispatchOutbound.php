@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Channels\Jobs;
 
+use Carbon\CarbonInterface;
 use FountainTrade\Channels\Services\OutboundDispatcher;
 use FountainTrade\Core\Contracts\Features\RequiresFeature;
 use FountainTrade\Core\Contracts\Queue\TenantFairness;
@@ -20,7 +21,9 @@ final class DispatchOutbound implements ShouldBeUniqueUntilProcessing, ShouldQue
     use InteractsWithQueue;
     use Queueable;
 
-    public int $tries = 1;
+    public int $tries = 0;
+
+    public int $maxExceptions = 3;
 
     public int $timeout = 300;
 
@@ -34,6 +37,11 @@ final class DispatchOutbound implements ShouldBeUniqueUntilProcessing, ShouldQue
     public function tenantId(): int
     {
         return $this->targetTenantId;
+    }
+
+    public function retryUntil(): CarbonInterface
+    {
+        return now()->addHours(6);
     }
 
     public function uniqueId(): string
