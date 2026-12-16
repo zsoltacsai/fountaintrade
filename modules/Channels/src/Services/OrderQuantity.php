@@ -13,7 +13,7 @@ final class OrderQuantity
 
     public static function isValid(string $quantity): bool
     {
-        if (preg_match('/^(?:0|[1-9]\d{0,6})(?:\.\d{1,4})?$/', $quantity) !== 1) {
+        if (preg_match('/^(?:0|[1-9]\d{0,6})(?:\.\d{1,3})?$/', $quantity) !== 1) {
             return false;
         }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Channels\Services;
 
 use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Events\ChannelOrderApproved;
@@ -338,7 +339,7 @@ final readonly class OrderApprovals
             $movement = $this->ledger->record(new StockMovementInput(
                 locationId: $locationId,
                 productId: (int) $line->product_id,
-                quantity: (string) BigDecimal::of((string) $line->quantity)->negated(),
+                quantity: (string) BigDecimal::of((string) $line->quantity)->negated()->toScale(3, RoundingMode::Down),
                 reason: StockMovementReason::ChannelSale,
                 actorId: $actor,
                 sourceType: self::SOURCE_TYPE,

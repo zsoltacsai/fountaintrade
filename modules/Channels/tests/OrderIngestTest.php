@@ -212,14 +212,14 @@ final class OrderIngestTest extends TestCase
         Order::query()->update(['status' => Order::APPROVED]);
 
         $this->assertSame(OrderOutcome::ChangedAfterApproval, $this->apply($this->order('501', modified: '2026-12-10 11:00:00', quantity: '5')));
-        $this->assertSame(1, DB::table('notifications')->count());
+        $this->assertSame(1, DB::table('core_notifications')->count());
 
         $this->assertSame(OrderOutcome::ChangedAfterApproval, $this->apply($this->order('501', status: 'cancelled', modified: '2026-12-10 12:00:00')));
 
         $order = Order::query()->firstOrFail();
         $this->assertSame(Order::APPROVED, $order->status);
         $this->assertTrue($order->changed_after_approval);
-        $this->assertSame(1, DB::table('notifications')->count());
+        $this->assertSame(1, DB::table('core_notifications')->count());
     }
 
     public function test_an_unlinked_line_needs_attention(): void
@@ -271,7 +271,7 @@ final class OrderIngestTest extends TestCase
         yield 'zero' => ['0'];
         yield 'text' => ['abc'];
         yield 'too large' => ['1000001'];
-        yield 'too many decimals' => ['1.00001'];
+        yield 'too many decimals' => ['1.0001'];
         yield 'exponent' => ['1e3'];
         yield 'empty' => [''];
     }
