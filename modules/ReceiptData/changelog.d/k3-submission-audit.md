@@ -1,0 +1,1 @@
+- A beküldés életútja auditált (`receipt_data.submission.*`), az újrasorolás megőrzi a korábbi kérésazonosítót és hibakódot az auditban; a végállapotú hibáról a tulajdonosok értesítést kapnak; 5xx válasz ismeretlen hibakóddal újrapróbálható (nem elutasítás).

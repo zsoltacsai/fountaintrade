@@ -141,7 +141,7 @@ final readonly class NavReceiptClient
             return match ($errorCode) {
                 'EPGP9000' => NavReceiptOutcome::transient($errorCode),
                 'EPGP0010' => NavReceiptOutcome::unknown($errorCode),
-                default => NavReceiptOutcome::rejected($errorCode),
+                default => $status >= 500 ? NavReceiptOutcome::unknown($errorCode) : NavReceiptOutcome::rejected($errorCode),
             };
         }
 

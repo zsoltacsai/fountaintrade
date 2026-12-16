@@ -87,6 +87,7 @@ final class NavReceiptClientTest extends TestCase
         yield 'validation failure is permanent' => [400, self::error('EPGP9001'), NavOutcomeKind::Rejected, 'EPGP9001'];
         yield 'internal error is retried as not processed' => [500, self::error('EPGP9000'), NavOutcomeKind::Transient, 'EPGP9000'];
         yield 'save error has an unknown outcome' => [200, self::error('EPGP0010'), NavOutcomeKind::Unknown, 'EPGP0010'];
+        yield 'server error with an unlisted code has an unknown outcome' => [503, self::error('EPGP9999'), NavOutcomeKind::Unknown, 'EPGP9999'];
         yield 'malformed error code is not echoed' => [400, self::error('<script>'), NavOutcomeKind::Rejected, 'unknown'];
         yield 'gateway failure has an unknown outcome' => [503, '', NavOutcomeKind::Unknown, 'http_503'];
         yield 'rate limit is retried' => [429, '', NavOutcomeKind::Transient, 'rate_limited'];

@@ -30,6 +30,7 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
         private BuildReceiptDataReport $reports,
         private TenantContext $tenantContext,
         private ReceiptDataGate $gate,
+        private ReceiptSubmissionAuditor $auditor,
     ) {}
 
     public function submit(CarbonImmutable $date, ?int $requestedBy = null, bool $allowOpenDay = false): ReceiptSubmissionData
@@ -124,7 +125,7 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
     {
         for ($attempt = 1; ; $attempt++) {
             try {
-                return DB::transaction(fn (): array => $this->store($report, $requestedBy, $forceRetry, $allowOpenDay));
+                return DB::transaction(fn (): array => $this->storeAndAudit($report, $requestedBy, $forceRetry, $allowOpenDay));
             } catch (UniqueConstraintViolationException|DeadlockException|QueryException $exception) {
                 if ($attempt >= self::CONFLICT_ATTEMPTS || ! $this->isWriteConflict($exception)) {
                     throw $exception;
@@ -140,6 +141,30 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
         }
 
         return $exception instanceof QueryException && in_array((int) ($exception->errorInfo[1] ?? 0), self::CONFLICT_CODES, true);
+    }
+
+    /**
+     * @return array{0: ReceiptSubmission, 1: bool}
+     */
+    private function storeAndAudit(ReceiptDataReport $report, ?int $requestedBy, bool $forceRetry, bool $allowOpenDay): array
+    {
+        $previous = ReceiptSubmission::query()->where('applicable_date', $report->applicableDate->toDateString())->lockForUpdate()->first();
+        $previousState = $previous === null ? null : [
+            'previous_status' => $previous->status->value,
+            'previous_environment' => $previous->environment->value,
+            'previous_request_id' => $previous->last_request_id,
+            'previous_error_code' => $previous->error_code,
+            'previous_attempts' => $previous->attempts,
+            'previous_nav_receipt_id' => $previous->nav_receipt_id,
+        ];
+
+        [$submission, $dispatch] = $this->store($report, $requestedBy, $forceRetry, $allowOpenDay);
+
+        if ($dispatch) {
+            $this->auditor->record($submission, 'queued', ['manual_retry' => $forceRetry, 'replaced' => $previousState]);
+        }
+
+        return [$submission, $dispatch];
     }
 
     /**

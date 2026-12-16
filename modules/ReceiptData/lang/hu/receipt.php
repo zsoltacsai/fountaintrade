@@ -135,5 +135,14 @@ return [
                 'body' => 'A(z) :date napi nyugtaadat-szolgáltatás határideje (:deadline) lejárt, és a NAV még nem fogadta be. Azonnal küldd be, és egyeztess a könyvelővel.',
             ],
         ],
+        'submission_failed' => [
+            'title' => 'Sikertelen NAV eNyugta beküldés',
+            'body' => 'A(z) :date napi NAV eNyugta beküldés (:environment) végállapota: :status (kód: :code). Nézd át a nyugtaadat oldalon.',
+            'status' => [
+                'rejected' => 'elutasítva',
+                'failed' => 'sikertelen',
+                'conflict' => 'ütköző',
+            ],
+        ],
     ],
 ];
