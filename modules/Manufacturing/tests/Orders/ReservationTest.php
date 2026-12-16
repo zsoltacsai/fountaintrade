@@ -102,14 +102,14 @@ final class ReservationTest extends TestCase
     {
         $order = $this->releasedOrder('10');
         $this->complete($order, '4')->assertCreated();
-        $maintained = DB::table('manufacturing_order_reservations')->orderBy('order_id')->orderBy('product_id')->get(['order_id', 'location_id', 'product_id', 'quantity'])->map(static fn (object $row): array => (array) $row)->all();
+        $maintained = DB::table('manufacturing_order_reservations')->orderBy('order_id')->orderBy('product_id')->get(['order_id', 'product_id', 'quantity'])->map(static fn (object $row): array => (array) $row)->all();
 
         $derived = DB::table('manufacturing_order_components as c')
             ->join('manufacturing_orders as o', static fn ($join) => $join->on('o.tenant_id', '=', 'c.tenant_id')->on('o.id', '=', 'c.order_id'))
             ->whereIn('o.status', ['released', 'in_progress', 'partially_completed'])
             ->whereColumn('c.required_quantity', '>', 'c.consumed_quantity')
             ->orderBy('c.order_id')->orderBy('c.component_product_id')
-            ->selectRaw('c.order_id as order_id, o.location_id as location_id, c.component_product_id as product_id, c.required_quantity - c.consumed_quantity as quantity')
+            ->selectRaw('c.order_id as order_id, c.component_product_id as product_id, c.required_quantity - c.consumed_quantity as quantity')
             ->get()->map(static fn (object $row): array => (array) $row)->all();
 
         $this->assertSame($derived, $maintained);

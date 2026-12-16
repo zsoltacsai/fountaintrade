@@ -30,7 +30,6 @@ final readonly class OrderReservations
 
             OrderReservation::query()->create([
                 'order_id' => $order->id,
-                'location_id' => $order->location_id,
                 'product_id' => $component->component_product_id,
                 'quantity' => Quantity::fromMillis($remaining),
             ]);
@@ -42,7 +41,7 @@ final readonly class OrderReservations
      */
     public function reservedAt(int $locationId, ?int $exceptOrderId = null): array
     {
-        $query = OrderReservation::query()->where('location_id', $locationId);
+        $query = OrderReservation::query()->whereIn('order_id', ProductionOrder::query()->where('location_id', $locationId)->select('id'));
 
         if ($exceptOrderId !== null) {
             $query->where('order_id', '!=', $exceptOrderId);

@@ -48,7 +48,7 @@ final class ManufacturingServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->scoped('manufacturing.location-references', fn (): TableLocationReferenceGuard => new TableLocationReferenceGuard($this->app->make(TenantContext::class), ['manufacturing_settings.default_location_id', 'manufacturing_orders.location_id', 'manufacturing_order_reservations.location_id']));
+        $this->app->scoped('manufacturing.location-references', fn (): TableLocationReferenceGuard => new TableLocationReferenceGuard($this->app->make(TenantContext::class), ['manufacturing_settings.default_location_id', 'manufacturing_orders.location_id']));
         $this->app->tag(['manufacturing.location-references'], LocationReferenceGuard::TAG);
         $this->app->scoped(SettingsStore::class);
         $this->app->bind(ComponentCostSource::class, CatalogComponentCostSource::class);
