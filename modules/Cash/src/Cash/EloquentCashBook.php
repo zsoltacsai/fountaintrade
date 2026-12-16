@@ -25,7 +25,6 @@ use FountainTrade\Cash\Models\CashSession;
 use FountainTrade\Cash\Support\CashGate;
 use FountainTrade\Core\Contracts\Money\Currency;
 use FountainTrade\Core\Contracts\Money\Money;
-use FountainTrade\Core\Contracts\Money\RoundingRule;
 use FountainTrade\Core\Contracts\Money\UnknownCurrency;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
@@ -193,6 +192,12 @@ final readonly class EloquentCashBook implements CashBook
 
             if ($register === null || ! $register->active) {
                 throw CashOperationRejected::unknownRegister();
+            }
+
+            $location = $this->locations->find($register->location_id);
+
+            if ($location === null || ! $location->active) {
+                throw CashOperationRejected::unknownLocation();
             }
 
             if (CashSession::query()
@@ -698,7 +703,7 @@ final readonly class EloquentCashBook implements CashBook
     private function amount(string $major, string $currency, bool $allowZero = false): Money
     {
         try {
-            $money = Money::ofMajor($major, $currency, RoundingRule::HalfUp);
+            $money = Money::ofMajor(str_replace(',', '.', trim($major)), $currency);
         } catch (Throwable) {
             throw CashOperationRejected::invalidAmount();
         }
