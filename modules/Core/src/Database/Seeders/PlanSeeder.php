@@ -22,6 +22,7 @@ final class PlanSeeder extends Seeder
         'customers',
         'invoicing',
         'reports',
+        'receipt-data',
     ];
 
     private const array BUSINESS_ONLY_MODULES = [

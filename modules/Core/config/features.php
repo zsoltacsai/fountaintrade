@@ -6,4 +6,7 @@ return [
     'cache_store' => null,
     'cache_ttl' => 300,
     'cache_prefix' => 'core:features:',
+    'platform_defaults' => [
+        'cash-management.sessions',
+    ],
 ];
