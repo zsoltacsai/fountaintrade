@@ -232,6 +232,37 @@ final class ReceiptSubmissionTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_an_environment_switch_never_discards_an_uncertain_outcome_even_after_the_lease_expired(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Queue::fake();
+        $this->submissions()->submit($this->day());
+        $id = (int) ReceiptSubmission::query()->value('id');
+        DB::table('receipt_data_submissions')->where('id', $id)->update([
+            'status' => ReceiptSubmissionStatus::Submitting->value,
+            'attempts' => 1,
+            'outcome_uncertain' => true,
+            'last_request_id' => '11111111-1111-4111-8111-111111111111',
+            'locked_until' => now()->subMinutes(10),
+        ]);
+        $this->enableProduction();
+        $this->saveProductionCredentials();
+
+        $this->assertBlockedSubmit(['submission_outcome_unreconciled']);
+
+        $row = DB::table('receipt_data_submissions')->where('id', $id)->first();
+        $this->assertNotNull($row);
+        $this->assertSame('sandbox', $row->environment);
+        $this->assertSame('submitting', $row->status);
+        $this->assertSame(1, (int) $row->outcome_uncertain);
+        $this->assertSame('11111111-1111-4111-8111-111111111111', $row->last_request_id);
+
+        DB::table('receipt_data_submissions')->where('id', $id)->update(['status' => ReceiptSubmissionStatus::RetryScheduled->value, 'locked_until' => null]);
+
+        $this->assertBlockedSubmit(['submission_outcome_unreconciled']);
+    }
+
     public function test_a_running_sandbox_attempt_blocks_the_production_submission_of_the_same_day(): void
     {
         $this->sellOn(self::DAY, [['100', 'standard']]);

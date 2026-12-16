@@ -14,11 +14,18 @@ use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionData;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionStatus;
 use FountainTrade\ReceiptData\Jobs\SubmitReceiptData;
 use FountainTrade\ReceiptData\Models\ReceiptSubmission;
+use Illuminate\Database\DeadlockException;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
 {
+    private const int CONFLICT_ATTEMPTS = 4;
+
+    private const array CONFLICT_CODES = [1020, 1205, 1213];
+
     public function __construct(
         private BuildReceiptDataReport $reports,
         private TenantContext $tenantContext,
@@ -69,17 +76,38 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
     {
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? throw MissingTenantContext::forModel(ReceiptSubmission::class));
 
-        try {
-            [$submission, $dispatch] = DB::transaction(fn (): array => $this->store($report, $requestedBy, $forceRetry, $allowOpenDay));
-        } catch (UniqueConstraintViolationException) {
-            [$submission, $dispatch] = DB::transaction(fn (): array => $this->store($report, $requestedBy, $forceRetry, $allowOpenDay));
-        }
+        [$submission, $dispatch] = $this->storeWithConflictRetry($report, $requestedBy, $forceRetry, $allowOpenDay);
 
         if ($dispatch) {
             SubmitReceiptData::dispatch($tenantId, $submission->id)->afterCommit();
         }
 
         return $submission->refresh()->toData();
+    }
+
+    /**
+     * @return array{0: ReceiptSubmission, 1: bool}
+     */
+    private function storeWithConflictRetry(ReceiptDataReport $report, ?int $requestedBy, bool $forceRetry, bool $allowOpenDay): array
+    {
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return DB::transaction(fn (): array => $this->store($report, $requestedBy, $forceRetry, $allowOpenDay));
+            } catch (UniqueConstraintViolationException|DeadlockException|QueryException $exception) {
+                if ($attempt >= self::CONFLICT_ATTEMPTS || ! $this->isWriteConflict($exception)) {
+                    throw $exception;
+                }
+            }
+        }
+    }
+
+    private function isWriteConflict(Throwable $exception): bool
+    {
+        if ($exception instanceof UniqueConstraintViolationException || $exception instanceof DeadlockException) {
+            return true;
+        }
+
+        return $exception instanceof QueryException && in_array((int) ($exception->errorInfo[1] ?? 0), self::CONFLICT_CODES, true);
     }
 
     /**
@@ -122,6 +150,10 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
         if ($existing->environment !== $environment) {
             if ($existing->status === ReceiptSubmissionStatus::Submitting && $existing->locked_until?->isFuture() === true) {
                 throw ReceiptSubmissionBlocked::because(['submission_in_progress']);
+            }
+
+            if ($existing->outcome_uncertain) {
+                throw ReceiptSubmissionBlocked::because(['submission_outcome_unreconciled']);
             }
 
             if ($existing->environment === NavEnvironment::Production) {

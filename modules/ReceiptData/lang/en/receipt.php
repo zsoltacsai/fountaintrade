@@ -76,6 +76,7 @@ return [
         'already_submitted_with_different_data' => 'This day was already submitted and the data has changed since; amending a submitted report is not supported yet.',
         'conflicting_nav_receipt' => 'NAV holds a report for this day and serial number with different data; it needs manual reconciliation.',
         'submission_in_progress' => 'A submission for this day is in progress.',
+        'submission_outcome_unreconciled' => 'The outcome of the earlier submission is uncertain; it must be reconciled with NAV first before the environment can change.',
         'not_retryable' => 'Only a rejected or failed submission can be retried.',
         'pos_cash_rounding_missing' => 'Production submission is allowed only when the POS really rounds cash payments (RECEIPT_DATA_POS_CASH_ROUNDING_READY); until then the reported amount may differ from what was paid.',
         'environment_changed' => 'The NAV environment changed while the submission was being prepared; start the submission again.',
