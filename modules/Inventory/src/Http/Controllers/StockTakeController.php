@@ -6,6 +6,7 @@ namespace FountainTrade\Inventory\Http\Controllers;
 
 use App\Models\User;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
+use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Inventory\Contracts\InactiveLocation;
 use FountainTrade\Inventory\Contracts\InsufficientStock;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
@@ -140,11 +141,7 @@ final readonly class StockTakeController
             'counted_quantity' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,3})?$/'],
         ])->validate();
 
-        $product = $this->products->findBySku(trim((string) $validated['product_sku']));
-
-        if ($product === null) {
-            throw ValidationException::withMessages(['product_sku' => __('inventory::inventory.stock.errors.unknown_product')]);
-        }
+        $product = $this->resolveCountedProduct(trim((string) $validated['product_sku']));
 
         try {
             $take = $this->stockTakes->count($stockTake, $product->id, (string) $validated['counted_quantity']);
@@ -155,7 +152,7 @@ final readonly class StockTakeController
         } catch (InvalidStockMovement) {
             throw ValidationException::withMessages(['counted_quantity' => __('inventory::inventory.stock_takes.errors.invalid_count')]);
         } catch (ProductNotInCatalog) {
-            throw ValidationException::withMessages(['product_sku' => __('inventory::inventory.stock.errors.unknown_product')]);
+            throw ValidationException::withMessages(['product_sku' => __('inventory::inventory.stock_takes.errors.unknown_code')]);
         }
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -222,6 +219,18 @@ final readonly class StockTakeController
         }
 
         return redirect()->route('inventory.stock-takes.index');
+    }
+
+    private function resolveCountedProduct(string $code): ProductData
+    {
+        $bySku = $this->products->findBySku($code);
+        $byBarcode = $this->products->findByBarcode($code);
+
+        if ($bySku !== null && $byBarcode !== null && $bySku->id !== $byBarcode->id) {
+            throw ValidationException::withMessages(['product_sku' => __('inventory::inventory.stock_takes.errors.ambiguous_code', ['sku' => $bySku->sku, 'other' => $byBarcode->sku])]);
+        }
+
+        return $bySku ?? $byBarcode ?? throw ValidationException::withMessages(['product_sku' => __('inventory::inventory.stock_takes.errors.unknown_code')]);
     }
 
     private function productLabel(int|string|null $productId): string

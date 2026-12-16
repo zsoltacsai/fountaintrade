@@ -5,7 +5,14 @@ const pages = import.meta.glob<string>('./**/*.vue', {
     import: 'default',
     eager: true,
 });
-const shared = ['PageSection', 'PageContainer', 'NativeSelect', 'FormGrid'];
+const shared = [
+    'PageSection',
+    'PageContainer',
+    'NativeSelect',
+    'FormGrid',
+    'ActionLinkBar',
+    'ActionLink',
+];
 
 describe('shared layout components on pages', () => {
     it('finds the page sources', () => {

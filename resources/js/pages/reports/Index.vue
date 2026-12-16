@@ -16,6 +16,8 @@ import { Label } from '@/components/ui/label';
 import { useI18n } from '@/composables/useI18n';
 import PageSection from '@/components/PageSection.vue';
 import PageContainer from '@/components/PageContainer.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
 
 type Totals = {
     count: number;
@@ -126,12 +128,11 @@ const exportLinks = computed<
             :description="t('reports::reports.description')"
         />
 
-        <a
-            href="/app/reports/help"
-            class="w-fit text-sm text-primary underline-offset-4 hover:underline"
-        >
-            {{ t('reports::reports.help.nav') }}
-        </a>
+        <ActionLinkBar>
+            <ActionLink href="/app/reports/help">
+                {{ t('reports::reports.help.nav') }}
+            </ActionLink>
+        </ActionLinkBar>
 
         <PageSection as="div" class="flex flex-col gap-4">
             <form
@@ -261,14 +262,19 @@ const exportLinks = computed<
             <p class="w-full text-sm font-medium">
                 {{ t('reports::reports.export.title') }}
             </p>
-            <a
-                v-for="link in exportLinks"
-                :key="link.report"
-                :href="exportUrl(link.report)"
-                class="inline-flex h-9 items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
+            <ActionLinkBar
+                class="w-full"
+                :label="t('reports::reports.export.title')"
             >
-                {{ link.label }}
-            </a>
+                <ActionLink
+                    v-for="link in exportLinks"
+                    :key="link.report"
+                    :href="exportUrl(link.report)"
+                    native
+                >
+                    {{ link.label }}
+                </ActionLink>
+            </ActionLinkBar>
         </div>
 
         <div class="flex flex-col gap-3">

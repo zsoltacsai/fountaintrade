@@ -1,0 +1,2 @@
+### 2026-12-16, VPS-javító szál, Inventory: leltár vonalkóddal (VPS-visszajelzés)
+- Készült: a leltári számlálás (`StockTakeController::count`) a megadott kódot cikkszámként és a `ProductCatalog::findByBarcode` szerződésen át vonalkódként is keresi; egyértelmű ütközés (egy kód az egyik termék cikkszáma, a másiknak vonalkódja) hibát ad. Részletek: [`docs/handoff/entries/2026-12-16-vps-feedback-1-design.md`](../../../handoff/entries/2026-12-16-vps-feedback-1-design.md).

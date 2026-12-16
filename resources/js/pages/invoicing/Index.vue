@@ -24,6 +24,8 @@ import {
 } from '@/routes/invoicing';
 import PageSection from '@/components/PageSection.vue';
 import PageContainer from '@/components/PageContainer.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 
 type InvoiceLine = {
@@ -430,36 +432,29 @@ const reconcileInvoice = (invoice: Invoice): void => {
             <InputError :message="invoiceError" />
         </div>
 
-        <a
-            href="/app/invoicing/help"
-            class="w-fit text-sm text-primary underline-offset-4 hover:underline"
-        >
-            {{ t('invoicing::invoicing.help.nav') }}
-        </a>
-
-        <a
-            v-if="canManage && billingoSettingsUrl"
-            :href="billingoSettingsUrl"
-            class="w-fit text-sm text-primary underline-offset-4 hover:underline"
-        >
-            {{ t('invoicing-billingo::billingo.nav') }}
-        </a>
-
-        <a
-            v-if="canManage && navIncomingSettingsUrl"
-            :href="navIncomingSettingsUrl"
-            class="w-fit text-sm text-primary underline-offset-4 hover:underline"
-        >
-            {{ t('invoicing-nav-incoming::nav.settings_link') }}
-        </a>
-
-        <a
-            v-if="canManage && receiptDataSettingsUrl"
-            :href="receiptDataSettingsUrl"
-            class="w-fit text-sm text-primary underline-offset-4 hover:underline"
-        >
-            {{ t('receipt-data::receipt.nav') }}
-        </a>
+        <ActionLinkBar>
+            <ActionLink href="/app/invoicing/help">
+                {{ t('invoicing::invoicing.help.nav') }}
+            </ActionLink>
+            <ActionLink
+                v-if="canManage && billingoSettingsUrl"
+                :href="billingoSettingsUrl"
+            >
+                {{ t('invoicing-billingo::billingo.nav') }}
+            </ActionLink>
+            <ActionLink
+                v-if="canManage && navIncomingSettingsUrl"
+                :href="navIncomingSettingsUrl"
+            >
+                {{ t('invoicing-nav-incoming::nav.settings_link') }}
+            </ActionLink>
+            <ActionLink
+                v-if="canManage && receiptDataSettingsUrl"
+                :href="receiptDataSettingsUrl"
+            >
+                {{ t('receipt-data::receipt.nav') }}
+            </ActionLink>
+        </ActionLinkBar>
 
         <PageSection
             as="form"

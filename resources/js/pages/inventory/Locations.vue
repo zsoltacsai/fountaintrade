@@ -7,7 +7,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -27,6 +27,8 @@ import {
 } from '@/routes/inventory/locations';
 import PageSection from '@/components/PageSection.vue';
 import PageContainer from '@/components/PageContainer.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
 
 type LocationItem = {
     id: number;
@@ -159,13 +161,11 @@ const removeLocation = (location: LocationItem): void => {
             :description="t('inventory::inventory.locations.description')"
         />
 
-        <div class="flex justify-end">
-            <Button variant="outline" size="sm" as-child>
-                <Link :href="helpRoute()" data-test="locations-help-link">
-                    {{ t('inventory::inventory.help.nav') }}
-                </Link>
-            </Button>
-        </div>
+        <ActionLinkBar>
+            <ActionLink :href="helpRoute().url" data-test="locations-help-link">
+                {{ t('inventory::inventory.help.nav') }}
+            </ActionLink>
+        </ActionLinkBar>
 
         <PageSection
             as="form"

@@ -18,6 +18,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
 import PageSection from '@/components/PageSection.vue';
 import PageContainer from '@/components/PageContainer.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 
 type OrderLine = {
@@ -435,12 +437,11 @@ const goToPage = (page: number): void => {
             :description="t('purchasing::purchasing.orders.description')"
         />
 
-        <a
-            href="/app/purchasing"
-            class="w-fit text-sm text-primary underline-offset-4 hover:underline"
-        >
-            {{ t('purchasing::purchasing.orders.back') }}
-        </a>
+        <ActionLinkBar>
+            <ActionLink href="/app/purchasing">
+                {{ t('purchasing::purchasing.orders.back') }}
+            </ActionLink>
+        </ActionLinkBar>
 
         <p
             v-if="

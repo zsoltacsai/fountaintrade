@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -18,6 +18,8 @@ import { index as privacyTemplates } from '@/routes/core/tenant-settings/privacy
 import { update as updateProfile } from '@/routes/core/tenant-settings/profile';
 import PageSection from '@/components/PageSection.vue';
 import PageContainer from '@/components/PageContainer.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
 
 type TenantItem = {
     id: number;
@@ -462,29 +464,23 @@ const selectClass =
             </div>
         </PageSection>
 
-        <Link
-            :href="privacySettings.url()"
-            class="text-sm underline"
-            data-test="privacy-regime-link"
-        >
-            {{ t('core::privacy.title') }}
-        </Link>
-
-        <Link
-            :href="dpaSettings.url()"
-            class="text-sm underline"
-            data-test="dpa-link"
-        >
-            {{ t('core::dpa.title') }}
-        </Link>
-
-        <Link
-            v-if="can('core.privacy.manage')"
-            :href="privacyTemplates.url()"
-            class="text-sm underline"
-            data-test="privacy-templates-link"
-        >
-            {{ t('core::templates.title') }}
-        </Link>
+        <ActionLinkBar>
+            <ActionLink
+                :href="privacySettings.url()"
+                data-test="privacy-regime-link"
+            >
+                {{ t('core::privacy.title') }}
+            </ActionLink>
+            <ActionLink :href="dpaSettings.url()" data-test="dpa-link">
+                {{ t('core::dpa.title') }}
+            </ActionLink>
+            <ActionLink
+                v-if="can('core.privacy.manage')"
+                :href="privacyTemplates.url()"
+                data-test="privacy-templates-link"
+            >
+                {{ t('core::templates.title') }}
+            </ActionLink>
+        </ActionLinkBar>
     </PageContainer>
 </template>

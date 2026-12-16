@@ -21,6 +21,8 @@ import { useFeatures } from '@/composables/useFeatures';
 import { useI18n } from '@/composables/useI18n';
 import PageSection from '@/components/PageSection.vue';
 import PageContainer from '@/components/PageContainer.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 
 type Supplier = {
@@ -294,21 +296,17 @@ const submitReceipt = (): void => {
             :description="t('purchasing::purchasing.description')"
         />
 
-        <div class="flex flex-wrap gap-4">
-            <a
+        <ActionLinkBar>
+            <ActionLink
                 v-if="isActive('purchasing.orders')"
                 href="/app/purchasing/orders"
-                class="w-fit text-sm text-primary underline-offset-4 hover:underline"
             >
                 {{ t('purchasing::purchasing.orders.nav') }}
-            </a>
-            <a
-                href="/app/purchasing/help"
-                class="w-fit text-sm text-primary underline-offset-4 hover:underline"
-            >
+            </ActionLink>
+            <ActionLink href="/app/purchasing/help">
                 {{ t('purchasing::purchasing.help.nav') }}
-            </a>
-        </div>
+            </ActionLink>
+        </ActionLinkBar>
 
         <PageSection
             as="form"

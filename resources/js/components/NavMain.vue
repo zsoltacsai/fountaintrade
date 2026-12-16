@@ -76,11 +76,12 @@ function onGroupClick(): void {
                             <SidebarMenuButton
                                 :is-active="childActive(item)"
                                 :tooltip="t(item.title)"
+                                wrap
                                 @click="onGroupClick"
                             >
                                 <component :is="item.icon" aria-hidden="true" />
                                 <span
-                                    class="group-data-[collapsible=icon]:sr-only"
+                                    class="min-w-0 flex-1 leading-snug break-words group-data-[collapsible=icon]:sr-only"
                                     >{{ t(item.title) }}</span
                                 >
                                 <ChevronRight
@@ -113,11 +114,12 @@ function onGroupClick(): void {
                         as-child
                         :is-active="isCurrentUrl(item.href)"
                         :tooltip="t(item.title)"
+                        wrap
                     >
                         <Link :href="item.href">
                             <component :is="item.icon" aria-hidden="true" />
                             <span
-                                class="group-data-[collapsible=icon]:sr-only"
+                                class="min-w-0 flex-1 leading-snug break-words group-data-[collapsible=icon]:sr-only"
                                 >{{ t(item.title) }}</span
                             >
                         </Link>

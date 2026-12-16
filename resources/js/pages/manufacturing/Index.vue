@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
 import PageContainer from '@/components/PageContainer.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
 
 defineProps<{
     mode: string;
@@ -34,45 +36,34 @@ const { t } = useI18n();
             {{ t('manufacturing::manufacturing.overview.coming') }}
         </p>
 
-        <div class="flex gap-4 text-sm">
-            <Link
+        <ActionLinkBar>
+            <ActionLink
                 v-if="can_manage_settings"
                 href="/app/manufacturing/settings"
-                class="underline"
             >
                 {{ t('manufacturing::manufacturing.overview.settings_link') }}
-            </Link>
-            <Link
-                v-if="can_view_boms"
-                href="/app/manufacturing/boms"
-                class="underline"
-            >
+            </ActionLink>
+            <ActionLink v-if="can_view_boms" href="/app/manufacturing/boms">
                 {{ t('manufacturing::boms.nav') }}
-            </Link>
-            <Link
-                v-if="can_view_orders"
-                href="/app/manufacturing/orders"
-                class="underline"
-            >
+            </ActionLink>
+            <ActionLink v-if="can_view_orders" href="/app/manufacturing/orders">
                 {{ t('manufacturing::orders.nav') }}
-            </Link>
-            <Link
+            </ActionLink>
+            <ActionLink
                 v-if="can_view_shortages"
                 href="/app/manufacturing/shortages"
-                class="underline"
             >
                 {{ t('manufacturing::shortages.nav') }}
-            </Link>
-            <Link
+            </ActionLink>
+            <ActionLink
                 v-if="can_view_reports"
                 href="/app/manufacturing/reports"
-                class="underline"
             >
                 {{ t('manufacturing::reports.nav') }}
-            </Link>
-            <Link href="/app/manufacturing/help" class="underline">
+            </ActionLink>
+            <ActionLink href="/app/manufacturing/help">
                 {{ t('manufacturing::manufacturing.overview.help_link') }}
-            </Link>
-        </div>
+            </ActionLink>
+        </ActionLinkBar>
     </PageContainer>
 </template>
