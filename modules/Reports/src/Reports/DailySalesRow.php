@@ -12,5 +12,9 @@ final readonly class DailySalesRow
         public int $netTotal,
         public int $vatTotal,
         public int $grossTotal,
+        public int $returnsCount = 0,
+        public int $returnsNetTotal = 0,
+        public int $returnsVatTotal = 0,
+        public int $returnsGrossTotal = 0,
     ) {}
 }

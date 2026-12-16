@@ -8,6 +8,7 @@ use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Invoicing\Contracts\InvoiceReportSource;
+use FountainTrade\Pos\Contracts\ReturnDirectory;
 use FountainTrade\Pos\Contracts\SaleReportSource;
 use FountainTrade\Purchasing\Contracts\PurchaseReportSource;
 
@@ -19,6 +20,7 @@ final readonly class ReportService
 
     public function __construct(
         private SaleReportSource $saleReports,
+        private ReturnDirectory $returns,
         private PurchaseReportSource $purchaseReports,
         private InvoiceReportSource $invoiceReports,
         private LocationDirectory $locations,
@@ -44,6 +46,30 @@ final readonly class ReportService
             }
         }
 
+        $returned = [];
+
+        foreach ($this->returns->between($period->startsAt(), $period->endsAt()->subSecond()) as $return) {
+            $returnedAt = $return->returnedAt;
+
+            if ($returnedAt < $period->startsAt() || $returnedAt >= $period->endsAt()) {
+                continue;
+            }
+
+            if ($return->currencyCode !== $currency) {
+                $other[$return->currencyCode] = ($other[$return->currencyCode] ?? 0) + 1;
+
+                continue;
+            }
+
+            $date = $returnedAt->setTimezone($period->timezone)->toDateString();
+            $total = $returned[$date] ?? [0, 0, 0, 0];
+            $returned[$date] = [$total[0] + 1, $total[1] + $return->netTotal, $total[2] + $return->vatTotal, $total[3] + $return->grossTotal];
+        }
+
+        foreach (array_keys($returned) as $date) {
+            $days[$date] ??= [0, 0, 0, 0];
+        }
+
         ksort($days);
         ksort($other);
 
@@ -52,16 +78,22 @@ final readonly class ReportService
         $vat = 0;
         $gross = 0;
         $count = 0;
+        $returnsTotal = [0, 0, 0, 0];
 
         foreach ($days as $date => [$dayCount, $dayNet, $dayVat, $dayGross]) {
-            $rows[] = new DailySalesRow((string) $date, $dayCount, $dayNet, $dayVat, $dayGross);
+            $dayReturns = $returned[$date] ?? [0, 0, 0, 0];
+            $rows[] = new DailySalesRow((string) $date, $dayCount, $dayNet, $dayVat, $dayGross, $dayReturns[0], $dayReturns[1], $dayReturns[2], $dayReturns[3]);
             $count += $dayCount;
             $net += $dayNet;
             $vat += $dayVat;
             $gross += $dayGross;
+
+            foreach ($dayReturns as $index => $value) {
+                $returnsTotal[$index] += $value;
+            }
         }
 
-        return new SalesReport($count, $net, $vat, $gross, $rows, $this->topProducts($period, $currency), $other);
+        return new SalesReport($count, $net, $vat, $gross, $rows, $this->topProducts($period, $currency), $other, $returnsTotal[0], $returnsTotal[1], $returnsTotal[2], $returnsTotal[3]);
     }
 
     public function purchases(ReportPeriod $period, string $currency): PurchaseReport

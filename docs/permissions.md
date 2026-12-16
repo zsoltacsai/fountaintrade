@@ -147,7 +147,7 @@ A Purchasing útvonalai a jogosultságon felül csomag-kapu mögött vannak: `en
 
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
 |---|---|---|---|---|---|
-| `reports.view` | ✓ | ✓ | – | ✓ | az eladási, beszerzési, számlázási és készletriportok megtekintése |
+| `reports.view` | ✓ | ✓ | – | ✓ | az eladási, beszerzési, számlázási és készletriportok megtekintése. **Pénzügyi betekintést ad**: a forrásmodulok (POS, Purchasing, Invoicing, Inventory) megtekintési joga nélkül is kiadja a beszerzési árakat, a beszállítóneveket, a számlaösszegeket és a teljes készletet; egyedi szerepkörnél ezt tudatosan kell megadni (a Könyvelő a mátrix szerint így lát) |
 | `reports.export` | ✓ | ✓ | – | ✓ | a riportok CSV-exportja |
 
 ## inventory

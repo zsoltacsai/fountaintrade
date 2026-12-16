@@ -46,6 +46,72 @@ final class ReportCorrectnessTest extends TestCase
             ->assertJsonPath('invoices.count', 0);
     }
 
+    public function test_returns_are_netted_on_the_local_day_they_were_taken_back_and_shown_separately(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $saleId = $this->createSale($tenantId, $locationId, '2026-12-05 10:00:00', [self::LINE]);
+        $this->createReturn($tenantId, $locationId, $saleId, '2026-12-05 11:00:00', 500, 135, 635);
+        $this->createReturn($tenantId, $locationId, $saleId, '2026-12-07 23:30:00', 1000, 270, 1270);
+        $this->createReturn($tenantId, $locationId, $saleId, '2026-12-05 12:00:00', 400, 108, 508, 'EUR');
+        $this->createReturn($tenantId, $locationId, $saleId, '2027-01-10 12:00:00', 100, 27, 127);
+        $this->actAsTenant($tenantId);
+
+        $response = $this->actingAs($manager)->getJson(route('reports.index', $this->reportQuery()))->assertOk();
+
+        $response->assertJsonPath('sales.count', 1)
+            ->assertJsonPath('sales.gross_total', 1270)
+            ->assertJsonPath('sales.returns_count', 2)
+            ->assertJsonPath('sales.returns_net_total', 1500)
+            ->assertJsonPath('sales.returns_vat_total', 405)
+            ->assertJsonPath('sales.returns_gross_total', 1905)
+            ->assertJsonPath('sales.turnover_net_total', -500)
+            ->assertJsonPath('sales.turnover_vat_total', -135)
+            ->assertJsonPath('sales.turnover_gross_total', -635)
+            ->assertJsonPath('sales.other_currencies.EUR', 1)
+            ->assertJsonPath('sales.daily.0.date', '2026-12-05')
+            ->assertJsonPath('sales.daily.0.returns_gross_total', 635)
+            ->assertJsonPath('sales.daily.0.turnover_gross_total', 635)
+            ->assertJsonPath('sales.daily.1.date', '2026-12-08')
+            ->assertJsonPath('sales.daily.1.count', 0)
+            ->assertJsonPath('sales.daily.1.returns_gross_total', 1270)
+            ->assertJsonPath('sales.daily.1.turnover_gross_total', -1270);
+
+        $rows = $this->csvRows('sales', $manager);
+
+        $this->assertSame(['date', 'sales', 'net', 'vat', 'gross', 'returns', 'returns_net', 'returns_vat', 'returns_gross', 'turnover_net', 'turnover_vat', 'turnover_gross'], $rows[0]);
+        $this->assertSame(['TOTAL', '1', '1000', '270', '1270', '2', '1500', '405', '1905', '-500', '-135', '-635'], $rows[3]);
+    }
+
+    public function test_numbers_stay_numbers_in_the_csv_while_formulas_stay_protected(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $productId = $this->createProduct($tenantId, 'SKU-1', '-1+1');
+        $this->createStockLevel($tenantId, $locationId, $productId, '-2.000');
+        $this->actAsTenant($tenantId);
+
+        $rows = $this->csvRows('stock', $manager);
+
+        $this->assertSame('-2.000', $rows[1][3]);
+        $this->assertSame("'-1+1", $rows[1][2]);
+    }
+
+    public function test_a_report_viewer_sees_every_section_without_the_source_module_permissions(): void
+    {
+        [$tenantId, $accountant] = $this->tenantWithMember(SystemRole::Accountant);
+        $locationId = $this->createLocation($tenantId);
+        $this->createSale($tenantId, $locationId, '2026-12-05 10:00:00', [self::LINE]);
+        $this->createPurchase($tenantId, $locationId, 'Visible Supplier', '2026-12-06 08:00:00', 1000, 270, 1270);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($accountant)
+            ->getJson(route('reports.index', $this->reportQuery()))
+            ->assertOk()
+            ->assertJsonPath('sales.count', 1)
+            ->assertJsonPath('purchases.count', 1);
+    }
+
     public function test_the_default_period_is_the_calendar_day_of_the_tenant(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
