@@ -100,6 +100,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `catalog_product_barcodes` (`id`, `tenant_id` FK → `tenants` cascade, `product_id`, `barcode` (32), `barcode_key` (32), `is_primary`, időbélyegek; egyedi: `tenant_id` + `barcode_key`; index: `tenant_id` + `product_id`; kompozit FK `(tenant_id, product_id)` → `catalog_products` cascade).
 - `catalog_product_variants` (`id`, `tenant_id` FK → `tenants` cascade, `product_id`, `sku`, `name`, `size` nullable, `color` nullable, `active` alapból igaz, időbélyegek; egyedi: `tenant_id` + `sku`; index: `tenant_id` + `product_id`). A `(tenant_id, product_id)` kompozit FK a `catalog_products` `(tenant_id, id)` egyedi kulcsára mutat, így adatbázis-szinten is csak azonos bérlő termékéhez tartozhat; a termék törléskor a változatai is törlődnek (cascade).
 - `catalog_brands`, `catalog_products.brand_id`, `catalog_price_history`, `catalog_barcode_sequences` (2026_12_07, bővítő migrációk; a kompozit FK-k a `(tenant_id, id)` kulcsra mutatnak).
+- `catalog_product_tombstones` (`tenant_id` FK cascade, `product_id`, `sku`, `name`, `type`, `deleted_at`; index: `tenant_id` + `deleted_at` + `product_id`): a véglegesen törölt termékek nyoma, amelyet a `ProductCatalog::changedSince` delta archivált termékként ad vissza.
 - Migrációs sorrend: a `2026_11_30_140000` egyedi kulcsa a `2026_11_30_140100` kompozit FK előfeltétele. A migrációk csak a normál fordított sorrendben (140100 → 140000) göngyölhetők vissza; a 140000 önálló rollbackje a függő FK miatt nem támogatott használat.
 
 ## Nyitott feladatok

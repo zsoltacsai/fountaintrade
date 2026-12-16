@@ -7,6 +7,7 @@ namespace FountainTrade\Pos\Receipts;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use LogicException;
+use stdClass;
 
 final readonly class ReceiptNumberSequence
 {
@@ -26,18 +27,19 @@ final readonly class ReceiptNumberSequence
 
         $now = now();
 
-        DB::table('pos_document_sequences')->insertOrIgnore([
-            'tenant_id' => $tenantId,
-            'prefix' => 'FT-',
-            'next_number' => 1,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
+        $sequence = $this->lockedSequence($tenantId);
 
-        $sequence = DB::table('pos_document_sequences')
-            ->where('tenant_id', $tenantId)
-            ->lockForUpdate()
-            ->first();
+        if ($sequence === null) {
+            DB::table('pos_document_sequences')->insertOrIgnore([
+                'tenant_id' => $tenantId,
+                'prefix' => 'FT-',
+                'next_number' => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            $sequence = $this->lockedSequence($tenantId);
+        }
 
         if ($sequence === null || (int) $sequence->next_number <= 0) {
             throw new LogicException('Receipt number sequence is unavailable.');
@@ -63,5 +65,13 @@ final readonly class ReceiptNumberSequence
             ]);
 
         return $receiptNumber;
+    }
+
+    private function lockedSequence(int $tenantId): ?stdClass
+    {
+        return DB::table('pos_document_sequences')
+            ->where('tenant_id', $tenantId)
+            ->lockForUpdate()
+            ->first();
     }
 }

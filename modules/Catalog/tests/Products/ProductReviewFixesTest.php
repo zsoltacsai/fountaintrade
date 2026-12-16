@@ -10,6 +10,10 @@ use FountainTrade\Catalog\Contracts\CatalogUnavailable;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Catalog\Contracts\ProductType;
+use FountainTrade\Catalog\Models\Product;
+use FountainTrade\Catalog\Services\ProductDeletion;
+use FountainTrade\Catalog\Services\ProductIssue;
+use FountainTrade\Catalog\Services\ProductPricing;
 use FountainTrade\Catalog\Tests\Concerns\InteractsWithCatalogTenants;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
@@ -168,5 +172,95 @@ final class ProductReviewFixesTest extends TestCase
         $this->expectException(CatalogUnavailable::class);
 
         $this->app->make(ProductCatalog::class)->changedSince(CarbonImmutable::parse('2026-01-01 00:00:00'));
+    }
+
+    public function test_a_hard_deleted_product_reaches_the_change_feed_as_an_archived_tombstone(): void
+    {
+        $this->travelTo('2026-12-01 10:00:00');
+        $kept = $this->createProduct($this->tenantId, ['sku' => 'KEPT-1']);
+        $gone = $this->createProduct($this->tenantId, ['sku' => 'GONE-1', 'name' => 'Gone item']);
+        $goneId = $gone->id;
+
+        $this->travelTo('2026-12-01 11:00:00');
+        $this->app->make(ProductDeletion::class)->delete($gone, null);
+        $this->travelBack();
+
+        $this->assertNull(Product::query()->withTrashed()->find($goneId));
+
+        $catalog = $this->app->make(ProductCatalog::class);
+        $delta = $catalog->changedSince(CarbonImmutable::parse('2026-12-01 10:30:00'));
+
+        $this->assertCount(1, $delta);
+        $this->assertSame($goneId, $delta[0]->id);
+        $this->assertSame('GONE-1', $delta[0]->sku);
+        $this->assertTrue($delta[0]->archived);
+        $this->assertFalse($delta[0]->active);
+        $this->assertSame('2026-12-01T11:00:00+00:00', $delta[0]->updatedAt?->toIso8601String());
+        $this->assertSame([], $catalog->changedSince($delta[0]->updatedAt, $goneId));
+        $this->assertSame([$kept->id], array_map(static fn (ProductData $product): int => $product->id, $catalog->changedSince(null)));
+    }
+
+    public function test_the_tombstones_of_another_tenant_stay_invisible(): void
+    {
+        [$otherTenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $this->travelTo('2026-12-01 10:00:00');
+        $foreign = $this->createProduct($otherTenantId, ['sku' => 'FOREIGN-1']);
+        $this->actAsTenant($otherTenantId);
+        $this->app->make(ProductDeletion::class)->delete($foreign, null);
+        $this->travelBack();
+
+        $this->actAsTenant($this->tenantId);
+
+        $this->assertSame([], $this->changedIds('2026-11-01 00:00:00'));
+    }
+
+    public function test_a_computed_gross_above_the_price_limit_is_an_invalid_price(): void
+    {
+        $result = $this->app->make(ProductPricing::class)->resolve(['sale_price_net' => '999999999999', 'vat_rate_code' => 'standard'], null);
+
+        $this->assertSame(['invalid_price'], array_map(static fn (ProductIssue $issue): string => $issue->code, $result->issues));
+        $this->assertNull($result->saleGross);
+    }
+
+    #[DataProvider('nonTextPrices')]
+    public function test_a_non_text_price_is_an_invalid_price_and_not_a_silent_clear(mixed $value): void
+    {
+        $result = $this->app->make(ProductPricing::class)->resolve(['sale_price_net' => $value], null);
+
+        $this->assertSame(['invalid_price'], array_map(static fn (ProductIssue $issue): string => $issue->code, $result->issues));
+    }
+
+    /**
+     * @return array<string, array{0: mixed}>
+     */
+    public static function nonTextPrices(): array
+    {
+        return ['array' => [['1000']], 'boolean' => [true]];
+    }
+
+    public function test_clearing_the_net_price_with_a_vat_rate_clears_the_whole_sale_price(): void
+    {
+        $product = $this->createProduct($this->tenantId, [
+            'sale_price_net' => 1000,
+            'sale_price_gross' => 1270,
+            'vat_rate_code' => 'standard',
+            'price_currency' => 'HUF',
+        ]);
+
+        $result = $this->app->make(ProductPricing::class)->resolve(['sale_price_net' => null], $product);
+
+        $this->assertSame([], $result->issues);
+        $this->assertNull($result->saleNet);
+        $this->assertNull($result->saleGross);
+    }
+
+    public function test_an_unauthorised_user_gets_forbidden_before_any_validation_error(): void
+    {
+        [$tenantId, $cashier] = $this->tenantWithMember(SystemRole::Cashier);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($cashier)->postJson(route('catalog.products.store'), [])->assertForbidden();
+        $this->actingAs($cashier)->postJson(route('catalog.brands.store'), [])->assertForbidden();
+        $this->actingAs($cashier)->postJson(route('catalog.categories.store'), [])->assertForbidden();
     }
 }

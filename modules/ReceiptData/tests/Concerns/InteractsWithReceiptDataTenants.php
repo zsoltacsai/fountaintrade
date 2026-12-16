@@ -22,6 +22,7 @@ trait InteractsWithReceiptDataTenants
     protected function tenantWithMember(SystemRole $role = SystemRole::Owner, bool $entitled = true): array
     {
         [$tenantId, $user] = $this->tenantWithoutReceiptDataModule($role);
+        $this->app->make(Entitlements::class)->enableModuleForTenant($tenantId, 'pos');
 
         if ($entitled) {
             $this->app->make(Entitlements::class)->enableModuleForTenant($tenantId, ReceiptDataGate::MODULE);

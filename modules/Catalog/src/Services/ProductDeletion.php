@@ -59,6 +59,16 @@ final readonly class ProductDeletion
             );
 
             $hadImage = $lockedProduct->image_version !== null;
+
+            $connection->table('catalog_product_tombstones')->insert([
+                'tenant_id' => $tenantId,
+                'product_id' => $lockedProduct->id,
+                'sku' => $lockedProduct->sku,
+                'name' => $lockedProduct->name,
+                'type' => $lockedProduct->type->value,
+                'deleted_at' => $occurredAt,
+            ]);
+
             $lockedProduct->forceDelete();
 
             if ($hadImage) {

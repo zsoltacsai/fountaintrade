@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { Printer, RotateCcw } from '@lucide/vue';
+import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -8,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import { newCartKey } from '@/lib/posCart';
 import { index as posIndex } from '@/routes/pos';
 import {
     store as storeReturn,
@@ -92,6 +94,9 @@ const stornoForm = useForm({
     reason: '',
 });
 
+const returnKey = ref(newCartKey());
+const stornoKey = ref(newCartKey());
+
 const emailForm = useForm({ email: '' });
 
 const submitReceiptEmail = (): void => {
@@ -122,7 +127,9 @@ const submitPartialReturn = (): void => {
         }))
         .post(storeReturn.url(props.sale.id), {
             preserveScroll: true,
+            headers: { 'X-Return-Key': returnKey.value },
             onSuccess: () => {
+                returnKey.value = newCartKey();
                 returnForm.reset('reason');
                 returnForm.lines.forEach((line) => {
                     line.quantity = '';
@@ -134,7 +141,11 @@ const submitPartialReturn = (): void => {
 const submitStorno = (): void => {
     stornoForm.post(storeStorno.url(props.sale.id), {
         preserveScroll: true,
-        onSuccess: () => stornoForm.reset('reason'),
+        headers: { 'X-Return-Key': stornoKey.value },
+        onSuccess: () => {
+            stornoKey.value = newCartKey();
+            stornoForm.reset('reason');
+        },
     });
 };
 </script>

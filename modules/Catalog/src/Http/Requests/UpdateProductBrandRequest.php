@@ -7,6 +7,7 @@ namespace FountainTrade\Catalog\Http\Requests;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 final class UpdateProductBrandRequest extends FormRequest
@@ -18,6 +19,11 @@ final class UpdateProductBrandRequest extends FormRequest
         if (is_string($name)) {
             $this->merge(['name' => trim($name)]);
         }
+    }
+
+    public function authorize(): bool
+    {
+        return Gate::allows('catalog.products.manage');
     }
 
     /**

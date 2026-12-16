@@ -502,7 +502,7 @@ final readonly class SaleController
             'unknown_customer' => 'customer_id',
             'cash_short' => 'cash_received',
             'cash_session_required' => 'payment_method',
-            'unknown_product', 'inactive_product', 'invalid_line', 'empty_lines', 'price_mismatch', 'manual_price_forbidden' => 'lines',
+            'unknown_product', 'inactive_product', 'invalid_line', 'empty_lines', 'price_mismatch', 'manual_price_forbidden', 'amount_out_of_range' => 'lines',
             default => 'sale',
         };
     }
@@ -523,6 +523,7 @@ final readonly class SaleController
             'manual_price_forbidden' => __('pos::pos.errors.manual_price_forbidden'),
             'cash_session_required' => __('pos::pos.errors.cash_session_required'),
             'day_closed' => __('pos::pos.errors.day_closed'),
+            'amount_out_of_range' => __('pos::pos.errors.amount_out_of_range'),
             default => __('pos::pos.errors.stock_rejected'),
         };
     }

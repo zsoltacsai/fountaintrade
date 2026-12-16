@@ -6,11 +6,17 @@ namespace FountainTrade\Catalog\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 final class StoreProductVariantRequest extends FormRequest
 {
     use NormalizesProductVariantInput;
+
+    public function authorize(): bool
+    {
+        return Gate::allows('catalog.products.manage');
+    }
 
     /**
      * @return array<string, ValidationRule|array<mixed>|string>

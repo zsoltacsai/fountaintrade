@@ -148,6 +148,8 @@ return [
         'storno' => 'Teljes sztornó',
     ],
     'returns' => [
+        'key_conflict' => 'Ezzel a kulccsal már egy másik visszáru lett rögzítve. Töltsd újra az oldalt, és próbáld újra.',
+        'invalid_key' => 'A visszáru kulcsa érvénytelen. Töltsd újra az oldalt, és próbáld újra.',
         'title' => 'Eladás #:id',
         'description' => 'Tekintsd át az eladást, rögzíts részleges visszárút vagy teljes sztornót.',
         'completed' => 'A(z) #:id visszárú rögzítve.',
@@ -359,5 +361,8 @@ return [
         'day_not_finished' => 'Csak befejezett nap zárható; a bérlő időzónája szerinti mai napnál korábbi dátumot válassz.',
         'cash_session_required' => 'Készpénzes fizetés előtt nyiss kasszát ezen a telephelyen.',
         'day_closed' => 'Ez a nap már le van zárva, rá új eladás vagy visszáru nem rögzíthető.',
+        'closing_amount_out_of_range' => 'A nap összesítése meghaladja a rögzíthető legnagyobb összeget, ezért nem zárható le. Kérd az üzemeltető segítségét.',
+        'preview_range_too_long' => 'A kimutatás időszaka legfeljebb :days nap lehet, a végdátum nem előzheti meg a kezdetet.',
+        'amount_out_of_range' => 'Az összeg meghaladja a rögzíthető legnagyobb értéket (a sor, a végösszeg vagy az átvett összeg túl nagy).',
     ],
 ];

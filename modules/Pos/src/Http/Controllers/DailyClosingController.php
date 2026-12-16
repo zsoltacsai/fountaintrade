@@ -33,6 +33,8 @@ use Inertia\Response as InertiaResponse;
 
 final readonly class DailyClosingController
 {
+    private const int MAX_PREVIEW_DAYS = 93;
+
     public function __construct(
         private DailyClosingService $service,
         private DailyClosingDirectory $closings,
@@ -56,6 +58,10 @@ final readonly class DailyClosingController
             ? CarbonImmutable::parse($validated['to'])
             : (isset($validated['date']) ? CarbonImmutable::parse($validated['date']) : $from);
         $locationId = isset($validated['location_id']) ? (int) $validated['location_id'] : null;
+
+        if ($to->lessThan($from) || $from->diffInDays($to) > self::MAX_PREVIEW_DAYS) {
+            throw ValidationException::withMessages(['to' => __('pos::pos.errors.preview_range_too_long', ['days' => self::MAX_PREVIEW_DAYS])]);
+        }
 
         try {
             $preview = $this->service->preview($from, $to, $locationId);
@@ -407,6 +413,7 @@ final readonly class DailyClosingController
             'window_overlaps_existing' => __('pos::pos.errors.window_overlaps_existing'),
             'closing_in_progress' => __('pos::pos.errors.closing_in_progress'),
             'day_not_finished' => __('pos::pos.errors.day_not_finished'),
+            'amount_out_of_range' => __('pos::pos.errors.closing_amount_out_of_range'),
             default => __('pos::pos.errors.unknown_tenant'),
         };
     }
