@@ -78,7 +78,7 @@ const props = defineProps<{
 const extraError = (errors: object, key: string): string | undefined =>
     (errors as Record<string, string | undefined>)[key];
 
-const { t } = useI18n();
+const { t, formatQuantity } = useI18n();
 
 const form = useForm({
     product_sku: props.order?.product.sku ?? '',
@@ -365,11 +365,19 @@ const cancel = (): void => {
                         :key="component.line_no"
                     >
                         <TableCell>{{ component.product.sku }}</TableCell>
-                        <TableCell>{{ component.required }}</TableCell>
-                        <TableCell>{{ component.consumed }}</TableCell>
-                        <TableCell>{{ component.on_hand ?? '' }}</TableCell>
+                        <TableCell>{{
+                            formatQuantity(component.required)
+                        }}</TableCell>
+                        <TableCell>{{
+                            formatQuantity(component.consumed)
+                        }}</TableCell>
+                        <TableCell>{{
+                            formatQuantity(component.on_hand)
+                        }}</TableCell>
                         <TableCell>{{ component.expired ?? '' }}</TableCell>
-                        <TableCell>{{ component.reserved ?? '' }}</TableCell>
+                        <TableCell>{{
+                            formatQuantity(component.reserved)
+                        }}</TableCell>
                         <TableCell>{{ component.free ?? '' }}</TableCell>
                         <TableCell
                             :class="
@@ -379,7 +387,7 @@ const cancel = (): void => {
                                     : ''
                             "
                         >
-                            {{ component.shortage ?? '' }}
+                            {{ formatQuantity(component.shortage) }}
                         </TableCell>
                     </TableRow>
                 </TableBody>
@@ -414,8 +422,12 @@ const cancel = (): void => {
                 <TableBody>
                     <TableRow v-for="row in completions" :key="row.id">
                         <TableCell>{{ row.sequence }}</TableCell>
-                        <TableCell>{{ row.good_quantity }}</TableCell>
-                        <TableCell>{{ row.scrap_quantity }}</TableCell>
+                        <TableCell>{{
+                            formatQuantity(row.good_quantity)
+                        }}</TableCell>
+                        <TableCell>{{
+                            formatQuantity(row.scrap_quantity)
+                        }}</TableCell>
                         <TableCell>{{ row.lot_number ?? '' }}</TableCell>
                         <TableCell v-if="can_manage">
                             <span v-if="row.type === 'reversal'">

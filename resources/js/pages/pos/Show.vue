@@ -78,7 +78,7 @@ const props = defineProps<{
     receiptEmailEnabled: boolean;
 }>();
 
-const { t } = useI18n();
+const { t, formatQuantity } = useI18n();
 
 const returnForm = useForm({
     refund_method: props.sale.payment_method,
@@ -323,13 +323,15 @@ const submitStorno = (): void => {
                                     </div>
                                 </td>
                                 <td class="p-2 text-right font-mono text-xs">
-                                    {{ line.quantity }}
+                                    {{ formatQuantity(line.quantity) }}
                                 </td>
                                 <td class="p-2 text-right font-mono text-xs">
-                                    {{ line.returned_quantity }}
+                                    {{ formatQuantity(line.returned_quantity) }}
                                 </td>
                                 <td class="p-2 text-right font-mono text-xs">
-                                    {{ line.remaining_quantity }}
+                                    {{
+                                        formatQuantity(line.remaining_quantity)
+                                    }}
                                 </td>
                                 <td class="p-2 text-right">
                                     <Input
@@ -494,7 +496,7 @@ const submitStorno = (): void => {
                             </td>
                             <td class="p-3 text-xs">
                                 <div v-for="line in ret.lines" :key="line.id">
-                                    {{ line.quantity }} ×
+                                    {{ formatQuantity(line.quantity) }} ×
                                     {{ line.description }} (−{{
                                         line.gross_total_formatted
                                     }})

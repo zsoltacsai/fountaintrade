@@ -93,7 +93,7 @@ const props = defineProps<{
     canManageSettings: boolean;
 }>();
 
-const { t } = useI18n();
+const { t, formatQuantity } = useI18n();
 
 const customerQuery = ref(props.customer_query);
 const manualSaleOpen = ref(false);
@@ -629,7 +629,7 @@ const submit = (): void => {
                                     :key="line.id"
                                     class="text-xs"
                                 >
-                                    {{ line.quantity }} ×
+                                    {{ formatQuantity(line.quantity) }} ×
                                     {{ line.description }} —
                                     {{ line.gross_total_formatted }}
                                 </div>

@@ -44,7 +44,7 @@ const props = defineProps<{
     canManage: boolean;
 }>();
 
-const { t, formatNumber } = useI18n();
+const { t, formatNumber, formatQuantity } = useI18n();
 
 const page = usePage();
 const locationError = computed(() => page.props.errors?.location ?? '');
@@ -80,9 +80,6 @@ const submitThreshold = (): void => {
         },
     });
 };
-
-const formatQuantity = (quantity: string): string =>
-    formatNumber(quantity, { maximumFractionDigits: 3 });
 </script>
 
 <template>

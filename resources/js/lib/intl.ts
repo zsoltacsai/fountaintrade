@@ -14,6 +14,39 @@ export function formatNumber(
     return new Intl.NumberFormat(intlLocale, options).format(numeric);
 }
 
+export function quantityFractionDigits(value: string): number {
+    const match = /^\s*[+-]?\d*\.(\d+)\s*$/.exec(value);
+
+    if (!match) {
+        return 0;
+    }
+
+    return match[1].replace(/0+$/, '').length;
+}
+
+export function formatQuantity(
+    value: number | string | null | undefined,
+    intlLocale: string,
+): string {
+    if (value === null || value === undefined || value === '') {
+        return '';
+    }
+
+    const text = typeof value === 'string' ? value : String(value);
+    const numeric = Number(text);
+
+    if (!Number.isFinite(numeric)) {
+        return text;
+    }
+
+    const digits = Math.min(quantityFractionDigits(text), 6);
+
+    return new Intl.NumberFormat(intlLocale, {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: digits,
+    }).format(numeric);
+}
+
 export function minorToDecimalString(
     minorAmount: number | string | bigint,
     fractionDigits: number,

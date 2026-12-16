@@ -76,7 +76,7 @@ const props = defineProps<{
     canReverse: boolean;
 }>();
 
-const { t } = useI18n();
+const { t, formatQuantity } = useI18n();
 const { isActive } = useFeatures();
 const defaultCountry = useDefaultCountry();
 
@@ -826,7 +826,7 @@ const submitReceipt = (): void => {
                                     :key="line.id"
                                     class="text-xs"
                                 >
-                                    {{ line.quantity }} ×
+                                    {{ formatQuantity(line.quantity) }} ×
                                     {{ line.description }} —
                                     {{ line.gross_total_formatted }}
                                 </div>

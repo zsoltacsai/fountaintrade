@@ -89,7 +89,7 @@ const props = defineProps<{
     expiring_count: number;
 }>();
 
-const { t, formatNumber, formatDate, formatDateTime } = useI18n();
+const { t, formatQuantity, formatDate, formatDateTime } = useI18n();
 
 const page = usePage();
 const locationError = computed(() => page.props.errors?.location ?? '');
@@ -168,9 +168,6 @@ const submitMovement = (): void => {
         },
     });
 };
-
-const formatQuantity = (quantity: string): string =>
-    formatNumber(quantity, { maximumFractionDigits: 3 });
 
 const quantityClass = (quantity: string): string =>
     Number(quantity) < 0 ? 'text-amber-600' : 'text-emerald-600';

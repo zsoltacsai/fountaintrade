@@ -9,7 +9,9 @@ import {
     formatDate,
     formatDateTime,
     formatNumber,
+    formatQuantity,
 } from '@/lib/intl';
+import { isProductUnitCode } from '@/lib/units';
 import type { LocaleOption, MoneyValue } from '@/types';
 
 export type UseI18nReturn = {
@@ -22,6 +24,8 @@ export type UseI18nReturn = {
         value: number | string,
         options?: Intl.NumberFormatOptions,
     ) => string;
+    formatQuantity: (value: number | string | null | undefined) => string;
+    unitLabel: (unit: string | null | undefined) => string;
     formatCurrency: (money: MoneyValue) => string;
     formatDate: (
         value: Date | string | number,
@@ -73,6 +77,16 @@ export function useI18n(): UseI18nReturn {
         switchLocale,
         formatNumber: (value, options) =>
             formatNumber(value, intlLocale.value, options),
+        formatQuantity: (value) => formatQuantity(value, intlLocale.value),
+        unitLabel: (unit) => {
+            if (!unit) {
+                return '';
+            }
+
+            return isProductUnitCode(unit)
+                ? t(`catalog::products.units.${unit}`)
+                : unit;
+        },
         formatCurrency: (money) => formatCurrency(money, intlLocale.value),
         formatDate: (value, options) =>
             formatDate(value, intlLocale.value, options),
