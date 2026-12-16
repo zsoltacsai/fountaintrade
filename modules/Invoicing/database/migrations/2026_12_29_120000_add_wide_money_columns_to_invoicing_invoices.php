@@ -38,14 +38,5 @@ return new class extends Migration
         }, OnlineAlgorithm::Inplace);
     }
 
-    public function down(): void
-    {
-        OnlineSchema::table('invoicing_invoice_lines', static function (Blueprint $table): void {
-            $table->dropColumn(['unit_price_net_minor', 'net_minor', 'vat_minor', 'gross_minor']);
-        }, OnlineAlgorithm::Instant);
-
-        OnlineSchema::table('invoicing_invoices', static function (Blueprint $table): void {
-            $table->dropColumn(['net_minor', 'vat_minor', 'gross_minor']);
-        }, OnlineAlgorithm::Instant);
-    }
+    public function down(): void {}
 };
