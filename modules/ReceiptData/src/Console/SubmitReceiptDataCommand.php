@@ -8,12 +8,12 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataPreviewUnavailable;
-use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionBlocked;
 use FountainTrade\ReceiptData\Services\BuildReceiptDataReport;
 use FountainTrade\ReceiptData\Services\NavEndpointNotAllowed;
 use FountainTrade\ReceiptData\Services\NavReceiptEndpoint;
 use FountainTrade\ReceiptData\Services\ReceiptSubmissionRunner;
+use FountainTrade\ReceiptData\Services\ReceiptSubmissionService;
 use Illuminate\Console\Command;
 
 final class SubmitReceiptDataCommand extends Command
@@ -31,7 +31,7 @@ final class SubmitReceiptDataCommand extends Command
     public function handle(
         ManagesTenantContext $tenants,
         BuildReceiptDataReport $reports,
-        ReceiptDataSubmissions $submissions,
+        ReceiptSubmissionService $submissions,
         ReceiptSubmissionRunner $runner,
         FeatureFlags $features,
     ): int {
@@ -61,7 +61,7 @@ final class SubmitReceiptDataCommand extends Command
                     return self::SUCCESS;
                 }
 
-                $submission = $submissions->submit($date, null, (bool) $this->option('open-day'));
+                $submission = $submissions->submitAsSystem($date, (bool) $this->option('open-day'));
             } catch (ReceiptSubmissionBlocked $blocked) {
                 $this->error('Blocked: '.implode(', ', $blocked->requirements));
 

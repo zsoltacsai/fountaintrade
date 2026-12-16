@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
-use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionBlocked;
 use FountainTrade\ReceiptData\Services\ReceiptSubmissionRunner;
+use FountainTrade\ReceiptData\Services\ReceiptSubmissionService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,7 +63,7 @@ try {
         fwrite(STDOUT, 'sent:'.$sent."\n");
     } else {
         $date = CarbonImmutable::createFromFormat('!Y-m-d', $value, 'Europe/Budapest');
-        $app->make(ReceiptDataSubmissions::class)->submit($date instanceof CarbonImmutable ? $date : CarbonImmutable::now());
+        $app->make(ReceiptSubmissionService::class)->submitAsSystem($date instanceof CarbonImmutable ? $date : CarbonImmutable::now());
         fwrite(STDOUT, "queued\n");
     }
 } catch (ReceiptSubmissionBlocked $blocked) {

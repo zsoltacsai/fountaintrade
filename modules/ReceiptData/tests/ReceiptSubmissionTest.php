@@ -31,6 +31,7 @@ use FountainTrade\ReceiptData\Services\NavReceiptEndpoint;
 use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
 use FountainTrade\ReceiptData\Services\ReceiptDataCredentials;
 use FountainTrade\ReceiptData\Services\ReceiptSubmissionRunner;
+use FountainTrade\ReceiptData\Services\ReceiptSubmissionService;
 use FountainTrade\ReceiptData\Tests\Concerns\InteractsWithReceiptDataTenants;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -208,7 +209,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->saveProductionCredentials();
         Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
 
-        $submission = $this->submissions()->submit($this->day());
+        $submission = $this->system()->submitAsSystem($this->day());
 
         $this->assertSame(NavEnvironment::Production, $submission->environment);
         $this->assertSame(ReceiptSubmissionStatus::Submitted, $submission->status);
@@ -227,7 +228,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->enableProduction();
         Http::fake();
 
-        $submission = $this->submissions()->submit($this->day());
+        $submission = $this->system()->submitAsSystem($this->day());
 
         $this->assertSame(ReceiptSubmissionStatus::Failed, $submission->status);
         $this->assertSame('credentials_missing', $submission->errorCode);
@@ -239,7 +240,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->sellOn(self::DAY, [['100', 'standard']]);
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Queue::fake();
-        $this->submissions()->submit($this->day());
+        $this->system()->submitAsSystem($this->day());
         $id = (int) ReceiptSubmission::query()->value('id');
         DB::table('receipt_data_submissions')->where('id', $id)->update([
             'status' => ReceiptSubmissionStatus::Submitting->value,
@@ -276,7 +277,7 @@ final class ReceiptSubmissionTest extends TestCase
             $this->saveProductionCredentials();
 
             try {
-                $this->submissions()->submit($this->day());
+                $this->system()->submitAsSystem($this->day());
             } catch (ReceiptSubmissionBlocked $exception) {
                 $blocked = $exception->requirements;
             }
@@ -285,7 +286,7 @@ final class ReceiptSubmissionTest extends TestCase
         };
         Http::fake($fake);
 
-        $submission = $this->submissions()->submit($this->day());
+        $submission = $this->system()->submitAsSystem($this->day());
 
         $this->assertSame(['submission_in_progress'], $blocked);
         $this->assertSame(NavEnvironment::Sandbox, $submission->environment);
@@ -312,7 +313,7 @@ final class ReceiptSubmissionTest extends TestCase
         };
         Http::fake($fake);
 
-        $this->submissions()->submit($this->day());
+        $this->system()->submitAsSystem($this->day());
 
         $row = DB::table('receipt_data_submissions')->first();
         $this->assertNotNull($row);
@@ -331,13 +332,13 @@ final class ReceiptSubmissionTest extends TestCase
             Http::response($this->success('12345678_20261201_9')),
         ]));
 
-        $sandbox = $this->submissions()->submit($this->day());
+        $sandbox = $this->system()->submitAsSystem($this->day());
         $this->assertSame(NavEnvironment::Sandbox, $sandbox->environment);
         $this->assertSame('12345678_20261201_5', $sandbox->navReceiptId);
 
         $this->enableProduction();
         $this->saveProductionCredentials();
-        $production = $this->submissions()->submit($this->day());
+        $production = $this->system()->submitAsSystem($this->day());
 
         $this->assertSame($sandbox->id, $production->id);
         $this->assertSame(NavEnvironment::Production, $production->environment);
@@ -357,7 +358,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->enableProduction();
         $this->saveProductionCredentials();
         Queue::fake();
-        $submission = $this->submissions()->submit($this->day());
+        $submission = $this->system()->submitAsSystem($this->day());
         Queue::assertPushed(SubmitReceiptData::class, 1);
 
         ReceiptSubmission::query()->whereKey($submission->id)->update([
@@ -454,13 +455,13 @@ final class ReceiptSubmissionTest extends TestCase
             Http::response($this->success('12345678_20261201_6')),
         ]));
 
-        $this->assertSame(ReceiptSubmissionStatus::Submitted, $this->submissions()->submit($this->day())->status);
+        $this->assertSame(ReceiptSubmissionStatus::Submitted, $this->system()->submitAsSystem($this->day())->status);
         $this->enableProduction();
 
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 1 deadline alert(s).')->assertSuccessful();
 
-        $this->assertSame(ReceiptSubmissionStatus::Submitted, $this->submissions()->submit($this->day())->status);
+        $this->assertSame(ReceiptSubmissionStatus::Submitted, $this->system()->submitAsSystem($this->day())->status);
         $this->travelTo(CarbonImmutable::parse('2026-12-05 09:00:00', 'Europe/Budapest'));
         $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 0 deadline alert(s).')->assertSuccessful();
     }
@@ -556,7 +557,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->enableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
         Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
 
-        $submission = $this->submissions()->submit($this->day());
+        $submission = $this->system()->submitAsSystem($this->day());
 
         $this->assertSame(NavEnvironment::Sandbox, $submission->environment);
         $this->assertSame(ReceiptSubmissionStatus::Submitted, $submission->status);
@@ -696,13 +697,13 @@ final class ReceiptSubmissionTest extends TestCase
         $this->sellOn(self::DAY, [['100', 'standard']]);
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
-        $this->submissions()->submit($this->day());
+        $this->system()->submitAsSystem($this->day());
 
         $this->sellOn(self::DAY, [['500', 'standard']]);
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
 
         try {
-            $this->submissions()->submit($this->day());
+            $this->system()->submitAsSystem($this->day());
             $this->fail('A submitted day with changed data must not be sent again.');
         } catch (ReceiptSubmissionBlocked $blocked) {
             $this->assertSame(['already_submitted_with_different_data'], $blocked->requirements);
@@ -720,7 +721,7 @@ final class ReceiptSubmissionTest extends TestCase
             list: [Http::response($this->listWith('12345678_20261201_9', 'FT-000001', 1, 0, 127))],
         ));
 
-        $queued = $this->submissions()->submit($this->day());
+        $queued = $this->system()->submitAsSystem($this->day());
 
         $this->assertSame(ReceiptSubmissionStatus::RetryScheduled, $queued->status);
         $this->assertSame('http_503', $queued->errorCode);
@@ -749,7 +750,7 @@ final class ReceiptSubmissionTest extends TestCase
             list: [Http::response($this->emptyList())],
         ));
 
-        $queued = $this->submissions()->submit($this->day());
+        $queued = $this->system()->submitAsSystem($this->day());
         $this->travelTo(now()->addMinutes(2));
         $this->runner()->run($queued->id);
 
@@ -766,7 +767,7 @@ final class ReceiptSubmissionTest extends TestCase
             list: [Http::response($this->listWith('12345678_20261201_9', 'FT-000001', 1, 0, 999))],
         ));
 
-        $queued = $this->submissions()->submit($this->day());
+        $queued = $this->system()->submitAsSystem($this->day());
         $this->travelTo(now()->addMinutes(2));
         $this->runner()->run($queued->id);
 
@@ -786,7 +787,7 @@ final class ReceiptSubmissionTest extends TestCase
             Http::response($this->success('12345678_20261201_7')),
         ]));
 
-        $rejected = $this->submissions()->submit($this->day());
+        $rejected = $this->system()->submitAsSystem($this->day());
 
         $this->assertSame(ReceiptSubmissionStatus::Rejected, $rejected->status);
         $this->assertSame('EPGP0002', $rejected->errorCode);
@@ -799,7 +800,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertSame(1, $retried->attempts);
         $this->assertNull($retried->errorCode);
         $this->assertSame(2, $this->requestsTo('/receipt/create'));
-        $this->assertNull($this->submissions()->retry(999_999));
+        $this->assertNull($this->system()->retryAsSystem(999_999));
     }
 
     public function test_a_manual_retry_keeps_the_open_day_permission_of_the_original_submission(): void
@@ -812,7 +813,7 @@ final class ReceiptSubmissionTest extends TestCase
         ]));
         $today = CarbonImmutable::parse('2026-12-03', 'Europe/Budapest');
 
-        $rejected = $this->submissions()->submit($today, null, true);
+        $rejected = $this->system()->submitAsSystem($today, true);
 
         $this->assertSame(ReceiptSubmissionStatus::Rejected, $rejected->status);
         $this->assertTrue(ReceiptSubmission::query()->findOrFail($rejected->id)->allow_open_day);
@@ -833,7 +834,7 @@ final class ReceiptSubmissionTest extends TestCase
         $today = CarbonImmutable::parse('2026-12-03', 'Europe/Budapest');
 
         $this->assertBlocked(['day_not_closed'], fn () => $this->reports()->forDate($today, true));
-        $this->assertBlocked(['day_not_closed'], fn () => $this->submissions()->submit($today, null, true));
+        $this->assertBlocked(['day_not_closed'], fn () => $this->system()->submitAsSystem($today, true));
         $this->command('ft:receipt-data:submit', ['tenant' => $this->tenantId, 'date' => '2026-12-03', '--open-day' => true])->assertFailed();
         $this->assertSame(0, DB::table('receipt_data_submissions')->count());
         Http::assertNothingSent();
@@ -870,12 +871,12 @@ final class ReceiptSubmissionTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Http::fake($this->navResponses(create: [Http::response($this->error('EPGP0002'), 200)]));
 
-        $rejected = $this->submissions()->submit($this->day());
+        $rejected = $this->system()->submitAsSystem($this->day());
 
         $this->assertFalse(ReceiptSubmission::query()->findOrFail($rejected->id)->allow_open_day);
 
         $this->travelTo(CarbonImmutable::parse('2026-12-01 20:00:00', 'Europe/Budapest'));
-        $this->assertBlocked(['day_not_closed'], fn () => $this->submissions()->retry($rejected->id));
+        $this->assertBlocked(['day_not_closed'], fn () => $this->system()->retryAsSystem($rejected->id));
     }
 
     public function test_the_lease_covers_the_worst_case_authentication_and_listing_time_of_one_attempt(): void
@@ -892,7 +893,7 @@ final class ReceiptSubmissionTest extends TestCase
         ] + $this->navResponses());
         Queue::fake();
 
-        $this->submissions()->submit($this->day());
+        $this->system()->submitAsSystem($this->day());
         $this->runner()->run((int) ReceiptSubmission::query()->value('id'));
 
         $this->assertNotNull($lockedUntil);
@@ -905,11 +906,11 @@ final class ReceiptSubmissionTest extends TestCase
         $this->sellOn(self::DAY, [['100', 'standard']]);
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_7'))]));
-        $submitted = $this->submissions()->submit($this->day());
+        $submitted = $this->system()->submitAsSystem($this->day());
 
         $this->expectException(ReceiptSubmissionBlocked::class);
 
-        $this->submissions()->retry($submitted->id);
+        $this->system()->retryAsSystem($submitted->id);
     }
 
     public function test_attempts_are_capped_and_the_submission_then_fails_visibly(): void
@@ -921,7 +922,7 @@ final class ReceiptSubmissionTest extends TestCase
             list: [Http::response($this->emptyList())],
         ));
 
-        $submission = $this->submissions()->submit($this->day());
+        $submission = $this->system()->submitAsSystem($this->day());
 
         for ($attempt = 2; $attempt <= ReceiptSubmissionRunner::MAX_ATTEMPTS; $attempt++) {
             $this->assertSame(ReceiptSubmissionStatus::RetryScheduled, $this->submissions()->find($submission->id)?->status);
@@ -944,7 +945,7 @@ final class ReceiptSubmissionTest extends TestCase
         Http::fake($this->navResponses(create: [Http::response('', 503)], list: [Http::response($this->emptyList())]));
         Queue::fake();
 
-        $submission = $this->submissions()->submit($this->day());
+        $submission = $this->system()->submitAsSystem($this->day());
         Queue::assertPushed(SubmitReceiptData::class, fn (SubmitReceiptData $job): bool => $job->submissionId === $submission->id && $job->tenantId === $this->tenantId);
         Http::assertNothingSent();
 
@@ -966,7 +967,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Http::fake();
 
-        $submission = $this->submissions()->submit($this->day());
+        $submission = $this->system()->submitAsSystem($this->day());
 
         $this->assertSame(ReceiptSubmissionStatus::Failed, $submission->status);
         $this->assertSame('credentials_missing', $submission->errorCode);
@@ -980,7 +981,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Http::fake();
 
-        $submission = $this->submissions()->submit($this->day());
+        $submission = $this->system()->submitAsSystem($this->day());
 
         $this->assertSame(ReceiptSubmissionStatus::Failed, $submission->status);
         $this->assertSame('endpoint_not_allowed', $submission->errorCode);
@@ -994,7 +995,7 @@ final class ReceiptSubmissionTest extends TestCase
         Http::fake();
         $this->disableFeature('receipt-data.enyugta-submission');
 
-        $submission = $this->submissions()->submit($this->day());
+        $submission = $this->system()->submitAsSystem($this->day());
 
         $this->assertSame(ReceiptSubmissionStatus::Queued, $submission->status);
         $this->assertNull($this->runner()->run($submission->id));
@@ -1007,7 +1008,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_8'))], list: [Http::response($this->emptyList())]));
         Queue::fake();
-        $submission = $this->submissions()->submit($this->day());
+        $submission = $this->system()->submitAsSystem($this->day());
         ReceiptSubmission::query()->whereKey($submission->id)->update([
             'status' => ReceiptSubmissionStatus::Submitting->value,
             'locked_until' => now()->addMinute(),
@@ -1029,14 +1030,14 @@ final class ReceiptSubmissionTest extends TestCase
         $this->sellOn(self::DAY, [['100', 'standard']]);
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
-        $mine = $this->submissions()->submit($this->day());
+        $mine = $this->system()->submitAsSystem($this->day());
 
         [$otherTenantId, $otherOwner] = $this->tenantWithMember();
         $this->actAsTenant($otherTenantId);
 
         $this->assertSame([], $this->submissions()->recent());
         $this->assertNull($this->submissions()->find($mine->id));
-        $this->assertNull($this->submissions()->retry($mine->id));
+        $this->assertNull($this->system()->retryAsSystem($mine->id));
         $this->assertNull($this->runner()->run($mine->id));
         $this->actingAs($otherOwner)
             ->post(route('receipt-data.submissions.retry', ['submission' => $mine->id]))
@@ -1100,14 +1101,14 @@ final class ReceiptSubmissionTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Http::fake();
         Queue::fake();
-        $submission = $this->submissions()->submit($this->day());
+        $submission = $this->system()->submitAsSystem($this->day());
         $this->app->make(Entitlements::class)->disableModuleForTenant($this->tenantId, 'receipt-data');
 
         $this->actingAs($this->owner)->post(route('receipt-data.submissions.store'), ['date' => self::DAY])->assertForbidden();
         $this->actingAs($this->owner)->post(route('receipt-data.submissions.retry', $submission->id))->assertForbidden();
         $this->actingAs($this->owner)->get(route('receipt-data.settings', ['date' => self::DAY]))->assertForbidden();
-        $this->assertBlocked(['module_unavailable'], fn () => $this->submissions()->submit($this->day()));
-        $this->assertBlocked(['module_unavailable'], fn () => $this->submissions()->retry($submission->id));
+        $this->assertBlocked(['module_unavailable'], fn () => $this->system()->submitAsSystem($this->day()));
+        $this->assertBlocked(['module_unavailable'], fn () => $this->system()->retryAsSystem($submission->id));
         $this->assertNull($this->submissions()->find($submission->id));
         $this->assertSame([], $this->submissions()->recent());
         $this->assertNull($this->runner()->run($submission->id));
@@ -1115,6 +1116,35 @@ final class ReceiptSubmissionTest extends TestCase
         Http::assertNothingSent();
         $this->assertSame(1, DB::table('receipt_data_submissions')->count());
         $this->assertSame('queued', DB::table('receipt_data_submissions')->value('status'));
+    }
+
+    public function test_the_public_entry_points_reject_a_missing_requesting_user_and_only_the_system_path_runs_without_one(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Queue::fake();
+
+        foreach ([
+            fn () => $this->submissions()->submit($this->day()),
+            fn () => $this->submissions()->submit($this->day(), null, true),
+            fn () => $this->submissions()->retry(1),
+        ] as $anonymous) {
+            try {
+                $anonymous();
+                $this->fail('A request without a user must be rejected.');
+            } catch (AuthorizationException) {
+                $this->assertSame(0, DB::table('receipt_data_submissions')->count());
+            }
+        }
+
+        $submission = $this->system()->submitAsSystem($this->day());
+
+        $this->assertSame(ReceiptSubmissionStatus::Queued, $submission->status);
+        $this->assertNull(DB::table('receipt_data_submissions')->value('requested_by'));
+        $this->assertNull($this->system()->retryAsSystem(999_999));
+        $this->app->make(Entitlements::class)->disableModuleForTenant($this->tenantId, 'receipt-data');
+        $this->assertBlocked(['module_unavailable'], fn () => $this->system()->submitAsSystem($this->day()));
+        $this->assertBlocked(['module_unavailable'], fn () => $this->system()->retryAsSystem($submission->id));
     }
 
     public function test_the_service_refuses_a_requesting_user_without_the_invoice_management_permission(): void
@@ -1142,7 +1172,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->sellOn(self::DAY, [['100', 'standard']]);
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Queue::fake();
-        $submission = $this->submissions()->submit($this->day());
+        $submission = $this->system()->submitAsSystem($this->day());
         Queue::assertPushed(SubmitReceiptData::class, 1);
 
         ReceiptSubmission::query()->whereKey($submission->id)->update([
@@ -1202,6 +1232,11 @@ final class ReceiptSubmissionTest extends TestCase
         return $this->app->make(ReceiptSubmissionRunner::class);
     }
 
+    private function system(): ReceiptSubmissionService
+    {
+        return $this->app->make(ReceiptSubmissionService::class);
+    }
+
     private function submissions(): ReceiptDataSubmissions
     {
         return $this->app->make(ReceiptDataSubmissions::class);
@@ -1235,7 +1270,7 @@ final class ReceiptSubmissionTest extends TestCase
      */
     private function assertBlockedSubmit(array $requirements): void
     {
-        $this->assertBlocked($requirements, fn () => $this->submissions()->submit($this->day()));
+        $this->assertBlocked($requirements, fn () => $this->system()->submitAsSystem($this->day()));
     }
 
     private function requestsTo(string $suffix): int

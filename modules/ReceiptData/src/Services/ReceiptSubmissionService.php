@@ -39,10 +39,29 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
         return $this->enqueue($this->reports->forDate($date, $allowOpenDay), $requestedBy, false, $allowOpenDay);
     }
 
+    public function submitAsSystem(CarbonImmutable $date, bool $allowOpenDay = false): ReceiptSubmissionData
+    {
+        $this->gate->assertSystemCaller();
+
+        return $this->enqueue($this->reports->forDate($date, $allowOpenDay), null, false, $allowOpenDay);
+    }
+
     public function retry(int $submissionId, ?int $requestedBy = null): ?ReceiptSubmissionData
     {
         $this->gate->assertMayRequest($requestedBy);
 
+        return $this->requeueRejected($submissionId, $requestedBy);
+    }
+
+    public function retryAsSystem(int $submissionId): ?ReceiptSubmissionData
+    {
+        $this->gate->assertSystemCaller();
+
+        return $this->requeueRejected($submissionId, null);
+    }
+
+    private function requeueRejected(int $submissionId, ?int $requestedBy): ?ReceiptSubmissionData
+    {
         $submission = ReceiptSubmission::query()->find($submissionId);
 
         if ($submission === null) {

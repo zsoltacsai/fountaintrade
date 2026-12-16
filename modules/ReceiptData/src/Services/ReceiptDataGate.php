@@ -51,12 +51,10 @@ final readonly class ReceiptDataGate
      */
     public function assertMayRequest(?int $userId): void
     {
-        if (! $this->enabled()) {
-            throw ReceiptSubmissionBlocked::because(['module_unavailable']);
-        }
+        $this->assertEnabled();
 
         if ($userId === null) {
-            return;
+            throw new AuthorizationException;
         }
 
         $guard = config('auth.defaults.guard');
@@ -65,6 +63,26 @@ final readonly class ReceiptDataGate
 
         if ($user === null || ! $this->permissions->allows($user, self::PERMISSION)) {
             throw new AuthorizationException;
+        }
+    }
+
+    /**
+     * @throws ReceiptSubmissionBlocked
+     * @throws MissingTenantContext
+     */
+    public function assertSystemCaller(): void
+    {
+        $this->assertEnabled();
+    }
+
+    /**
+     * @throws ReceiptSubmissionBlocked
+     * @throws MissingTenantContext
+     */
+    private function assertEnabled(): void
+    {
+        if (! $this->enabled()) {
+            throw ReceiptSubmissionBlocked::because(['module_unavailable']);
         }
     }
 }

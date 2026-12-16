@@ -8,13 +8,13 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
-use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionBlocked;
 use FountainTrade\ReceiptData\Models\ReceiptSubmission;
 use FountainTrade\ReceiptData\Services\BudapestCalendarDay;
 use FountainTrade\ReceiptData\Services\NavReceiptEndpoint;
 use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
 use FountainTrade\ReceiptData\Services\ReceiptDataCredentials;
+use FountainTrade\ReceiptData\Services\ReceiptSubmissionService;
 use FountainTrade\ReceiptData\Tests\Concerns\InteractsWithReceiptDataTenants;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Artisan;
@@ -149,7 +149,7 @@ final class ReceiptSubmissionRaceTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
 
         try {
-            $this->app->make(ReceiptDataSubmissions::class)->submit(CarbonImmutable::parse(self::DAY, 'Europe/Budapest'));
+            $this->app->make(ReceiptSubmissionService::class)->submitAsSystem(CarbonImmutable::parse(self::DAY, 'Europe/Budapest'));
             $this->fail('The environment switch must be blocked while the sandbox attempt runs.');
         } catch (ReceiptSubmissionBlocked $blocked) {
             $this->assertSame(['submission_in_progress'], $blocked->requirements);
@@ -170,7 +170,7 @@ final class ReceiptSubmissionRaceTest extends TestCase
     {
         Queue::fake();
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
-        $this->app->make(ReceiptDataSubmissions::class)->submit(CarbonImmutable::parse(self::DAY, 'Europe/Budapest'));
+        $this->app->make(ReceiptSubmissionService::class)->submitAsSystem(CarbonImmutable::parse(self::DAY, 'Europe/Budapest'));
         $this->travelBack();
 
         return (int) ReceiptSubmission::withoutGlobalScopes()->where('tenant_id', $this->tenantId)->value('id');
