@@ -60,6 +60,7 @@ return [
     'preview_disclaimer' => 'This is an internal preview, not a NAV submission payload. Submission is only possible through the sandbox submission protected by a separate feature flag, and only when the requirements below are met.',
     'preview_unavailable' => 'The preview is available only for daily turnover recorded in HUF. Foreign-currency turnover needs an exchange-rate and conversion rule.',
     'blockers' => [
+        'module_unavailable' => 'The receipt data module is not available for this tenant.',
         'receipt_serial_mapping' => 'POS document numbers must be mapped to the receipt serial numbers required by NAV.',
         'nav_vat_category_mapping' => 'NAV VAT category codes must be fetched and mapped using tenant data.',
         'legacy_vat_identity' => 'A legacy POS line is missing a verified Core VAT identity or no longer matches the Core catalog; the identity cannot be inferred from its percentage.',
@@ -76,6 +77,7 @@ return [
         'already_submitted_with_different_data' => 'This day was already submitted and the data has changed since; amending a submitted report is not supported yet.',
         'conflicting_nav_receipt' => 'NAV holds a report for this day and serial number with different data; it needs manual reconciliation.',
         'submission_in_progress' => 'A submission for this day is in progress.',
+        'submission_outcome_unreconciled' => 'The outcome of the earlier submission is uncertain; it must be reconciled with NAV first before the environment can change.',
         'not_retryable' => 'Only a rejected or failed submission can be retried.',
         'pos_cash_rounding_missing' => 'Production submission is allowed only when the POS really rounds cash payments (RECEIPT_DATA_POS_CASH_ROUNDING_READY); until then the reported amount may differ from what was paid.',
         'environment_changed' => 'The NAV environment changed while the submission was being prepared; start the submission again.',

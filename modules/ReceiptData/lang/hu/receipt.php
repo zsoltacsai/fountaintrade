@@ -60,6 +60,7 @@ return [
     'preview_disclaimer' => 'Ez belső előnézet, nem NAV-beküldési adatcsomag. A beküldés csak a külön feature flaggel védett sandbox-beküldéssel lehetséges, és csak akkor, ha az alábbi feltételek teljesülnek.',
     'preview_unavailable' => 'Az előnézet csak forintban vezetett napi forgalomhoz érhető el. Devizás forgalomhoz árfolyam- és átszámítási szabály szükséges.',
     'blockers' => [
+        'module_unavailable' => 'A nyugtaadat-modul ennél a bérlőnél nem érhető el.',
         'receipt_serial_mapping' => 'A POS bizonylatszámait össze kell kapcsolni a NAV által elvárt nyugtasorszámokkal.',
         'nav_vat_category_mapping' => 'A NAV ÁFA-kategória kódjait le kell kérni és bérlői adatok alapján hozzárendelni.',
         'legacy_vat_identity' => 'Van olyan régi POS-sor, amelynél hiányzik vagy nem egyezik a hiteles Core ÁFA-azonosító; ezt nem lehet százalékból visszakövetkeztetni.',
@@ -76,6 +77,7 @@ return [
         'already_submitted_with_different_data' => 'Ez a nap már be lett küldve, azóta az adatai megváltoztak; beküldött adatszolgáltatás módosítása még nem támogatott.',
         'conflicting_nav_receipt' => 'A NAV-nál ehhez a naphoz és sorszámhoz eltérő adatú adatszolgáltatás van; kézi egyeztetés kell.',
         'submission_in_progress' => 'Ennek a napnak a beküldése folyamatban van.',
+        'submission_outcome_unreconciled' => 'A korábbi beküldés kimenetele bizonytalan; előbb egyeztetni kell a NAV-val, csak utána váltható a környezet.',
         'not_retryable' => 'Csak elutasított vagy sikertelen beküldés próbálható újra.',
         'pos_cash_rounding_missing' => 'Éles beküldés csak akkor engedett, ha a POS ténylegesen kerekít készpénznél (RECEIPT_DATA_POS_CASH_ROUNDING_READY); addig a beküldött összeg eltérhet a ténylegesen fizetettől.',
         'environment_changed' => 'A NAV-környezet megváltozott a beküldés előkészítése közben; indítsd újra a beküldést.',

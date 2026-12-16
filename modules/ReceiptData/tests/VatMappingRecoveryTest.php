@@ -9,18 +9,18 @@ use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\ReceiptData\Services\BudapestCalendarDay;
 use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
+use FountainTrade\ReceiptData\Tests\Concerns\InteractsWithReceiptDataTenants;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PDOException;
-use Tests\Concerns\InteractsWithTenants;
 use Tests\Concerns\SeedsCoreVatReferenceData;
 use Tests\TestCase;
 
 final class VatMappingRecoveryTest extends TestCase
 {
-    use InteractsWithTenants;
+    use InteractsWithReceiptDataTenants;
     use RefreshDatabase;
     use SeedsCoreVatReferenceData;
 

@@ -6,7 +6,7 @@ use FountainTrade\ReceiptData\Http\Controllers\ReceiptDataSettingsController;
 use FountainTrade\ReceiptData\Http\Controllers\ReceiptDataSubmissionController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['web', 'feature:receipt-data.enyugta', 'auth', 'verified', 'tenant'])
+Route::middleware(['web', 'feature:receipt-data.enyugta', 'auth', 'verified', 'tenant', 'entitlement:receipt-data'])
     ->prefix('app/receipt-data')
     ->name('receipt-data.')
     ->group(function (): void {
@@ -29,7 +29,7 @@ Route::middleware(['web', 'feature:receipt-data.enyugta', 'auth', 'verified', 't
             ->name('settings.register-software');
     });
 
-Route::middleware(['web', 'feature:receipt-data.enyugta', 'feature:receipt-data.enyugta-submission', 'auth', 'verified', 'tenant'])
+Route::middleware(['web', 'feature:receipt-data.enyugta', 'feature:receipt-data.enyugta-submission', 'auth', 'verified', 'tenant', 'entitlement:receipt-data'])
     ->prefix('app/receipt-data/submissions')
     ->name('receipt-data.submissions.')
     ->group(function (): void {

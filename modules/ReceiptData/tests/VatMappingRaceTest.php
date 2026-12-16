@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace FountainTrade\ReceiptData\Tests;
 
+use FountainTrade\ReceiptData\Tests\Concerns\InteractsWithReceiptDataTenants;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Tests\Concerns\InteractsWithTenants;
 use Tests\Concerns\SeedsCoreVatReferenceData;
 use Tests\TestCase;
 
 final class VatMappingRaceTest extends TestCase
 {
     use DatabaseTruncation;
-    use InteractsWithTenants;
+    use InteractsWithReceiptDataTenants;
     use SeedsCoreVatReferenceData;
 
     private const int TENANTS = 10;

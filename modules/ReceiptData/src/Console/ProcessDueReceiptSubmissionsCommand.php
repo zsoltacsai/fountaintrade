@@ -11,6 +11,7 @@ use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionStatus;
 use FountainTrade\ReceiptData\Jobs\SubmitReceiptData;
 use FountainTrade\ReceiptData\Models\ReceiptSubmission;
 use FountainTrade\ReceiptData\Services\NavReceiptEndpoint;
+use FountainTrade\ReceiptData\Services\ReceiptDataGate;
 use FountainTrade\ReceiptData\Services\ReceiptSubmissionRunner;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,12 +26,12 @@ final class ProcessDueReceiptSubmissionsCommand extends Command
 
     protected $description = 'Re-dispatch NAV eNyugta submissions whose retry is due or whose worker was lost';
 
-    public function handle(ManagesTenantContext $tenants, FeatureFlags $features): int
+    public function handle(ManagesTenantContext $tenants, FeatureFlags $features, ReceiptDataGate $gate): int
     {
         $dispatched = 0;
 
-        $tenants->forEachTenant(function (string $tenantId) use ($features, &$dispatched): void {
-            if (! $features->active(ReceiptSubmissionRunner::FEATURE)) {
+        $tenants->forEachTenant(function (string $tenantId) use ($features, $gate, &$dispatched): void {
+            if (! $features->active(ReceiptSubmissionRunner::FEATURE) || ! $gate->enabled()) {
                 return;
             }
 
