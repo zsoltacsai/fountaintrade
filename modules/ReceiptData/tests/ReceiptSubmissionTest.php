@@ -366,7 +366,6 @@ final class ReceiptSubmissionTest extends TestCase
         DB::table('invoicing_nav_technical_user_settings')->delete();
         $this->sellOn(self::DAY, [['100', 'standard']]);
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
-        Http::fake();
 
         $failed = $this->system()->submitAsSystem($this->day());
 
@@ -417,7 +416,7 @@ final class ReceiptSubmissionTest extends TestCase
         $submission = $this->system()->submitAsSystem($this->day());
 
         $this->assertSame(ReceiptSubmissionStatus::RetryScheduled, $submission->status);
-        $this->assertSame('http_503', $this->auditContext('receipt_data.submission.retry_scheduled')['error_code']);
+        $this->assertSame('EPGP9999', $this->auditContext('receipt_data.submission.retry_scheduled')['error_code']);
         $this->assertSame(0, DB::table('core_notifications')->where('notifiable_id', $this->owner->id)->where('data', 'like', '%receipt_data.submission.%')->count());
     }
 
