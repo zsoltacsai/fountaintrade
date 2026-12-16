@@ -232,6 +232,63 @@ final class ReceiptSubmissionTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_a_running_sandbox_attempt_blocks_the_production_submission_of_the_same_day(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $blocked = null;
+        $fake = $this->navResponses();
+        $fake['*/receipt/create'] = function () use (&$blocked) {
+            $this->enableProduction();
+            $this->saveProductionCredentials();
+
+            try {
+                $this->submissions()->submit($this->day());
+            } catch (ReceiptSubmissionBlocked $exception) {
+                $blocked = $exception->requirements;
+            }
+
+            return Http::response($this->success('12345678_20261201_5'));
+        };
+        Http::fake($fake);
+
+        $submission = $this->submissions()->submit($this->day());
+
+        $this->assertSame(['submission_in_progress'], $blocked);
+        $this->assertSame(NavEnvironment::Sandbox, $submission->environment);
+        $this->assertSame(ReceiptSubmissionStatus::Submitted, $submission->status);
+        $this->assertSame('12345678_20261201_5', $submission->navReceiptId);
+    }
+
+    public function test_the_result_of_a_superseded_attempt_does_not_overwrite_the_requeued_submission(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $fake = $this->navResponses();
+        $fake['*/receipt/create'] = function () {
+            DB::table('receipt_data_submissions')->update([
+                'status' => ReceiptSubmissionStatus::Queued->value,
+                'environment' => NavEnvironment::Production->value,
+                'attempts' => 0,
+                'locked_until' => null,
+                'last_request_id' => null,
+                'outcome_uncertain' => false,
+            ]);
+
+            return Http::response($this->success('12345678_20261201_5'));
+        };
+        Http::fake($fake);
+
+        $this->submissions()->submit($this->day());
+
+        $row = DB::table('receipt_data_submissions')->first();
+        $this->assertNotNull($row);
+        $this->assertSame('queued', $row->status);
+        $this->assertSame('production', $row->environment);
+        $this->assertNull($row->nav_receipt_id);
+        $this->assertNull($row->submitted_at);
+    }
+
     public function test_a_sandbox_trial_of_a_day_is_replaced_by_the_production_submission_but_never_the_other_way_around(): void
     {
         $this->sellOn(self::DAY, [['100', 'standard']]);

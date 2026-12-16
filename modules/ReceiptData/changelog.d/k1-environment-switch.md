@@ -1,0 +1,1 @@
+- Futó (lejáratlan bérletű) beküldés mellett a nap környezetváltása blokkol (`submission_in_progress`); a futtató minden írása feltételes (`status = submitting`, egyező környezet és kísérletszám), így egy felülírt, elavult kísérlet eredménye eldobódik és naplózódik, nem írja át az időközben újrasorolt beküldést; a `create` előtti jelzőírás elmaradása esetén kérés nem megy.

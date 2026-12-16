@@ -120,6 +120,10 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
         }
 
         if ($existing->environment !== $environment) {
+            if ($existing->status === ReceiptSubmissionStatus::Submitting && $existing->locked_until?->isFuture() === true) {
+                throw ReceiptSubmissionBlocked::because(['submission_in_progress']);
+            }
+
             if ($existing->environment === NavEnvironment::Production) {
                 throw ReceiptSubmissionBlocked::because(['production_submission_exists']);
             }

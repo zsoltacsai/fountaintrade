@@ -10,6 +10,7 @@ use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionStatus;
 use FountainTrade\ReceiptData\Models\ReceiptSubmission;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
@@ -93,7 +94,10 @@ final readonly class ReceiptSubmissionRunner
         }
 
         $requestId = (string) Str::uuid();
-        $submission->forceFill(['last_request_id' => $requestId, 'outcome_uncertain' => true])->save();
+
+        if (! $this->write($submission, ['last_request_id' => $requestId, 'outcome_uncertain' => true])) {
+            return null;
+        }
 
         $outcome = $this->client->create(
             $credentials,
@@ -146,53 +150,82 @@ final readonly class ReceiptSubmissionRunner
 
     private function rejected(ReceiptSubmission $submission, string $code): null
     {
-        $submission->forceFill(['outcome_uncertain' => false]);
-        $this->finish($submission, ReceiptSubmissionStatus::Rejected, $code);
+        $this->finish($submission, ReceiptSubmissionStatus::Rejected, $code, ['outcome_uncertain' => false]);
 
         return null;
     }
 
     private function markSubmitted(ReceiptSubmission $submission, string $receiptId): void
     {
-        $submission->forceFill([
-            'status' => ReceiptSubmissionStatus::Submitted,
+        $this->write($submission, [
+            'status' => ReceiptSubmissionStatus::Submitted->value,
             'nav_receipt_id' => $receiptId,
             'error_code' => null,
             'outcome_uncertain' => false,
             'locked_until' => null,
             'next_attempt_at' => null,
             'submitted_at' => now(),
-        ])->save();
+        ]);
     }
 
-    private function finish(ReceiptSubmission $submission, ReceiptSubmissionStatus $status, string $code): void
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function finish(ReceiptSubmission $submission, ReceiptSubmissionStatus $status, string $code, array $extra = []): void
     {
-        $submission->forceFill([
-            'status' => $status,
+        $this->write($submission, $extra + [
+            'status' => $status->value,
             'error_code' => substr($code, 0, 32),
             'locked_until' => null,
             'next_attempt_at' => null,
-        ])->save();
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     */
+    private function write(ReceiptSubmission $submission, array $values): bool
+    {
+        $affected = ReceiptSubmission::query()
+            ->whereKey($submission->id)
+            ->where('status', ReceiptSubmissionStatus::Submitting->value)
+            ->where('environment', $submission->environment->value)
+            ->where('attempts', $submission->attempts)
+            ->update($values + ['updated_at' => now()]);
+
+        if ($affected !== 1) {
+            Log::warning('The result of a superseded receipt data submission attempt was dropped.', [
+                'submission_id' => $submission->id,
+                'tenant_id' => $submission->tenant_id,
+                'environment' => $submission->environment->value,
+                'attempt' => $submission->attempts,
+            ]);
+
+            return false;
+        }
+
+        $submission->forceFill($values)->syncOriginal();
+
+        return true;
     }
 
     private function retryLater(ReceiptSubmission $submission, string $code, bool $uncertain): ?int
     {
         if ($submission->attempts >= self::MAX_ATTEMPTS) {
-            $submission->forceFill(['outcome_uncertain' => $uncertain]);
-            $this->finish($submission, ReceiptSubmissionStatus::Failed, $code);
+            $this->finish($submission, ReceiptSubmissionStatus::Failed, $code, ['outcome_uncertain' => $uncertain]);
 
             return null;
         }
 
         $delay = self::BACKOFF_SECONDS[min($submission->attempts, count(self::BACKOFF_SECONDS)) - 1];
-        $submission->forceFill([
-            'status' => ReceiptSubmissionStatus::RetryScheduled,
+        $written = $this->write($submission, [
+            'status' => ReceiptSubmissionStatus::RetryScheduled->value,
             'error_code' => substr($code, 0, 32),
             'outcome_uncertain' => $uncertain,
             'locked_until' => null,
             'next_attempt_at' => now()->addSeconds($delay),
-        ])->save();
+        ]);
 
-        return $delay;
+        return $written ? $delay : null;
     }
 }

@@ -1,0 +1,4 @@
+### 2026-12-16, fejlesztő szál, ReceiptData: a környezetváltás és a futó kísérlet versenye (K1)
+- Készült: `ReceiptSubmissionService::store` blokkol (`submission_in_progress`), ha a környezet vált, miközben a sor `submitting` állapotú és a bérlet él; `ReceiptSubmissionRunner::write` minden állapotírást feltételes `UPDATE`-ként végez (`status = submitting`, egyező környezet és `attempts`), 0 érintett sornál a `Log::warning` rögzíti az eldobott eredményt; ha a `create` előtti jelzőírás nem sikerül, kérés nem megy. Tesztek: `ReceiptSubmissionTest` két új tesztje (futó sandbox-kísérlet blokkolja az éles beküldést; felülírt kísérlet eredménye nem ír át).
+- Szerződésváltozás: nincs.
+- Nincs kipróbálva helyben (a GitHub CI a döntő); `php -l` lefutott. Valódi párhuzamos (több folyamatos) teszt nincs; a verseny a `create` HTTP-hívás közbeni beavatkozással van szimulálva.
