@@ -28,7 +28,7 @@ final class NavPendingCredential extends Model
 {
     use BelongsToTenant;
 
-    protected $table = 'invoicing_hu_nav_pending_credentials';
+    protected $table = 'invoicinghu_nav_pending_credentials';
 
     protected function casts(): array
     {

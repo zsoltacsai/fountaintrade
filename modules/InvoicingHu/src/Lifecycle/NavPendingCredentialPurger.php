@@ -16,6 +16,6 @@ final readonly class NavPendingCredentialPurger implements TenantDataPurger
 
     public function purge(int $tenantId): int
     {
-        return DB::table('invoicing_hu_nav_pending_credentials')->where('tenant_id', $tenantId)->delete();
+        return DB::table('invoicinghu_nav_pending_credentials')->where('tenant_id', $tenantId)->delete();
     }
 }

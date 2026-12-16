@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('invoicing_hu_nav_pending_credentials', function (Blueprint $table): void {
+        Schema::create('invoicinghu_nav_pending_credentials', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
             $table->string('environment', 16);
@@ -21,7 +21,7 @@ return new class extends Migration
             $table->string('last_attempt_code', 64)->nullable();
             $table->timestamps();
 
-            $table->unique(['tenant_id', 'environment'], 'invoicing_hu_nav_pending_unique');
+            $table->unique(['tenant_id', 'environment'], 'invoicinghu_nav_pending_unique');
         });
     }
 

@@ -160,7 +160,7 @@ final class NavKeysHttpTest extends TestCase
         $this->actingAs($plain)->postJson(route('invoicing.hu.nav-keys.submit', 'test'), $this->payload())
             ->assertForbidden();
         Http::assertNothingSent();
-        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+        $this->assertSame(0, DB::table('invoicinghu_nav_pending_credentials')->count());
     }
 
     public function test_the_submission_is_rate_limited(): void
@@ -184,11 +184,11 @@ final class NavKeysHttpTest extends TestCase
         [, $stranger] = $this->navTenant();
 
         $this->actingAs($stranger)->postJson(route('invoicing.hu.nav-keys.verify', 'test'), ['current_password' => 'password'])->assertUnprocessable();
-        $this->assertSame(1, DB::table('invoicing_hu_nav_pending_credentials')->count());
+        $this->assertSame(1, DB::table('invoicinghu_nav_pending_credentials')->count());
 
         $this->actAsTenant($tenantId);
         $this->actingAs($owner)->postJson(route('invoicing.hu.nav-keys.discard', 'test'), ['current_password' => 'password'])->assertOk();
-        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+        $this->assertSame(0, DB::table('invoicinghu_nav_pending_credentials')->count());
     }
 
     /**

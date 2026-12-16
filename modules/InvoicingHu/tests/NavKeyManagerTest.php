@@ -41,7 +41,7 @@ final class NavKeyManagerTest extends TestCase
         $this->assertSame($this->navAccount['signing_key'], $credentials->secret('signing_key'));
         $this->assertNotNull($directory->rotation(NavEnvironment::Test)?->verifiedAt);
         $this->assertNull($directory->credentials(NavEnvironment::Production));
-        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+        $this->assertSame(0, DB::table('invoicinghu_nav_pending_credentials')->count());
         $this->assertCount(1, $fake->requests);
         $this->assertSame(FakeNavOnlineInvoice::TEST_HOST, $fake->requests[0]['host']);
         $audit = (string) DB::table('core_audit_logs')->where('action', 'invoicing-hu.nav-keys.activated')->where('tenant_id', $tenantId)->value('context');
@@ -79,7 +79,7 @@ final class NavKeyManagerTest extends TestCase
 
         $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null);
 
-        $stored = (string) DB::table('invoicing_hu_nav_pending_credentials')->value('credentials');
+        $stored = (string) DB::table('invoicinghu_nav_pending_credentials')->value('credentials');
         foreach ([$this->navAccount['password'], $this->navAccount['signing_key'], $this->navAccount['exchange_key'], 'techuser'] as $secret) {
             $this->assertStringNotContainsString($secret, $stored);
         }
@@ -112,7 +112,7 @@ final class NavKeyManagerTest extends TestCase
 
         $this->manager()->discardPending($owner, NavEnvironment::Test, 'password', null, null);
 
-        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+        $this->assertSame(0, DB::table('invoicinghu_nav_pending_credentials')->count());
         $this->assertNull($this->app->make(NavTechnicalUserSettingsDirectory::class)->credentials(NavEnvironment::Test));
     }
 
@@ -121,7 +121,7 @@ final class NavKeyManagerTest extends TestCase
         [$tenantId, $owner] = $this->navTenant();
         $fake = $this->fakeNav();
         $fake->beforeResponse = static function () use ($tenantId): void {
-            DB::table('invoicing_hu_nav_pending_credentials')->where('tenant_id', $tenantId)->increment('revision');
+            DB::table('invoicinghu_nav_pending_credentials')->where('tenant_id', $tenantId)->increment('revision');
         };
 
         $attempt = $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null);
@@ -137,10 +137,10 @@ final class NavKeyManagerTest extends TestCase
         $fake = $this->fakeNav();
         $fake->unreachable = true;
         $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null);
-        DB::table('invoicing_hu_nav_pending_credentials')->where('tenant_id', $tenantId)->update(['updated_at' => now()->subHours(25)]);
+        DB::table('invoicinghu_nav_pending_credentials')->where('tenant_id', $tenantId)->update(['updated_at' => now()->subHours(25)]);
 
         $this->assertFalse($this->manager()->status($owner)['test']->pending);
-        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+        $this->assertSame(0, DB::table('invoicinghu_nav_pending_credentials')->count());
     }
 
     public function test_production_credentials_are_verified_against_the_production_host_when_the_switch_is_on(): void
@@ -171,7 +171,7 @@ final class NavKeyManagerTest extends TestCase
         $this->assertRefused(NavKeyRefused::NOTHING_PENDING, fn () => $this->manager()->verifyPending($ownerB, NavEnvironment::Test, 'password', null, null));
         $this->manager()->discardPending($ownerB, NavEnvironment::Test, 'password', null, null);
 
-        $this->assertSame(1, DB::table('invoicing_hu_nav_pending_credentials')->where('tenant_id', $tenantA)->count());
+        $this->assertSame(1, DB::table('invoicinghu_nav_pending_credentials')->where('tenant_id', $tenantA)->count());
         $this->assertNull($this->app->make(NavTechnicalUserSettingsDirectory::class)->credentials(NavEnvironment::Test));
         $this->assertCount(0, $fake->requests);
     }
@@ -188,7 +188,7 @@ final class NavKeyManagerTest extends TestCase
         $this->assertRefused($reason, fn () => $this->manager()->submit($user, NavEnvironment::from((string) $environment), $this->navValues(), (string) $password, null, null));
 
         Http::assertNothingSent();
-        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+        $this->assertSame(0, DB::table('invoicinghu_nav_pending_credentials')->count());
         $this->assertNull($this->app->make(NavTechnicalUserSettingsDirectory::class)->credentials(NavEnvironment::Test));
     }
 
@@ -218,7 +218,7 @@ final class NavKeyManagerTest extends TestCase
         $this->assertRefused(NavKeyRefused::TAX_NUMBER_MISMATCH, fn () => $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(['tax_number' => '87654321']), 'password', null, null));
 
         Http::assertNothingSent();
-        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+        $this->assertSame(0, DB::table('invoicinghu_nav_pending_credentials')->count());
     }
 
     public function test_the_own_invoicer_permission_is_not_enough_to_manage_the_nav_credentials(): void
@@ -233,7 +233,7 @@ final class NavKeyManagerTest extends TestCase
         $this->assertRefused(NavKeyRefused::UNAVAILABLE, fn () => $this->manager()->revoke($manager, NavEnvironment::Test, 'password', null, null));
 
         Http::assertNothingSent();
-        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+        $this->assertSame(0, DB::table('invoicinghu_nav_pending_credentials')->count());
     }
 
     public function test_the_dedicated_permission_is_enough_for_a_member_who_is_not_the_owner(): void
@@ -275,7 +275,7 @@ final class NavKeyManagerTest extends TestCase
         $this->assertCount($requests, $fake->requests);
         $directory = $this->app->make(NavTechnicalUserSettingsDirectory::class);
         $this->assertFalse($directory->credentials(NavEnvironment::Test)?->configured() === true);
-        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+        $this->assertSame(0, DB::table('invoicinghu_nav_pending_credentials')->count());
         $status = $this->manager()->status($owner)['test'];
         $this->assertFalse($status->configured);
         $this->assertNull($status->verifiedAt);
@@ -361,7 +361,7 @@ final class NavKeyManagerTest extends TestCase
         $this->assertRefused(NavKeyRefused::SOFTWARE_NOT_READY, fn () => $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null));
 
         Http::assertNothingSent();
-        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+        $this->assertSame(0, DB::table('invoicinghu_nav_pending_credentials')->count());
     }
 
     public function test_the_placeholder_software_identifier_is_refused_for_production_but_accepted_for_the_test_environment(): void
@@ -372,7 +372,7 @@ final class NavKeyManagerTest extends TestCase
 
         $this->assertRefused(NavKeyRefused::SOFTWARE_NOT_READY, fn () => $this->manager()->submit($owner, NavEnvironment::Production, $this->navValues(), 'password', null, null));
         $this->assertSame([], $fake->requests);
-        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+        $this->assertSame(0, DB::table('invoicinghu_nav_pending_credentials')->count());
 
         $this->assertTrue($this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null)->activated);
     }

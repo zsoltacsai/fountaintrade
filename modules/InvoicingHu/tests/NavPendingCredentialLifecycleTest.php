@@ -34,8 +34,8 @@ final class NavPendingCredentialLifecycleTest extends TestCase
 
         $this->assertSame(1, $this->app->make(NavPendingCredentialPurger::class)->purge($tenantA));
 
-        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->where('tenant_id', $tenantA)->count());
-        $this->assertSame(1, DB::table('invoicing_hu_nav_pending_credentials')->where('tenant_id', $tenantB)->count());
+        $this->assertSame(0, DB::table('invoicinghu_nav_pending_credentials')->where('tenant_id', $tenantA)->count());
+        $this->assertSame(1, DB::table('invoicinghu_nav_pending_credentials')->where('tenant_id', $tenantB)->count());
     }
 
     public function test_the_down_migration_is_empty_and_keeps_the_pending_credentials(): void
@@ -43,12 +43,12 @@ final class NavPendingCredentialLifecycleTest extends TestCase
         [, $owner] = $this->navTenant();
         $this->fakeNav()->unreachable = true;
         $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null);
-        $migration = require dirname(__DIR__).'/database/migrations/2026_12_16_100000_create_invoicing_hu_nav_pending_credentials_table.php';
+        $migration = require dirname(__DIR__).'/database/migrations/2026_12_16_100000_create_invoicinghu_nav_pending_credentials_table.php';
 
         $migration->down();
 
-        $this->assertTrue(Schema::hasTable('invoicing_hu_nav_pending_credentials'));
-        $this->assertSame(1, DB::table('invoicing_hu_nav_pending_credentials')->count());
+        $this->assertTrue(Schema::hasTable('invoicinghu_nav_pending_credentials'));
+        $this->assertSame(1, DB::table('invoicinghu_nav_pending_credentials')->count());
     }
 
     public function test_one_pending_row_exists_per_tenant_and_environment(): void
@@ -59,7 +59,7 @@ final class NavPendingCredentialLifecycleTest extends TestCase
         $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null);
         $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(['login' => 'second']), 'password', null, null);
 
-        $this->assertSame(1, DB::table('invoicing_hu_nav_pending_credentials')->count());
-        $this->assertSame(2, (int) DB::table('invoicing_hu_nav_pending_credentials')->value('revision'));
+        $this->assertSame(1, DB::table('invoicinghu_nav_pending_credentials')->count());
+        $this->assertSame(2, (int) DB::table('invoicinghu_nav_pending_credentials')->value('revision'));
     }
 }
