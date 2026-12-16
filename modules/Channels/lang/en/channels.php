@@ -228,6 +228,7 @@ return [
         'operation_key_conflict' => 'This operation key was already used for another operation.',
         'invalid_operation_key' => 'The operation key is not valid.',
         'fulfilment_location_missing' => 'Set the fulfilment location of the connection before approving orders.',
+        'item_not_found' => 'This item is no longer in the failure queue.',
         'invalid_transition' => 'This action is not possible in the current state of the connection.',
         'blocked_address' => 'This store address cannot be used. Enter the public https:// address of the store.',
         'store_unauthorized' => 'The store refused the credentials. Check the key and its permissions.',
@@ -308,6 +309,18 @@ return [
         'order_changed_after_approval' => [
             'title' => 'An approved order changed in the store',
             'body' => 'The order :number changed in the store after it was approved. Review it and correct the stock by hand if needed.',
+        ],
+        'connection_auth_failed' => [
+            'title' => 'The store refused the connection',
+            'body' => 'The store rejected the credentials of the connection ":name". Pair the connection again to resume the sync.',
+        ],
+        'connection_degraded' => [
+            'title' => 'The connection has been degraded for a long time',
+            'body' => 'The connection ":name" has been failing for more than :hours hours. Check the store and the sync monitor.',
+        ],
+        'outbound_failed_items' => [
+            'title' => 'Some values could not be sent to the store',
+            'body' => ':count item(s) of the connection ":name" failed to send. Retry or exclude them on the sync monitor.',
         ],
         'webhook_rotation_failed' => [
             'title' => 'Webhook secret rotation failed',

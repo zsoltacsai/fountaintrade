@@ -228,6 +228,7 @@ return [
         'operation_key_conflict' => 'Ez a műveleti kulcs már egy másik művelethez tartozik.',
         'invalid_operation_key' => 'A műveleti kulcs nem érvényes.',
         'fulfilment_location_missing' => 'Jóváhagyás előtt add meg a kapcsolat teljesítő telephelyét.',
+        'item_not_found' => 'Ez a tétel már nincs a hibasorban.',
         'invalid_transition' => 'Ez a művelet a kapcsolat jelenlegi állapotában nem lehetséges.',
         'blocked_address' => 'Ez a bolt-cím nem használható. Add meg a bolt nyilvános https:// címét.',
         'store_unauthorized' => 'A bolt elutasította a hozzáférést. Ellenőrizd a kulcsot és a jogosultságát.',
@@ -308,6 +309,18 @@ return [
         'order_changed_after_approval' => [
             'title' => 'Egy jóváhagyott rendelés megváltozott a boltban',
             'body' => 'A(z) :number rendelés a jóváhagyás után megváltozott a boltban. Nézd át, és szükség esetén igazítsd a készletet kézzel.',
+        ],
+        'connection_auth_failed' => [
+            'title' => 'A bolt elutasította a kapcsolatot',
+            'body' => 'A bolt elutasította a(z) „:name” kapcsolat hozzáférését. Párosítsd újra a kapcsolatot a szinkron folytatásához.',
+        ],
+        'connection_degraded' => [
+            'title' => 'A kapcsolat régóta zavart',
+            'body' => 'A(z) „:name” kapcsolat több mint :hours órája hibázik. Nézd meg a boltot és a szinkron-monitort.',
+        ],
+        'outbound_failed_items' => [
+            'title' => 'Egyes értékek nem mentek ki a boltba',
+            'body' => 'A(z) „:name” kapcsolat :count tétele nem ment ki. Próbáld újra vagy zárd ki őket a szinkron-monitoron.',
         ],
         'webhook_rotation_failed' => [
             'title' => 'A webhook-titok cseréje nem sikerült',

@@ -1,0 +1,1 @@
+- Szinkron-monitor és hibasor (`SyncMonitor`, `SyncFailures`, JSON útvonalak), kapcsolat-értesítések óránkénti korláttal (`ft:channels:alerts`), `ft:channels:prune --dry-run`.

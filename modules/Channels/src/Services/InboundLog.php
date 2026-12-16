@@ -32,10 +32,14 @@ final readonly class InboundLog
         return $rows->count();
     }
 
-    public function prune(): int
+    public function prune(bool $dryRun = false): int
     {
         $days = max(1, (int) $this->config->get('channels.inbound_retention_days', 30));
         $removed = 0;
+
+        if ($dryRun) {
+            return DB::table('channels_inbound_events')->where('received_at', '<', now()->subDays($days))->count();
+        }
 
         do {
             $deleted = DB::table('channels_inbound_events')
