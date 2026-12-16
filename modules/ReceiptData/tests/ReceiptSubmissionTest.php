@@ -1138,7 +1138,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Http::fake();
         Queue::fake();
-        $this->submissions()->submit($this->day());
+        $this->system()->submitAsSystem($this->day());
         $id = (int) ReceiptSubmission::query()->value('id');
         DB::table('receipt_data_submissions')->where('id', $id)->update([
             'status' => ReceiptSubmissionStatus::Submitting->value,
