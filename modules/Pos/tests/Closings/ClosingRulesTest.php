@@ -153,6 +153,7 @@ final class ClosingRulesTest extends TestCase
         $this->actAsTenant($tenantId);
 
         $cash = $this->app->make(CashBook::class);
+        $this->actingAs($manager);
         $register = $cash->createRegister($locationId, 'Front Desk', 'HUF', $manager->id);
 
         $this->actingAs($manager)
@@ -182,6 +183,7 @@ final class ClosingRulesTest extends TestCase
         $this->actAsTenant($tenantId);
 
         $cash = $this->app->make(CashBook::class);
+        $this->actingAs($manager);
         $cash->createRegister($otherLocationId, 'Other Desk', 'HUF', $manager->id);
 
         $this->actingAs($manager)
