@@ -159,7 +159,7 @@ final readonly class OrderApprovals
             'approved_by' => $actor,
             'approved_at' => $now,
             'operation_key' => $operationKey,
-            'fulfilment_location_id' => $locationId,
+            'fulfilment_site_id' => $locationId,
             'changed_after_approval' => false,
         ]);
 

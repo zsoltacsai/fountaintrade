@@ -17,7 +17,7 @@ return new class extends Migration
             $table->timestamp('rejected_at')->nullable();
             $table->string('reject_reason', 500)->nullable();
             $table->string('operation_key', 64)->nullable();
-            $table->unsignedBigInteger('fulfilment_location_id')->nullable();
+            $table->unsignedBigInteger('fulfilment_site_id')->nullable();
 
             $table->unique(['tenant_id', 'operation_key'], 'channels_orders_operation_key_unique');
         });

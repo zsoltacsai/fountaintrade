@@ -67,7 +67,7 @@ final class ChannelsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/channels.php', 'channels');
-        $this->app->scoped('channels.location-references', fn (): TableLocationReferenceGuard => new TableLocationReferenceGuard($this->app->make(TenantContext::class), ['channels_connections.fulfilment_location_id', 'channels_connection_locations.location_id', 'channels_orders.fulfilment_location_id']));
+        $this->app->scoped('channels.location-references', fn (): TableLocationReferenceGuard => new TableLocationReferenceGuard($this->app->make(TenantContext::class), ['channels_connections.fulfilment_location_id', 'channels_connection_locations.location_id']));
         $this->app->tag(['channels.location-references'], LocationReferenceGuard::TAG);
         $this->app->singleton(ConnectorRegistry::class, InMemoryConnectorRegistry::class);
         $this->app->bind(HostResolver::class, SystemHostResolver::class);

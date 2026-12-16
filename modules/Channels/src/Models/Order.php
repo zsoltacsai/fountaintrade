@@ -44,7 +44,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $rejected_at
  * @property string|null $reject_reason
  * @property string|null $operation_key
- * @property int|null $fulfilment_location_id
+ * @property int|null $fulfilment_site_id
  */
 final class Order extends Model
 {

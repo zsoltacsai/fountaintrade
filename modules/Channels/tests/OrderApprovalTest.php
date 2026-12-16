@@ -249,7 +249,7 @@ final class OrderApprovalTest extends TestCase
         DB::table('channels_connection_locations')->insert(['tenant_id' => $this->tenantId, 'connection_id' => $this->connectionId, 'location_id' => $this->locationId, 'created_at' => now(), 'updated_at' => now()]);
 
         $this->assertTrue($this->approvals->approve($id, self::KEY)->succeeded());
-        $this->assertSame($this->locationId, (int) Order::query()->findOrFail($id)->fulfilment_location_id);
+        $this->assertSame($this->locationId, (int) Order::query()->findOrFail($id)->fulfilment_site_id);
     }
 
     public function test_a_rejection_needs_a_reason_and_moves_no_stock(): void
