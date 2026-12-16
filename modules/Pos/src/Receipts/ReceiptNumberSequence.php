@@ -7,6 +7,7 @@ namespace FountainTrade\Pos\Receipts;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use LogicException;
+use stdClass;
 
 final readonly class ReceiptNumberSequence
 {
@@ -66,7 +67,7 @@ final readonly class ReceiptNumberSequence
         return $receiptNumber;
     }
 
-    private function lockedSequence(int $tenantId): ?object
+    private function lockedSequence(int $tenantId): ?stdClass
     {
         return DB::table('pos_document_sequences')
             ->where('tenant_id', $tenantId)

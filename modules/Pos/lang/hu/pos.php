@@ -344,7 +344,6 @@ return [
         'price_mismatch' => 'Egy tétel ára vagy ÁFA-kulcsa nem egyezik a katalógussal.',
         'manual_price_forbidden' => 'Nincs jogosultságod egy termék árát kézzel megadni.',
         'insufficient_stock' => 'Valamelyik termékből nincs elég készlet.',
-        'manual_line_forbidden' => 'A kézi tétel jóváhagyás vagy jogosultság nélkül érkezett az eszközről.',
         'stock_rejected' => 'A készletmozgás elutasításra került.',
         'return_empty_lines' => 'Adj meg legalább egy visszavételezendő tételt.',
         'unknown_sale_line' => 'A kiválasztott tétel nem tartozik ehhez az eladáshoz.',

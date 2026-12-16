@@ -137,6 +137,12 @@ final readonly class ReturnController
      * @return array{0: SaleReturnData, 1: bool}
      *
      * @throws SaleKeyConflict
+     * @throws InvalidSaleReturn
+     * @throws CashOperationRejected
+     * @throws InactiveLocation
+     * @throws InvalidStockMovement
+     * @throws ProductNotInCatalog
+     * @throws StockQuantityOverflow
      */
     private function once(Request $request, array $fingerprint, \Closure $perform): array
     {

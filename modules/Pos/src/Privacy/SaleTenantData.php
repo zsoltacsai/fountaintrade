@@ -108,7 +108,7 @@ final readonly class SaleTenantData implements TenantDataEraser, TenantPersonalD
                         continue;
                     }
 
-                    $conflict->update(['payload' => $payload, 'resolution_note' => null]);
+                    $conflict->forceFill(['payload' => $payload, 'resolution_note' => null])->saveQuietly();
                     $scrubbed++;
                 }
             });

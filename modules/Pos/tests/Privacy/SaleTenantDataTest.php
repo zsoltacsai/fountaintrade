@@ -34,7 +34,8 @@ final class SaleTenantDataTest extends TestCase
         $kinds = array_column($records, 'record');
 
         $this->assertContains('sale', $kinds);
-        $this->assertNotNull($records[array_search('sale', $kinds, true)]['customer_id']);
+        $sales = array_values(array_filter($records, static fn (array $record): bool => $record['record'] === 'sale'));
+        $this->assertNotNull($sales[0]['customer_id']);
         $this->assertContains('return', $kinds);
         $this->assertContains('offline_conflict', $kinds);
     }

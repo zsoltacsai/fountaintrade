@@ -151,7 +151,7 @@ final readonly class EloquentProductCatalog implements ProductCatalog
             ->limit($limit)
             ->get();
 
-        return $rows->map(static fn (object $row): ProductData => new ProductData(
+        return array_values($rows->map(static fn (object $row): ProductData => new ProductData(
             id: (int) $row->product_id,
             tenantId: $tenantId,
             sku: (string) $row->sku,
@@ -161,7 +161,7 @@ final readonly class EloquentProductCatalog implements ProductCatalog
             active: false,
             archived: true,
             updatedAt: CarbonImmutable::parse((string) $row->deleted_at, $timezone),
-        ))->all();
+        ))->all());
     }
 
     private function data(?Product $product): ?ProductData

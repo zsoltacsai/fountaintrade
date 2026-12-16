@@ -344,7 +344,6 @@ return [
         'price_mismatch' => 'A line price or VAT rate does not match the catalog.',
         'manual_price_forbidden' => 'You are not allowed to set the price of a product by hand.',
         'insufficient_stock' => 'There is not enough stock for one of the products.',
-        'manual_line_forbidden' => 'A manual line arrived from the device without the required permission or approval.',
         'stock_rejected' => 'The stock movement was rejected.',
         'return_empty_lines' => 'Specify at least one line to return.',
         'unknown_sale_line' => 'The selected line does not belong to this sale.',
