@@ -137,6 +137,60 @@ final class BillingoReviewFixesTest extends TestCase
         $this->assertSame(InvoiceStatus::Issued, $result->status);
     }
 
+    public function test_the_vat_allocation_of_equal_items_under_one_rate_is_accepted(): void
+    {
+        $invoice = $this->preparedInvoice([[5, 2], [5, 1], [5, 1]]);
+        $document = BillingoResponses::matching($invoice, $this->baseDocument());
+        $document['items'] = array_map(
+            static fn (array $item): array => [...$item, 'net_amount' => 5, 'vat_amount' => 1.35, 'gross_amount' => 6.35],
+            $document['items'],
+        );
+        $this->created = $document;
+
+        $result = $this->provider()->issue($invoice, $this->credentials(), self::OPERATION_KEY);
+
+        $this->assertSame(InvoiceStatus::Issued, $result->status);
+    }
+
+    /** @return array<string, array{list<array{float, float}>}> */
+    public static function offsettingItemAmounts(): array
+    {
+        return [
+            'net amounts that cancel each other out' => [[[1000.6, 270.0], [999.4, 270.0]]],
+            'vat amounts above the rate rounding that add up' => [[[1000.0, 270.8], [1000.0, 270.8]]],
+            'vat amounts that are a whole unit off in opposite directions' => [[[1000.0, 271.0], [1000.0, 269.0]]],
+        ];
+    }
+
+    /** @param list<array{float, float}> $amounts */
+    #[DataProvider('offsettingItemAmounts')]
+    public function test_item_amounts_cannot_offset_each_other_under_the_same_vat_rate(array $amounts): void
+    {
+        $invoice = $this->preparedInvoice([[1000, 270], [1000, 270]]);
+        $document = BillingoResponses::matching($invoice, $this->baseDocument());
+
+        foreach ($amounts as $position => [$net, $vat]) {
+            $document['items'][$position] = [...$document['items'][$position], 'net_amount' => $net, 'vat_amount' => $vat, 'gross_amount' => $net + $vat];
+        }
+
+        $this->created = $document;
+
+        $result = $this->provider()->issue($invoice, $this->credentials(), self::OPERATION_KEY);
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('provider_items_mismatch', $result->messageCode);
+    }
+
+    public function test_an_item_whose_gross_is_not_its_net_plus_vat_is_not_accepted(): void
+    {
+        $invoice = $this->preparedInvoice();
+        $this->created = [...BillingoResponses::matching($invoice, $this->baseDocument()), 'items' => [self::itemWith(['gross_amount' => 1270.4])]];
+
+        $result = $this->provider()->issue($invoice, $this->credentials(), self::OPERATION_KEY);
+
+        $this->assertSame('provider_items_mismatch', $result->messageCode);
+    }
+
     public function test_issuing_without_an_installation_id_is_rejected_before_any_document_is_sent(): void
     {
         $invoice = $this->preparedInvoice();
@@ -325,11 +379,14 @@ final class BillingoReviewFixesTest extends TestCase
         return new InvoiceProviderCredentials('billingo', ['api_key' => 'test-api-key']);
     }
 
-    private function preparedInvoice(): InvoiceData
+    /**
+     * @param  list<array{int, int}>  $lines
+     */
+    private function preparedInvoice(array $lines = [[1000, 270]]): InvoiceData
     {
         [$tenantId] = $this->tenantWithMember();
         $this->actAsTenant($tenantId);
-        $invoice = $this->invoice($tenantId);
+        $invoice = $this->invoice($tenantId, $lines);
         $mappings = $this->app->make(BillingoTenantMappingDirectory::class);
         $mappings->saveSettings('101', '202');
         $mappings->mapBuyer($invoice, '303');
@@ -360,8 +417,14 @@ final class BillingoReviewFixesTest extends TestCase
         return $invoice;
     }
 
-    private function invoice(int $tenantId): InvoiceData
+    /**
+     * @param  list<array{int, int}>  $lines
+     */
+    private function invoice(int $tenantId, array $lines = [[1000, 270]]): InvoiceData
     {
+        $net = array_sum(array_column($lines, 0));
+        $vat = array_sum(array_column($lines, 1));
+
         return new InvoiceData(
             id: 1,
             tenantId: $tenantId,
@@ -373,14 +436,18 @@ final class BillingoReviewFixesTest extends TestCase
             buyerCity: 'Szeged',
             buyerAddressLine: 'Test utca 1.',
             currencyCode: 'HUF',
-            netTotal: 1000,
-            vatTotal: 270,
-            grossTotal: 1270,
+            netTotal: $net,
+            vatTotal: $vat,
+            grossTotal: $net + $vat,
             note: null,
             actorId: 1,
             createdAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
             updatedAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
-            lines: [new InvoiceLineData(1, 'Test line', '1', 1000, 2700, 1000, 270, 1270, 'db', 'HU_STANDARD', VatTreatment::Standard)],
+            lines: array_map(
+                static fn (array $amounts, int $index): InvoiceLineData => new InvoiceLineData($index + 1, $index === 0 ? 'Test line' : 'Test line '.($index + 1), '1', $amounts[0], 2700, $amounts[0], $amounts[1], $amounts[0] + $amounts[1], 'db', 'HU_STANDARD', VatTreatment::Standard),
+                $lines,
+                array_keys($lines),
+            ),
             type: InvoiceType::Normal,
             seller: new InvoiceSellerSnapshot('Invoice Store Ltd.', null, 'company', '12345678-2-42', null, null, null, null, 'general', 'HU', '6720', 'Szeged', 'Test utca', null, '1', null, null, null, '11111111-22222222-33333333', null, null, 'wire_transfer', 8),
             fulfillmentDate: CarbonImmutable::today('Europe/Budapest'),

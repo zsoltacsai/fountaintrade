@@ -66,7 +66,7 @@ final readonly class ResolveUncertainInvoice
             $this->assertUncertain($invoice);
             $previous = ['provider_invoice_id' => $invoice->provider_invoice_id, 'message_code' => $invoice->provider_message_code];
 
-            $resolved = $this->results->record($invoiceId, (string) $invoice->operation_key, new InvoiceProviderResult(
+            $outcome = $this->results->recordOutcome($invoiceId, (string) $invoice->operation_key, new InvoiceProviderResult(
                 InvoiceStatus::Issued,
                 $providerInvoiceId,
                 $invoiceNumber,
@@ -74,8 +74,14 @@ final readonly class ResolveUncertainInvoice
                 invoiceDate: $invoiceDate,
             ));
 
+            $resolved = $outcome->invoice;
+
             if ($resolved->status !== InvoiceStatus::Issued || $resolved->provider_invoice_id !== $providerInvoiceId || $resolved->invoice_number !== $invoiceNumber) {
                 throw InvalidInvoice::notUncertain();
+            }
+
+            if (! $outcome->becameIssued) {
+                return $resolved;
             }
 
             $this->record('invoicing.invoice.uncertain_confirmed', $tenantId, $invoiceId, $operator, $reason, [...$previous, 'confirmed_provider_invoice_id' => $providerInvoiceId, 'confirmed_invoice_number' => $invoiceNumber]);

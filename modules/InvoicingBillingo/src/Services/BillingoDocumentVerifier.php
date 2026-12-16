@@ -14,7 +14,13 @@ final readonly class BillingoDocumentVerifier
 
     public const string ITEMS_MISMATCH = 'provider_items_mismatch';
 
-    private const float ITEM_AMOUNT_TOLERANCE = 1.0;
+    private const float NET_ROUNDING_TOLERANCE = 0.5;
+
+    private const float VAT_ALLOCATION_LIMIT = 1.0;
+
+    private const float RATE_ROUNDING_TOLERANCE = 0.5;
+
+    private const float PROVIDER_SUM_TOLERANCE = 0.011;
 
     public function __construct(private BillingoTenantMappingDirectory $mappings) {}
 
@@ -69,6 +75,7 @@ final readonly class BillingoDocumentVerifier
         }
 
         $unverifiable = false;
+        $perCode = [];
 
         foreach ($invoice->lines as $position => $line) {
             $item = $items[$position];
@@ -94,18 +101,37 @@ final readonly class BillingoDocumentVerifier
                 return self::ITEMS_MISMATCH;
             }
 
-            $amounts = [
-                [$item['net_amount'] ?? null, $line->netTotal],
-                [$item['vat_amount'] ?? null, $line->vatTotal],
-                [$item['gross_amount'] ?? null, $line->grossTotal],
-            ];
+            $net = $item['net_amount'] ?? null;
+            $vat = $item['vat_amount'] ?? null;
+            $gross = $item['gross_amount'] ?? null;
 
-            foreach ($amounts as [$actual, $expected]) {
-                if (! (is_int($actual) || is_float($actual))) {
-                    $unverifiable = true;
-                } elseif (abs((float) $actual - (float) $expected) >= self::ITEM_AMOUNT_TOLERANCE) {
-                    return self::ITEMS_MISMATCH;
-                }
+            if (! (is_int($net) || is_float($net)) || ! (is_int($vat) || is_float($vat)) || ! (is_int($gross) || is_float($gross))) {
+                $unverifiable = true;
+
+                continue;
+            }
+
+            $netDeviation = (float) $net - $line->netTotal;
+            $vatDeviation = (float) $vat - $line->vatTotal;
+
+            if (
+                abs($netDeviation) > self::NET_ROUNDING_TOLERANCE
+                || abs($vatDeviation) >= self::VAT_ALLOCATION_LIMIT
+                || abs((float) $gross - ((float) $net + (float) $vat)) > self::PROVIDER_SUM_TOLERANCE
+            ) {
+                return self::ITEMS_MISMATCH;
+            }
+
+            $current = $perCode[$code] ?? ['vat' => 0.0, 'allowance' => self::RATE_ROUNDING_TOLERANCE];
+            $perCode[$code] = [
+                'vat' => $current['vat'] + $vatDeviation,
+                'allowance' => $current['allowance'] + abs($netDeviation) * $line->vatRateBasisPoints / 10000 + self::PROVIDER_SUM_TOLERANCE,
+            ];
+        }
+
+        foreach ($perCode as $totals) {
+            if (abs($totals['vat']) > $totals['allowance']) {
+                return self::ITEMS_MISMATCH;
             }
         }
 

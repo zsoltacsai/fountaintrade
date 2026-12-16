@@ -6,6 +6,7 @@ namespace FountainTrade\Invoicing\Tests\Invoices;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Closure;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
@@ -116,17 +117,12 @@ final class UncertainInvoiceResolutionTest extends TestCase
     public function test_a_confirmation_is_not_audited_when_the_locked_invoice_did_not_become_issued(): void
     {
         [, , $invoice] = $this->uncertainInvoice('provider_totals_mismatch');
-        $retrievals = 0;
-        Invoice::retrieved(function (Invoice $model) use (&$retrievals): void {
-            $retrievals++;
-
-            if ($retrievals === 2) {
-                $model->operation_key = 'operation-key-changed-meanwhile';
-            }
+        $this->changeTheLockedInvoice(static function (Invoice $model): void {
+            $model->operation_key = 'operation-key-changed-meanwhile';
         });
 
         try {
-            $this->app->make(ResolveUncertainInvoice::class)->confirmIssued($invoice->id, 'P-77', 'FT-2026-77', CarbonImmutable::parse('2026-12-02'), 'ops@example.com', 'Totals verified by hand');
+            $this->confirm($invoice);
             $this->fail('Expected the confirmation to be refused.');
         } catch (InvalidInvoice $exception) {
             $this->assertSame('not_uncertain', $exception->reason);
@@ -136,6 +132,39 @@ final class UncertainInvoiceResolutionTest extends TestCase
         $this->assertSame(InvoiceStatus::Uncertain, $stored->status);
         $this->assertNull($stored->invoice_number);
         $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'invoicing.invoice.uncertain_confirmed')->count());
+    }
+
+    public function test_a_confirmation_that_lost_the_race_to_the_same_issue_is_an_unaudited_success(): void
+    {
+        [, , $invoice] = $this->uncertainInvoice('provider_totals_mismatch');
+        $this->changeTheLockedInvoice(static function (Invoice $model): void {
+            $model->status = InvoiceStatus::Issued;
+            $model->provider_invoice_id = 'P-77';
+            $model->invoice_number = 'FT-2026-77';
+        });
+
+        $resolved = $this->confirm($invoice);
+
+        $this->assertSame(InvoiceStatus::Issued, $resolved->status);
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'invoicing.invoice.uncertain_confirmed')->count());
+    }
+
+    public function test_a_confirmation_that_lost_the_race_to_a_different_issue_is_refused(): void
+    {
+        [, , $invoice] = $this->uncertainInvoice('provider_totals_mismatch');
+        $this->changeTheLockedInvoice(static function (Invoice $model): void {
+            $model->status = InvoiceStatus::Issued;
+            $model->provider_invoice_id = 'P-88';
+            $model->invoice_number = 'FT-2026-88';
+        });
+
+        $this->expectException(InvalidInvoice::class);
+
+        try {
+            $this->confirm($invoice);
+        } finally {
+            $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'invoicing.invoice.uncertain_confirmed')->count());
+        }
     }
 
     public function test_the_operator_command_refuses_to_run_without_an_operator_a_reason_or_exactly_one_action(): void
@@ -183,6 +212,23 @@ final class UncertainInvoiceResolutionTest extends TestCase
             ->assertOk();
 
         return [$tenantId, $manager, $invoice, $response];
+    }
+
+    private function confirm(Invoice $invoice): Invoice
+    {
+        return $this->app->make(ResolveUncertainInvoice::class)->confirmIssued($invoice->id, 'P-77', 'FT-2026-77', CarbonImmutable::parse('2026-12-02'), 'ops@example.com', 'Totals verified by hand');
+    }
+
+    private function changeTheLockedInvoice(Closure $change): void
+    {
+        $retrievals = 0;
+        Invoice::retrieved(function (Invoice $model) use (&$retrievals, $change): void {
+            $retrievals++;
+
+            if ($retrievals === 2) {
+                $change($model);
+            }
+        });
     }
 
     /**

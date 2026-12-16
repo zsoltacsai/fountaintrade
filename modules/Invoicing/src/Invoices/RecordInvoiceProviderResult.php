@@ -17,6 +17,11 @@ final readonly class RecordInvoiceProviderResult
 
     public function record(int $invoiceId, string $operationKey, InvoiceProviderResult $result): Invoice
     {
+        return $this->recordOutcome($invoiceId, $operationKey, $result)->invoice;
+    }
+
+    public function recordOutcome(int $invoiceId, string $operationKey, InvoiceProviderResult $result): RecordedProviderResult
+    {
         [$updated, $becameIssued] = DB::transaction(function () use ($invoiceId, $operationKey, $result): array {
             $invoice = Invoice::query()->with('lines')->lockForUpdate()->findOrFail($invoiceId);
 
@@ -53,7 +58,7 @@ final readonly class RecordInvoiceProviderResult
         });
 
         if (! $becameIssued || $updated->invoice_number === null) {
-            return $updated;
+            return new RecordedProviderResult($updated, false);
         }
 
         event(new InvoiceIssued(
@@ -74,7 +79,7 @@ final readonly class RecordInvoiceProviderResult
             $updated->refresh();
         }
 
-        return $updated;
+        return new RecordedProviderResult($updated, true);
     }
 
     private function confirmsExistingDocument(InvoiceProviderResult $result): bool
