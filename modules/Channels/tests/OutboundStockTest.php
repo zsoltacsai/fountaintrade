@@ -613,4 +613,41 @@ final class OutboundStockTest extends TestCase
 
         $this->assertSame(1, $this->connector->calls('pushStock'));
     }
+
+    public function test_another_tenants_connection_is_not_found_for_every_entry_point(): void
+    {
+        $links = $this->world();
+        $this->settings(['delay' => 0]);
+        $this->setStock($links[101], '4');
+        $this->changed($links[101]);
+
+        $otherTenant = (int) DB::table('tenants')->insertGetId([
+            'name' => 'Other', 'slug' => 'other-'.bin2hex(random_bytes(4)), 'country_code' => 'HU', 'currency_code' => 'HUF',
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $foreign = (int) DB::table('channels_connections')->insertGetId([
+            'tenant_id' => $otherTenant, 'connector' => 'fake', 'name' => 'Foreign shop', 'status' => 'active', 'mode' => 'shadow',
+            'base_url' => 'https://other.example.com', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $control = $this->app->make(OutboundControl::class);
+        $calls = [
+            fn () => $control->status($foreign, 1, 25),
+            fn () => $control->configure($foreign, [$this->locationId], 'fixed', '1', 30, 60),
+            fn () => $control->goLive($foreign, 'other'),
+        ];
+
+        foreach ($calls as $call) {
+            try {
+                $call();
+                $this->fail('A foreign connection was reachable.');
+            } catch (InvalidChannelOperation $exception) {
+                $this->assertSame('connection_not_found', $exception->reason);
+            }
+        }
+
+        $this->assertNull($this->app->make(OutboundDispatcher::class)->run($foreign));
+        $this->assertSame(0, $this->connector->calls('pushStock'));
+        $this->assertSame('shadow', DB::table('channels_connections')->where('id', $foreign)->value('mode'));
+        $this->assertSame(0, DB::table('channels_connection_locations')->where('connection_id', $foreign)->count());
+    }
 }

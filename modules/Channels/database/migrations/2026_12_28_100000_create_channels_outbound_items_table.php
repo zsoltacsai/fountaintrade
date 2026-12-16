@@ -49,14 +49,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('channels_product_links', function (Blueprint $table): void {
-            $table->dropColumn('warning');
-        });
-
-        Schema::table('channels_connections', function (Blueprint $table): void {
-            $table->dropColumn(['outbound_failures', 'degraded_since', 'probe_at']);
-        });
-
-        Schema::dropIfExists('channels_outbound_items');
     }
 };
