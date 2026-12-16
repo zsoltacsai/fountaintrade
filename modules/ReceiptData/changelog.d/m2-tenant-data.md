@@ -1,0 +1,3 @@
+- A bérlő törlésekor az éles NAV technikai felhasználó, az ÁFA-megfeleltetések és a határidő-riasztások törlődnek (`ReceiptDataTenantData` eraser), a beküldések számviteli megőrzés alatt maradnak; a megőrzési idő végén a `ReceiptDataDataPurger` mindent töröl.
+- Új auditált parancs: `ft:receipt-data:revoke-production-credentials <tenant>`.
+- Új teszt: minden `receipt_data_*` `tenant_id`-s tábla törlési döntést követel.
