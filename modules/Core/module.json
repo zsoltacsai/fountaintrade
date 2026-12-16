@@ -34,11 +34,11 @@
             "roles": []
         },
         "core.settings.view": {
-            "description": "View the tenant settings (name, locale, country, currency).",
+            "description": "View the tenant settings (name, locale, country, default country, currency). Granted to the manager and accountant roles; the owner holds every permission implicitly.",
             "roles": ["manager", "accountant"]
         },
         "core.settings.manage": {
-            "description": "Change the tenant settings.",
+            "description": "Change the tenant settings, including the default country. Held by the owner only (implicit); no other system role is listed.",
             "roles": []
         }
     },

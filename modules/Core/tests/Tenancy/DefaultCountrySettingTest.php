@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Core\Tests\Tenancy;
 
+use FountainTrade\Core\Authorization\PermissionCatalog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\TenantDefaultCountry;
 use FountainTrade\Core\Models\Tenant;
@@ -136,6 +137,30 @@ final class DefaultCountrySettingTest extends TestCase
 
         $this->assertSame('HU', $this->app->make(TenantDefaultCountry::class)->forTenant($this->tenant->id));
         $this->assertNoAuditRow('tenant.settings.updated');
+    }
+
+    public function test_the_permission_matrix_matches_the_documentation(): void
+    {
+        $catalog = $this->app->make(PermissionCatalog::class);
+
+        $this->assertContains('core.settings.manage', $catalog->grantsFor(SystemRole::Owner));
+        $this->assertContains('core.settings.view', $catalog->grantsFor(SystemRole::Owner));
+
+        foreach ([SystemRole::Manager, SystemRole::Accountant, SystemRole::Cashier] as $role) {
+            $this->assertNotContains('core.settings.manage', $catalog->grantsFor($role), $role->value);
+        }
+
+        $this->assertContains('core.settings.view', $catalog->grantsFor(SystemRole::Manager));
+        $this->assertContains('core.settings.view', $catalog->grantsFor(SystemRole::Accountant));
+        $this->assertNotContains('core.settings.view', $catalog->grantsFor(SystemRole::Cashier));
+    }
+
+    public function test_an_accountant_can_read_but_not_change_it(): void
+    {
+        $accountant = $this->memberWithRole($this->tenant, SystemRole::Accountant);
+
+        $this->actingAs($accountant)->getJson(route('core.default-country.show'))->assertOk();
+        $this->actingAs($accountant)->patchJson(route('core.default-country.update'), ['default_country' => 'AT'])->assertForbidden();
     }
 
     public function test_the_page_lists_the_countries_and_the_current_default(): void
