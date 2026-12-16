@@ -356,17 +356,23 @@ final readonly class InvoiceDataBuilder
         $writer->endElement();
     }
 
+    /**
+     * @return numeric-string|null
+     */
     private function quantity(InvoiceLineData $line): ?string
     {
         $quantity = str_replace(',', '.', trim($line->quantity));
 
-        if (preg_match(self::QUANTITY, $quantity) !== 1 || bccomp($quantity, '0', 10) <= 0) {
+        if (preg_match(self::QUANTITY, $quantity) !== 1 || ! is_numeric($quantity) || bccomp($quantity, '0', 10) <= 0) {
             return null;
         }
 
         return $quantity;
     }
 
+    /**
+     * @param  numeric-string  $quantity
+     */
     private function roundedNet(string $quantity, int $unitPrice): string
     {
         $rounded = bcadd(bcmul($quantity, (string) abs($unitPrice), 10), '0.5', 0);
