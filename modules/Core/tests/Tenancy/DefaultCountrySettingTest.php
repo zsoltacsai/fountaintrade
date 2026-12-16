@@ -97,7 +97,7 @@ final class DefaultCountrySettingTest extends TestCase
             ->assertJsonPath('default_country', null)
             ->assertJsonPath('effective_default_country', 'HU');
 
-        $this->assertSame('hu', $this->tenant->fresh()->settings['locale']);
+        $this->assertSame('hu', Tenant::query()->findOrFail($this->tenant->id)->settings['locale'] ?? null);
 
         $context = $this->auditContext($this->auditRow('tenant.settings.updated'));
 
