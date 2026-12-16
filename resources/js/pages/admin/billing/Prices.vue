@@ -11,6 +11,8 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 import { useI18n } from '@/composables/useI18n';
 import { index as billingIndex } from '@/routes/admin/billing';
 import { store as pricesStore } from '@/routes/admin/billing/prices';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type Cycle = 'monthly' | 'yearly';
 
@@ -72,10 +74,10 @@ function fieldError(
 <template>
     <Head :title="t('billing::prices.admin.title')" />
 
-    <div class="flex flex-col gap-6 p-6">
+    <PageContainer width="full">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1 class="text-page-title">
                     {{ t('billing::prices.admin.title') }}
                 </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -94,7 +96,7 @@ function fieldError(
             <h2 class="text-lg font-medium">
                 {{ t('billing::prices.admin.versions') }}
             </h2>
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -157,10 +159,11 @@ function fieldError(
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </section>
 
-        <form
+        <PageSection
+            as="form"
             v-if="items.length > 0 && active_version !== null"
             class="flex flex-col gap-4"
             @submit.prevent="submit"
@@ -174,7 +177,7 @@ function fieldError(
                 </p>
             </div>
 
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -261,7 +264,7 @@ function fieldError(
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
 
             <label class="flex max-w-xl flex-col gap-1 text-sm">
                 <span class="font-medium">
@@ -290,6 +293,6 @@ function fieldError(
                     {{ t('billing::prices.admin.submit') }}
                 </button>
             </div>
-        </form>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

@@ -9,6 +9,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
 import { index as posIndex } from '@/routes/pos';
 import { update as updateSettings } from '@/routes/pos/settings';
+import PageContainer from '@/components/PageContainer.vue';
+import PageSection from '@/components/PageSection.vue';
 
 const props = defineProps<{
     sale_sound_available: boolean;
@@ -31,7 +33,7 @@ const submit = (): void => {
 <template>
     <Head :title="t('pos::pos.settings.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <PageContainer width="3xl">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <Heading
                 :title="t('pos::pos.settings.title')"
@@ -45,7 +47,11 @@ const submit = (): void => {
             </Link>
         </div>
 
-        <form class="flex flex-col gap-6" @submit.prevent="submit">
+        <PageSection
+            as="form"
+            class="flex flex-col gap-6"
+            @submit.prevent="submit"
+        >
             <div class="flex items-start gap-3">
                 <Checkbox
                     id="manual_line_requires_approval"
@@ -96,6 +102,6 @@ const submit = (): void => {
                     {{ t('pos::pos.settings.save') }}
                 </Button>
             </div>
-        </form>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

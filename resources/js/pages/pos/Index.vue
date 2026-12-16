@@ -20,6 +20,9 @@ import {
 import { index as closingsIndex } from '@/routes/pos/closings';
 import { edit as posSettings } from '@/routes/pos/settings';
 import { receipt as saleReceipt, show as saleShow } from '@/routes/pos/sales';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type LocationOption = {
     id: number;
@@ -182,7 +185,7 @@ const submit = (): void => {
 <template>
     <Head :title="t('pos::pos.title')" />
 
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
+    <PageContainer>
         <Heading
             :title="t('pos::pos.title')"
             :description="t('pos::pos.description')"
@@ -249,13 +252,14 @@ const submit = (): void => {
             </Button>
         </div>
 
-        <form
+        <PageSection
+            as="form"
             v-if="
                 canSell &&
                 locations.length > 0 &&
                 (!barcodeSaleEnabled || (canUseManualLines && manualSaleOpen))
             "
-            class="flex flex-col gap-6 rounded-lg border border-border p-4"
+            class="flex flex-col gap-6"
             @submit.prevent="submit"
         >
             <div class="grid gap-4 sm:grid-cols-3">
@@ -263,10 +267,9 @@ const submit = (): void => {
                     <Label for="sale-location">{{
                         t('pos::pos.form.location')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="sale-location"
                         v-model="createForm.location_id"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
                         <option
                             v-for="location in locations"
@@ -275,7 +278,7 @@ const submit = (): void => {
                         >
                             {{ location.name }} ({{ location.code }})
                         </option>
-                    </select>
+                    </NativeSelect>
                     <InputError :message="createForm.errors.location_id" />
                 </div>
 
@@ -283,10 +286,9 @@ const submit = (): void => {
                     <Label for="sale-payment">{{
                         t('pos::pos.form.payment_method')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="sale-payment"
                         v-model="createForm.payment_method"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
                         <option
                             v-for="method in payment_methods"
@@ -295,7 +297,7 @@ const submit = (): void => {
                         >
                             {{ method.label }}
                         </option>
-                    </select>
+                    </NativeSelect>
                     <InputError :message="createForm.errors.payment_method" />
                 </div>
 
@@ -352,10 +354,9 @@ const submit = (): void => {
                     <Label for="sale-customer">{{
                         t('pos::pos.form.customer')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="sale-customer"
                         v-model="createForm.customer_id"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
                         <option :value="null">
                             {{ t('pos::pos.form.customer_none') }}
@@ -368,7 +369,7 @@ const submit = (): void => {
                             {{ customer.name
                             }}{{ customer.email ? ' — ' + customer.email : '' }}
                         </option>
-                    </select>
+                    </NativeSelect>
                     <InputError :message="createForm.errors.customer_id" />
                 </div>
             </div>
@@ -388,10 +389,11 @@ const submit = (): void => {
                     </Button>
                 </div>
 
-                <div
+                <PageSection
+                    as="div"
                     v-for="(line, index) in createForm.lines"
                     :key="index"
-                    class="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-12"
+                    class="grid gap-3 sm:grid-cols-12"
                 >
                     <div class="grid gap-1 sm:col-span-2">
                         <Label :for="'line-sku-' + index">{{
@@ -480,10 +482,9 @@ const submit = (): void => {
                         <Label :for="'line-vat-' + index">{{
                             t('pos::pos.form.vat_rate')
                         }}</Label>
-                        <select
+                        <NativeSelect
                             :id="'line-vat-' + index"
                             v-model="line.vat_rate_code"
-                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         >
                             <option
                                 v-for="rate in vat_rates"
@@ -492,7 +493,7 @@ const submit = (): void => {
                             >
                                 {{ rate.label }}
                             </option>
-                        </select>
+                        </NativeSelect>
                         <InputError
                             :message="
                                 fieldError('lines.' + index + '.vat_rate_code')
@@ -511,7 +512,7 @@ const submit = (): void => {
                             ×
                         </Button>
                     </div>
-                </div>
+                </PageSection>
                 <p
                     v-if="
                         createForm.lines.some(
@@ -559,14 +560,14 @@ const submit = (): void => {
                 </div>
             </div>
             <InputError :message="fieldError('sale')" />
-        </form>
+        </PageSection>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('pos::pos.recent') }}
             </h2>
 
-            <div class="overflow-x-auto rounded-lg border border-border">
+            <PageSection as="div" flush class="overflow-x-auto">
                 <table class="w-full border-collapse text-sm">
                     <thead class="bg-muted/40 text-left text-muted-foreground">
                         <tr>
@@ -667,7 +668,7 @@ const submit = (): void => {
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </PageSection>
         </div>
-    </div>
+    </PageContainer>
 </template>

@@ -23,6 +23,8 @@ import { store as transferOwnership } from '@/routes/core/members/ownership';
 import { update as updateRole } from '@/routes/core/members/role';
 import { reset as resetTwoFactor } from '@/routes/core/members/two-factor';
 import { store as confirmPassword } from '@/routes/password/confirm';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type RoleOption = {
     name: string;
@@ -233,7 +235,7 @@ const joinedLabel = (member: MemberItem): string | null =>
 <template>
     <Head :title="t('core::members.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('core::members.title')"
             :description="t('core::members.description')"
@@ -241,7 +243,7 @@ const joinedLabel = (member: MemberItem): string | null =>
 
         <p
             v-if="!canManage"
-            class="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground"
+            class="rounded-lg border border-dashed border-border bg-card p-4 text-sm text-muted-foreground"
             data-test="members-read-only"
         >
             {{ t('core::members.read_only') }}
@@ -249,7 +251,7 @@ const joinedLabel = (member: MemberItem): string | null =>
 
         <div
             v-if="members.length === 0"
-            class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-border p-8 text-center"
+            class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-border bg-card p-8 text-center"
         >
             <p class="font-medium">{{ t('core::members.empty.title') }}</p>
             <p class="text-sm text-muted-foreground">
@@ -325,10 +327,9 @@ const joinedLabel = (member: MemberItem): string | null =>
                         <Label :for="`member-role-${member.id}`">{{
                             t('core::members.actions.role')
                         }}</Label>
-                        <select
+                        <NativeSelect
                             :id="`member-role-${member.id}`"
                             v-model="roleForm.role"
-                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         >
                             <option
                                 v-for="role in roles"
@@ -337,7 +338,7 @@ const joinedLabel = (member: MemberItem): string | null =>
                             >
                                 {{ role.label }}
                             </option>
-                        </select>
+                        </NativeSelect>
                         <InputError :message="roleForm.errors.role" />
                     </div>
                     <Button
@@ -461,10 +462,9 @@ const joinedLabel = (member: MemberItem): string | null =>
                         <Label for="transfer-actor-role">{{
                             t('core::members.transfer.actor_role')
                         }}</Label>
-                        <select
+                        <NativeSelect
                             id="transfer-actor-role"
                             v-model="transferForm.actor_role"
-                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         >
                             <option value="">
                                 {{ t('core::members.transfer.keep_owner') }}
@@ -476,7 +476,7 @@ const joinedLabel = (member: MemberItem): string | null =>
                             >
                                 {{ role.label }}
                             </option>
-                        </select>
+                        </NativeSelect>
                         <InputError :message="transferForm.errors.actor_role" />
                     </div>
 
@@ -560,5 +560,5 @@ const joinedLabel = (member: MemberItem): string | null =>
                 </form>
             </DialogContent>
         </Dialog>
-    </div>
+    </PageContainer>
 </template>

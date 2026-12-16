@@ -24,6 +24,8 @@ import {
     update as updateRoute,
 } from '@/routes/catalog/categories';
 import { index as indexProducts } from '@/routes/catalog/products';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type CategoryItem = {
     id: number;
@@ -98,15 +100,16 @@ const restoreCategory = (item: CategoryItem): void => {
 <template>
     <Head :title="t('catalog::products.categories.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('catalog::products.categories.title')"
             :description="t('catalog::products.categories.description')"
         />
 
-        <form
+        <PageSection
+            as="form"
             v-if="canManage && editingId === null"
-            class="flex flex-col gap-4 rounded-lg border border-border p-4 sm:flex-row sm:items-end"
+            class="flex flex-col gap-4 sm:flex-row sm:items-end"
             @submit.prevent="submitCreate"
         >
             <div class="grid flex-1 gap-2">
@@ -127,11 +130,13 @@ const restoreCategory = (item: CategoryItem): void => {
                 <Spinner v-if="createForm.processing" />
                 {{ t('catalog::products.categories.form.create') }}
             </Button>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
+            tone="editing"
             v-if="canManage && editingId !== null"
-            class="flex flex-col gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4 sm:flex-row sm:items-end"
+            class="flex flex-col gap-4 sm:flex-row sm:items-end"
             @submit.prevent="submitEdit"
         >
             <div class="grid flex-1 gap-2">
@@ -154,7 +159,7 @@ const restoreCategory = (item: CategoryItem): void => {
                     {{ t('catalog::products.categories.form.update') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
         <div class="flex justify-end">
             <Link
@@ -173,7 +178,7 @@ const restoreCategory = (item: CategoryItem): void => {
             </Link>
         </div>
 
-        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+        <PageSection as="div" flush>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -262,7 +267,7 @@ const restoreCategory = (item: CategoryItem): void => {
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
+        </PageSection>
 
         <Link
             :href="indexProducts.url()"
@@ -270,5 +275,5 @@ const restoreCategory = (item: CategoryItem): void => {
         >
             {{ t('catalog::products.nav') }}
         </Link>
-    </div>
+    </PageContainer>
 </template>

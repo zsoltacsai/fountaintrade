@@ -13,6 +13,8 @@ import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 const props = defineProps<{
     connection: { id: number; name: string };
@@ -57,7 +59,7 @@ const exclude = (productId: number) =>
 <template>
     <Head :title="t('channels::channels.links.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('channels::channels.links.title')"
             :description="t('channels::channels.links.description')"
@@ -76,7 +78,11 @@ const exclude = (productId: number) =>
             </Button>
         </div>
 
-        <form class="flex flex-wrap gap-3" @submit.prevent="load(1)">
+        <PageSection
+            as="form"
+            class="flex flex-wrap gap-3"
+            @submit.prevent="load(1)"
+        >
             <Input
                 v-model="term"
                 class="max-w-xs"
@@ -97,16 +103,13 @@ const exclude = (productId: number) =>
                     {{ t(`channels::channels.links.status.${item}`) }}
                 </option>
             </select>
-        </form>
+        </PageSection>
 
         <p v-if="links.length === 0" class="text-sm" data-test="links-empty">
             {{ t('channels::channels.links.empty') }}
         </p>
 
-        <div
-            v-else
-            class="overflow-hidden rounded-xl border bg-card shadow-card"
-        >
+        <PageSection as="div" flush v-else>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -169,7 +172,7 @@ const exclude = (productId: number) =>
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
+        </PageSection>
 
         <div class="flex items-center gap-3 text-sm">
             <Button
@@ -190,5 +193,5 @@ const exclude = (productId: number) =>
                 {{ t('channels::channels.links.next') }}
             </Button>
         </div>
-    </div>
+    </PageContainer>
 </template>

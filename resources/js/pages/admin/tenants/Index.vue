@@ -10,6 +10,8 @@ import {
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type TenantRow = {
     id: number;
@@ -62,10 +64,10 @@ function apply(): void {
 <template>
     <Head :title="t('admin.tenants.title')" />
 
-    <div class="flex flex-col gap-6 p-6">
+    <PageContainer width="full">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1 class="text-page-title">
                     {{ t('admin.tenants.title') }}
                 </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -77,7 +79,11 @@ function apply(): void {
             </Link>
         </div>
 
-        <form class="flex flex-wrap gap-2" @submit.prevent="apply">
+        <PageSection
+            as="form"
+            class="flex flex-wrap gap-2"
+            @submit.prevent="apply"
+        >
             <input
                 v-model="search"
                 type="search"
@@ -100,9 +106,9 @@ function apply(): void {
             >
                 {{ t('admin.tenants.filter') }}
             </button>
-        </form>
+        </PageSection>
 
-        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+        <PageSection as="div" flush>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -165,7 +171,7 @@ function apply(): void {
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
+        </PageSection>
 
         <div class="flex items-center justify-between text-sm">
             <span class="text-muted-foreground">
@@ -207,5 +213,5 @@ function apply(): void {
                 </button>
             </div>
         </div>
-    </div>
+    </PageContainer>
 </template>

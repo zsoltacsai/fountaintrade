@@ -20,6 +20,9 @@ import {
     show as showStockTake,
     store as storeStockTake,
 } from '@/routes/inventory/stock-takes';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type LocationOption = {
     id: number;
@@ -64,15 +67,16 @@ const submit = (): void => {
 <template>
     <Head :title="t('inventory::inventory.stock_takes.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('inventory::inventory.stock_takes.title')"
             :description="t('inventory::inventory.stock_takes.description')"
         />
 
-        <form
+        <PageSection
+            as="form"
             v-if="canManage"
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"
+            class="grid gap-4 sm:grid-cols-2"
             @submit.prevent="submit"
         >
             <h2 class="text-sm font-medium sm:col-span-2">
@@ -82,10 +86,9 @@ const submit = (): void => {
                 <Label for="stock-take-location">{{
                     t('inventory::inventory.stock.location')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="stock-take-location"
                     v-model="form.location_id"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     required
                 >
                     <option :value="null">
@@ -98,7 +101,7 @@ const submit = (): void => {
                     >
                         {{ location.name }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="form.errors.location_id" />
             </div>
             <div class="grid gap-2">
@@ -114,9 +117,9 @@ const submit = (): void => {
                     {{ t('inventory::inventory.stock_takes.form.submit') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+        <PageSection as="div" flush>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -175,6 +178,6 @@ const submit = (): void => {
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

@@ -23,6 +23,8 @@ import {
     index as stockTakesIndex,
 } from '@/routes/inventory/stock-takes';
 import { destroy as removeStockTakeLine } from '@/routes/inventory/stock-takes/lines';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type StockTakeLine = {
     product_id: number;
@@ -115,7 +117,7 @@ const removeLine = (line: StockTakeLine): void => {
 <template>
     <Head :title="t('inventory::inventory.stock_takes.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="`${t('inventory::inventory.stock_takes.detail_title')} #${stock_take.id}`"
             :description="`${stock_take.location_name ?? ''} — ${stock_take.status_label}`"
@@ -131,9 +133,10 @@ const removeLine = (line: StockTakeLine): void => {
 
         <InputError :message="stockTakeError" />
 
-        <form
+        <PageSection
+            as="form"
             v-if="canManage && isOpen"
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"
+            class="grid gap-4 sm:grid-cols-2"
             @submit.prevent="submitCount"
         >
             <h2 class="text-sm font-medium sm:col-span-2">
@@ -172,9 +175,9 @@ const removeLine = (line: StockTakeLine): void => {
                     {{ t('inventory::inventory.stock_takes.cancel') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+        <PageSection as="div" flush>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -263,6 +266,6 @@ const removeLine = (line: StockTakeLine): void => {
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

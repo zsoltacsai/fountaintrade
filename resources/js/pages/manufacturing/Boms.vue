@@ -13,6 +13,9 @@ import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type BomSummary = {
     id: number;
@@ -62,7 +65,7 @@ const whereUsed = async (): Promise<void> => {
 <template>
     <Head :title="t('manufacturing::boms.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+    <PageContainer width="5xl">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <Heading
                 :title="t('manufacturing::boms.title')"
@@ -75,16 +78,15 @@ const whereUsed = async (): Promise<void> => {
             </Button>
         </div>
 
-        <form class="flex gap-2" @submit.prevent="search()">
+        <PageSection as="form" class="flex gap-2" @submit.prevent="search()">
             <Input
                 v-model="term"
                 data-test="bom-search"
                 :placeholder="t('manufacturing::boms.list.search')"
             />
-            <select
+            <NativeSelect
                 v-model="status"
                 data-test="bom-status"
-                class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 @change="search()"
             >
                 <option value="">
@@ -97,17 +99,14 @@ const whereUsed = async (): Promise<void> => {
                 >
                     {{ item.label }}
                 </option>
-            </select>
-        </form>
+            </NativeSelect>
+        </PageSection>
 
         <p v-if="boms.length === 0" class="text-sm text-muted-foreground">
             {{ t('manufacturing::boms.list.empty') }}
         </p>
 
-        <div
-            v-else
-            class="overflow-hidden rounded-xl border bg-card shadow-card"
-        >
+        <PageSection as="div" flush v-else>
             <Table data-test="bom-table">
                 <TableHeader>
                     <TableRow>
@@ -158,7 +157,7 @@ const whereUsed = async (): Promise<void> => {
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
+        </PageSection>
 
         <div v-if="pagination.last_page > 1" class="flex gap-2 text-sm">
             <Button
@@ -214,5 +213,5 @@ const whereUsed = async (): Promise<void> => {
                 </li>
             </ul>
         </section>
-    </div>
+    </PageContainer>
 </template>

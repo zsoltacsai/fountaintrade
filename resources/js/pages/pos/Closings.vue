@@ -14,6 +14,9 @@ import {
     show as closingShow,
     store as storeClosing,
 } from '@/routes/pos/closings';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type LocationOption = {
     id: number;
@@ -158,7 +161,7 @@ const submitClosing = (): void => {
 <template>
     <Head :title="t('pos::pos.closings.title')" />
 
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
+    <PageContainer>
         <div class="flex flex-wrap items-center justify-between gap-4">
             <Heading
                 :title="t('pos::pos.closings.title')"
@@ -172,8 +175,9 @@ const submitClosing = (): void => {
             </Link>
         </div>
 
-        <form
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-4"
+        <PageSection
+            as="form"
+            class="grid gap-4 sm:grid-cols-4"
             @submit.prevent="applyFilter"
         >
             <div class="grid gap-2">
@@ -192,11 +196,7 @@ const submitClosing = (): void => {
                 <Label for="closing-location">{{
                     t('pos::pos.closings.filter_location')
                 }}</Label>
-                <select
-                    id="closing-location"
-                    v-model="locationFilter"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                >
+                <NativeSelect id="closing-location" v-model="locationFilter">
                     <option :value="null">
                         {{ t('pos::pos.closings.all_locations') }}
                     </option>
@@ -207,14 +207,14 @@ const submitClosing = (): void => {
                     >
                         {{ location.name }} ({{ location.code }})
                     </option>
-                </select>
+                </NativeSelect>
             </div>
             <div class="flex items-end justify-end">
                 <Button type="submit" variant="outline">
                     {{ t('pos::pos.closings.filter_submit') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
         <p
             v-if="preview.warning"
@@ -240,11 +240,11 @@ const submitClosing = (): void => {
         </p>
 
         <div class="grid gap-4 sm:grid-cols-3">
-            <div class="rounded-lg border border-border p-4">
+            <PageSection as="div">
                 <div class="text-xs text-muted-foreground">
                     {{ t('pos::pos.closings.sales_summary') }}
                 </div>
-                <div class="mt-1 text-2xl font-semibold">
+                <div class="mt-1 text-kpi">
                     {{ preview.sales_gross_total_formatted }}
                 </div>
                 <div class="mt-1 text-xs text-muted-foreground">
@@ -254,12 +254,12 @@ const submitClosing = (): void => {
                         })
                     }}
                 </div>
-            </div>
-            <div class="rounded-lg border border-border p-4">
+            </PageSection>
+            <PageSection as="div">
                 <div class="text-xs text-muted-foreground">
                     {{ t('pos::pos.closings.returns_summary') }}
                 </div>
-                <div class="mt-1 text-2xl font-semibold">
+                <div class="mt-1 text-kpi">
                     {{ preview.returns_gross_total_formatted }}
                 </div>
                 <div class="mt-1 text-xs text-muted-foreground">
@@ -269,12 +269,12 @@ const submitClosing = (): void => {
                         })
                     }}
                 </div>
-            </div>
-            <div class="rounded-lg border border-border p-4">
+            </PageSection>
+            <PageSection as="div">
                 <div class="text-xs text-muted-foreground">
                     {{ t('pos::pos.closings.net_closing_summary') }}
                 </div>
-                <div class="mt-1 text-2xl font-semibold">
+                <div class="mt-1 text-kpi">
                     {{ preview.gross_total_formatted }}
                 </div>
                 <div class="mt-1 text-xs text-muted-foreground">
@@ -283,14 +283,14 @@ const submitClosing = (): void => {
                     {{ t('pos::pos.totals.vat') }}:
                     {{ preview.vat_total_formatted }}
                 </div>
-            </div>
+            </PageSection>
         </div>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('pos::pos.closings.vat_breakdown_title') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
+            <PageSection as="div" flush class="overflow-x-auto">
                 <table class="w-full border-collapse text-sm">
                     <thead class="bg-muted/40 text-left text-muted-foreground">
                         <tr>
@@ -351,7 +351,7 @@ const submitClosing = (): void => {
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </PageSection>
         </div>
 
         <div
@@ -361,12 +361,10 @@ const submitClosing = (): void => {
             "
             class="flex flex-col gap-3"
         >
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('pos::pos.closings.manual_title') }}
             </h2>
-            <div
-                class="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2"
-            >
+            <PageSection as="div" class="grid gap-3 sm:grid-cols-2">
                 <div>
                     <p class="text-sm text-muted-foreground">
                         {{ t('pos::pos.closings.manual_sales') }}
@@ -409,14 +407,14 @@ const submitClosing = (): void => {
                         }}
                     </p>
                 </div>
-            </div>
+            </PageSection>
         </div>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('pos::pos.closings.payment_breakdown_title') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
+            <PageSection as="div" flush class="overflow-x-auto">
                 <table class="w-full border-collapse text-sm">
                     <thead class="bg-muted/40 text-left text-muted-foreground">
                         <tr>
@@ -487,16 +485,14 @@ const submitClosing = (): void => {
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </PageSection>
         </div>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('pos::pos.closings.cash_summary_title') }}
             </h2>
-            <div
-                class="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-4"
-            >
+            <PageSection as="div" class="grid gap-3 sm:grid-cols-4">
                 <div>
                     <div class="text-xs text-muted-foreground">
                         {{ t('pos::pos.closings.cash_metrics.opening_float') }}
@@ -559,9 +555,9 @@ const submitClosing = (): void => {
                         }}
                     </div>
                 </div>
-            </div>
+            </PageSection>
 
-            <div class="overflow-x-auto rounded-lg border border-border">
+            <PageSection as="div" flush class="overflow-x-auto">
                 <table class="w-full border-collapse text-sm">
                     <thead class="bg-muted/40 text-left text-muted-foreground">
                         <tr>
@@ -622,15 +618,16 @@ const submitClosing = (): void => {
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </PageSection>
         </div>
 
         <div v-if="canManageClosings" class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('pos::pos.closings.create_title') }}
             </h2>
-            <form
-                class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-4"
+            <PageSection
+                as="form"
+                class="grid gap-4 sm:grid-cols-4"
                 @submit.prevent="submitClosing"
             >
                 <div class="grid gap-2">
@@ -650,10 +647,9 @@ const submitClosing = (): void => {
                     <Label for="create-closing-location">{{
                         t('pos::pos.closings.filter_location')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="create-closing-location"
                         v-model="closeForm.location_id"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
                         <option :value="null">
                             {{ t('pos::pos.closings.all_locations') }}
@@ -665,7 +661,7 @@ const submitClosing = (): void => {
                         >
                             {{ location.name }} ({{ location.code }})
                         </option>
-                    </select>
+                    </NativeSelect>
                     <InputError :message="closeForm.errors.location_id" />
                 </div>
 
@@ -687,14 +683,14 @@ const submitClosing = (): void => {
                         {{ t('pos::pos.closings.create_submit') }}
                     </Button>
                 </div>
-            </form>
+            </PageSection>
         </div>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('pos::pos.closings.history_title') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
+            <PageSection as="div" flush class="overflow-x-auto">
                 <table class="w-full border-collapse text-sm">
                     <thead class="bg-muted/40 text-left text-muted-foreground">
                         <tr>
@@ -758,7 +754,7 @@ const submitClosing = (): void => {
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </PageSection>
         </div>
-    </div>
+    </PageContainer>
 </template>

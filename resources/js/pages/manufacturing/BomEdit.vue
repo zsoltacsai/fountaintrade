@@ -7,6 +7,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
+import PageSection from '@/components/PageSection.vue';
 
 type Product = { sku: string | null; name: string | null };
 type Line = {
@@ -157,7 +160,7 @@ const act = (path: string, method: 'post' | 'delete' = 'post'): void => {
 <template>
     <Head :title="t('manufacturing::boms.title')" />
 
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
+    <PageContainer width="4xl">
         <Heading
             :title="
                 bom
@@ -173,7 +176,7 @@ const act = (path: string, method: 'post' | 'delete' = 'post'): void => {
             {{ t('manufacturing::boms.edit.read_only') }}
         </p>
 
-        <form class="grid gap-4" @submit.prevent="submit">
+        <PageSection as="form" class="grid gap-4" @submit.prevent="submit">
             <fieldset :disabled="!editable" class="grid gap-4">
                 <div v-if="!bom" class="grid gap-2">
                     <Label for="bom-product">{{
@@ -209,10 +212,9 @@ const act = (path: string, method: 'post' | 'delete' = 'post'): void => {
                         <Label for="bom-fulfilment">{{
                             t('manufacturing::boms.edit.fulfilment')
                         }}</Label>
-                        <select
+                        <NativeSelect
                             id="bom-fulfilment"
                             v-model="form.fulfilment"
-                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         >
                             <option
                                 v-for="item in fulfilments"
@@ -221,7 +223,7 @@ const act = (path: string, method: 'post' | 'delete' = 'post'): void => {
                             >
                                 {{ item.label }}
                             </option>
-                        </select>
+                        </NativeSelect>
                     </div>
                 </div>
 
@@ -409,6 +411,6 @@ const act = (path: string, method: 'post' | 'delete' = 'post'): void => {
                     }}</Link>
                 </Button>
             </div>
-        </form>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

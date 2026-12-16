@@ -2,6 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
+import PageContainer from '@/components/PageContainer.vue';
 
 const props = defineProps<{
     connections: {
@@ -19,7 +20,7 @@ const { t } = useI18n();
 <template>
     <Head :title="t('channels::channels.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('channels::channels.title')"
             :description="t('channels::channels.description')"
@@ -62,5 +63,5 @@ const { t } = useI18n();
                 {{ t('channels::channels.overview.help_link') }}
             </Link>
         </div>
-    </div>
+    </PageContainer>
 </template>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type ModuleRow = {
     name: string;
@@ -26,10 +28,10 @@ function list(values: string[]): string {
 <template>
     <Head :title="t('admin.modules.title')" />
 
-    <div class="flex flex-col gap-6 p-6">
+    <PageContainer width="full">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1 class="text-page-title">
                     {{ t('admin.modules.title') }}
                 </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -42,11 +44,7 @@ function list(values: string[]): string {
         </div>
 
         <div class="grid gap-4 lg:grid-cols-2">
-            <section
-                v-for="module in modules"
-                :key="module.name"
-                class="rounded-xl border p-4"
-            >
+            <PageSection v-for="module in modules" :key="module.name">
                 <div class="flex items-baseline justify-between gap-3">
                     <h2 class="text-sm font-semibold">{{ module.name }}</h2>
                     <span class="font-mono text-xs text-muted-foreground">
@@ -99,7 +97,7 @@ function list(values: string[]): string {
                         </dd>
                     </div>
                 </dl>
-            </section>
+            </PageSection>
         </div>
-    </div>
+    </PageContainer>
 </template>

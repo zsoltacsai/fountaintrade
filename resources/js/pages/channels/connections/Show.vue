@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useI18n } from '@/composables/useI18n';
+import PageContainer from '@/components/PageContainer.vue';
 
 const props = defineProps<{
     connection: {
@@ -67,7 +68,7 @@ const act = (action: string) => router.post(`${base.value}/${action}`);
 <template>
     <Head :title="connection.name" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="connection.name"
             :description="
@@ -310,5 +311,5 @@ const act = (action: string) => router.post(`${base.value}/${action}`);
         <Link href="/app/channels/connections" class="text-sm underline">
             {{ t('channels::channels.connections.back') }}
         </Link>
-    </div>
+    </PageContainer>
 </template>

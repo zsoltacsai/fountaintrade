@@ -15,6 +15,9 @@ import {
     revoke as revokeDevice,
     store as storeDevice,
 } from '@/routes/pos/devices';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type DeviceRow = {
     id: number;
@@ -107,7 +110,7 @@ const statusVariant = (
 <template>
     <Head :title="t('pos::pos.devices.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+    <PageContainer width="5xl">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <Heading
                 :title="t('pos::pos.devices.title')"
@@ -179,10 +182,9 @@ const statusVariant = (
                 <Label for="device-location">{{
                     t('pos::pos.devices.form.location')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="device-location"
                     v-model="form.location_id"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     required
                     data-test="pos-devices-location"
                 >
@@ -193,7 +195,7 @@ const statusVariant = (
                     >
                         {{ location.name }} ({{ location.code }})
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="form.errors.location_id" />
             </div>
             <Button
@@ -218,7 +220,7 @@ const statusVariant = (
             {{ t('pos::pos.devices.empty') }}
         </p>
 
-        <div v-else class="overflow-x-auto rounded-lg border">
+        <PageSection as="div" flush v-else class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead class="bg-muted/50 text-left">
                     <tr>
@@ -299,6 +301,6 @@ const statusVariant = (
                     </tr>
                 </tbody>
             </table>
-        </div>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

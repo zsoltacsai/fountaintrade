@@ -22,6 +22,9 @@ import {
     store as storeInvoice,
     update as updateInvoice,
 } from '@/routes/invoicing';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type InvoiceLine = {
     id: number;
@@ -412,7 +415,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
 <template>
     <Head :title="t('invoicing::invoicing.title')" />
 
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
+    <PageContainer>
         <Heading
             :title="t('invoicing::invoicing.title')"
             :description="t('invoicing::invoicing.description')"
@@ -458,9 +461,10 @@ const reconcileInvoice = (invoice: Invoice): void => {
             {{ t('receipt-data::receipt.nav') }}
         </a>
 
-        <form
+        <PageSection
+            as="form"
             v-if="canManage && editingId === null"
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-3"
+            class="grid gap-4 sm:grid-cols-3"
             @submit.prevent="submitCreate"
         >
             <div class="grid gap-2">
@@ -598,10 +602,9 @@ const reconcileInvoice = (invoice: Invoice): void => {
                 <Label for="invoice-payment-method">{{
                     t('invoicing::invoicing.form.payment_method')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="invoice-payment-method"
                     v-model="createForm.payment_method"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option value="transfer">
                         {{ t('invoicing::invoicing.form.payment_transfer') }}
@@ -612,21 +615,20 @@ const reconcileInvoice = (invoice: Invoice): void => {
                     <option value="card">
                         {{ t('invoicing::invoicing.form.payment_card') }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="createForm.errors.payment_method" />
             </div>
             <div class="grid gap-2">
                 <Label for="invoice-language">{{
                     t('invoicing::invoicing.form.language')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="invoice-language"
                     v-model="createForm.language_code"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option value="hu">Magyar</option>
                     <option value="en">English</option>
-                </select>
+                </NativeSelect>
                 <InputError :message="createForm.errors.language_code" />
             </div>
 
@@ -652,10 +654,11 @@ const reconcileInvoice = (invoice: Invoice): void => {
                     </Button>
                 </div>
 
-                <div
+                <PageSection
+                    as="div"
                     v-for="(line, index) in createForm.lines"
                     :key="index"
-                    class="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-12"
+                    class="grid gap-3 sm:grid-cols-12"
                 >
                     <div class="grid gap-1 sm:col-span-4">
                         <Label :for="'invoice-line-desc-' + index">{{
@@ -725,7 +728,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                         <select
                             :id="'invoice-line-vat-' + index"
                             v-model.number="line.vat_rate_bp"
-                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                            class="h-10 rounded-lg border border-input bg-card px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
                         >
                             <option :value="2700">27%</option>
                             <option :value="1800">18%</option>
@@ -762,7 +765,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                             ×
                         </Button>
                     </div>
-                </div>
+                </PageSection>
                 <InputError :message="createForm.errors.lines" />
             </div>
 
@@ -790,11 +793,13 @@ const reconcileInvoice = (invoice: Invoice): void => {
                     }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
+            tone="editing"
             v-if="canManage && editingId !== null"
-            class="grid gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4 sm:grid-cols-3"
+            class="grid gap-4 sm:grid-cols-3"
             @submit.prevent="submitEdit"
         >
             <div class="grid gap-2">
@@ -913,10 +918,9 @@ const reconcileInvoice = (invoice: Invoice): void => {
                 <Label for="edit-invoice-payment-method">{{
                     t('invoicing::invoicing.form.payment_method')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="edit-invoice-payment-method"
                     v-model="editForm.payment_method"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option value="transfer">
                         {{ t('invoicing::invoicing.form.payment_transfer') }}
@@ -927,21 +931,20 @@ const reconcileInvoice = (invoice: Invoice): void => {
                     <option value="card">
                         {{ t('invoicing::invoicing.form.payment_card') }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="editForm.errors.payment_method" />
             </div>
             <div class="grid gap-2">
                 <Label for="edit-invoice-language">{{
                     t('invoicing::invoicing.form.language')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="edit-invoice-language"
                     v-model="editForm.language_code"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option value="hu">Magyar</option>
                     <option value="en">English</option>
-                </select>
+                </NativeSelect>
                 <InputError :message="editForm.errors.language_code" />
             </div>
 
@@ -960,10 +963,11 @@ const reconcileInvoice = (invoice: Invoice): void => {
                     </Button>
                 </div>
 
-                <div
+                <PageSection
+                    as="div"
                     v-for="(line, index) in editForm.lines"
                     :key="index"
-                    class="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-12"
+                    class="grid gap-3 sm:grid-cols-12"
                 >
                     <div class="grid gap-1 sm:col-span-4">
                         <Label :for="'edit-line-desc-' + index">{{
@@ -1032,7 +1036,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                         <select
                             :id="'edit-line-vat-' + index"
                             v-model.number="line.vat_rate_bp"
-                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                            class="h-10 rounded-lg border border-input bg-card px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
                         >
                             <option :value="2700">27%</option>
                             <option :value="1800">18%</option>
@@ -1073,7 +1077,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                             ×
                         </Button>
                     </div>
-                </div>
+                </PageSection>
                 <InputError :message="editForm.errors.lines" />
             </div>
 
@@ -1099,9 +1103,10 @@ const reconcileInvoice = (invoice: Invoice): void => {
                     {{ t('invoicing::invoicing.form.update') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
             class="flex flex-wrap items-end gap-2"
             @submit.prevent="loadList(1)"
         >
@@ -1124,10 +1129,9 @@ const reconcileInvoice = (invoice: Invoice): void => {
                 <Label for="invoice-status">{{
                     t('invoicing::invoicing.list.status')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="invoice-status"
                     v-model="statusFilter"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     @change="loadList(1)"
                 >
                     <option value="">
@@ -1142,7 +1146,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                     <option value="uncertain">
                         {{ t('invoicing::invoicing.list.status_uncertain') }}
                     </option>
-                </select>
+                </NativeSelect>
             </div>
             <Button type="submit" variant="secondary">
                 {{ t('invoicing::invoicing.list.filter') }}
@@ -1155,9 +1159,9 @@ const reconcileInvoice = (invoice: Invoice): void => {
             >
                 {{ t('invoicing::invoicing.list.reset') }}
             </Button>
-        </form>
+        </PageSection>
 
-        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+        <PageSection as="div" flush>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -1358,7 +1362,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
+        </PageSection>
 
         <nav
             v-if="pagination.last_page > 1"
@@ -1393,5 +1397,5 @@ const reconcileInvoice = (invoice: Invoice): void => {
                 {{ t('invoicing::invoicing.list.next') }}
             </Button>
         </nav>
-    </div>
+    </PageContainer>
 </template>

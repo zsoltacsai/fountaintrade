@@ -5,6 +5,7 @@ import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/useI18n';
 import { index as productsIndex } from '@/routes/catalog/products';
+import PageContainer from '@/components/PageContainer.vue';
 
 type LabelItem = {
     product_id: number;
@@ -40,7 +41,7 @@ const print = (): void => {
 <template>
     <Head :title="t('catalog::products.labels.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+    <PageContainer width="5xl">
         <div class="flex flex-col gap-4 print:hidden">
             <Heading
                 :title="t('catalog::products.labels.title')"
@@ -92,5 +93,5 @@ const print = (): void => {
                 </div>
             </div>
         </div>
-    </div>
+    </PageContainer>
 </template>

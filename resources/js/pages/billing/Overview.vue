@@ -12,6 +12,8 @@ import {
 import { index as invoicesIndex } from '@/routes/billing/invoices';
 import { store as portalStore } from '@/routes/billing/portal';
 import { show as referralsShow } from '@/routes/billing/referrals';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type SubscriptionView = {
     status: string;
@@ -94,26 +96,22 @@ const planName = computed(() =>
 <template>
     <Head :title="t('billing::billing.overview.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('billing::billing.overview.title')"
             :description="t('billing::billing.overview.description')"
         />
 
-        <section
-            v-if="subscription === null"
-            class="rounded-xl border p-4 text-sm"
-            role="status"
-        >
+        <PageSection v-if="subscription === null" class="text-sm" role="status">
             <p class="font-medium">
                 {{ t('billing::billing.overview.none_title') }}
             </p>
             <p class="mt-1 text-muted-foreground">
                 {{ t('billing::billing.overview.none_description') }}
             </p>
-        </section>
+        </PageSection>
 
-        <section v-else class="rounded-xl border p-4">
+        <PageSection v-else>
             <dl class="grid gap-3 text-sm sm:grid-cols-2">
                 <div>
                     <dt class="text-muted-foreground">
@@ -168,11 +166,11 @@ const planName = computed(() =>
                     <dd>{{ formatDate(subscription.canceled_at) }}</dd>
                 </div>
             </dl>
-        </section>
+        </PageSection>
 
-        <section
+        <PageSection
             v-if="checkout_return"
-            class="rounded-xl border p-4 text-sm"
+            class="text-sm"
             role="status"
             aria-live="polite"
         >
@@ -182,11 +180,11 @@ const planName = computed(() =>
             <p class="mt-1 text-muted-foreground">
                 {{ t('billing::checkout.return_description') }}
             </p>
-        </section>
+        </PageSection>
 
-        <section
+        <PageSection
             v-if="cancellation.scheduled"
-            class="flex flex-col gap-2 rounded-xl border p-4 text-sm"
+            class="flex flex-col gap-2 text-sm"
             role="status"
         >
             <p class="font-medium">
@@ -217,11 +215,11 @@ const planName = computed(() =>
                     {{ t('billing::changes.cancellation.withdraw') }}
                 </button>
             </div>
-        </section>
+        </PageSection>
 
-        <section
+        <PageSection
             v-if="can_change_plan || can_portal || cancellation.can_cancel"
-            class="flex flex-col gap-3 rounded-xl border p-4 text-sm"
+            class="flex flex-col gap-3 text-sm"
         >
             <h2 class="font-medium">
                 {{ t('billing::changes.manage.title') }}
@@ -291,7 +289,7 @@ const planName = computed(() =>
                     </button>
                 </div>
             </div>
-        </section>
+        </PageSection>
 
         <Link
             v-if="invoices_enabled"
@@ -309,9 +307,10 @@ const planName = computed(() =>
             {{ t('billing::referrals.link') }}
         </Link>
 
-        <form
+        <PageSection
+            as="form"
             v-if="can_redeem"
-            class="flex flex-col gap-2 rounded-xl border p-4"
+            class="flex flex-col gap-2"
             @submit.prevent="redeem"
         >
             <h2 class="font-medium">
@@ -348,7 +347,7 @@ const planName = computed(() =>
                     {{ t('billing::coupons.redeem.submit') }}
                 </button>
             </div>
-        </form>
+        </PageSection>
 
         <Link
             :href="plansRoute.url()"
@@ -356,5 +355,5 @@ const planName = computed(() =>
         >
             {{ t('billing::prices.plans.nav') }}
         </Link>
-    </div>
+    </PageContainer>
 </template>

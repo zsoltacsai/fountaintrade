@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type TenantDetail = {
     id: number;
@@ -87,10 +89,10 @@ function resetModules(): void {
 <template>
     <Head :title="tenant.name" />
 
-    <div class="flex flex-col gap-6 p-6">
+    <PageContainer width="full">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1 class="text-page-title">
                     {{ tenant.name }}
                 </h1>
                 <p class="mt-1 font-mono text-xs text-muted-foreground">
@@ -119,7 +121,7 @@ function resetModules(): void {
         </p>
 
         <div class="grid gap-4 lg:grid-cols-2">
-            <section class="rounded-xl border p-4">
+            <PageSection>
                 <h2 class="text-sm font-semibold">
                     {{ t('admin.tenant.status') }}
                 </h2>
@@ -158,9 +160,9 @@ function resetModules(): void {
                         {{ statusForm.errors.status }}
                     </p>
                 </form>
-            </section>
+            </PageSection>
 
-            <section class="rounded-xl border p-4">
+            <PageSection>
                 <h2 class="text-sm font-semibold">
                     {{ t('admin.tenant.plan') }}
                 </h2>
@@ -203,9 +205,9 @@ function resetModules(): void {
                     {{ t('admin.tenant.addons') }}:
                     {{ tenant.entitlement.addons.join(', ') }}
                 </p>
-            </section>
+            </PageSection>
 
-            <section class="rounded-xl border p-4 lg:col-span-2">
+            <PageSection class="lg:col-span-2">
                 <div class="flex items-center justify-between">
                     <h2 class="text-sm font-semibold">
                         {{ t('admin.tenant.modules') }}
@@ -250,9 +252,9 @@ function resetModules(): void {
                         </button>
                     </div>
                 </form>
-            </section>
+            </PageSection>
 
-            <section class="rounded-xl border p-4 lg:col-span-2">
+            <PageSection class="lg:col-span-2">
                 <h2 class="text-sm font-semibold">
                     {{ t('admin.tenant.profile') }}
                 </h2>
@@ -282,7 +284,7 @@ function resetModules(): void {
                         <dd>{{ tenant.profile.phone ?? '—' }}</dd>
                     </div>
                 </dl>
-            </section>
+            </PageSection>
         </div>
-    </div>
+    </PageContainer>
 </template>

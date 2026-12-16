@@ -3,6 +3,7 @@ import { Head } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import { useFeatures } from '@/composables/useFeatures';
 import { useI18n } from '@/composables/useI18n';
+import PageContainer from '@/components/PageContainer.vue';
 
 const { t } = useI18n();
 const { isActive } = useFeatures();
@@ -11,7 +12,7 @@ const { isActive } = useFeatures();
 <template>
     <Head :title="t('purchasing::purchasing.help.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('purchasing::purchasing.help.title')"
             :description="t('purchasing::purchasing.help.intro')"
@@ -26,5 +27,5 @@ const { isActive } = useFeatures();
             <p>{{ t('purchasing::purchasing.help.stock') }}</p>
             <p>{{ t('purchasing::purchasing.help.permissions') }}</p>
         </div>
-    </div>
+    </PageContainer>
 </template>

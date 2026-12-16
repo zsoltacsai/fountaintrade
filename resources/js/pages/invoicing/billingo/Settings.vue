@@ -11,6 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type Settings = {
     invoice_block_id: string | null;
@@ -191,17 +194,18 @@ const deletePartner = (): void => {
 <template>
     <Head :title="t('invoicing-billingo::billingo.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('invoicing-billingo::billingo.title')"
             :description="t('invoicing-billingo::billingo.description')"
         />
 
-        <form
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"
+        <PageSection
+            as="form"
+            class="grid gap-4 sm:grid-cols-2"
             @submit.prevent="saveSettings"
         >
-            <h2 class="text-lg font-semibold sm:col-span-2">
+            <h2 class="text-section-title sm:col-span-2">
                 {{ t('invoicing-billingo::billingo.settings.title') }}
             </h2>
             <div class="flex flex-wrap items-center gap-3 sm:col-span-2">
@@ -229,12 +233,11 @@ const deletePartner = (): void => {
                         t('invoicing-billingo::billingo.settings.invoice_block')
                     }}
                 </Label>
-                <select
+                <NativeSelect
                     v-if="catalog?.document_blocks.length"
                     id="billingo-invoice-block"
                     v-model="settingsForm.invoice_block_id"
                     required
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option value="" disabled>
                         {{
@@ -251,7 +254,7 @@ const deletePartner = (): void => {
                         {{ block.name
                         }}{{ block.prefix ? ` · ${block.prefix}` : '' }}
                     </option>
-                </select>
+                </NativeSelect>
                 <Input
                     v-else
                     id="billingo-invoice-block"
@@ -267,12 +270,11 @@ const deletePartner = (): void => {
                         t('invoicing-billingo::billingo.settings.bank_account')
                     }}
                 </Label>
-                <select
+                <NativeSelect
                     v-if="catalog?.bank_accounts.length"
                     id="billingo-bank-account"
                     v-model="settingsForm.seller_bank_account_id"
                     required
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option value="" disabled>
                         {{
@@ -293,7 +295,7 @@ const deletePartner = (): void => {
                                 : ''
                         }}
                     </option>
-                </select>
+                </NativeSelect>
                 <Input
                     v-else
                     id="billingo-bank-account"
@@ -337,10 +339,10 @@ const deletePartner = (): void => {
                     }}
                 </p>
             </div>
-        </form>
+        </PageSection>
 
-        <section class="grid gap-4 rounded-lg border border-border p-4">
-            <h2 class="text-lg font-semibold">
+        <PageSection class="grid gap-4">
+            <h2 class="text-section-title">
                 {{ t('invoicing-billingo::billingo.vat.title') }}
             </h2>
             <div v-if="mappings.length" class="grid gap-2">
@@ -426,13 +428,14 @@ const deletePartner = (): void => {
                     {{ t('invoicing-billingo::billingo.save') }}
                 </Button>
             </form>
-        </section>
+        </PageSection>
 
-        <form
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"
+        <PageSection
+            as="form"
+            class="grid gap-4 sm:grid-cols-2"
             @submit.prevent="savePartner"
         >
-            <h2 class="text-lg font-semibold sm:col-span-2">
+            <h2 class="text-section-title sm:col-span-2">
                 {{ t('invoicing-billingo::billingo.partner.title') }}
             </h2>
             <p
@@ -449,7 +452,7 @@ const deletePartner = (): void => {
                     <select
                         id="billingo-invoice"
                         v-model.number="selectedInvoiceId"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                        class="h-10 rounded-lg border border-input bg-card px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
                     >
                         <option
                             v-for="invoice in invoices"
@@ -495,6 +498,6 @@ const deletePartner = (): void => {
                     </Button>
                 </div>
             </template>
-        </form>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

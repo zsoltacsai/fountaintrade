@@ -9,6 +9,8 @@ import {
 } from '@/components/ui/table';
 import { Head, Link } from '@inertiajs/vue3';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type PlanRow = {
     slug: string;
@@ -38,10 +40,10 @@ const { t } = useI18n();
 <template>
     <Head :title="t('admin.plans.title')" />
 
-    <div class="flex flex-col gap-6 p-6">
+    <PageContainer width="full">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1 class="text-page-title">
                     {{ t('admin.plans.title') }}
                 </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -53,7 +55,7 @@ const { t } = useI18n();
             </Link>
         </div>
 
-        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+        <PageSection as="div" flush>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -113,7 +115,7 @@ const { t } = useI18n();
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
+        </PageSection>
 
         <section>
             <h2 class="text-sm font-semibold">{{ t('admin.plans.addons') }}</h2>
@@ -139,5 +141,5 @@ const { t } = useI18n();
                 </li>
             </ul>
         </section>
-    </div>
+    </PageContainer>
 </template>

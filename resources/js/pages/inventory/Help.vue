@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/useI18n';
 import { index as locationsIndex } from '@/routes/inventory/locations';
 import { index as stockIndex } from '@/routes/inventory/stock';
+import PageContainer from '@/components/PageContainer.vue';
 
 const { t } = useI18n();
 </script>
@@ -12,7 +13,7 @@ const { t } = useI18n();
 <template>
     <Head :title="t('inventory::inventory.help.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('inventory::inventory.help.title')"
             :description="t('inventory::inventory.help.description')"
@@ -32,7 +33,7 @@ const { t } = useI18n();
         </div>
 
         <section class="flex flex-col gap-2">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{
                     t(
                         'inventory::inventory.help.sections.getting_started.title',
@@ -48,7 +49,7 @@ const { t } = useI18n();
         </section>
 
         <section class="flex flex-col gap-2">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('inventory::inventory.help.sections.locations.title') }}
             </h2>
             <p class="text-sm text-muted-foreground">
@@ -60,7 +61,7 @@ const { t } = useI18n();
         </section>
 
         <section class="flex flex-col gap-2">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('inventory::inventory.help.sections.movements.title') }}
             </h2>
             <p class="text-sm text-muted-foreground">
@@ -72,7 +73,7 @@ const { t } = useI18n();
         </section>
 
         <section class="flex flex-col gap-2">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('inventory::inventory.help.sections.quantities.title') }}
             </h2>
             <p class="text-sm text-muted-foreground">
@@ -84,7 +85,7 @@ const { t } = useI18n();
         </section>
 
         <section class="flex flex-col gap-2">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('inventory::inventory.help.sections.permissions.title') }}
             </h2>
             <p class="text-sm text-muted-foreground">
@@ -93,7 +94,7 @@ const { t } = useI18n();
         </section>
 
         <section class="flex flex-col gap-2">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{
                     t(
                         'inventory::inventory.help.sections.troubleshooting.title',
@@ -110,5 +111,5 @@ const { t } = useI18n();
                 {{ t('inventory::inventory.help.sections.troubleshooting.p3') }}
             </p>
         </section>
-    </div>
+    </PageContainer>
 </template>

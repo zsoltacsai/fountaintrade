@@ -15,6 +15,8 @@ import {
     store as couponStore,
 } from '@/routes/admin/billing/coupons';
 import { friend } from '@/routes/admin/billing/settings';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type CouponRow = {
     id: number;
@@ -86,10 +88,10 @@ function issue(): void {
 <template>
     <Head :title="t('billing::coupons.admin.title')" />
 
-    <div class="flex flex-col gap-6 p-6">
+    <PageContainer width="full">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1 class="text-page-title">
                     {{ t('billing::coupons.admin.title') }}
                 </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -104,7 +106,7 @@ function issue(): void {
             </Link>
         </div>
 
-        <section class="flex flex-col gap-3 rounded-xl border p-4">
+        <PageSection class="flex flex-col gap-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 class="font-medium">
@@ -156,9 +158,9 @@ function issue(): void {
                     }}
                 </button>
             </form>
-        </section>
+        </PageSection>
 
-        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+        <PageSection as="div" flush>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -233,10 +235,11 @@ function issue(): void {
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
+        </PageSection>
 
-        <form
-            class="grid gap-3 rounded-xl border p-4 sm:grid-cols-2"
+        <PageSection
+            as="form"
+            class="grid gap-3 sm:grid-cols-2"
             @submit.prevent="issue"
         >
             <h2 class="text-lg font-medium sm:col-span-2">
@@ -362,6 +365,6 @@ function issue(): void {
                     {{ t('billing::coupons.admin.new.submit') }}
                 </button>
             </div>
-        </form>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

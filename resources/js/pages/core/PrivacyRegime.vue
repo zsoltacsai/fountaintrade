@@ -3,6 +3,8 @@ import { Head, Link } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
 import { show as tenantSettings } from '@/routes/core/tenant-settings';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type Regime = {
     key: string;
@@ -40,7 +42,7 @@ const unit = (value: number, unit: 'day' | 'hour' | 'year'): string =>
 <template>
     <Head :title="t('core::privacy.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('core::privacy.title')"
             :description="t('core::privacy.description')"
@@ -54,8 +56,8 @@ const unit = (value: number, unit: 'day' | 'hour' | 'year'): string =>
             {{ t('core::privacy.draft_notice') }}
         </p>
 
-        <section
-            class="flex flex-col gap-3 rounded-lg border border-border p-4"
+        <PageSection
+            class="flex flex-col gap-3"
             data-test="privacy-regime-basis"
         >
             <h3 class="font-medium">{{ regime.name }}</h3>
@@ -110,10 +112,10 @@ const unit = (value: number, unit: 'day' | 'hour' | 'year'): string =>
                     </dd>
                 </div>
             </dl>
-        </section>
+        </PageSection>
 
-        <section
-            class="flex flex-col gap-2 rounded-lg border border-border p-4 text-sm"
+        <PageSection
+            class="flex flex-col gap-2 text-sm"
             data-test="privacy-regime-duties"
         >
             <h3 class="font-medium">{{ t('core::privacy.duties.title') }}</h3>
@@ -157,10 +159,10 @@ const unit = (value: number, unit: 'day' | 'hour' | 'year'): string =>
             >
                 {{ t('core::privacy.retention_unverified') }}
             </p>
-        </section>
+        </PageSection>
 
-        <section
-            class="flex flex-col gap-2 rounded-lg border border-border p-4 text-sm"
+        <PageSection
+            class="flex flex-col gap-2 text-sm"
             data-test="privacy-regime-consent"
         >
             <h3 class="font-medium">{{ t('core::privacy.consent.title') }}</h3>
@@ -174,10 +176,10 @@ const unit = (value: number, unit: 'day' | 'hour' | 'year'): string =>
             <p v-if="regime.requires_sale_opt_out">
                 {{ t('core::privacy.consent.sale_opt_out') }}
             </p>
-        </section>
+        </PageSection>
 
-        <section
-            class="flex flex-col gap-2 rounded-lg border border-border p-4 text-sm"
+        <PageSection
+            class="flex flex-col gap-2 text-sm"
             data-test="privacy-regime-transfers"
         >
             <h3 class="font-medium">
@@ -197,7 +199,7 @@ const unit = (value: number, unit: 'day' | 'hour' | 'year'): string =>
                     })
                 }}
             </p>
-        </section>
+        </PageSection>
 
         <div>
             <Link
@@ -208,5 +210,5 @@ const unit = (value: number, unit: 'day' | 'hour' | 'year'): string =>
                 {{ t('core::tenant-settings.title') }}
             </Link>
         </div>
-    </div>
+    </PageContainer>
 </template>

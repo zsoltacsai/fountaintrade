@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type Totals = {
     count: number;
@@ -118,7 +120,7 @@ const exportLinks = computed<
 <template>
     <Head :title="t('reports::reports.title')" />
 
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
+    <PageContainer>
         <Heading
             :title="t('reports::reports.title')"
             :description="t('reports::reports.description')"
@@ -131,7 +133,7 @@ const exportLinks = computed<
             {{ t('reports::reports.help.nav') }}
         </a>
 
-        <div class="flex flex-col gap-4 rounded-lg border border-border p-4">
+        <PageSection as="div" class="flex flex-col gap-4">
             <form
                 class="flex flex-col gap-3 sm:flex-row sm:items-end"
                 @submit.prevent="applyPeriod"
@@ -155,14 +157,14 @@ const exportLinks = computed<
                     {{ t('reports::reports.period.default_note') }}
                 </p>
             </form>
-        </div>
+        </PageSection>
 
         <div class="grid gap-4 md:grid-cols-3">
-            <div class="rounded-lg border border-border p-4">
+            <PageSection as="div">
                 <p class="text-sm text-muted-foreground">
                     {{ t('reports::reports.summary.sales') }}
                 </p>
-                <p class="text-2xl font-semibold">
+                <p class="text-kpi">
                     {{ sales.gross_total_formatted }}
                 </p>
                 <p class="text-xs text-muted-foreground">
@@ -192,12 +194,12 @@ const exportLinks = computed<
                         })
                     }}
                 </p>
-            </div>
-            <div class="rounded-lg border border-border p-4">
+            </PageSection>
+            <PageSection as="div">
                 <p class="text-sm text-muted-foreground">
                     {{ t('reports::reports.summary.purchases') }}
                 </p>
-                <p class="text-2xl font-semibold">
+                <p class="text-kpi">
                     {{ purchases.gross_total_formatted }}
                 </p>
                 <p class="text-xs text-muted-foreground">
@@ -218,12 +220,12 @@ const exportLinks = computed<
                         })
                     }}
                 </p>
-            </div>
-            <div class="rounded-lg border border-border p-4">
+            </PageSection>
+            <PageSection as="div">
                 <p class="text-sm text-muted-foreground">
                     {{ t('reports::reports.summary.invoices') }}
                 </p>
-                <p class="text-2xl font-semibold">
+                <p class="text-kpi">
                     {{ invoices.gross_total_formatted }}
                 </p>
                 <p class="text-xs text-muted-foreground">
@@ -252,7 +254,7 @@ const exportLinks = computed<
                         })
                     }}
                 </p>
-            </div>
+            </PageSection>
         </div>
 
         <div v-if="canExport" class="flex flex-wrap items-end gap-3">
@@ -270,10 +272,10 @@ const exportLinks = computed<
         </div>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('reports::reports.sales.daily_title') }}
             </h2>
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -333,14 +335,14 @@ const exportLinks = computed<
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </div>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('reports::reports.sales.top_title') }}
             </h2>
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -384,14 +386,14 @@ const exportLinks = computed<
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </div>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('reports::reports.purchases.title') }}
             </h2>
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -446,14 +448,14 @@ const exportLinks = computed<
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </div>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('reports::reports.stock.title') }}
             </h2>
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -495,7 +497,7 @@ const exportLinks = computed<
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </div>
-    </div>
+    </PageContainer>
 </template>

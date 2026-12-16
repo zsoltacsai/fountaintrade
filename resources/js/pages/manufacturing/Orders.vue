@@ -12,6 +12,8 @@ import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type OrderSummary = {
     id: number;
@@ -47,7 +49,7 @@ const search = (page = 1): void => {
 <template>
     <Head :title="t('manufacturing::orders.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+    <PageContainer width="5xl">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <Heading
                 :title="t('manufacturing::orders.title')"
@@ -89,10 +91,7 @@ const search = (page = 1): void => {
             {{ t('manufacturing::orders.list.empty') }}
         </p>
 
-        <div
-            v-else
-            class="overflow-hidden rounded-xl border bg-card shadow-card"
-        >
+        <PageSection as="div" flush v-else>
             <Table data-test="order-table">
                 <TableHeader>
                     <TableRow>
@@ -140,7 +139,7 @@ const search = (page = 1): void => {
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
+        </PageSection>
 
         <div v-if="pagination.last_page > 1" class="flex gap-2 text-sm">
             <Button
@@ -160,5 +159,5 @@ const search = (page = 1): void => {
                 >›</Button
             >
         </div>
-    </div>
+    </PageContainer>
 </template>

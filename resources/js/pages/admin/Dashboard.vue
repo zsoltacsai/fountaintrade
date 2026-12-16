@@ -3,6 +3,8 @@ import { Head, Link } from '@inertiajs/vue3';
 import { useFeatures } from '@/composables/useFeatures';
 import { useI18n } from '@/composables/useI18n';
 import { index as billingIndex } from '@/routes/admin/billing';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type Stats = {
     tenants: {
@@ -28,10 +30,10 @@ const { isActive } = useFeatures();
 <template>
     <Head :title="t('admin.dashboard.title')" />
 
-    <div class="flex flex-col gap-6 p-6">
+    <PageContainer width="full">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1 class="text-page-title">
                     {{ t('admin.dashboard.title') }}
                 </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -86,7 +88,7 @@ const { isActive } = useFeatures();
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="rounded-xl border p-4">
+            <PageSection as="div">
                 <p class="text-sm text-muted-foreground">
                     {{ t('admin.stats.tenants') }}
                 </p>
@@ -99,31 +101,31 @@ const { isActive } = useFeatures();
                     {{ t('admin.stats.suspended') }}:
                     {{ stats.tenants.suspended }}
                 </p>
-            </div>
-            <div class="rounded-xl border p-4">
+            </PageSection>
+            <PageSection as="div">
                 <p class="text-sm text-muted-foreground">
                     {{ t('admin.stats.users') }}
                 </p>
                 <p class="mt-1 text-3xl font-semibold">{{ stats.users }}</p>
-            </div>
-            <div class="rounded-xl border p-4">
+            </PageSection>
+            <PageSection as="div">
                 <p class="text-sm text-muted-foreground">
                     {{ t('admin.stats.plans') }}
                 </p>
                 <p class="mt-1 text-3xl font-semibold">{{ stats.plans }}</p>
-            </div>
-            <div class="rounded-xl border p-4">
+            </PageSection>
+            <PageSection as="div">
                 <p class="text-sm text-muted-foreground">
                     {{ t('admin.stats.health') }}
                 </p>
                 <p class="mt-1 text-3xl font-semibold">
                     {{ Object.values(checks).every(Boolean) ? 'OK' : '!' }}
                 </p>
-            </div>
+            </PageSection>
         </div>
 
         <div class="grid gap-4 lg:grid-cols-2">
-            <div class="rounded-xl border p-4">
+            <PageSection as="div">
                 <h2 class="text-sm font-semibold">
                     {{ t('admin.stats.plan_distribution') }}
                 </h2>
@@ -143,9 +145,9 @@ const { isActive } = useFeatures();
                         {{ t('admin.stats.no_subscriptions') }}
                     </li>
                 </ul>
-            </div>
+            </PageSection>
 
-            <div class="rounded-xl border p-4">
+            <PageSection as="div">
                 <h2 class="text-sm font-semibold">
                     {{ t('admin.stats.checks') }}
                 </h2>
@@ -165,7 +167,7 @@ const { isActive } = useFeatures();
                         </span>
                     </li>
                 </ul>
-            </div>
+            </PageSection>
         </div>
-    </div>
+    </PageContainer>
 </template>

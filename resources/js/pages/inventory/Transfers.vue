@@ -17,6 +17,9 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
 import { store as storeTransfer } from '@/routes/inventory/transfers';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type LocationOption = {
     id: number;
@@ -95,7 +98,7 @@ const lineError = (index: number, field: string): string | undefined =>
 <template>
     <Head :title="t('inventory::inventory.transfers.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('inventory::inventory.transfers.title')"
             :description="t('inventory::inventory.transfers.description')"
@@ -103,14 +106,15 @@ const lineError = (index: number, field: string): string | undefined =>
 
         <div
             v-if="activeLocations.length < 2"
-            class="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground"
+            class="rounded-lg border border-dashed border-border bg-card p-6 text-sm text-muted-foreground"
         >
             {{ t('inventory::inventory.transfers.need_two_locations') }}
         </div>
 
-        <form
+        <PageSection
+            as="form"
             v-else-if="canManage"
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"
+            class="grid gap-4 sm:grid-cols-2"
             @submit.prevent="submit"
         >
             <h2 class="text-sm font-medium sm:col-span-2">
@@ -121,10 +125,9 @@ const lineError = (index: number, field: string): string | undefined =>
                 <Label for="transfer-from">{{
                     t('inventory::inventory.transfers.form.from')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="transfer-from"
                     v-model="form.from_location_id"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     required
                 >
                     <option :value="null">
@@ -137,7 +140,7 @@ const lineError = (index: number, field: string): string | undefined =>
                     >
                         {{ location.name }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="form.errors.from_location_id" />
             </div>
 
@@ -145,10 +148,9 @@ const lineError = (index: number, field: string): string | undefined =>
                 <Label for="transfer-to">{{
                     t('inventory::inventory.transfers.form.to')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="transfer-to"
                     v-model="form.to_location_id"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     required
                 >
                     <option :value="null">
@@ -161,7 +163,7 @@ const lineError = (index: number, field: string): string | undefined =>
                     >
                         {{ location.name }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="form.errors.to_location_id" />
             </div>
 
@@ -230,13 +232,13 @@ const lineError = (index: number, field: string): string | undefined =>
                     {{ t('inventory::inventory.transfers.form.submit') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
         <div class="flex flex-col gap-2">
             <h2 class="text-sm font-medium">
                 {{ t('inventory::inventory.transfers.recent') }}
             </h2>
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -301,7 +303,7 @@ const lineError = (index: number, field: string): string | undefined =>
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </div>
-    </div>
+    </PageContainer>
 </template>

@@ -14,6 +14,7 @@ import {
     reject,
     responseLetters,
 } from '@/routes/core/privacy-requests';
+import PageContainer from '@/components/PageContainer.vue';
 
 type PrivacyRequest = {
     id: number;
@@ -108,7 +109,7 @@ const eraseRequest = (request: PrivacyRequest): void => {
 <template>
     <Head :title="t('core::privacy.requests.title')" />
 
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
+    <PageContainer>
         <Heading
             :title="t('core::privacy.requests.title')"
             :description="t('core::privacy.requests.description')"
@@ -307,5 +308,5 @@ const eraseRequest = (request: PrivacyRequest): void => {
             </Button>
             <span v-else />
         </nav>
-    </div>
+    </PageContainer>
 </template>

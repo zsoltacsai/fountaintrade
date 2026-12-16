@@ -10,6 +10,8 @@ import {
 import { Head, Link, router, useForm, useHttp } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type Token = {
     id: number;
@@ -185,10 +187,10 @@ function dismiss(): void {
 <template>
     <Head :title="t('admin.integrations.detail.title')" />
 
-    <div class="flex flex-col gap-6 p-6">
+    <PageContainer width="full">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1 class="text-page-title">
                     {{ grant.tenant_name }}
                 </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -211,7 +213,7 @@ function dismiss(): void {
             {{ t('admin.integrations.disabled') }}
         </p>
 
-        <section class="rounded-xl border p-4 text-sm">
+        <PageSection class="text-sm">
             <dl class="grid gap-2 sm:grid-cols-2">
                 <div>
                     <dt class="text-xs text-muted-foreground">
@@ -258,7 +260,7 @@ function dismiss(): void {
                     <dd>{{ grant.revoke_reason }}</dd>
                 </div>
             </dl>
-        </section>
+        </PageSection>
 
         <section
             v-if="revealed"
@@ -296,7 +298,7 @@ function dismiss(): void {
             </div>
         </section>
 
-        <section class="rounded-xl border p-4">
+        <PageSection>
             <h2 class="text-sm font-semibold">
                 {{ t('admin.integrations.tokens.title') }}
             </h2>
@@ -404,9 +406,9 @@ function dismiss(): void {
                     {{ actionError }}
                 </p>
             </div>
-        </section>
+        </PageSection>
 
-        <section v-if="grant.status === 'active'" class="rounded-xl border p-4">
+        <PageSection v-if="grant.status === 'active'">
             <h2 class="text-sm font-semibold">
                 {{ t('admin.integrations.tokens.new') }}
             </h2>
@@ -503,9 +505,9 @@ function dismiss(): void {
                     </p>
                 </div>
             </form>
-        </section>
+        </PageSection>
 
-        <section v-if="grant.status === 'active'" class="rounded-xl border p-4">
+        <PageSection v-if="grant.status === 'active'">
             <h2 class="text-sm font-semibold">
                 {{ t('admin.integrations.revoke.title') }}
             </h2>
@@ -550,9 +552,9 @@ function dismiss(): void {
                     {{ message }}
                 </p>
             </form>
-        </section>
+        </PageSection>
 
-        <section class="rounded-xl border p-4">
+        <PageSection>
             <h2 class="text-sm font-semibold">
                 {{ t('admin.integrations.calls.title') }}
             </h2>
@@ -613,6 +615,6 @@ function dismiss(): void {
                     </TableBody>
                 </Table>
             </div>
-        </section>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

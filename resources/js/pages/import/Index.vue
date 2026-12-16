@@ -19,6 +19,9 @@ import { useI18n } from '@/composables/useI18n';
 import { sample } from '@/routes/import';
 import { index as migrationIndex } from '@/routes/import/migration';
 import { show as showRun, store as storeRun } from '@/routes/import/runs';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type TargetItem = {
     key: string;
@@ -105,7 +108,7 @@ const submit = (): void => {
 <template>
     <Head :title="t('import::import.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('import::import.title')"
             :description="t('import::import.description')"
@@ -117,17 +120,19 @@ const submit = (): void => {
             </Link>
         </p>
 
-        <p
+        <PageSection
+            as="p"
             v-if="targets.length === 0"
-            class="rounded-lg border border-border p-4 text-sm text-muted-foreground"
+            class="text-sm text-muted-foreground"
         >
             {{ t('import::import.no_targets') }}
-        </p>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
             v-else-if="canRun"
             id="import-upload-form"
-            class="grid gap-4 rounded-lg border border-border p-4"
+            class="grid gap-4"
             @submit.prevent="submit"
         >
             <h2 class="text-base font-semibold">
@@ -141,11 +146,7 @@ const submit = (): void => {
                 <Label for="import-target">{{
                     t('import::import.upload.target')
                 }}</Label>
-                <select
-                    id="import-target"
-                    v-model="form.target"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                >
+                <NativeSelect id="import-target" v-model="form.target">
                     <option
                         v-for="target in targets"
                         :key="target.key"
@@ -153,7 +154,7 @@ const submit = (): void => {
                     >
                         {{ target.label }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="form.errors.target" />
             </div>
 
@@ -161,11 +162,7 @@ const submit = (): void => {
                 <Label for="import-profile">{{
                     t('import::import.upload.profile')
                 }}</Label>
-                <select
-                    id="import-profile"
-                    v-model="form.profile"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                >
+                <NativeSelect id="import-profile" v-model="form.profile">
                     <option value="">
                         {{ t('import::import.upload.profile_auto') }}
                     </option>
@@ -176,7 +173,7 @@ const submit = (): void => {
                     >
                         {{ item.name }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="form.errors.profile" />
             </div>
 
@@ -232,7 +229,7 @@ const submit = (): void => {
                     </li>
                 </ul>
             </div>
-        </form>
+        </PageSection>
 
         <section class="grid gap-3">
             <h2 class="text-base font-semibold">
@@ -243,7 +240,7 @@ const submit = (): void => {
                 {{ t('import::import.runs.empty') }}
             </p>
 
-            <div v-else class="overflow-x-auto rounded-lg border border-border">
+            <PageSection as="div" flush v-else class="overflow-x-auto">
                 <Table>
                     <caption class="sr-only">
                         {{ t('import::import.runs.title') }}
@@ -296,7 +293,7 @@ const submit = (): void => {
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </section>
-    </div>
+    </PageContainer>
 </template>

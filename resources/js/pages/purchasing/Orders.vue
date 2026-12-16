@@ -16,6 +16,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type OrderLine = {
     id: number;
@@ -426,7 +429,7 @@ const goToPage = (page: number): void => {
 <template>
     <Head :title="t('purchasing::purchasing.orders.title')" />
 
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
+    <PageContainer>
         <Heading
             :title="t('purchasing::purchasing.orders.title')"
             :description="t('purchasing::purchasing.orders.description')"
@@ -452,9 +455,10 @@ const goToPage = (page: number): void => {
             }}
         </p>
 
-        <form
+        <PageSection
+            as="form"
             v-if="canManage && suppliers.length > 0 && locations.length > 0"
-            class="flex flex-col gap-4 rounded-lg border p-4"
+            class="flex flex-col gap-4"
             :class="
                 editingId === null
                     ? 'border-border'
@@ -462,7 +466,7 @@ const goToPage = (page: number): void => {
             "
             @submit.prevent="submit"
         >
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{
                     editingId === null
                         ? t('purchasing::purchasing.orders.form.new')
@@ -476,10 +480,9 @@ const goToPage = (page: number): void => {
                     <Label for="order-supplier">{{
                         t('purchasing::purchasing.orders.form.supplier')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="order-supplier"
                         v-model="orderForm.supplier_id"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
                         <option
                             v-for="supplier in suppliers"
@@ -488,17 +491,16 @@ const goToPage = (page: number): void => {
                         >
                             {{ supplier.name }}
                         </option>
-                    </select>
+                    </NativeSelect>
                     <InputError :message="orderForm.errors.supplier_id" />
                 </div>
                 <div class="grid gap-2">
                     <Label for="order-location">{{
                         t('purchasing::purchasing.orders.form.location')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="order-location"
                         v-model="orderForm.location_id"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
                         <option
                             v-for="location in locations"
@@ -507,7 +509,7 @@ const goToPage = (page: number): void => {
                         >
                             {{ location.name }} ({{ location.code }})
                         </option>
-                    </select>
+                    </NativeSelect>
                     <InputError :message="orderForm.errors.location_id" />
                 </div>
                 <div class="grid gap-2">
@@ -545,10 +547,11 @@ const goToPage = (page: number): void => {
                     </Button>
                 </div>
 
-                <div
+                <PageSection
+                    as="div"
                     v-for="(line, index) in orderForm.lines"
                     :key="index"
-                    class="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-12"
+                    class="grid gap-3 sm:grid-cols-12"
                 >
                     <div class="grid gap-1 sm:col-span-4">
                         <Label :for="'order-line-sku-' + index">{{
@@ -623,7 +626,7 @@ const goToPage = (page: number): void => {
                         <select
                             :id="'order-line-vat-' + index"
                             v-model.number="line.vat_rate_bp"
-                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                            class="h-10 rounded-lg border border-input bg-card px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
                         >
                             <option :value="2700">27%</option>
                             <option :value="1800">18%</option>
@@ -647,7 +650,7 @@ const goToPage = (page: number): void => {
                             ×
                         </Button>
                     </div>
-                </div>
+                </PageSection>
                 <InputError :message="orderForm.errors.lines" />
                 <InputError :message="fieldError('order')" />
             </div>
@@ -672,14 +675,16 @@ const goToPage = (page: number): void => {
                     }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
+            tone="editing"
             v-if="canCloseOrders && closingOrder !== null"
-            class="flex flex-col gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4"
+            class="flex flex-col gap-4"
             @submit.prevent="submitCloseShort"
         >
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{
                     t(
                         'purchasing::purchasing.orders.actions.close_short_title',
@@ -713,14 +718,16 @@ const goToPage = (page: number): void => {
                     {{ t('purchasing::purchasing.orders.receive.cancel') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
+            tone="editing"
             v-if="canManage && receivingOrder !== null"
-            class="flex flex-col gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4"
+            class="flex flex-col gap-4"
             @submit.prevent="submitReceive"
         >
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{
                     t('purchasing::purchasing.orders.receive.title', {
                         number: receivingOrder.number,
@@ -780,7 +787,7 @@ const goToPage = (page: number): void => {
                 </div>
             </div>
 
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -838,7 +845,7 @@ const goToPage = (page: number): void => {
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
             <InputError :message="receiveForm.errors.lines" />
             <InputError :message="receiveForm.errors.idempotency_key" />
             <InputError
@@ -858,15 +865,11 @@ const goToPage = (page: number): void => {
                     {{ t('purchasing::purchasing.orders.receive.submit') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
         <div class="flex flex-col gap-3">
             <div class="flex items-center justify-between gap-3">
-                <select
-                    :value="status ?? ''"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                    @change="filterStatus"
-                >
+                <NativeSelect :value="status ?? ''" @change="filterStatus">
                     <option value="">
                         {{ t('purchasing::purchasing.orders.all_statuses') }}
                     </option>
@@ -877,10 +880,10 @@ const goToPage = (page: number): void => {
                     >
                         {{ statusLabel(option) }}
                     </option>
-                </select>
+                </NativeSelect>
             </div>
 
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -1053,7 +1056,7 @@ const goToPage = (page: number): void => {
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
 
             <div
                 v-if="pagination.last_page > 1"
@@ -1087,5 +1090,5 @@ const goToPage = (page: number): void => {
                 </Button>
             </div>
         </div>
-    </div>
+    </PageContainer>
 </template>

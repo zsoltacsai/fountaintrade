@@ -10,6 +10,8 @@ import {
 import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type Runtime = {
     php: string;
@@ -87,10 +89,10 @@ function depth(value: number | null): string {
 <template>
     <Head :title="t('admin.system.title')" />
 
-    <div class="flex flex-col gap-6 p-6">
+    <PageContainer width="full">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1 class="text-page-title">
                     {{ t('admin.system.title') }}
                 </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -103,7 +105,7 @@ function depth(value: number | null): string {
         </div>
 
         <div class="grid gap-4 lg:grid-cols-2">
-            <section class="rounded-xl border p-4">
+            <PageSection>
                 <h2 class="text-sm font-semibold">
                     {{ t('admin.system.checks') }}
                 </h2>
@@ -123,9 +125,9 @@ function depth(value: number | null): string {
                         </span>
                     </li>
                 </ul>
-            </section>
+            </PageSection>
 
-            <section class="rounded-xl border p-4">
+            <PageSection>
                 <h2 class="text-sm font-semibold">
                     {{ t('admin.system.runtime') }}
                 </h2>
@@ -141,9 +143,9 @@ function depth(value: number | null): string {
                         <dd class="font-mono text-xs">{{ value }}</dd>
                     </div>
                 </dl>
-            </section>
+            </PageSection>
 
-            <section class="rounded-xl border p-4">
+            <PageSection>
                 <h2 class="text-sm font-semibold">
                     {{ t('admin.system.queues') }}
                 </h2>
@@ -225,9 +227,9 @@ function depth(value: number | null): string {
                         <dd class="font-mono text-xs">{{ metrics.version }}</dd>
                     </div>
                 </dl>
-            </section>
+            </PageSection>
 
-            <section class="rounded-xl border p-4">
+            <PageSection>
                 <div class="flex items-baseline justify-between gap-3">
                     <h2 class="text-sm font-semibold">
                         {{ t('admin.system.host') }}
@@ -274,9 +276,9 @@ function depth(value: number | null): string {
                         </li>
                     </ul>
                 </template>
-            </section>
+            </PageSection>
 
-            <section class="rounded-xl border p-4 lg:col-span-2">
+            <PageSection class="lg:col-span-2">
                 <h2 class="text-sm font-semibold">
                     {{ t('admin.system.backups') }}
                 </h2>
@@ -303,23 +305,23 @@ function depth(value: number | null): string {
                         </span>
                     </li>
                 </ul>
-            </section>
+            </PageSection>
 
-            <section class="rounded-xl border p-4 lg:col-span-2">
+            <PageSection class="lg:col-span-2">
                 <h2 class="text-sm font-semibold">
                     {{ t('admin.system.counts') }}
                 </h2>
                 <dl class="mt-2 grid gap-2 text-sm sm:grid-cols-3">
-                    <div
+                    <PageSection
+                        as="div"
                         v-for="(value, key) in counts"
                         :key="key"
-                        class="rounded-lg border p-3"
                     >
                         <dt class="text-xs text-muted-foreground">{{ key }}</dt>
                         <dd class="text-xl font-semibold">{{ value }}</dd>
-                    </div>
+                    </PageSection>
                 </dl>
-            </section>
+            </PageSection>
         </div>
-    </div>
+    </PageContainer>
 </template>

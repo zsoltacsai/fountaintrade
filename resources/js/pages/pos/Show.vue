@@ -19,6 +19,9 @@ import {
     receipt as saleReceipt,
     receiptEmail as sendReceiptEmail,
 } from '@/routes/pos/sales';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type SaleLine = {
     id: number;
@@ -159,7 +162,7 @@ const submitStorno = (): void => {
         "
     />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+    <PageContainer width="5xl">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <Heading
                 :title="
@@ -186,9 +189,7 @@ const submitStorno = (): void => {
             </div>
         </div>
 
-        <div
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-4"
-        >
+        <PageSection as="div" class="grid gap-4 sm:grid-cols-4">
             <div>
                 <div class="text-xs text-muted-foreground">
                     {{ t('pos::pos.form.location') }}
@@ -225,11 +226,12 @@ const submitStorno = (): void => {
                     {{ sale.returned_gross_total_formatted }}
                 </div>
             </div>
-        </div>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
             v-if="receiptEmailEnabled"
-            class="flex flex-col gap-3 rounded-lg border border-border p-4 sm:flex-row sm:items-end"
+            class="flex flex-col gap-3 sm:flex-row sm:items-end"
             data-test="pos-receipt-email"
             @submit.prevent="submitReceiptEmail"
         >
@@ -252,21 +254,24 @@ const submitStorno = (): void => {
                 <Spinner v-if="emailForm.processing" />
                 {{ t('pos::pos.receipt_email.submit') }}
             </Button>
-        </form>
+        </PageSection>
 
-        <p
+        <PageSection
+            as="p"
+            tone="muted"
             v-if="sale.is_fully_returned"
-            class="rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground"
+            class="text-sm text-muted-foreground"
         >
             {{ t('pos::pos.returns.fully_returned') }}
-        </p>
+        </PageSection>
 
         <div
             v-if="canManageReturns && !sale.is_fully_returned"
             class="grid gap-6 lg:grid-cols-3"
         >
-            <form
-                class="flex flex-col gap-4 rounded-lg border border-border p-4 lg:col-span-2"
+            <PageSection
+                as="form"
+                class="flex flex-col gap-4 lg:col-span-2"
                 @submit.prevent="submitPartialReturn"
             >
                 <h2 class="text-base font-semibold">
@@ -360,10 +365,9 @@ const submitStorno = (): void => {
                         <Label for="return-method">{{
                             t('pos::pos.returns.refund_method')
                         }}</Label>
-                        <select
+                        <NativeSelect
                             id="return-method"
                             v-model="returnForm.refund_method"
-                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         >
                             <option
                                 v-for="method in payment_methods"
@@ -372,7 +376,7 @@ const submitStorno = (): void => {
                             >
                                 {{ method.label }}
                             </option>
-                        </select>
+                        </NativeSelect>
                     </div>
                     <div class="grid gap-2">
                         <Label for="return-reason">{{
@@ -395,10 +399,11 @@ const submitStorno = (): void => {
                         {{ t('pos::pos.returns.submit') }}
                     </Button>
                 </div>
-            </form>
+            </PageSection>
 
-            <form
-                class="flex flex-col justify-between gap-4 rounded-lg border border-border p-4"
+            <PageSection
+                as="form"
+                class="flex flex-col justify-between gap-4"
                 @submit.prevent="submitStorno"
             >
                 <div class="flex flex-col gap-3">
@@ -412,10 +417,9 @@ const submitStorno = (): void => {
                         <Label for="storno-method">{{
                             t('pos::pos.returns.refund_method')
                         }}</Label>
-                        <select
+                        <NativeSelect
                             id="storno-method"
                             v-model="stornoForm.refund_method"
-                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         >
                             <option
                                 v-for="method in payment_methods"
@@ -424,7 +428,7 @@ const submitStorno = (): void => {
                             >
                                 {{ method.label }}
                             </option>
-                        </select>
+                        </NativeSelect>
                     </div>
                     <div class="grid gap-2">
                         <Label for="storno-reason">{{
@@ -450,15 +454,15 @@ const submitStorno = (): void => {
                     <Spinner v-if="stornoForm.processing" />
                     {{ t('pos::pos.returns.storno_submit') }}
                 </Button>
-            </form>
+            </PageSection>
         </div>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('pos::pos.returns.history') }}
             </h2>
 
-            <div class="overflow-x-auto rounded-lg border border-border">
+            <PageSection as="div" flush class="overflow-x-auto">
                 <table class="w-full border-collapse text-sm">
                     <thead class="bg-muted/40 text-left text-muted-foreground">
                         <tr>
@@ -519,7 +523,7 @@ const submitStorno = (): void => {
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </PageSection>
         </div>
-    </div>
+    </PageContainer>
 </template>
