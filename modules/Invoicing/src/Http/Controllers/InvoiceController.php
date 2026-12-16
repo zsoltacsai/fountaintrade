@@ -12,6 +12,9 @@ use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
+use FountainTrade\Invoicing\Contracts\Country\TaxReportingState;
+use FountainTrade\Invoicing\Contracts\Country\TaxReportingStatus;
+use FountainTrade\Invoicing\Contracts\Country\TaxReportingStatusDirectory;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
@@ -121,6 +124,7 @@ final readonly class InvoiceController
             fn (Invoice $invoice): array => $this->serialize($invoice->toData(), $locale),
             $page->items(),
         );
+        $invoices = $this->withTaxReporting($invoices);
 
         if ($invoices !== []) {
             $this->accessLog->record(new PersonalDataAccess(
@@ -504,6 +508,85 @@ final readonly class InvoiceController
         Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing::invoicing.drafted', ['id' => $data->id])]);
 
         return redirect()->route('invoicing.index');
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $invoices
+     * @return list<array<string, mixed>>
+     */
+    private function withTaxReporting(array $invoices): array
+    {
+        $statuses = $this->taxReportingStatuses($invoices);
+
+        return array_map(static function (array $invoice) use ($statuses): array {
+            $invoiceId = $invoice['id'];
+            $status = is_int($invoiceId) ? ($statuses[$invoiceId] ?? null) : null;
+
+            return [...$invoice, 'tax_reporting' => $status === null ? null : [
+                'state' => $status->state->value,
+                'label' => self::taxReportingLabel($status->state),
+                'attempts' => $status->attempts,
+                'due_at' => $status->dueAt->toIso8601String(),
+                'first_sent_at' => $status->firstSentAt?->toIso8601String(),
+                'accepted_at' => $status->acceptedAt?->toIso8601String(),
+                'last_outcome_code' => $status->lastOutcomeCode,
+            ]];
+        }, $invoices);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $invoices
+     * @return array<int, TaxReportingStatus>
+     */
+    private function taxReportingStatuses(array $invoices): array
+    {
+        if ($invoices === [] || ! app()->bound(TaxReportingStatusDirectory::class) || ! Gate::allows('invoicing.tax-reporting.view')) {
+            return [];
+        }
+
+        $ids = array_values(array_filter(
+            array_map(static fn (array $invoice): mixed => $invoice['id'], $invoices),
+            is_int(...),
+        ));
+
+        return app(TaxReportingStatusDirectory::class)->forInvoices($ids);
+    }
+
+    private static function taxReportingLabel(TaxReportingState $state): string
+    {
+        if ($state === TaxReportingState::Pending) {
+            return __('invoicing::invoicing.tax_reporting.states.pending');
+        }
+
+        if ($state === TaxReportingState::Submitting) {
+            return __('invoicing::invoicing.tax_reporting.states.submitting');
+        }
+
+        if ($state === TaxReportingState::AwaitingResult) {
+            return __('invoicing::invoicing.tax_reporting.states.awaiting_result');
+        }
+
+        if ($state === TaxReportingState::Accepted) {
+            return __('invoicing::invoicing.tax_reporting.states.accepted');
+        }
+
+        if ($state === TaxReportingState::AcceptedWithWarnings) {
+            return __('invoicing::invoicing.tax_reporting.states.accepted_with_warnings');
+        }
+
+        if ($state === TaxReportingState::Rejected) {
+            return __('invoicing::invoicing.tax_reporting.states.rejected');
+        }
+
+        if ($state === TaxReportingState::Unknown) {
+            return __('invoicing::invoicing.tax_reporting.states.unknown');
+        }
+
+        if ($state === TaxReportingState::RetryLater) {
+            return __('invoicing::invoicing.tax_reporting.states.retry_later');
+        }
+
+        return __('invoicing::invoicing.tax_reporting.states.halted');
     }
 
     /**

@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
+use FountainTrade\Invoicing\Contracts\Country\CountryAssurance;
 use FountainTrade\Invoicing\Contracts\Country\DocumentDraft;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfile;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfileRegistry;
@@ -21,6 +22,7 @@ use FountainTrade\InvoicingOwn\Pdf\PdfRenderer;
 use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuota;
 use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuotaExceeded;
 use FountainTrade\InvoicingOwn\Quota\QuotaOutcome;
+use FountainTrade\InvoicingOwn\Reporting\TaxReportQueue;
 
 final readonly class IssueOwnDocument
 {
@@ -35,6 +37,7 @@ final readonly class IssueOwnDocument
         private BrandingManager $branding,
         private PdfRenderer $renderer,
         private InvoiceCountryProfileRegistry $profiles,
+        private TaxReportQueue $reports,
     ) {}
 
     /**
@@ -68,6 +71,10 @@ final readonly class IssueOwnDocument
 
         if ($seller === null || $profile === null || $profile->countryCode() !== strtoupper($seller->countryCode)) {
             throw OwnIssueRefused::because('invalid_invoice_state');
+        }
+
+        if ($profile->assurance() === CountryAssurance::TaxAuthorityReporting && $profile->reporter() === null) {
+            throw OwnIssueRefused::because('tax_reporter_missing');
         }
 
         $issuedAt = now()->toImmutable();
@@ -113,11 +120,15 @@ final readonly class IssueOwnDocument
             correction: $original === null ? null : new OwnCorrectionRequest($invoice->type, $original->id),
         );
 
-        $outcome = $this->quota->admit($this->operation($invoice->type), function (QuotaOutcome $quota) use ($input, $invoice): OwnDocument|OwnIssueRefused {
+        $outcome = $this->quota->admit($this->operation($invoice->type), function (QuotaOutcome $quota) use ($input, $invoice, $profile): OwnDocument|OwnIssueRefused {
             try {
                 $document = $this->writer->write($input);
             } catch (OwnIssueRefused $refused) {
                 return $refused;
+            }
+
+            if ($document->wasRecentlyCreated) {
+                $this->reports->open($document, $profile);
             }
 
             if ($document->wasRecentlyCreated && $document->original_document_id !== null) {

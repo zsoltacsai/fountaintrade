@@ -1,0 +1,436 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\InvoicingOwn\Reporting;
+
+use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Audit\AuditEntry;
+use FountainTrade\Core\Contracts\Audit\AuditLog;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfileRegistry;
+use FountainTrade\Invoicing\Contracts\Country\TaxAuthorityReporter;
+use FountainTrade\Invoicing\Contracts\Country\TaxReportingState;
+use FountainTrade\Invoicing\Contracts\Country\TaxReportOutcome;
+use FountainTrade\Invoicing\Contracts\Country\TaxReportOutcomeKind;
+use FountainTrade\Invoicing\Contracts\Country\TaxReportReceipt;
+use FountainTrade\InvoicingOwn\Models\OwnDocument;
+use FountainTrade\InvoicingOwn\Models\OwnTaxReport;
+use FountainTrade\InvoicingOwn\Pdf\OwnDocumentPdf;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+final readonly class TaxReportProcessor
+{
+    private const array TERMINAL = [
+        TaxReportingState::Accepted,
+        TaxReportingState::AcceptedWithWarnings,
+        TaxReportingState::Rejected,
+        TaxReportingState::Halted,
+    ];
+
+    private const array SATISFYING = [TaxReportingState::Accepted, TaxReportingState::AcceptedWithWarnings];
+
+    public function __construct(
+        private InvoiceCountryProfileRegistry $profiles,
+        private ReportedDocuments $documents,
+        private OwnDocumentPdf $pdf,
+        private AuditLog $audit,
+        private TenantContext $tenants,
+    ) {}
+
+    public function process(int $reportId): void
+    {
+        $claim = DB::transaction(fn (): ?TaxReportClaim => $this->claim($reportId), attempts: 3);
+
+        if ($claim === null) {
+            return;
+        }
+
+        $reporter = $this->reporterFor($claim->countryCode);
+
+        if ($reporter === null) {
+            $this->defer($claim);
+
+            return;
+        }
+
+        if ($claim->step === TaxReportStep::Submit) {
+            $this->submit($claim, $reporter);
+        } elseif ($claim->step === TaxReportStep::Check) {
+            $this->check($claim, $reporter);
+        } else {
+            $this->recover($claim, $reporter);
+        }
+    }
+
+    private function claim(int $reportId): ?TaxReportClaim
+    {
+        $report = OwnTaxReport::query()->whereKey($reportId)->lockForUpdate()->first();
+
+        if ($report === null || $this->tenants->currentTenantId() !== (string) $report->tenant_id || in_array($report->status, self::TERMINAL, true)) {
+            return null;
+        }
+
+        $now = now()->toImmutable();
+
+        if ($report->next_attempt_at !== null && $report->next_attempt_at->greaterThan($now)) {
+            return null;
+        }
+
+        if ($this->tenantIsHalted($report)) {
+            return null;
+        }
+
+        $step = $this->stepFor($report, $now);
+
+        if ($step === null) {
+            return null;
+        }
+
+        $lease = $now->addSeconds(TaxReportSchedule::LEASE_SECONDS);
+
+        if ($step === TaxReportStep::Submit) {
+            $report->forceFill([
+                'status' => TaxReportingState::Submitting,
+                'attempts' => $report->attempts + 1,
+                'last_attempt_at' => $now,
+                'next_attempt_at' => null,
+            ])->save();
+        } elseif ($report->status === TaxReportingState::Submitting) {
+            $report->forceFill(['status' => TaxReportingState::Unknown, 'next_attempt_at' => $lease])->save();
+        } else {
+            $report->forceFill(['next_attempt_at' => $lease])->save();
+        }
+
+        return new TaxReportClaim($report->id, $report->document_id, $report->country_code, $step, $report->external_reference, $report->first_sent_at, $report->last_attempt_at);
+    }
+
+    private function stepFor(OwnTaxReport $report, CarbonImmutable $now): ?TaxReportStep
+    {
+        return match ($report->status) {
+            TaxReportingState::Pending, TaxReportingState::RetryLater => $this->dependencySatisfied($report) ? TaxReportStep::Submit : null,
+            TaxReportingState::AwaitingResult => TaxReportStep::Check,
+            TaxReportingState::Unknown => TaxReportStep::Recover,
+            TaxReportingState::Submitting => $report->last_attempt_at !== null && $report->last_attempt_at->addSeconds(TaxReportSchedule::STALE_SUBMISSION_SECONDS)->lessThanOrEqualTo($now) ? TaxReportStep::Recover : null,
+            default => null,
+        };
+    }
+
+    private function dependencySatisfied(OwnTaxReport $report): bool
+    {
+        if ($report->depends_on_report_id === null) {
+            return true;
+        }
+
+        $parent = OwnTaxReport::query()->whereKey($report->depends_on_report_id)->first();
+
+        return $parent !== null && in_array($parent->status, self::SATISFYING, true);
+    }
+
+    private function tenantIsHalted(OwnTaxReport $report): bool
+    {
+        return OwnTaxReport::query()
+            ->where('tenant_id', $report->tenant_id)
+            ->where('country_code', $report->country_code)
+            ->where('status', TaxReportingState::Halted)
+            ->exists();
+    }
+
+    private function reporterFor(string $countryCode): ?TaxAuthorityReporter
+    {
+        return $this->profiles->find($countryCode)?->reporter();
+    }
+
+    private function submit(TaxReportClaim $claim, TaxAuthorityReporter $reporter): void
+    {
+        $document = OwnDocument::query()->whereKey($claim->documentId)->first();
+
+        if ($document === null) {
+            $this->settle($claim->reportId, TaxReportingState::Submitting, function (OwnTaxReport $report): void {
+                $this->reject($report, 'document_missing');
+            });
+
+            return;
+        }
+
+        try {
+            $data = $this->documents->for($document);
+
+            if ($data === null) {
+                $this->pdf->attempt($document);
+                $data = $this->documents->for($document);
+            }
+        } catch (UnreadableDocument) {
+            $this->settle($claim->reportId, TaxReportingState::Submitting, function (OwnTaxReport $report): void {
+                $this->reject($report, 'document_unreadable');
+            });
+
+            return;
+        }
+
+        if ($data === null) {
+            $this->settle($claim->reportId, TaxReportingState::Submitting, function (OwnTaxReport $report): void {
+                $report->forceFill([
+                    'status' => TaxReportingState::RetryLater,
+                    'attempts' => max(0, $report->attempts - 1),
+                    'last_outcome_code' => 'pdf_not_ready',
+                    'next_attempt_at' => now()->addSeconds(TaxReportSchedule::PDF_WAIT_SECONDS),
+                ])->save();
+            });
+
+            return;
+        }
+
+        try {
+            $receipt = $reporter->submit($data);
+        } catch (Throwable $failure) {
+            Log::warning('invoicing-own.tax_report.submit_failed', ['report_id' => $claim->reportId, 'exception' => $failure::class]);
+            $this->settle($claim->reportId, TaxReportingState::Submitting, function (OwnTaxReport $report): void {
+                $report->forceFill([
+                    'status' => TaxReportingState::Unknown,
+                    'last_outcome_code' => 'submit_failed',
+                    'next_attempt_at' => now()->addSeconds(TaxReportSchedule::UNKNOWN_WAIT_SECONDS),
+                ])->save();
+            });
+
+            return;
+        }
+
+        $this->settle($claim->reportId, TaxReportingState::Submitting, function (OwnTaxReport $report) use ($receipt): void {
+            $this->sent($report, $receipt);
+        });
+    }
+
+    private function check(TaxReportClaim $claim, TaxAuthorityReporter $reporter): void
+    {
+        $receipt = $this->receiptOf($claim);
+
+        if ($receipt === null) {
+            $this->settle($claim->reportId, TaxReportingState::AwaitingResult, function (OwnTaxReport $report): void {
+                $report->forceFill(['status' => TaxReportingState::Unknown, 'last_outcome_code' => 'receipt_missing', 'next_attempt_at' => now()])->save();
+            });
+
+            return;
+        }
+
+        try {
+            $outcome = $reporter->check($receipt);
+        } catch (Throwable $failure) {
+            Log::warning('invoicing-own.tax_report.check_failed', ['report_id' => $claim->reportId, 'exception' => $failure::class]);
+            $outcome = new TaxReportOutcome(TaxReportOutcomeKind::RetryLater, 'check_failed');
+        }
+
+        $this->settle($claim->reportId, TaxReportingState::AwaitingResult, function (OwnTaxReport $report) use ($outcome): void {
+            $this->resolved($report, $outcome);
+        });
+    }
+
+    private function recover(TaxReportClaim $claim, TaxAuthorityReporter $reporter): void
+    {
+        $document = OwnDocument::query()->whereKey($claim->documentId)->first();
+
+        try {
+            $data = $document === null ? null : $this->documents->for($document);
+        } catch (UnreadableDocument) {
+            $data = null;
+        }
+
+        $sentAt = $claim->lastAttemptAt ?? now()->toImmutable();
+
+        try {
+            $receipt = $data === null ? null : $reporter->recover($data, $sentAt);
+        } catch (Throwable $failure) {
+            Log::warning('invoicing-own.tax_report.recover_failed', ['report_id' => $claim->reportId, 'exception' => $failure::class]);
+            $this->settle($claim->reportId, null, function (OwnTaxReport $report): void {
+                $report->forceFill([
+                    'status' => TaxReportingState::Unknown,
+                    'last_outcome_code' => 'recover_failed',
+                    'next_attempt_at' => now()->addSeconds(TaxReportSchedule::UNKNOWN_WAIT_SECONDS),
+                ])->save();
+            });
+
+            return;
+        }
+
+        if ($data === null) {
+            $this->settle($claim->reportId, null, function (OwnTaxReport $report): void {
+                $report->forceFill([
+                    'status' => TaxReportingState::Unknown,
+                    'last_outcome_code' => 'document_not_ready',
+                    'next_attempt_at' => now()->addSeconds(TaxReportSchedule::PDF_WAIT_SECONDS),
+                ])->save();
+            });
+
+            return;
+        }
+
+        $this->settle($claim->reportId, null, function (OwnTaxReport $report) use ($receipt): void {
+            if ($receipt === null) {
+                $report->forceFill([
+                    'status' => TaxReportingState::Pending,
+                    'last_outcome_code' => 'not_found_at_authority',
+                    'next_attempt_at' => now(),
+                ])->save();
+
+                return;
+            }
+
+            $this->sent($report, $receipt);
+        });
+    }
+
+    private function sent(OwnTaxReport $report, TaxReportReceipt $receipt): void
+    {
+        $report->forceFill([
+            'status' => TaxReportingState::AwaitingResult,
+            'external_reference' => mb_substr($receipt->reference, 0, 255),
+            'first_sent_at' => $report->first_sent_at ?? $receipt->sentAt,
+            'checks' => 0,
+            'last_outcome_code' => null,
+            'next_attempt_at' => now()->addSeconds(TaxReportSchedule::checkDelay(0)),
+        ])->save();
+    }
+
+    private function resolved(OwnTaxReport $report, TaxReportOutcome $outcome): void
+    {
+        $code = $this->code($outcome->code);
+        $messages = $this->codes($outcome->messageCodes);
+
+        if ($outcome->kind === TaxReportOutcomeKind::Accepted) {
+            $this->finish($report, TaxReportingState::Accepted, $code, []);
+        } elseif ($outcome->kind === TaxReportOutcomeKind::AcceptedWithWarnings) {
+            $this->finish($report, TaxReportingState::AcceptedWithWarnings, $code, $messages);
+        } elseif ($outcome->kind === TaxReportOutcomeKind::Rejected) {
+            $this->finish($report, TaxReportingState::Rejected, $code, $messages);
+        } elseif ($outcome->kind === TaxReportOutcomeKind::Halted) {
+            $this->halt($report, $code);
+        } else {
+            $report->forceFill([
+                'status' => TaxReportingState::AwaitingResult,
+                'checks' => $report->checks + 1,
+                'last_outcome_code' => $code,
+                'next_attempt_at' => now()->addSeconds(TaxReportSchedule::checkDelay($report->checks + 1)),
+            ])->save();
+        }
+    }
+
+    /**
+     * @param  list<string>  $messages
+     */
+    private function finish(OwnTaxReport $report, TaxReportingState $state, ?string $code, array $messages): void
+    {
+        $report->forceFill([
+            'status' => $state,
+            'accepted_at' => $state === TaxReportingState::Rejected ? null : now(),
+            'last_outcome_code' => $code,
+            'message_codes' => $messages === [] ? null : $messages,
+            'next_attempt_at' => null,
+        ])->save();
+
+        $this->record('invoicing-own.tax_report.'.$state->value, $report, ['code' => $code, 'messages' => $messages, 'attempts' => $report->attempts]);
+    }
+
+    private function halt(OwnTaxReport $report, ?string $code): void
+    {
+        $report->forceFill([
+            'resume_status' => TaxReportingState::AwaitingResult,
+            'status' => TaxReportingState::Halted,
+            'last_outcome_code' => $code,
+            'next_attempt_at' => null,
+        ])->save();
+
+        Log::critical('invoicing-own.tax_report.halted', ['report_id' => $report->id, 'tenant_id' => $report->tenant_id, 'code' => $code]);
+        $this->record('invoicing-own.tax_report.halted', $report, ['code' => $code]);
+    }
+
+    private function reject(OwnTaxReport $report, string $code): void
+    {
+        $this->finish($report, TaxReportingState::Rejected, $code, []);
+    }
+
+    private function defer(TaxReportClaim $claim): void
+    {
+        $this->settle($claim->reportId, null, function (OwnTaxReport $report) use ($claim): void {
+            $report->forceFill([
+                'status' => $claim->step === TaxReportStep::Submit ? TaxReportingState::RetryLater : $report->status,
+                'attempts' => $claim->step === TaxReportStep::Submit ? max(0, $report->attempts - 1) : $report->attempts,
+                'last_outcome_code' => 'reporter_unavailable',
+                'next_attempt_at' => now()->addSeconds(TaxReportSchedule::UNAVAILABLE_WAIT_SECONDS),
+            ])->save();
+        });
+
+        Log::error('invoicing-own.tax_report.reporter_unavailable', ['report_id' => $claim->reportId, 'country' => $claim->countryCode]);
+    }
+
+    private function receiptOf(TaxReportClaim $claim): ?TaxReportReceipt
+    {
+        if ($claim->externalReference === null || $claim->firstSentAt === null) {
+            return null;
+        }
+
+        return new TaxReportReceipt($claim->externalReference, $claim->firstSentAt);
+    }
+
+    /**
+     * @param  callable(OwnTaxReport): mixed  $apply
+     */
+    private function settle(int $reportId, ?TaxReportingState $expected, callable $apply): void
+    {
+        DB::transaction(function () use ($reportId, $expected, $apply): void {
+            $report = OwnTaxReport::query()->whereKey($reportId)->lockForUpdate()->first();
+
+            if ($report === null || in_array($report->status, self::TERMINAL, true) || ($expected !== null && $report->status !== $expected)) {
+                return;
+            }
+
+            $apply($report);
+        }, attempts: 3);
+    }
+
+    private function code(?string $code): ?string
+    {
+        if ($code === null) {
+            return null;
+        }
+
+        return preg_match('/^[A-Za-z0-9_.:\-]{1,64}$/', $code) === 1 ? $code : 'unrecognised_code';
+    }
+
+    /**
+     * @param  list<string>  $codes
+     * @return list<string>
+     */
+    private function codes(array $codes): array
+    {
+        $clean = [];
+
+        foreach ($codes as $code) {
+            $accepted = $this->code($code);
+
+            if ($accepted !== null && ! in_array($accepted, $clean, true)) {
+                $clean[] = $accepted;
+            }
+        }
+
+        return array_slice($clean, 0, 20);
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function record(string $action, OwnTaxReport $report, array $context): void
+    {
+        $document = OwnDocument::query()->whereKey($report->document_id)->first();
+
+        $this->audit->record(new AuditEntry(
+            action: $action,
+            tenantId: $report->tenant_id,
+            subjectType: 'invoicing_own_document',
+            subjectId: $report->document_id,
+            context: ['document_number' => $document?->document_number, 'country' => $report->country_code, ...$context],
+            occurredAt: now()->toImmutable(),
+        ));
+    }
+}

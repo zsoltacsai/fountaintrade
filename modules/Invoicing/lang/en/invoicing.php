@@ -135,4 +135,17 @@ return [
         'not_uncertain' => 'Only invoices with an uncertain status can be reconciled.',
         'provider_rejected' => 'The provider definitively rejected the invoice, so it remains a draft. Fix the cause and issue it again. Error reference: :reference',
     ],
+    'tax_reporting' => [
+        'states' => [
+            'pending' => 'Waiting to be reported',
+            'submitting' => 'Reporting in progress',
+            'awaiting_result' => 'Awaiting processing at the tax authority',
+            'accepted' => 'Accepted by the tax authority',
+            'accepted_with_warnings' => 'Accepted with warnings',
+            'rejected' => 'Rejected by the tax authority',
+            'unknown' => 'Uncertain, being verified',
+            'retry_later' => 'Will be retried later',
+            'halted' => 'Halted, action required',
+        ],
+    ],
 ];

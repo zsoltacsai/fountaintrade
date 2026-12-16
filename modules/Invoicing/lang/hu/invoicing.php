@@ -135,4 +135,17 @@ return [
         'not_uncertain' => 'Csak bizonytalan státuszú számla egyeztethető.',
         'provider_rejected' => 'A szolgáltató végleg elutasította a számlát, ezért piszkozat maradt. Javítsd a hibát, és állítsd ki újra. Hibahivatkozás: :reference',
     ],
+    'tax_reporting' => [
+        'states' => [
+            'pending' => 'Bejelentésre vár',
+            'submitting' => 'Bejelentés folyamatban',
+            'awaiting_result' => 'Feldolgozásra vár az adóhatóságnál',
+            'accepted' => 'Az adóhatóság befogadta',
+            'accepted_with_warnings' => 'Befogadva, figyelmeztetéssel',
+            'rejected' => 'Az adóhatóság elutasította',
+            'unknown' => 'Bizonytalan, ellenőrzés folyamatban',
+            'retry_later' => 'Később újrapróbáljuk',
+            'halted' => 'Leállítva, beavatkozás szükséges',
+        ],
+    ],
 ];

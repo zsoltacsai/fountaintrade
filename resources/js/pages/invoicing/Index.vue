@@ -51,6 +51,15 @@ type Invoice = {
     has_pdf: boolean;
     status_label: string;
     uncertain_reason_label: string | null;
+    tax_reporting?: {
+        state: string;
+        label: string;
+        attempts: number;
+        due_at: string;
+        first_sent_at: string | null;
+        accepted_at: string | null;
+        last_outcome_code: string | null;
+    } | null;
     buyer_name: string;
     buyer_tax_number: string | null;
     buyer_country_code: string;
@@ -1189,6 +1198,14 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                 class="mt-1 max-w-56 font-sans text-xs text-amber-700 dark:text-amber-400"
                             >
                                 {{ invoice.uncertain_reason_label }}
+                            </div>
+                            <div
+                                v-if="invoice.tax_reporting"
+                                class="mt-1 max-w-56 font-sans text-xs text-muted-foreground"
+                                :data-state="invoice.tax_reporting.state"
+                                data-test="tax-reporting-state"
+                            >
+                                {{ invoice.tax_reporting.label }}
                             </div>
                         </TableCell>
                         <TableCell>
