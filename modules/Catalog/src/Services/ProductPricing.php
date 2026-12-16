@@ -20,6 +20,8 @@ final class ProductPricing
 
     public const string PRICE_PATTERN = '/^\d{1,12}(\.\d{1,6})?$/';
 
+    private const string MAX_PRICE_MAJOR = '999999999999.999999';
+
     private const array PRICE_FIELDS = ['sale_price_net', 'sale_price_gross', 'purchase_price_net'];
 
     /** @var array<int, array{country: string, currency: string}> */
@@ -118,6 +120,17 @@ final class ProductPricing
         }
 
         [$net, $gross] = $this->completeSale($values['sale_price_net'], $values['sale_price_gross'], $provided, $rate, $currency, $issues);
+        $limit = $this->minor(self::MAX_PRICE_MAJOR, $currency);
+
+        if ($net !== null && $net > $limit) {
+            $issues[] = new ProductIssue('invalid_price', 'sale_price_net');
+            $net = null;
+        }
+
+        if ($gross !== null && $gross > $limit) {
+            $issues[] = new ProductIssue('invalid_price', 'sale_price_gross');
+            $gross = null;
+        }
 
         return new PricingResult(true, $net, $gross, $values['purchase_price_net'], $code, $currency, $issues);
     }
@@ -141,6 +154,10 @@ final class ProductPricing
         }
 
         if ($netProvided && $grossProvided && $net === null && $gross === null) {
+            return [null, null];
+        }
+
+        if ($rate !== null && $netProvided && $net === null && ! $grossProvided) {
             return [null, null];
         }
 
@@ -187,6 +204,12 @@ final class ProductPricing
      */
     private function parse(mixed $value, string $field, string $currency, array &$issues): ?int
     {
+        if ($value !== null && ! is_string($value) && ! is_int($value) && ! is_float($value)) {
+            $issues[] = new ProductIssue('invalid_price', $field);
+
+            return null;
+        }
+
         $text = $this->stringOrNull($value);
 
         if ($text === null) {

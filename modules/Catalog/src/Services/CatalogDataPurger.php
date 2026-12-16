@@ -12,6 +12,7 @@ final readonly class CatalogDataPurger implements TenantDataPurger
     private const int CHUNK = 1000;
 
     private const array TABLES = [
+        'catalog_product_tombstones',
         'catalog_price_history',
         'catalog_product_barcodes',
         'catalog_barcode_sequences',
