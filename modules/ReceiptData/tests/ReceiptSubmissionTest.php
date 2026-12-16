@@ -732,6 +732,22 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertSame(2, $this->requestsTo('/receipt/create'));
     }
 
+    public function test_the_open_day_permission_never_applies_to_the_production_environment(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $this->sellOn('2026-12-03', [['100', 'standard']]);
+        $this->enableProduction();
+        $this->saveProductionCredentials();
+        Http::fake();
+        $today = CarbonImmutable::parse('2026-12-03', 'Europe/Budapest');
+
+        $this->assertBlocked(['day_not_closed'], fn () => $this->reports()->forDate($today, true));
+        $this->assertBlocked(['day_not_closed'], fn () => $this->submissions()->submit($today, null, true));
+        $this->command('ft:receipt-data:submit', ['tenant' => $this->tenantId, 'date' => '2026-12-03', '--open-day' => true])->assertFailed();
+        $this->assertSame(0, DB::table('receipt_data_submissions')->count());
+        Http::assertNothingSent();
+    }
+
     public function test_a_manual_retry_of_a_regular_submission_does_not_gain_the_open_day_permission(): void
     {
         $this->sellOn(self::DAY, [['100', 'standard']]);

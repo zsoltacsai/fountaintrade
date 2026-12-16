@@ -1,0 +1,1 @@
+- Az `--open-day` engedély éles környezetben nem érvényes: a mai nap éles beküldése mindig `day_not_closed` blokkolót kap (szolgáltatás szinten, a parancsra és a kézi újrapróbálásra is).

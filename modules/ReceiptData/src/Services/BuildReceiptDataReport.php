@@ -23,6 +23,7 @@ final readonly class BuildReceiptDataReport
      */
     public function forDate(CarbonImmutable $date, bool $allowOpenDay = false): ReceiptDataReport
     {
+        $allowOpenDay = $allowOpenDay && NavReceiptEndpoint::environment() === NavEnvironment::Sandbox;
         $preview = $this->preview->forDate($date);
         $requirements = $preview->blockingRequirements;
         $today = CarbonImmutable::now('Europe/Budapest')->startOfDay();
