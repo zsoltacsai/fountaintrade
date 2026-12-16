@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace FountainTrade\ChannelsWooCommerce\Tests;
 
-use Carbon\CarbonImmutable;
 use FountainTrade\Channels\Contracts\ConnectionAccess;
 use FountainTrade\Channels\Contracts\ConnectorFailure;
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
@@ -347,8 +346,6 @@ final class WooCommerceConnectorTest extends TestCase
         $connector = $this->connector($this->factory([]));
         $calls = [
             fn () => $connector->upsertProducts($this->access(), []),
-            fn () => $connector->fetchOrder($this->access(), '1'),
-            fn () => $connector->listOrdersModifiedSince($this->access(), CarbonImmutable::now(), null, 10),
         ];
 
         foreach ($calls as $call) {

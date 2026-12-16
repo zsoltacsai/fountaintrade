@@ -43,7 +43,7 @@ final readonly class WooCommerceConnector implements ChannelConnector
 
     private const int MAX_VARIATION_PAGES = 20;
 
-    public function __construct(private WooCommerceClient $client) {}
+    public function __construct(private WooCommerceClient $client, private OrderMapper $orders = new OrderMapper) {}
 
     public function key(): string
     {
@@ -415,12 +415,51 @@ final readonly class WooCommerceConnector implements ChannelConnector
 
     public function fetchOrder(ConnectionAccess $access, string $externalId): ?RemoteOrder
     {
-        throw $this->notAvailable();
+        if (preg_match('/^[1-9]\d{0,11}$/', $externalId) !== 1) {
+            return null;
+        }
+
+        try {
+            $response = $this->client->get($access, 'orders/'.$externalId);
+        } catch (ConnectorFailure $failure) {
+            if ($failure->reason === ConnectorFailureReason::NotFound) {
+                return null;
+            }
+
+            throw $failure;
+        }
+
+        return $this->orders->map($response->body);
     }
 
     public function listOrdersModifiedSince(ConnectionAccess $access, CarbonImmutable $since, ?string $cursor, int $limit): RemoteOrderPage
     {
-        throw $this->notAvailable();
+        if ($cursor !== null && preg_match('/^[1-9]\d{0,4}$/', $cursor) !== 1) {
+            throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+        }
+
+        $page = $cursor === null ? 1 : (int) $cursor;
+        $response = $this->client->get($access, 'orders', [
+            'modified_after' => $since->utc()->format('Y-m-d\TH:i:s'),
+            'dates_are_gmt' => 'true',
+            'orderby' => 'modified',
+            'order' => 'asc',
+            'status' => 'any',
+            'per_page' => max(1, min($limit, self::BATCH_SIZE)),
+            'page' => $page,
+        ]);
+
+        $items = [];
+
+        foreach ($response->body as $row) {
+            if (! is_array($row)) {
+                throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+            }
+
+            $items[] = $this->orders->map($row);
+        }
+
+        return new RemoteOrderPage($items, $response->totalPages !== null && $page < $response->totalPages ? (string) ($page + 1) : null);
     }
 
     /**

@@ -78,7 +78,7 @@ final class FakeConnector implements ChannelConnector
 
     private bool $createResponseLost;
 
-    public function __construct(private readonly StoreScenario $scenario = new StoreScenario)
+    public function __construct(private StoreScenario $scenario = new StoreScenario)
     {
         $this->createResponseLost = $scenario->loseCreateResponse;
         $this->failure = $scenario->failure;
@@ -306,6 +306,14 @@ final class FakeConnector implements ChannelConnector
         $offset = (int) $cursor;
 
         return new RemoteOrderPage(array_slice($matching, $offset, $limit), $offset + $limit < count($matching) ? (string) ($offset + $limit) : null);
+    }
+
+    /**
+     * @param  list<RemoteOrder>  $orders
+     */
+    public function useOrders(array $orders): void
+    {
+        $this->scenario = new StoreScenario($this->scenario->products, $orders);
     }
 
     public function calls(string $operation): int

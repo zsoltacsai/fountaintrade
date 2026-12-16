@@ -31,6 +31,10 @@ final class InboundEvent extends Model
 
     public const string IGNORED = 'ignored';
 
+    public const string PROCESSED = 'processed';
+
+    public const string FAILED = 'failed';
+
     protected $table = 'channels_inbound_events';
 
     protected $guarded = [];

@@ -14,6 +14,7 @@ return [
         \FountainTrade\Billing\Jobs\ProcessBillingWebhookEvent::class,
         \FountainTrade\Billing\Jobs\RequestPlatformInvoice::class,
         \FountainTrade\Channels\Jobs\DispatchOutbound::class,
+        \FountainTrade\Channels\Jobs\PollOrders::class,
         \FountainTrade\Channels\Jobs\ProcessInboundEvent::class,
         \FountainTrade\Channels\Jobs\ProcessLinkWizardPage::class,
         \FountainTrade\Core\Jobs\BuildTenantExport::class,
