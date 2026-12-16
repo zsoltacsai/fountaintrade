@@ -18,13 +18,15 @@ final class RevokeProductionCredentialsCommand extends Command
 
     public function handle(ManagesTenantContext $tenants, ReceiptDataCredentials $credentials): int
     {
-        $tenantId = (int) $this->argument('tenant');
+        $argument = $this->argument('tenant');
 
-        if ($tenantId <= 0) {
-            $this->error('A positive tenant id is required.');
+        if (! is_string($argument) || preg_match('/\A[1-9][0-9]{0,17}\z/', $argument) !== 1) {
+            $this->error('A positive whole tenant id is required.');
 
             return self::INVALID;
         }
+
+        $tenantId = (int) $argument;
 
         if (! $this->option('force') && ! $this->confirm('Delete the production NAV credentials of this tenant?')) {
             return self::FAILURE;

@@ -12,6 +12,7 @@ use FountainTrade\ReceiptData\Services\ReceiptDataCredentials;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\InteractsWithTenants;
 use Tests\TestCase;
 
@@ -93,6 +94,32 @@ final class ReceiptDataTenantDataTest extends TestCase
         $this->assertDatabaseHas('receipt_data_production_credentials', ['tenant_id' => $otherTenantId]);
         $this->assertDatabaseHas('core_audit_logs', ['action' => 'receipt_data.production_credentials.revoked', 'tenant_id' => $tenantId]);
         $this->assertDatabaseMissing('core_audit_logs', ['action' => 'receipt_data.production_credentials.revoked', 'tenant_id' => $otherTenantId]);
+    }
+
+    /**
+     * @return iterable<string, array{0: string}>
+     */
+    public static function malformedTenantIds(): iterable
+    {
+        yield 'trailing text' => ['1abc'];
+        yield 'zero' => ['0'];
+        yield 'negative' => ['-1'];
+        yield 'decimal' => ['1.5'];
+        yield 'empty' => [''];
+        yield 'padded' => [' 1'];
+        yield 'leading zero' => ['01'];
+    }
+
+    #[DataProvider('malformedTenantIds')]
+    public function test_the_revoke_command_rejects_a_malformed_tenant_id_without_touching_any_tenant(string $tenantArgument): void
+    {
+        [$tenantId] = $this->tenantWithMember();
+        $this->seedTenantData($tenantId, null);
+
+        $this->artisan(RevokeProductionCredentialsCommand::NAME, ['tenant' => $tenantArgument, '--force' => true])->assertExitCode(2);
+
+        $this->assertDatabaseHas('receipt_data_production_credentials', ['tenant_id' => $tenantId]);
+        $this->assertDatabaseMissing('core_audit_logs', ['action' => 'receipt_data.production_credentials.revoked']);
     }
 
     public function test_the_revoke_command_without_stored_credentials_changes_nothing(): void
