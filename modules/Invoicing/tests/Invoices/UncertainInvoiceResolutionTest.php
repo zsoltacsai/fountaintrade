@@ -225,7 +225,7 @@ final class UncertainInvoiceResolutionTest extends TestCase
         Invoice::retrieved(function (Invoice $model) use (&$retrievals, $change): void {
             $retrievals++;
 
-            if ($retrievals === 2) {
+            if ($retrievals === 3) {
                 $change($model);
             }
         });
