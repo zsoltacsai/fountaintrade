@@ -24,7 +24,9 @@ final readonly class FeedController
         $format = (string) ($validated['format'] ?? 'csv');
         $tenantId = ResolveTenant::tenantOf($request);
 
-        set_time_limit(120);
+        if (PHP_SAPI !== 'cli') {
+            set_time_limit(120);
+        }
 
         $compressor = deflate_init(ZLIB_ENCODING_GZIP) ?: throw new RuntimeException('zlib deflate is unavailable');
         $checksum = hash_init('sha256');

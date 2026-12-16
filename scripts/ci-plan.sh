@@ -13,6 +13,11 @@ The plan job writes these outputs (GITHUB_OUTPUT):
   docs_only    true when every changed path is documentation-only
   compat       true when the previous-release probe has to run
   compat_base  the commit of the previous release the probe uses
+  shards       the number of parallel PHPUnit shards (tests and compat), from the test count
+
+The shard count is ceil(tests / CI_TESTS_PER_SHARD), at least 2 and at most CI_SHARDS_MAX
+(defaults 800 and 6); a positive CI_SHARDS fixes it. The tests are counted with grep, so the
+count needs no PHP and grows with the suite.
 
 A change is documentation-only when every path is under docs/, one of the root documents
 (AGENTS.md, CLAUDE.md, README.md, CHANGELOG.md), the pull request template, or a module's
@@ -69,6 +74,45 @@ classify_stdin() {
     else
         echo code
     fi
+}
+
+positive_integer() {
+    local value=$1 fallback=$2
+    if [[ $value =~ ^[1-9][0-9]*$ ]]; then
+        echo "$value"
+    else
+        echo "$fallback"
+    fi
+}
+
+count_tests() {
+    local directories=(tests loadtest/tests) directory
+    for directory in modules/*/tests; do
+        directories+=("$directory")
+    done
+    local existing=()
+    for directory in "${directories[@]}"; do
+        [ -d "$directory" ] && existing+=("$directory")
+    done
+    [ "${#existing[@]}" -gt 0 ] || { echo 0; return 0; }
+    { grep -rhE --include='*Test.php' '^[[:space:]]*(public function test|#\[Test\])' "${existing[@]}" 2>/dev/null || true; } | wc -l | tr -d '[:space:]'
+}
+
+shard_count() {
+    local fixed per maximum tests shards
+    fixed=$(positive_integer "${CI_SHARDS:-}" 0)
+    if [ "$fixed" -gt 0 ]; then
+        echo "$fixed"
+        return 0
+    fi
+    per=$(positive_integer "${CI_TESTS_PER_SHARD:-}" 800)
+    maximum=$(positive_integer "${CI_SHARDS_MAX:-}" 6)
+    tests=$(count_tests)
+    shards=$(((tests + per - 1) / per))
+    [ "$shards" -ge 2 ] || shards=2
+    [ "$shards" -le "$maximum" ] || shards=$maximum
+    echo "plan: $tests tests, $per per shard, at most $maximum shards" >&2
+    echo "$shards"
 }
 
 emit() {
@@ -165,17 +209,22 @@ plan() {
         compat_base=$(sed -n 's/^compat_base=//p' "$compat_output")
     fi
 
+    local shards
+    shards=$(shard_count)
+
     emit heavy "$heavy"
     emit reuse "$reuse"
     emit docs_only "$docs_only"
     emit compat "${compat:-false}"
     emit compat_base "$compat_base"
+    emit shards "$shards"
 
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
         {
             echo '### plan'
             echo "- heavy: $heavy (docs only: $docs_only, reused: $reuse)"
             echo "- compat: ${compat:-false} ${compat_base:+(base $compat_base)}"
+            echo "- shards: $shards"
             sed 's/^/- /' "$compat_summary"
         } >>"$GITHUB_STEP_SUMMARY"
     fi
