@@ -103,6 +103,7 @@ final readonly class OwnInvoicerController
             $field => match ($refused->reason) {
                 'password_invalid' => __('invoicing-own::own.errors.password_invalid'),
                 'no_country_profile' => __('invoicing-own::own.errors.no_country_profile'),
+                'profile_not_enabled' => __('invoicing-own::own.errors.profile_not_enabled'),
                 'declarations_not_approved' => __('invoicing-own::own.errors.declarations_not_approved'),
                 default => __('invoicing-own::own.errors.declarations_incomplete'),
             },

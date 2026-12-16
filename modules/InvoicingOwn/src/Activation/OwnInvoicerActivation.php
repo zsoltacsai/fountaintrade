@@ -25,6 +25,8 @@ final readonly class OwnInvoicerActivation
 
     public const string PERMISSION = 'invoicing.own.manage';
 
+    public const string PROFILE_DISABLED = 'profile_flag_disabled';
+
     public function __construct(
         private TenantContext $tenants,
         private TenantInvoiceProfileDirectory $sellerProfiles,
@@ -100,6 +102,12 @@ final readonly class OwnInvoicerActivation
 
         if ($profile === null) {
             throw ActivationRefused::because('no_country_profile');
+        }
+
+        foreach ($profile->readiness($tenantId) as $issue) {
+            if ($issue->code === self::PROFILE_DISABLED) {
+                throw ActivationRefused::because('profile_not_enabled');
+            }
         }
 
         $version = (string) config('invoicing-own.declarations_version');

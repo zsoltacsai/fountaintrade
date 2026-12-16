@@ -54,11 +54,12 @@ trait PreparesOwnInvoicer
     }
 
     /**
+     * @param  list<InvoiceCountryProfile>|null  $profiles
      * @return array{0: int, 1: User}
      */
-    protected function readyTenant(?string $prefix = 'FT'): array
+    protected function readyTenant(?string $prefix = 'FT', ?array $profiles = null, bool $activate = true): array
     {
-        $this->useProfiles();
+        $this->useProfiles($profiles);
         $this->enableFeature('invoicing-own.provider');
         config(['invoicing-own.issuance_enabled' => true]);
         [$tenantId, $owner] = $this->tenantWithMember();
@@ -67,7 +68,10 @@ trait PreparesOwnInvoicer
         $entitlements = $this->app->make(Entitlements::class);
         $entitlements->assignPlanForTenant($tenantId, 'business');
         $entitlements->setLimitOverrideForTenant($tenantId, (string) config('invoicing-own.quota.monthly_limit_key'), null);
-        $this->app->make(OwnInvoicerActivation::class)->activate($owner, 'password', $this->allDeclarations(), null, null);
+
+        if ($activate) {
+            $this->app->make(OwnInvoicerActivation::class)->activate($owner, 'password', $this->allDeclarations(), null, null);
+        }
 
         if ($prefix !== null) {
             $this->app->make(OwnSeriesManager::class)->openSeries($owner->id, $prefix, null, (int) CarbonImmutable::now('Europe/Budapest')->format('Y'), null);
