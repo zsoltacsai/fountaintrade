@@ -15,6 +15,8 @@ import {
     index as couponsIndex,
     revoke as revokeRoute,
 } from '@/routes/admin/billing/coupons';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type CodeRow = {
     id: number;
@@ -68,10 +70,10 @@ function revoke(code: CodeRow): void {
 <template>
     <Head :title="coupon.name" />
 
-    <div class="flex flex-col gap-6 p-6">
+    <PageContainer width="full">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1 class="text-page-title">
                     {{ coupon.name }}
                 </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -119,7 +121,8 @@ function revoke(code: CodeRow): void {
             </a>
         </section>
 
-        <form
+        <PageSection
+            as="form"
             v-if="coupon.is_active"
             class="flex flex-wrap items-end gap-2"
             @submit.prevent="deactivate"
@@ -146,7 +149,7 @@ function revoke(code: CodeRow): void {
             >
                 {{ t('billing::coupons.admin.show.deactivate') }}
             </button>
-        </form>
+        </PageSection>
 
         <section class="flex flex-col gap-3">
             <h2 class="text-lg font-medium">
@@ -167,7 +170,7 @@ function revoke(code: CodeRow): void {
                     {{ revokeForm.errors.reason }}
                 </span>
             </label>
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -226,7 +229,7 @@ function revoke(code: CodeRow): void {
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </section>
-    </div>
+    </PageContainer>
 </template>

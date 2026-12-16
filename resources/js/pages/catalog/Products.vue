@@ -34,6 +34,9 @@ import {
     store as storeImage,
 } from '@/routes/catalog/products/image';
 import { index as variantsIndex } from '@/routes/catalog/products/variants';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type ProductTypeOption = {
     value: string;
@@ -316,15 +319,16 @@ const removeProduct = (product: ProductItem): void => {
 <template>
     <Head :title="t('catalog::products.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('catalog::products.title')"
             :description="t('catalog::products.description')"
         />
 
-        <form
+        <PageSection
+            as="form"
             v-if="canManage && editingId === null"
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"
+            class="grid gap-4 sm:grid-cols-2"
             @submit.prevent="submitCreate"
         >
             <div class="grid gap-2">
@@ -357,11 +361,7 @@ const removeProduct = (product: ProductItem): void => {
                 <Label for="product-type">{{
                     t('catalog::products.form.type')
                 }}</Label>
-                <select
-                    id="product-type"
-                    v-model="createForm.type"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                >
+                <NativeSelect id="product-type" v-model="createForm.type">
                     <option
                         v-for="type in types"
                         :key="type.value"
@@ -369,7 +369,7 @@ const removeProduct = (product: ProductItem): void => {
                     >
                         {{ type.label }}
                     </option>
-                </select>
+                </NativeSelect>
                 <p class="text-xs text-muted-foreground">
                     {{ t('catalog::products.form.type_help') }}
                 </p>
@@ -394,10 +394,9 @@ const removeProduct = (product: ProductItem): void => {
                 <Label for="product-category">{{
                     t('catalog::products.categories.title')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="product-category"
                     v-model="createForm.category_id"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option :value="null">
                         {{ t('catalog::products.categories.uncategorized') }}
@@ -409,18 +408,14 @@ const removeProduct = (product: ProductItem): void => {
                     >
                         {{ category.name }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="createForm.errors.category_id" />
             </div>
             <div class="grid gap-2">
                 <Label for="product-brand">{{
                     t('catalog::products.brands.field')
                 }}</Label>
-                <select
-                    id="product-brand"
-                    v-model="createForm.brand_id"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                >
+                <NativeSelect id="product-brand" v-model="createForm.brand_id">
                     <option :value="null">
                         {{ t('catalog::products.brands.no_brand') }}
                     </option>
@@ -431,7 +426,7 @@ const removeProduct = (product: ProductItem): void => {
                     >
                         {{ brand.name }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="createForm.errors.brand_id" />
             </div>
 
@@ -492,10 +487,9 @@ const removeProduct = (product: ProductItem): void => {
                 <Label for="product-vat-rate">{{
                     t('catalog::products.form.vat_rate')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="product-vat-rate"
                     v-model="createForm.vat_rate_code"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option value="">
                         {{ t('catalog::products.form.vat_rate_none') }}
@@ -507,7 +501,7 @@ const removeProduct = (product: ProductItem): void => {
                     >
                         {{ rate.label }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="createForm.errors.vat_rate_code" />
             </div>
 
@@ -570,11 +564,13 @@ const removeProduct = (product: ProductItem): void => {
                     {{ t('catalog::products.form.create') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
+            tone="editing"
             v-if="canManage && editingId !== null"
-            class="grid gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4 sm:grid-cols-2"
+            class="grid gap-4 sm:grid-cols-2"
             @submit.prevent="submitEdit"
         >
             <div class="grid gap-2">
@@ -601,11 +597,7 @@ const removeProduct = (product: ProductItem): void => {
                 <Label for="edit-product-type">{{
                     t('catalog::products.form.type')
                 }}</Label>
-                <select
-                    id="edit-product-type"
-                    v-model="editForm.type"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                >
+                <NativeSelect id="edit-product-type" v-model="editForm.type">
                     <option
                         v-for="type in types"
                         :key="type.value"
@@ -613,7 +605,7 @@ const removeProduct = (product: ProductItem): void => {
                     >
                         {{ type.label }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="editForm.errors.type" />
             </div>
 
@@ -632,10 +624,9 @@ const removeProduct = (product: ProductItem): void => {
                 <Label for="edit-product-category">{{
                     t('catalog::products.categories.title')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="edit-product-category"
                     v-model="editForm.category_id"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option :value="null">
                         {{ t('catalog::products.categories.uncategorized') }}
@@ -647,17 +638,16 @@ const removeProduct = (product: ProductItem): void => {
                     >
                         {{ category.name }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="editForm.errors.category_id" />
             </div>
             <div class="grid gap-2">
                 <Label for="edit-product-brand">{{
                     t('catalog::products.brands.field')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="edit-product-brand"
                     v-model="editForm.brand_id"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option :value="null">
                         {{ t('catalog::products.brands.no_brand') }}
@@ -669,7 +659,7 @@ const removeProduct = (product: ProductItem): void => {
                     >
                         {{ brand.name }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="editForm.errors.brand_id" />
             </div>
 
@@ -730,10 +720,9 @@ const removeProduct = (product: ProductItem): void => {
                 <Label for="edit-product-vat-rate">{{
                     t('catalog::products.form.vat_rate')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="edit-product-vat-rate"
                     v-model="editForm.vat_rate_code"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option value="">
                         {{ t('catalog::products.form.vat_rate_none') }}
@@ -745,7 +734,7 @@ const removeProduct = (product: ProductItem): void => {
                     >
                         {{ rate.label }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="editForm.errors.vat_rate_code" />
             </div>
 
@@ -859,9 +848,10 @@ const removeProduct = (product: ProductItem): void => {
                     {{ t('catalog::products.form.update') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
             class="flex flex-wrap items-end gap-3"
             @submit.prevent="applyFilters()"
         >
@@ -882,10 +872,9 @@ const removeProduct = (product: ProductItem): void => {
                 <Label for="product-filter-category">{{
                     t('catalog::products.categories.title')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="product-filter-category"
                     v-model="categoryFilter"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     @change="applyFilters()"
                 >
                     <option :value="null">
@@ -898,16 +887,15 @@ const removeProduct = (product: ProductItem): void => {
                     >
                         {{ category.name }}
                     </option>
-                </select>
+                </NativeSelect>
             </div>
             <div class="grid gap-1">
                 <Label for="product-filter-brand">{{
                     t('catalog::products.brands.field')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="product-filter-brand"
                     v-model="brandFilter"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     @change="applyFilters()"
                 >
                     <option :value="null">
@@ -920,16 +908,15 @@ const removeProduct = (product: ProductItem): void => {
                     >
                         {{ brand.name }}
                     </option>
-                </select>
+                </NativeSelect>
             </div>
             <div class="grid gap-1">
                 <Label for="product-filter-type">{{
                     t('catalog::products.form.type')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="product-filter-type"
                     v-model="typeFilter"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     @change="applyFilters()"
                 >
                     <option value="">
@@ -942,17 +929,16 @@ const removeProduct = (product: ProductItem): void => {
                     >
                         {{ type.label }}
                     </option>
-                </select>
+                </NativeSelect>
             </div>
             <div class="grid gap-1">
                 <Label for="product-filter-active">{{
                     t('catalog::products.form.active')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="product-filter-active"
                     v-model="activeFilter"
                     :disabled="archivedFilter"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     @change="applyFilters()"
                 >
                     <option value="">
@@ -964,7 +950,7 @@ const removeProduct = (product: ProductItem): void => {
                     <option value="0">
                         {{ t('catalog::products.inactive') }}
                     </option>
-                </select>
+                </NativeSelect>
             </div>
             <label class="flex items-center gap-2 pb-2 text-sm">
                 <input
@@ -977,9 +963,9 @@ const removeProduct = (product: ProductItem): void => {
             <Button type="submit" variant="outline">{{
                 t('catalog::products.filters.apply')
             }}</Button>
-        </form>
+        </PageSection>
 
-        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+        <PageSection as="div" flush>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -1216,7 +1202,7 @@ const removeProduct = (product: ProductItem): void => {
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
+        </PageSection>
 
         <div
             v-if="pagination.last_page > 1"
@@ -1250,5 +1236,5 @@ const removeProduct = (product: ProductItem): void => {
                 </Button>
             </div>
         </div>
-    </div>
+    </PageContainer>
 </template>

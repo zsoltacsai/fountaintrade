@@ -2,6 +2,7 @@
 import { Head } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
+import PageContainer from '@/components/PageContainer.vue';
 
 const { t } = useI18n();
 </script>
@@ -9,7 +10,7 @@ const { t } = useI18n();
 <template>
     <Head :title="t('invoicing::invoicing.help.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('invoicing::invoicing.help.title')"
             :description="t('invoicing::invoicing.help.intro')"
@@ -20,5 +21,5 @@ const { t } = useI18n();
             <p>{{ t('invoicing::invoicing.help.lines') }}</p>
             <p>{{ t('invoicing::invoicing.help.permissions') }}</p>
         </div>
-    </div>
+    </PageContainer>
 </template>

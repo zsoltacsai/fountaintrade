@@ -12,6 +12,8 @@ import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/useI18n';
+import PageContainer from '@/components/PageContainer.vue';
+import PageSection from '@/components/PageSection.vue';
 
 type Cell = string | number | boolean | null;
 
@@ -77,7 +79,7 @@ const display = (value: Cell): string =>
 <template>
     <Head :title="t('manufacturing::reports.title')" />
 
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
+    <PageContainer>
         <Heading
             :title="t('manufacturing::reports.title')"
             :description="t('manufacturing::reports.description')"
@@ -96,7 +98,8 @@ const display = (value: Cell): string =>
             </Link>
         </nav>
 
-        <form
+        <PageSection
+            as="form"
             v-if="report !== null && report !== 'open-orders'"
             class="flex flex-wrap items-end gap-3 text-sm"
             @submit.prevent="run"
@@ -154,7 +157,7 @@ const display = (value: Cell): string =>
                     >{{ t('manufacturing::reports.export') }}</a
                 >
             </Button>
-        </form>
+        </PageSection>
         <div v-else-if="report === 'open-orders'">
             <Button variant="outline" as-child>
                 <a :href="`/app/manufacturing/reports/${report}/export`">{{
@@ -203,5 +206,5 @@ const display = (value: Cell): string =>
                 </Table>
             </div>
         </template>
-    </div>
+    </PageContainer>
 </template>

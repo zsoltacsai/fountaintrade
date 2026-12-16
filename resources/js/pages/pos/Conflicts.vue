@@ -15,6 +15,7 @@ import {
 } from '@/routes/pos/conflicts';
 import { index as devicesIndex } from '@/routes/pos/devices';
 import { show as saleShow } from '@/routes/pos/sales';
+import PageContainer from '@/components/PageContainer.vue';
 
 type PayloadLine = {
     product_sku?: string | null;
@@ -129,7 +130,7 @@ const lineLabel = (line: PayloadLine): string =>
 <template>
     <Head :title="t('pos::pos.conflicts.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+    <PageContainer width="5xl">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <Heading
                 :title="t('pos::pos.conflicts.title')"
@@ -344,5 +345,5 @@ const lineLabel = (line: PayloadLine): string =>
                 </Link>
             </li>
         </ul>
-    </div>
+    </PageContainer>
 </template>

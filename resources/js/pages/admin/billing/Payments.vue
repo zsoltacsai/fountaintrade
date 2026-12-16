@@ -15,6 +15,8 @@ import {
     index as paymentsIndex,
     reprocess,
 } from '@/routes/admin/billing/payments';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type Status = 'received' | 'processed' | 'ignored' | 'failed';
 
@@ -102,10 +104,10 @@ function reprocessable(event: EventRow): boolean {
 <template>
     <Head :title="t('billing::payments.admin.title')" />
 
-    <div class="flex flex-col gap-6 p-6">
+    <PageContainer width="full">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1 class="text-page-title">
                     {{ t('billing::payments.admin.title') }}
                 </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -139,9 +141,7 @@ function reprocessable(event: EventRow): boolean {
             {{ t('billing::payments.admin.mode_test') }}
         </div>
 
-        <section
-            class="grid gap-3 rounded-xl border p-4 text-sm sm:grid-cols-3"
-        >
+        <PageSection class="grid gap-3 text-sm sm:grid-cols-3">
             <div>
                 <div class="text-muted-foreground">
                     {{ t('billing::payments.admin.provider') }}
@@ -173,7 +173,7 @@ function reprocessable(event: EventRow): boolean {
                     {{ t('billing::payments.admin.checkout_off') }}
                 </li>
             </ul>
-        </section>
+        </PageSection>
 
         <section class="flex flex-col gap-3">
             <h2 class="text-lg font-medium">
@@ -206,7 +206,7 @@ function reprocessable(event: EventRow): boolean {
             <h2 class="text-lg font-medium">
                 {{ t('billing::payments.admin.log') }}
             </h2>
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -292,7 +292,7 @@ function reprocessable(event: EventRow): boolean {
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
             <div class="flex justify-end gap-2 text-sm">
                 <button
                     type="button"
@@ -335,7 +335,7 @@ function reprocessable(event: EventRow): boolean {
             <p v-if="drift.length === 0" class="text-sm">
                 {{ t('billing::payments.admin.drift_none') }}
             </p>
-            <div v-else class="overflow-x-auto rounded-xl border">
+            <PageSection as="div" flush v-else class="overflow-x-auto">
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -370,7 +370,7 @@ function reprocessable(event: EventRow): boolean {
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </section>
-    </div>
+    </PageContainer>
 </template>

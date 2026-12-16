@@ -21,7 +21,7 @@ const describedBy = computed(() =>
 </script>
 
 <template>
-    <div class="grid gap-2" data-slot="form-field">
+    <div class="grid min-w-0 content-start gap-2" data-slot="form-field">
         <Label :for="id">
             {{ label }}
             <span v-if="required" class="text-destructive" aria-hidden="true"

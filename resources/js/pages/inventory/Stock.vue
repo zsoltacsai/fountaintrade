@@ -20,6 +20,9 @@ import { help as helpRoute } from '@/routes/inventory';
 import { index as lotsIndex } from '@/routes/inventory/lots';
 import { index as stockIndex } from '@/routes/inventory/stock';
 import { store as storeMovement } from '@/routes/inventory/stock/movements';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type LocationOption = {
     id: number;
@@ -176,7 +179,7 @@ const quantityClass = (quantity: string): string =>
 <template>
     <Head :title="t('inventory::inventory.stock.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('inventory::inventory.stock.title')"
             :description="t('inventory::inventory.stock.description')"
@@ -192,7 +195,7 @@ const quantityClass = (quantity: string): string =>
 
         <div
             v-if="locations.length === 0"
-            class="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground"
+            class="rounded-lg border border-dashed border-border bg-card p-6 text-sm text-muted-foreground"
         >
             {{ t('inventory::inventory.stock.no_active_locations') }}
         </div>
@@ -203,11 +206,10 @@ const quantityClass = (quantity: string): string =>
                     <Label for="stock-location">{{
                         t('inventory::inventory.stock.location')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="stock-location"
                         data-test="stock-location"
                         :value="selectedLocation ?? ''"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         @change="changeLocation"
                     >
                         <option
@@ -217,7 +219,7 @@ const quantityClass = (quantity: string): string =>
                         >
                             {{ option.name }}
                         </option>
-                    </select>
+                    </NativeSelect>
                 </div>
             </div>
 
@@ -244,9 +246,10 @@ const quantityClass = (quantity: string): string =>
                 </Button>
             </div>
 
-            <form
+            <PageSection
+                as="form"
                 v-if="canManage && location !== null"
-                class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"
+                class="grid gap-4 sm:grid-cols-2"
                 @submit.prevent="submitMovement"
             >
                 <div class="sm:col-span-2">
@@ -278,11 +281,10 @@ const quantityClass = (quantity: string): string =>
                     <Label for="movement-reason">{{
                         t('inventory::inventory.stock.form.reason')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="movement-reason"
                         data-test="movement-reason"
                         v-model="movementForm.reason"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
                         <option
                             v-for="reason in reasons"
@@ -291,7 +293,7 @@ const quantityClass = (quantity: string): string =>
                         >
                             {{ reason.label }}
                         </option>
-                    </select>
+                    </NativeSelect>
                     <InputError :message="movementForm.errors.reason" />
                 </div>
 
@@ -369,7 +371,7 @@ const quantityClass = (quantity: string): string =>
                         {{ t('inventory::inventory.stock.form.submit') }}
                     </Button>
                 </div>
-            </form>
+            </PageSection>
 
             <div class="flex flex-col gap-3">
                 <h2 class="text-sm font-medium">
@@ -398,10 +400,9 @@ const quantityClass = (quantity: string): string =>
                         <Label for="stock-filter-category">{{
                             t('inventory::inventory.stock.filters.category')
                         }}</Label>
-                        <select
+                        <NativeSelect
                             id="stock-filter-category"
                             v-model="categoryFilter"
-                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                             @change="applyFilters()"
                         >
                             <option :value="null">
@@ -416,16 +417,15 @@ const quantityClass = (quantity: string): string =>
                             >
                                 {{ category.name }}
                             </option>
-                        </select>
+                        </NativeSelect>
                     </div>
                     <div class="grid gap-1">
                         <Label for="stock-filter-status">{{
                             t('inventory::inventory.stock.filters.status')
                         }}</Label>
-                        <select
+                        <NativeSelect
                             id="stock-filter-status"
                             v-model="statusFilter"
-                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                             @change="applyFilters()"
                         >
                             <option value="all">
@@ -450,15 +450,13 @@ const quantityClass = (quantity: string): string =>
                                     t('inventory::inventory.stock.filters.zero')
                                 }}
                             </option>
-                        </select>
+                        </NativeSelect>
                     </div>
                     <Button type="submit" variant="outline">{{
                         t('inventory::inventory.stock.filters.apply')
                     }}</Button>
                 </form>
-                <div
-                    class="overflow-hidden rounded-xl border bg-card shadow-card"
-                >
+                <PageSection as="div" flush>
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -526,7 +524,7 @@ const quantityClass = (quantity: string): string =>
                             </TableRow>
                         </TableBody>
                     </Table>
-                </div>
+                </PageSection>
                 <div
                     v-if="pagination.last_page > 1"
                     class="flex items-center justify-between text-sm text-muted-foreground"
@@ -571,9 +569,7 @@ const quantityClass = (quantity: string): string =>
                 <h2 class="text-sm font-medium">
                     {{ t('inventory::inventory.stock.movements.title') }}
                 </h2>
-                <div
-                    class="overflow-hidden rounded-xl border bg-card shadow-card"
-                >
+                <PageSection as="div" flush>
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -678,8 +674,8 @@ const quantityClass = (quantity: string): string =>
                             </TableRow>
                         </TableBody>
                     </Table>
-                </div>
+                </PageSection>
             </div>
         </template>
-    </div>
+    </PageContainer>
 </template>

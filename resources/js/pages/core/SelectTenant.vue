@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/useI18n';
 import { switchMethod } from '@/routes/core/tenants';
+import PageContainer from '@/components/PageContainer.vue';
 
 type SelectableTenant = {
     id: number;
@@ -32,7 +33,7 @@ const select = (tenant: SelectableTenant): void => {
 <template>
     <Head :title="t('core::tenancy.select.title')" />
 
-    <div class="mx-auto flex w-full max-w-2xl flex-col gap-8 p-6">
+    <PageContainer width="2xl">
         <template v-if="tenants.length > 0">
             <Heading
                 :title="t('core::tenancy.select.title')"
@@ -81,5 +82,5 @@ const select = (tenant: SelectableTenant): void => {
                 :description="t('core::tenancy.empty.description')"
             />
         </div>
-    </div>
+    </PageContainer>
 </template>

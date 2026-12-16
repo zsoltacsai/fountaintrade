@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useI18n } from '@/composables/useI18n';
+import PageContainer from '@/components/PageContainer.vue';
+import PageSection from '@/components/PageSection.vue';
 
 const props = defineProps<{
     connectors: { key: string; credential_fields: string[] }[];
@@ -24,7 +26,7 @@ const submit = () => form.post('/app/channels/connections');
 <template>
     <Head :title="t('channels::channels.connections.create.title')" />
 
-    <div class="mx-auto flex w-full max-w-xl flex-col gap-6 p-6">
+    <PageContainer width="xl">
         <Heading :title="t('channels::channels.connections.create.title')" />
 
         <p
@@ -35,7 +37,12 @@ const submit = () => form.post('/app/channels/connections');
             {{ t('channels::channels.connections.no_connectors') }}
         </p>
 
-        <form v-else class="flex flex-col gap-4" @submit.prevent="submit">
+        <PageSection
+            as="form"
+            v-else
+            class="flex flex-col gap-4"
+            @submit.prevent="submit"
+        >
             <div class="grid gap-2">
                 <Label for="connector">{{
                     t('channels::channels.connections.create.connector')
@@ -98,6 +105,6 @@ const submit = () => form.post('/app/channels/connections');
                     {{ t('channels::channels.connections.back') }}
                 </Link>
             </div>
-        </form>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

@@ -13,6 +13,8 @@ import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type Product = { id: number; sku: string; name: string };
 
@@ -111,7 +113,7 @@ const link = (candidateId: number, productId: number) =>
 <template>
     <Head :title="t('channels::channels.wizard.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('channels::channels.wizard.title')"
             :description="t('channels::channels.wizard.description')"
@@ -222,10 +224,7 @@ const link = (candidateId: number, productId: number) =>
             <p v-if="candidates.length === 0" class="text-sm">
                 {{ t('channels::channels.wizard.empty') }}
             </p>
-            <div
-                v-else
-                class="overflow-hidden rounded-xl border bg-card shadow-card"
-            >
+            <PageSection as="div" flush v-else>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -347,7 +346,7 @@ const link = (candidateId: number, productId: number) =>
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
 
             <div class="flex items-center gap-3 text-sm">
                 <Button
@@ -369,5 +368,5 @@ const link = (candidateId: number, productId: number) =>
                 </Button>
             </div>
         </template>
-    </div>
+    </PageContainer>
 </template>

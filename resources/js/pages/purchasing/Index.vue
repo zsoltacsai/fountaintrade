@@ -19,6 +19,9 @@ import { Spinner } from '@/components/ui/spinner';
 import { useDefaultCountry } from '@/composables/useDefaultCountry';
 import { useFeatures } from '@/composables/useFeatures';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type Supplier = {
     id: number;
@@ -285,7 +288,7 @@ const submitReceipt = (): void => {
 <template>
     <Head :title="t('purchasing::purchasing.title')" />
 
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
+    <PageContainer>
         <Heading
             :title="t('purchasing::purchasing.title')"
             :description="t('purchasing::purchasing.description')"
@@ -307,9 +310,10 @@ const submitReceipt = (): void => {
             </a>
         </div>
 
-        <form
+        <PageSection
+            as="form"
             v-if="canManage && editingSupplierId === null"
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-3"
+            class="grid gap-4 sm:grid-cols-3"
             @submit.prevent="submitSupplier"
         >
             <div class="grid gap-2">
@@ -387,11 +391,13 @@ const submitReceipt = (): void => {
                     {{ t('purchasing::purchasing.form.create_supplier') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
+            tone="editing"
             v-if="canManage && editingSupplierId !== null"
-            class="grid gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4 sm:grid-cols-3"
+            class="grid gap-4 sm:grid-cols-3"
             @submit.prevent="submitEditSupplier"
         >
             <div class="grid gap-2">
@@ -462,13 +468,13 @@ const submitReceipt = (): void => {
                     {{ t('purchasing::purchasing.form.update_supplier') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('purchasing::purchasing.suppliers') }}
             </h2>
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -555,7 +561,7 @@ const submitReceipt = (): void => {
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </div>
 
         <p
@@ -565,9 +571,10 @@ const submitReceipt = (): void => {
             {{ t('purchasing::purchasing.no_locations') }}
         </p>
 
-        <form
+        <PageSection
+            as="form"
             v-if="canManage && locations.length > 0"
-            class="flex flex-col gap-4 rounded-lg border border-border p-4"
+            class="flex flex-col gap-4"
             @submit.prevent="submitReceipt"
         >
             <div class="grid gap-4 sm:grid-cols-3">
@@ -575,10 +582,9 @@ const submitReceipt = (): void => {
                     <Label for="receipt-location">{{
                         t('purchasing::purchasing.form.location')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="receipt-location"
                         v-model="receiptForm.location_id"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
                         <option
                             v-for="location in locations"
@@ -587,17 +593,16 @@ const submitReceipt = (): void => {
                         >
                             {{ location.name }} ({{ location.code }})
                         </option>
-                    </select>
+                    </NativeSelect>
                     <InputError :message="receiptForm.errors.location_id" />
                 </div>
                 <div class="grid gap-2">
                     <Label for="receipt-supplier">{{
                         t('purchasing::purchasing.form.supplier')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="receipt-supplier"
                         v-model="receiptForm.supplier_id"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
                         <option :value="null">
                             {{ t('purchasing::purchasing.form.supplier_none') }}
@@ -609,7 +614,7 @@ const submitReceipt = (): void => {
                         >
                             {{ supplier.name }}
                         </option>
-                    </select>
+                    </NativeSelect>
                     <InputError :message="receiptForm.errors.supplier_id" />
                 </div>
                 <div class="grid gap-2">
@@ -636,10 +641,11 @@ const submitReceipt = (): void => {
                     </Button>
                 </div>
 
-                <div
+                <PageSection
+                    as="div"
                     v-for="(line, index) in receiptForm.lines"
                     :key="index"
-                    class="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-12"
+                    class="grid gap-3 sm:grid-cols-12"
                 >
                     <div class="grid gap-1 sm:col-span-4">
                         <Label :for="'receipt-line-sku-' + index">{{
@@ -697,7 +703,7 @@ const submitReceipt = (): void => {
                         <select
                             :id="'receipt-line-vat-' + index"
                             v-model.number="line.vat_rate_bp"
-                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                            class="h-10 rounded-lg border border-input bg-card px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
                         >
                             <option :value="2700">27%</option>
                             <option :value="1800">18%</option>
@@ -721,7 +727,7 @@ const submitReceipt = (): void => {
                             ×
                         </Button>
                     </div>
-                </div>
+                </PageSection>
                 <InputError :message="receiptForm.errors.lines" />
             </div>
 
@@ -731,14 +737,16 @@ const submitReceipt = (): void => {
                     {{ t('purchasing::purchasing.form.record_receipt') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
+            tone="editing"
             v-if="canReverse && reversingReceipt !== null"
-            class="flex flex-col gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4"
+            class="flex flex-col gap-4"
             @submit.prevent="submitReverse"
         >
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{
                     t('purchasing::purchasing.reverse_title', {
                         id: reversingReceipt.id,
@@ -765,13 +773,13 @@ const submitReceipt = (): void => {
                     {{ t('purchasing::purchasing.orders.receive.cancel') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('purchasing::purchasing.receipts') }}
             </h2>
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -861,7 +869,7 @@ const submitReceipt = (): void => {
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </div>
-    </div>
+    </PageContainer>
 </template>

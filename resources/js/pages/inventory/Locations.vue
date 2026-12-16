@@ -25,6 +25,8 @@ import {
     store as storeLocation,
     update as updateLocation,
 } from '@/routes/inventory/locations';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type LocationItem = {
     id: number;
@@ -151,7 +153,7 @@ const removeLocation = (location: LocationItem): void => {
 <template>
     <Head :title="t('inventory::inventory.locations.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('inventory::inventory.locations.title')"
             :description="t('inventory::inventory.locations.description')"
@@ -165,9 +167,10 @@ const removeLocation = (location: LocationItem): void => {
             </Button>
         </div>
 
-        <form
+        <PageSection
+            as="form"
             v-if="canManage && editingId === null"
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"
+            class="grid gap-4 sm:grid-cols-2"
             @submit.prevent="submitCreate"
         >
             <div class="grid gap-2">
@@ -280,11 +283,13 @@ const removeLocation = (location: LocationItem): void => {
                     {{ t('inventory::inventory.locations.form.create') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
+            tone="editing"
             v-if="canManage && editingId !== null"
-            class="grid gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4 sm:grid-cols-2"
+            class="grid gap-4 sm:grid-cols-2"
             @submit.prevent="submitEdit"
         >
             <div class="grid gap-2">
@@ -379,9 +384,9 @@ const removeLocation = (location: LocationItem): void => {
                     {{ t('inventory::inventory.locations.form.update') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+        <PageSection as="div" flush>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -466,6 +471,6 @@ const removeLocation = (location: LocationItem): void => {
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

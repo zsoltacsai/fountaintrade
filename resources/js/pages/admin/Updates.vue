@@ -10,6 +10,8 @@ import {
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type Release = {
     version: string;
@@ -206,10 +208,10 @@ onBeforeUnmount(stopPolling);
 <template>
     <Head :title="t('admin.updates.title')" />
 
-    <div class="flex flex-col gap-6 p-6">
+    <PageContainer width="full">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1 class="text-page-title">
                     {{ t('admin.updates.title') }}
                 </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -236,7 +238,7 @@ onBeforeUnmount(stopPolling);
             {{ updateError }}
         </p>
 
-        <p v-if="pending" class="rounded-xl border p-3 text-sm" role="status">
+        <PageSection as="p" v-if="pending" class="text-sm" role="status">
             <template v-if="pending.result === null">
                 {{
                     t('admin.updates.pending', {
@@ -261,7 +263,7 @@ onBeforeUnmount(stopPolling);
                     {{ pending.result.reason }}
                 </span>
             </template>
-        </p>
+        </PageSection>
 
         <p
             v-if="notice"
@@ -272,7 +274,7 @@ onBeforeUnmount(stopPolling);
         </p>
 
         <div class="grid gap-4 lg:grid-cols-3">
-            <section class="rounded-xl border p-4">
+            <PageSection>
                 <h2 class="text-sm font-semibold">
                     {{ t('admin.updates.installed') }}
                 </h2>
@@ -313,9 +315,9 @@ onBeforeUnmount(stopPolling);
                         {{ t('admin.updates.rollback_hint') }}
                     </p>
                 </div>
-            </section>
+            </PageSection>
 
-            <section class="rounded-xl border p-4">
+            <PageSection>
                 <h2 class="text-sm font-semibold">
                     {{ t('admin.updates.agent') }}
                 </h2>
@@ -339,9 +341,9 @@ onBeforeUnmount(stopPolling);
                         })
                     }}
                 </p>
-            </section>
+            </PageSection>
 
-            <section class="rounded-xl border p-4">
+            <PageSection>
                 <h2 class="text-sm font-semibold">
                     {{ t('admin.updates.available') }}
                 </h2>
@@ -365,10 +367,10 @@ onBeforeUnmount(stopPolling);
                 >
                     {{ t('admin.updates.check_now') }}
                 </button>
-            </section>
+            </PageSection>
         </div>
 
-        <section class="rounded-xl border p-4">
+        <PageSection>
             <h2 class="text-sm font-semibold">
                 {{ t('admin.updates.available') }}
             </h2>
@@ -484,11 +486,10 @@ onBeforeUnmount(stopPolling);
                     </div>
                 </li>
             </ul>
-        </section>
+        </PageSection>
 
-        <section
+        <PageSection
             v-if="selected !== null || rollingBack"
-            class="rounded-xl border p-4"
             role="dialog"
             :aria-label="t('admin.updates.confirm_title')"
         >
@@ -543,9 +544,9 @@ onBeforeUnmount(stopPolling);
                     </button>
                 </div>
             </form>
-        </section>
+        </PageSection>
 
-        <section class="rounded-xl border p-4">
+        <PageSection>
             <h2 class="text-sm font-semibold">
                 {{ t('admin.updates.history') }}
             </h2>
@@ -603,6 +604,6 @@ onBeforeUnmount(stopPolling);
                     </TableBody>
                 </Table>
             </div>
-        </section>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

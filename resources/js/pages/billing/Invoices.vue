@@ -12,6 +12,8 @@ import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
 import type { MoneyValue } from '@/types';
 import { overview } from '@/routes/billing';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type InvoiceRow = {
     id: string;
@@ -32,7 +34,7 @@ const { t, formatCurrency, formatDate } = useI18n();
 <template>
     <Head :title="t('billing::invoices.title')" />
 
-    <div class="mx-auto flex max-w-3xl flex-col gap-6 p-4">
+    <PageContainer width="3xl">
         <Heading
             :title="t('billing::invoices.title')"
             :description="t('billing::invoices.description')"
@@ -42,10 +44,7 @@ const { t, formatCurrency, formatDate } = useI18n();
             {{ t('billing::invoices.empty') }}
         </p>
 
-        <div
-            v-else
-            class="overflow-hidden rounded-xl border bg-card shadow-card"
-        >
+        <PageSection as="div" flush v-else>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -98,10 +97,10 @@ const { t, formatCurrency, formatDate } = useI18n();
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
+        </PageSection>
 
         <Link :href="overview().url" class="text-sm underline">
             {{ t('billing::invoices.back') }}
         </Link>
-    </div>
+    </PageContainer>
 </template>

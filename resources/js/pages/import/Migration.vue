@@ -7,6 +7,8 @@ import { useI18n } from '@/composables/useI18n';
 import { index as importIndex } from '@/routes/import';
 import { report } from '@/routes/import/migration';
 import { show as showRun } from '@/routes/import/runs';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type StepRun = {
     id: number;
@@ -58,7 +60,7 @@ const uploadUrl = (target: string): string =>
 <template>
     <Head :title="t('import::import.migration.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('import::import.migration.title')"
             :description="t('import::import.migration.description')"
@@ -73,20 +75,17 @@ const uploadUrl = (target: string): string =>
             </a>
         </div>
 
-        <p
+        <PageSection
+            as="p"
             v-if="steps.length === 0"
-            class="rounded-lg border border-border p-4 text-sm text-muted-foreground"
+            class="text-sm text-muted-foreground"
         >
             {{ t('import::import.migration.no_steps') }}
-        </p>
+        </PageSection>
 
-        <p
-            v-else-if="complete"
-            role="status"
-            class="rounded-lg border border-border p-4 text-sm"
-        >
+        <PageSection as="p" v-else-if="complete" role="status" class="text-sm">
             {{ t('import::import.migration.complete') }}
-        </p>
+        </PageSection>
 
         <ol class="grid gap-4">
             <li
@@ -250,5 +249,5 @@ const uploadUrl = (target: string): string =>
                 </div>
             </li>
         </ol>
-    </div>
+    </PageContainer>
 </template>

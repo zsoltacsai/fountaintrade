@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 const props = defineProps<{
     configured: boolean;
@@ -42,13 +44,13 @@ const testConnection = (): void => {
 <template>
     <Head :title="t('invoicing-nav-incoming::nav.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('invoicing-nav-incoming::nav.title')"
             :description="t('invoicing-nav-incoming::nav.description')"
         />
 
-        <section class="grid gap-3 rounded-lg border border-border p-4">
+        <PageSection class="grid gap-3">
             <h3 class="font-medium">
                 {{ t('invoicing-nav-incoming::nav.sandbox_title') }}
             </h3>
@@ -73,12 +75,9 @@ const testConnection = (): void => {
             >
                 {{ t('invoicing-nav-incoming::nav.test_connection') }}
             </Button>
-        </section>
+        </PageSection>
 
-        <form
-            class="grid gap-5 rounded-lg border border-border p-4"
-            @submit.prevent="save"
-        >
+        <PageSection as="form" class="grid gap-5" @submit.prevent="save">
             <div class="grid gap-2">
                 <Label for="nav-login">{{
                     t('invoicing-nav-incoming::nav.login')
@@ -146,6 +145,6 @@ const testConnection = (): void => {
             <Button type="submit" :disabled="form.processing">
                 {{ t('invoicing-nav-incoming::nav.save') }}
             </Button>
-        </form>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

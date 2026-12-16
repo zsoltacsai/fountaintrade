@@ -16,6 +16,8 @@ import {
 import { show as dpaSettings } from '@/routes/core/tenant-settings/dpa';
 import { index as privacyTemplates } from '@/routes/core/tenant-settings/privacy-templates';
 import { update as updateProfile } from '@/routes/core/tenant-settings/profile';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type TenantItem = {
     id: number;
@@ -116,7 +118,7 @@ const selectClass =
 <template>
     <Head :title="t('core::tenant-settings.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('core::tenant-settings.title')"
             :description="t('core::tenant-settings.description')"
@@ -124,14 +126,15 @@ const selectClass =
 
         <p
             v-if="!canManage"
-            class="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground"
+            class="rounded-lg border border-dashed border-border bg-card p-4 text-sm text-muted-foreground"
             data-test="settings-read-only"
         >
             {{ t('core::tenant-settings.read_only') }}
         </p>
 
-        <form
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"
+        <PageSection
+            as="form"
+            class="grid gap-4 sm:grid-cols-2"
             data-test="settings-form"
             @submit.prevent="submitSettings"
         >
@@ -252,11 +255,11 @@ const selectClass =
                     {{ t('core::tenant-settings.general.save') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
         <div
             v-if="profile === null"
-            class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-border p-8 text-center"
+            class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-border bg-card p-8 text-center"
             data-test="profile-missing"
         >
             <p class="font-medium">
@@ -267,9 +270,10 @@ const selectClass =
             </p>
         </div>
 
-        <form
+        <PageSection
+            as="form"
             v-else
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"
+            class="grid gap-4 sm:grid-cols-2"
             data-test="profile-form"
             @submit.prevent="submitProfile"
         >
@@ -456,7 +460,7 @@ const selectClass =
                     {{ t('core::tenant-settings.profile.save') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
         <Link
             :href="privacySettings.url()"
@@ -482,5 +486,5 @@ const selectClass =
         >
             {{ t('core::templates.title') }}
         </Link>
-    </div>
+    </PageContainer>
 </template>

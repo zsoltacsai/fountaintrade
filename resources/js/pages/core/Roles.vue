@@ -17,6 +17,8 @@ import {
     update as updateRole,
 } from '@/routes/core/roles';
 import type { PermissionGroup } from '@/types';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type RoleItem = {
     id: number;
@@ -129,7 +131,7 @@ const deleteError = computed(() => {
 <template>
     <Head :title="t('core::roles.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('core::roles.title')"
             :description="t('core::roles.description')"
@@ -144,10 +146,11 @@ const deleteError = computed(() => {
                 {{ t('core::roles.sections.system') }}
             </h3>
 
-            <div
+            <PageSection
+                as="div"
                 v-for="role in systemRoles"
                 :key="role.id"
-                class="flex flex-col gap-3 rounded-lg border border-border p-4"
+                class="flex flex-col gap-3"
                 :data-test="`role-${role.name}`"
             >
                 <div class="flex flex-wrap items-start justify-between gap-3">
@@ -210,7 +213,7 @@ const deleteError = computed(() => {
                         readonly
                     />
                 </div>
-            </div>
+            </PageSection>
         </section>
 
         <section class="flex flex-col gap-3">
@@ -238,14 +241,15 @@ const deleteError = computed(() => {
 
             <p
                 v-else-if="!canManage"
-                class="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground"
+                class="rounded-lg border border-dashed border-border bg-card p-4 text-sm text-muted-foreground"
             >
                 {{ t('core::roles.read_only') }}
             </p>
 
-            <form
+            <PageSection
+                as="form"
                 v-if="canEdit && editing !== null"
-                class="flex flex-col gap-4 rounded-lg border border-border p-4"
+                class="flex flex-col gap-4"
                 data-test="role-form"
                 @submit.prevent="submit"
             >
@@ -329,11 +333,11 @@ const deleteError = computed(() => {
                         {{ t('core::roles.form.cancel') }}
                     </Button>
                 </div>
-            </form>
+            </PageSection>
 
             <div
                 v-if="customRoles.length === 0 && customRolesEnabled"
-                class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-border p-8 text-center"
+                class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-border bg-card p-8 text-center"
             >
                 <p class="font-medium">
                     {{ t('core::roles.custom_empty.title') }}
@@ -343,10 +347,11 @@ const deleteError = computed(() => {
                 </p>
             </div>
 
-            <div
+            <PageSection
+                as="div"
                 v-for="role in customRoles"
                 :key="role.id"
-                class="flex flex-col gap-3 rounded-lg border border-border p-4"
+                class="flex flex-col gap-3"
                 :data-test="`role-${role.id}`"
             >
                 <div class="flex flex-wrap items-start justify-between gap-3">
@@ -430,7 +435,7 @@ const deleteError = computed(() => {
                         readonly
                     />
                 </div>
-            </div>
+            </PageSection>
         </section>
-    </div>
+    </PageContainer>
 </template>

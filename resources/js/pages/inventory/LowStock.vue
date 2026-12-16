@@ -20,6 +20,8 @@ import {
     index as lowStockIndex,
     update as updateThreshold,
 } from '@/routes/inventory/low-stock';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type LocationOption = {
     id: number;
@@ -85,7 +87,7 @@ const submitThreshold = (): void => {
 <template>
     <Head :title="t('inventory::inventory.low_stock.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('inventory::inventory.low_stock.title')"
             :description="t('inventory::inventory.low_stock.description')"
@@ -93,7 +95,7 @@ const submitThreshold = (): void => {
 
         <div
             v-if="locations.length === 0"
-            class="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground"
+            class="rounded-lg border border-dashed border-border bg-card p-6 text-sm text-muted-foreground"
         >
             {{ t('inventory::inventory.stock.no_active_locations') }}
         </div>
@@ -119,9 +121,10 @@ const submitThreshold = (): void => {
                 </select>
             </div>
 
-            <form
+            <PageSection
+                as="form"
                 v-if="canManage && location !== null"
-                class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"
+                class="grid gap-4 sm:grid-cols-2"
                 @submit.prevent="submitThreshold"
             >
                 <div class="sm:col-span-2">
@@ -161,9 +164,9 @@ const submitThreshold = (): void => {
                         {{ t('inventory::inventory.low_stock.form.submit') }}
                     </Button>
                 </div>
-            </form>
+            </PageSection>
 
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -246,7 +249,7 @@ const submitThreshold = (): void => {
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </template>
-    </div>
+    </PageContainer>
 </template>

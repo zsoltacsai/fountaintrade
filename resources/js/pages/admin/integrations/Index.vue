@@ -10,6 +10,8 @@ import {
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type Grant = {
     id: number;
@@ -100,10 +102,10 @@ function problemLabel(code: string): string {
 <template>
     <Head :title="t('admin.integrations.title')" />
 
-    <div class="flex flex-col gap-6 p-6">
+    <PageContainer width="full">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1 class="text-page-title">
                     {{ t('admin.integrations.title') }}
                 </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -122,7 +124,7 @@ function problemLabel(code: string): string {
             {{ t('admin.integrations.disabled') }}
         </p>
 
-        <section class="rounded-xl border p-4">
+        <PageSection>
             <h2 class="text-sm font-semibold">
                 {{ t('admin.integrations.new.title') }}
             </h2>
@@ -306,9 +308,9 @@ function problemLabel(code: string): string {
                     </p>
                 </div>
             </form>
-        </section>
+        </PageSection>
 
-        <section class="rounded-xl border p-4">
+        <PageSection>
             <h2 class="text-sm font-semibold">
                 {{ t('admin.integrations.grants.title') }}
             </h2>
@@ -381,6 +383,6 @@ function problemLabel(code: string): string {
                     </TableBody>
                 </Table>
             </div>
-        </section>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

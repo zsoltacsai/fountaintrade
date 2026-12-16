@@ -27,6 +27,9 @@ import {
     store as storeCustomer,
     update as updateCustomer,
 } from '@/routes/customers';
+import NativeSelect from '@/components/NativeSelect.vue';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type CustomerTypeOption = {
     value: string;
@@ -269,13 +272,14 @@ const removeCustomer = (customer: CustomerItem): void => {
 <template>
     <Head :title="t('customers::customers.title')" />
 
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
+    <PageContainer>
         <Heading
             :title="t('customers::customers.title')"
             :description="t('customers::customers.description')"
         />
 
-        <form
+        <PageSection
+            as="form"
             id="customer-search-form"
             class="flex flex-wrap items-end gap-3"
             @submit.prevent="submitSearch"
@@ -302,12 +306,13 @@ const removeCustomer = (customer: CustomerItem): void => {
             >
                 {{ t('customers::customers.search.clear') }}
             </Button>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
             v-if="canManage && editingId === null"
             id="customer-create-form"
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"
+            class="grid gap-4 sm:grid-cols-2"
             @submit.prevent="submitCreate"
         >
             <div class="grid gap-2">
@@ -329,11 +334,7 @@ const removeCustomer = (customer: CustomerItem): void => {
                 <Label for="customer-type">{{
                     t('customers::customers.form.type')
                 }}</Label>
-                <select
-                    id="customer-type"
-                    v-model="createForm.type"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                >
+                <NativeSelect id="customer-type" v-model="createForm.type">
                     <option
                         v-for="type in types"
                         :key="type.value"
@@ -341,7 +342,7 @@ const removeCustomer = (customer: CustomerItem): void => {
                     >
                         {{ type.label }}
                     </option>
-                </select>
+                </NativeSelect>
                 <p class="text-xs text-muted-foreground">
                     {{ t('customers::customers.form.type_help') }}
                 </p>
@@ -453,12 +454,14 @@ const removeCustomer = (customer: CustomerItem): void => {
                     {{ t('customers::customers.form.create') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
+            tone="editing"
             v-if="canManage && editingId !== null"
             id="customer-edit-form"
-            class="grid gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4 sm:grid-cols-2"
+            class="grid gap-4 sm:grid-cols-2"
             @submit.prevent="submitEdit"
         >
             <div class="grid gap-2">
@@ -477,11 +480,7 @@ const removeCustomer = (customer: CustomerItem): void => {
                 <Label for="edit-customer-type">{{
                     t('customers::customers.form.type')
                 }}</Label>
-                <select
-                    id="edit-customer-type"
-                    v-model="editForm.type"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                >
+                <NativeSelect id="edit-customer-type" v-model="editForm.type">
                     <option
                         v-for="type in types"
                         :key="type.value"
@@ -489,7 +488,7 @@ const removeCustomer = (customer: CustomerItem): void => {
                     >
                         {{ type.label }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="editForm.errors.type" />
             </div>
 
@@ -571,9 +570,9 @@ const removeCustomer = (customer: CustomerItem): void => {
                     {{ t('customers::customers.form.update') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+        <PageSection as="div" flush>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -779,6 +778,6 @@ const removeCustomer = (customer: CustomerItem): void => {
                     </Button>
                 </div>
             </div>
-        </div>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

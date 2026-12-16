@@ -10,6 +10,8 @@ import {
     reactivate as reactivateRoute,
     suspend as suspendRoute,
 } from '@/routes/admin/billing';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type SubscriptionRow = {
     public_id: string;
@@ -122,10 +124,10 @@ const cancelable = computed(
 <template>
     <Head :title="tenant.name" />
 
-    <div class="flex flex-col gap-6 p-6">
+    <PageContainer width="full">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1 class="text-page-title">
                     {{ tenant.name }}
                 </h1>
                 <p class="mt-1 font-mono text-xs text-muted-foreground">
@@ -149,7 +151,7 @@ const cancelable = computed(
         </p>
 
         <div class="grid gap-4 lg:grid-cols-2">
-            <section class="rounded-xl border p-4">
+            <PageSection>
                 <h2 class="text-sm font-semibold">
                     {{ t('billing::billing.admin.subscription') }}
                 </h2>
@@ -211,9 +213,9 @@ const cancelable = computed(
                 <p v-else class="mt-3 text-sm text-muted-foreground">
                     {{ t('billing::billing.status.none') }}
                 </p>
-            </section>
+            </PageSection>
 
-            <section class="rounded-xl border p-4">
+            <PageSection>
                 <h2 class="text-sm font-semibold">
                     {{ t('billing::billing.admin.drift.title') }}
                 </h2>
@@ -252,9 +254,9 @@ const cancelable = computed(
                         </div>
                     </dl>
                 </div>
-            </section>
+            </PageSection>
 
-            <section class="rounded-xl border p-4">
+            <PageSection>
                 <h2 class="text-sm font-semibold">
                     {{ t('billing::billing.admin.grant.title') }}
                 </h2>
@@ -319,9 +321,9 @@ const cancelable = computed(
                         </button>
                     </div>
                 </form>
-            </section>
+            </PageSection>
 
-            <section class="rounded-xl border p-4">
+            <PageSection>
                 <h2 class="text-sm font-semibold">
                     {{ t('billing::billing.admin.cancel.title') }}
                 </h2>
@@ -356,9 +358,9 @@ const cancelable = computed(
                         </button>
                     </div>
                 </form>
-            </section>
+            </PageSection>
 
-            <section v-if="enforcement" class="rounded-xl border p-4">
+            <PageSection v-if="enforcement">
                 <h2 class="text-sm font-semibold">
                     {{ t('billing::billing.admin.suspend.title') }}
                 </h2>
@@ -402,9 +404,9 @@ const cancelable = computed(
                         </button>
                     </div>
                 </form>
-            </section>
+            </PageSection>
 
-            <section v-if="enforcement" class="rounded-xl border p-4">
+            <PageSection v-if="enforcement">
                 <h2 class="text-sm font-semibold">
                     {{ t('billing::billing.admin.reactivate.title') }}
                 </h2>
@@ -446,9 +448,9 @@ const cancelable = computed(
                         </button>
                     </div>
                 </form>
-            </section>
+            </PageSection>
 
-            <section class="rounded-xl border p-4 lg:col-span-2">
+            <PageSection class="lg:col-span-2">
                 <h2 class="text-sm font-semibold">
                     {{ t('billing::billing.admin.timeline.title') }}
                 </h2>
@@ -479,7 +481,7 @@ const cancelable = computed(
                         {{ t('billing::billing.admin.timeline.empty') }}
                     </li>
                 </ol>
-            </section>
+            </PageSection>
         </div>
-    </div>
+    </PageContainer>
 </template>

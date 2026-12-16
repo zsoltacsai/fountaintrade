@@ -8,6 +8,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useI18n } from '@/composables/useI18n';
 import { index as auditIndex } from '@/routes/core/audit';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
+import PageSection from '@/components/PageSection.vue';
 
 type DetailValue = string | number | boolean | string[] | null;
 
@@ -170,13 +173,14 @@ const reset = (): void => {
 <template>
     <Head :title="t('core::audit.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('core::audit.title')"
             :description="t('core::audit.description')"
         />
 
-        <form
+        <PageSection
+            as="form"
             class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
             data-test="audit-filters"
             @submit.prevent="apply"
@@ -185,11 +189,7 @@ const reset = (): void => {
                 <Label for="audit-action">{{
                     t('core::audit.filters.action')
                 }}</Label>
-                <select
-                    id="audit-action"
-                    v-model="draft.action"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                >
+                <NativeSelect id="audit-action" v-model="draft.action">
                     <option value="">
                         {{ t('core::audit.filters.any_action') }}
                     </option>
@@ -200,18 +200,14 @@ const reset = (): void => {
                     >
                         {{ actionLabel(action) }}
                     </option>
-                </select>
+                </NativeSelect>
             </div>
 
             <div class="grid gap-2">
                 <Label for="audit-actor">{{
                     t('core::audit.filters.actor')
                 }}</Label>
-                <select
-                    id="audit-actor"
-                    v-model="draft.actor"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                >
+                <NativeSelect id="audit-actor" v-model="draft.actor">
                     <option value="">
                         {{ t('core::audit.filters.any_actor') }}
                     </option>
@@ -222,7 +218,7 @@ const reset = (): void => {
                     >
                         {{ member.name }}
                     </option>
-                </select>
+                </NativeSelect>
             </div>
 
             <div class="grid gap-2">
@@ -251,7 +247,7 @@ const reset = (): void => {
                     {{ t('core::audit.filters.reset') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
         <p
             v-if="retentionDays > 0"
@@ -263,7 +259,7 @@ const reset = (): void => {
 
         <div
             v-if="entries.length === 0"
-            class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-border p-8 text-center"
+            class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-border bg-card p-8 text-center"
             data-test="audit-empty"
         >
             <p class="font-medium">{{ t('core::audit.empty.title') }}</p>
@@ -342,5 +338,5 @@ const reset = (): void => {
                 {{ t('core::audit.pagination.next') }}
             </Button>
         </nav>
-    </div>
+    </PageContainer>
 </template>

@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
 import { login } from '@/routes';
+import PageSection from '@/components/PageSection.vue';
 
 const props = defineProps<{
     token: string;
@@ -66,8 +67,10 @@ const submitRegister = (): void => {
     <Head :title="t('core::invitations.accept.title')" />
 
     <div class="flex flex-col gap-6">
-        <div
-            class="rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground"
+        <PageSection
+            as="div"
+            tone="muted"
+            class="text-sm text-muted-foreground"
         >
             <p class="font-medium text-foreground">
                 {{ tenantName }}
@@ -80,7 +83,7 @@ const submitRegister = (): void => {
                 {{ t('core::invitations.accept.role') }}
                 <span class="font-medium text-foreground">{{ roleLabel }}</span>
             </p>
-        </div>
+        </PageSection>
 
         <div v-if="userExists && !isAuthenticated" class="flex flex-col gap-4">
             <p class="text-sm text-muted-foreground">

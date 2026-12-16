@@ -4,6 +4,8 @@ import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
 import { overview } from '@/routes/billing';
 import { store as referralsStore } from '@/routes/billing/referrals';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 defineProps<{
     code: string | null;
@@ -25,13 +27,13 @@ function submit(): void {
 <template>
     <Head :title="t('billing::referrals.title')" />
 
-    <div class="mx-auto flex max-w-3xl flex-col gap-6 p-4">
+    <PageContainer width="3xl">
         <Heading
             :title="t('billing::referrals.title')"
             :description="t('billing::referrals.description')"
         />
 
-        <section v-if="code" class="flex flex-col gap-2 rounded-xl border p-4">
+        <PageSection v-if="code" class="flex flex-col gap-2">
             <h2 class="font-medium">
                 {{ t('billing::referrals.your_code') }}
             </h2>
@@ -44,14 +46,15 @@ function submit(): void {
             <p class="text-sm text-muted-foreground">
                 {{ t('billing::referrals.reward_note') }}
             </p>
-        </section>
+        </PageSection>
         <p v-else class="text-sm text-muted-foreground">
             {{ t('billing::referrals.code_unavailable') }}
         </p>
 
-        <form
+        <PageSection
+            as="form"
             v-if="can_attribute"
-            class="flex flex-col gap-2 rounded-xl border p-4"
+            class="flex flex-col gap-2"
             @submit.prevent="submit"
         >
             <h2 class="font-medium">
@@ -87,10 +90,10 @@ function submit(): void {
                     {{ t('billing::referrals.enter.submit') }}
                 </button>
             </div>
-        </form>
+        </PageSection>
 
         <Link :href="overview().url" class="text-sm underline">
             {{ t('billing::referrals.back') }}
         </Link>
-    </div>
+    </PageContainer>
 </template>

@@ -16,6 +16,9 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
 import { reactive } from 'vue';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type LocationOption = {
     id: number;
@@ -153,7 +156,7 @@ const recordMovement = (): void => {
 <template>
     <Head :title="t('cash-management::cash.title')" />
 
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
+    <PageContainer>
         <div class="flex flex-col gap-2">
             <Heading
                 :title="t('cash-management::cash.title')"
@@ -174,9 +177,10 @@ const recordMovement = (): void => {
             {{ t('cash-management::cash.no_locations') }}
         </p>
 
-        <form
+        <PageSection
+            as="form"
             v-if="canManageRegisters && locations.length > 0"
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-3"
+            class="grid gap-4 sm:grid-cols-3"
             @submit.prevent="createRegister"
         >
             <div class="grid gap-2">
@@ -200,10 +204,9 @@ const recordMovement = (): void => {
                 <Label for="register-location">{{
                     t('cash-management::cash.form.location')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="register-location"
                     v-model="registerForm.location_id"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option
                         v-for="location in locations"
@@ -212,7 +215,7 @@ const recordMovement = (): void => {
                     >
                         {{ location.name }} ({{ location.code }})
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="registerForm.errors.location_id" />
             </div>
 
@@ -222,13 +225,13 @@ const recordMovement = (): void => {
                     {{ t('cash-management::cash.form.create_register') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('cash-management::cash.registers') }}
             </h2>
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -397,22 +400,22 @@ const recordMovement = (): void => {
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </div>
 
-        <form
+        <PageSection
+            as="form"
             v-if="canManage && open_sessions.length > 0"
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-5"
+            class="grid gap-4 sm:grid-cols-5"
             @submit.prevent="recordMovement"
         >
             <div class="grid gap-2">
                 <Label for="movement-session">{{
                     t('cash-management::cash.form.session')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="movement-session"
                     v-model="movementForm.session_id"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option
                         v-for="session in open_sessions"
@@ -421,7 +424,7 @@ const recordMovement = (): void => {
                     >
                         {{ session.register_name }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="movementForm.errors.session_id" />
             </div>
 
@@ -429,11 +432,7 @@ const recordMovement = (): void => {
                 <Label for="movement-type">{{
                     t('cash-management::cash.form.type')
                 }}</Label>
-                <select
-                    id="movement-type"
-                    v-model="movementForm.type"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                >
+                <NativeSelect id="movement-type" v-model="movementForm.type">
                     <option
                         v-for="type in movement_types"
                         :key="type.value"
@@ -441,7 +440,7 @@ const recordMovement = (): void => {
                     >
                         {{ type.label }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="movementForm.errors.type" />
             </div>
 
@@ -492,13 +491,13 @@ const recordMovement = (): void => {
                     {{ t('cash-management::cash.form.add_movement') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('cash-management::cash.sessions') }}
             </h2>
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -567,14 +566,14 @@ const recordMovement = (): void => {
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </div>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('cash-management::cash.movements') }}
             </h2>
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -626,7 +625,7 @@ const recordMovement = (): void => {
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
         </div>
-    </div>
+    </PageContainer>
 </template>

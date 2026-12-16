@@ -9,6 +9,7 @@ import {
     read as markNotificationRead,
     readAll as markAllNotificationsRead,
 } from '@/routes/core/notifications';
+import PageContainer from '@/components/PageContainer.vue';
 
 type NotificationItem = {
     id: string;
@@ -66,7 +67,7 @@ const markAllRead = (): void => {
 <template>
     <Head :title="t('core::notifications.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('core::notifications.title')"
             :description="t('core::notifications.description')"
@@ -120,7 +121,7 @@ const markAllRead = (): void => {
 
         <div
             v-if="notifications.length === 0"
-            class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-border p-8 text-center"
+            class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-border bg-card p-8 text-center"
             data-test="notifications-empty"
         >
             <p class="font-medium">
@@ -215,5 +216,5 @@ const markAllRead = (): void => {
                 {{ t('core::notifications.pagination.next') }}
             </Button>
         </nav>
-    </div>
+    </PageContainer>
 </template>

@@ -12,6 +12,8 @@ import { reactive, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 const props = defineProps<{
     configured: boolean;
@@ -258,13 +260,13 @@ const loadPreview = (): void => {
 <template>
     <Head :title="t('receipt-data::receipt.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('receipt-data::receipt.title')"
             :description="t('receipt-data::receipt.description')"
         />
 
-        <section class="grid gap-3 rounded-lg border border-border p-4">
+        <PageSection class="grid gap-3">
             <h3 class="font-medium">
                 {{ t('receipt-data::receipt.sandbox_title') }}
             </h3>
@@ -290,9 +292,9 @@ const loadPreview = (): void => {
             >
                 {{ t('receipt-data::receipt.test_connection') }}
             </Button>
-        </section>
+        </PageSection>
 
-        <section class="grid gap-4 rounded-lg border border-border p-4">
+        <PageSection class="grid gap-4">
             <div>
                 <h3 class="font-medium">
                     {{ t('receipt-data::receipt.reference_data_title') }}
@@ -370,9 +372,9 @@ const loadPreview = (): void => {
             <p class="text-xs text-muted-foreground">
                 {{ t('receipt-data::receipt.reference_data_disclaimer') }}
             </p>
-        </section>
+        </PageSection>
 
-        <section class="grid gap-4 rounded-lg border border-border p-4">
+        <PageSection class="grid gap-4">
             <div>
                 <h3 class="font-medium">
                     {{ t('receipt-data::receipt.vat_mapping_title') }}
@@ -501,9 +503,9 @@ const loadPreview = (): void => {
                     {{ t('receipt-data::receipt.no_current_vat_rates') }}
                 </p>
             </div>
-        </section>
+        </PageSection>
 
-        <section class="grid gap-4 rounded-lg border border-border p-4">
+        <PageSection class="grid gap-4">
             <div class="flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <h3 class="font-medium">
@@ -668,12 +670,9 @@ const loadPreview = (): void => {
             <p class="text-xs text-muted-foreground">
                 {{ t('receipt-data::receipt.preview_disclaimer') }}
             </p>
-        </section>
+        </PageSection>
 
-        <section
-            v-if="submissionEnabled"
-            class="grid gap-3 rounded-lg border border-border p-4"
-        >
+        <PageSection v-if="submissionEnabled" class="grid gap-3">
             <h3 class="font-medium">
                 {{ t('receipt-data::receipt.submission_title') }}
             </h3>
@@ -793,7 +792,7 @@ const loadPreview = (): void => {
                     </TableBody>
                 </Table>
             </div>
-        </section>
+        </PageSection>
 
         <p class="text-sm text-muted-foreground">
             {{ t('receipt-data::receipt.scope_note') }}
@@ -805,5 +804,5 @@ const loadPreview = (): void => {
         >
             {{ t('receipt-data::receipt.credentials') }}
         </a>
-    </div>
+    </PageContainer>
 </template>

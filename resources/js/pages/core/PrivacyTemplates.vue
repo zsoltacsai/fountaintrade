@@ -4,6 +4,8 @@ import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
 import { show as tenantSettings } from '@/routes/core/tenant-settings';
 import { download } from '@/routes/core/tenant-settings/privacy-templates';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type Template = {
     key: 'customer_privacy_notice' | 'processing_record' | 'request_responses';
@@ -31,7 +33,7 @@ const descriptions: Record<Template['key'], string> = {
 <template>
     <Head :title="t('core::templates.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('core::templates.title')"
             :description="t('core::templates.description')"
@@ -45,10 +47,10 @@ const descriptions: Record<Template['key'], string> = {
             {{ t('core::templates.draft_notice') }}
         </p>
 
-        <section
+        <PageSection
             v-for="template in templates"
             :key="template.key"
-            class="flex flex-col gap-3 rounded-lg border border-border p-4 text-sm"
+            class="flex flex-col gap-3 text-sm"
             :data-test="`template-${template.key}`"
         >
             <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -80,7 +82,7 @@ const descriptions: Record<Template['key'], string> = {
                     v-html="template.html"
                 />
             </details>
-        </section>
+        </PageSection>
 
         <div class="flex gap-4 text-sm">
             <Link
@@ -91,5 +93,5 @@ const descriptions: Record<Template['key'], string> = {
                 {{ t('core::tenant-settings.title') }}
             </Link>
         </div>
-    </div>
+    </PageContainer>
 </template>

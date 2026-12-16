@@ -15,6 +15,7 @@ import {
     download,
     request as requestExport,
 } from '@/routes/core/tenant-lifecycle/export';
+import PageContainer from '@/components/PageContainer.vue';
 
 type LifecycleRequest = {
     id: number;
@@ -59,7 +60,7 @@ const submitDeletion = (): void => {
 <template>
     <Head :title="t('core::privacy.lifecycle.title')" />
 
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-8 p-6">
+    <PageContainer width="4xl">
         <Heading
             :title="t('core::privacy.lifecycle.title')"
             :description="t('core::privacy.lifecycle.description')"
@@ -214,5 +215,5 @@ const submitDeletion = (): void => {
                 </div>
             </form>
         </section>
-    </div>
+    </PageContainer>
 </template>

@@ -7,6 +7,8 @@ import type { MoneyValue } from '@/types';
 import { overview, quote as quoteRoute } from '@/routes/billing';
 import { store as changeStore } from '@/routes/billing/change';
 import { store as checkoutStore } from '@/routes/billing/checkout';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type Cycle = 'monthly' | 'yearly';
 
@@ -146,7 +148,7 @@ watch([plan, cycle], refresh, { immediate: true });
 <template>
     <Head :title="t('billing::prices.plans.title')" />
 
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
+    <PageContainer width="4xl">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <Heading
                 :title="t('billing::prices.plans.title')"
@@ -160,18 +162,14 @@ watch([plan, cycle], refresh, { immediate: true });
             </Link>
         </div>
 
-        <section
-            v-if="!available"
-            class="rounded-xl border p-4 text-sm"
-            role="status"
-        >
+        <PageSection v-if="!available" class="text-sm" role="status">
             <p class="font-medium">
                 {{ t('billing::prices.plans.unavailable_title') }}
             </p>
             <p class="mt-1 text-muted-foreground">
                 {{ t('billing::prices.plans.unavailable_description') }}
             </p>
-        </section>
+        </PageSection>
 
         <template v-else>
             <fieldset class="flex flex-wrap items-center gap-4 text-sm">
@@ -219,15 +217,11 @@ watch([plan, cycle], refresh, { immediate: true });
                 </label>
             </fieldset>
 
-            <section
-                class="rounded-xl border p-4"
-                role="status"
-                aria-live="polite"
-            >
+            <PageSection role="status" aria-live="polite">
                 <p class="text-sm text-muted-foreground">
                     {{ t('billing::prices.plans.total') }}
                 </p>
-                <p v-if="quote" class="text-2xl font-semibold">
+                <p v-if="quote" class="text-kpi">
                     {{ formatCurrency(quote.total) }} {{ suffix }}
                 </p>
                 <p v-else-if="failed" class="text-sm">
@@ -236,7 +230,7 @@ watch([plan, cycle], refresh, { immediate: true });
                 <p v-else class="text-sm text-muted-foreground">
                     {{ t('billing::prices.plans.loading') }}
                 </p>
-            </section>
+            </PageSection>
 
             <div v-if="can_change" class="flex flex-col gap-2">
                 <p class="text-sm text-muted-foreground">
@@ -290,5 +284,5 @@ watch([plan, cycle], refresh, { immediate: true });
                 {{ t('billing::prices.plans.no_checkout') }}
             </p>
         </template>
-    </div>
+    </PageContainer>
 </template>

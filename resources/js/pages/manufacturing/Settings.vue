@@ -7,6 +7,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
+import PageSection from '@/components/PageSection.vue';
 
 const props = defineProps<{
     settings: {
@@ -41,7 +44,7 @@ const submit = (): void => {
 <template>
     <Head :title="t('manufacturing::manufacturing.settings.title')" />
 
-    <div class="mx-auto flex w-full max-w-xl flex-col gap-6 p-6">
+    <PageContainer width="xl">
         <Heading
             :title="t('manufacturing::manufacturing.settings.title')"
             :description="
@@ -49,16 +52,15 @@ const submit = (): void => {
             "
         />
 
-        <form class="grid gap-4" @submit.prevent="submit">
+        <PageSection as="form" class="grid gap-4" @submit.prevent="submit">
             <div class="grid gap-2">
                 <Label for="manufacturing-mode">{{
                     t('manufacturing::manufacturing.settings.mode')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="manufacturing-mode"
                     data-test="manufacturing-mode-select"
                     v-model="form.mode"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option
                         v-for="mode in modes"
@@ -67,7 +69,7 @@ const submit = (): void => {
                     >
                         {{ mode.label }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="form.errors.mode" />
             </div>
 
@@ -75,11 +77,10 @@ const submit = (): void => {
                 <Label for="manufacturing-location">{{
                     t('manufacturing::manufacturing.settings.default_location')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="manufacturing-location"
                     data-test="manufacturing-location-select"
                     v-model="form.default_location_id"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option :value="null">
                         {{
@@ -95,7 +96,7 @@ const submit = (): void => {
                     >
                         {{ location.name }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="form.errors.default_location_id" />
             </div>
 
@@ -189,6 +190,6 @@ const submit = (): void => {
                 <Spinner v-if="form.processing" />
                 {{ t('manufacturing::manufacturing.settings.save') }}
             </Button>
-        </form>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

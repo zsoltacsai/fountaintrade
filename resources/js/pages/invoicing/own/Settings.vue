@@ -7,6 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type Profile = {
     country_code: string;
@@ -149,7 +152,7 @@ const deactivate = (): void => {
 <template>
     <Head :title="t('invoicing-own::own.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('invoicing-own::own.title')"
             :description="t('invoicing-own::own.description')"
@@ -183,11 +186,8 @@ const deactivate = (): void => {
             {{ t('invoicing-own::own.status.no_profile') }}
         </p>
 
-        <section
-            v-if="props.profile !== null"
-            class="grid gap-3 rounded-lg border border-border p-4"
-        >
-            <h2 class="text-lg font-semibold">
+        <PageSection v-if="props.profile !== null" class="grid gap-3">
+            <h2 class="text-section-title">
                 {{ t('invoicing-own::own.profile.heading') }}:
                 {{ props.profile.country_code }} {{ props.profile.version }}
             </h2>
@@ -227,18 +227,19 @@ const deactivate = (): void => {
                     </li>
                 </ul>
             </div>
-        </section>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
             v-if="
                 !props.active &&
                 props.profile !== null &&
                 props.declarations_approved
             "
-            class="grid gap-4 rounded-lg border border-border p-4"
+            class="grid gap-4"
             @submit.prevent="activate"
         >
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('invoicing-own::own.declarations.heading') }}
             </h2>
             <p class="text-xs text-muted-foreground">
@@ -287,13 +288,10 @@ const deactivate = (): void => {
                     {{ t('invoicing-own::own.activate') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <section
-            v-if="props.active"
-            class="grid gap-3 rounded-lg border border-border p-4"
-        >
-            <h2 class="text-lg font-semibold">
+        <PageSection v-if="props.active" class="grid gap-3">
+            <h2 class="text-section-title">
                 {{ t('invoicing-own::own.series.heading') }}
             </h2>
             <p
@@ -391,13 +389,10 @@ const deactivate = (): void => {
                     </Button>
                 </div>
             </form>
-        </section>
+        </PageSection>
 
-        <section
-            v-if="props.active"
-            class="grid gap-4 rounded-lg border border-border p-4"
-        >
-            <h2 class="text-lg font-semibold">
+        <PageSection v-if="props.active" class="grid gap-4">
+            <h2 class="text-section-title">
                 {{ t('invoicing-own::own.branding.heading') }}
             </h2>
             <form class="grid gap-3" @submit.prevent="saveBranding">
@@ -425,10 +420,9 @@ const deactivate = (): void => {
                             t('invoicing-own::own.branding.default_appearance')
                         }}
                     </Label>
-                    <select
+                    <NativeSelect
                         id="own-branding-appearance"
                         v-model="brandingForm.default_appearance"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
                         <option value="electronic">
                             {{
@@ -444,7 +438,7 @@ const deactivate = (): void => {
                                 )
                             }}
                         </option>
-                    </select>
+                    </NativeSelect>
                     <InputError
                         :message="brandingForm.errors.default_appearance"
                     />
@@ -487,11 +481,12 @@ const deactivate = (): void => {
                     </Button>
                 </div>
             </div>
-        </section>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
             v-if="props.active"
-            class="grid gap-4 rounded-lg border border-border p-4"
+            class="grid gap-4"
             @submit.prevent="deactivate"
         >
             <div class="grid gap-2">
@@ -516,6 +511,6 @@ const deactivate = (): void => {
                     {{ t('invoicing-own::own.deactivate') }}
                 </Button>
             </div>
-        </form>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

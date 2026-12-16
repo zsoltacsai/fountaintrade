@@ -8,6 +8,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type RoleOption = {
     name: string;
@@ -70,13 +73,17 @@ const revokeInvitation = (id: number): void => {
 <template>
     <Head :title="t('core::invitations.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('core::invitations.title')"
             :description="t('core::invitations.description')"
         />
 
-        <form class="grid gap-4 sm:grid-cols-3" @submit.prevent="submit">
+        <PageSection
+            as="form"
+            class="grid gap-4 sm:grid-cols-3"
+            @submit.prevent="submit"
+        >
             <div class="grid gap-2">
                 <Label for="invite-email">{{
                     t('core::invitations.form.email')
@@ -95,11 +102,7 @@ const revokeInvitation = (id: number): void => {
                 <Label for="invite-role">{{
                     t('core::invitations.form.role')
                 }}</Label>
-                <select
-                    id="invite-role"
-                    v-model="form.role"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                >
+                <NativeSelect id="invite-role" v-model="form.role">
                     <option
                         v-for="role in roles"
                         :key="role.name"
@@ -107,7 +110,7 @@ const revokeInvitation = (id: number): void => {
                     >
                         {{ role.label }}
                     </option>
-                </select>
+                </NativeSelect>
                 <InputError :message="form.errors.role" />
             </div>
 
@@ -117,11 +120,11 @@ const revokeInvitation = (id: number): void => {
                     {{ t('core::invitations.form.submit') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
         <div
             v-if="invitations.length === 0"
-            class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-border p-8 text-center"
+            class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-border bg-card p-8 text-center"
         >
             <p class="font-medium">{{ t('core::invitations.empty.title') }}</p>
             <p class="text-sm text-muted-foreground">
@@ -130,10 +133,11 @@ const revokeInvitation = (id: number): void => {
         </div>
 
         <div v-else class="flex flex-col gap-3">
-            <div
+            <PageSection
+                as="div"
                 v-for="invitation in invitations"
                 :key="invitation.id"
-                class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4"
+                class="flex flex-wrap items-center justify-between gap-3"
             >
                 <div class="min-w-0 text-sm">
                     <p class="truncate font-medium">{{ invitation.email }}</p>
@@ -158,7 +162,7 @@ const revokeInvitation = (id: number): void => {
                 >
                     {{ t('core::invitations.form.revoke') }}
                 </Button>
-            </div>
+            </PageSection>
         </div>
-    </div>
+    </PageContainer>
 </template>

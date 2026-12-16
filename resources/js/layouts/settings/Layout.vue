@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import PageSection from '@/components/PageSection.vue';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { useI18n } from '@/composables/useI18n';
 import { toUrl } from '@/lib/utils';
@@ -36,16 +37,16 @@ const { t } = useI18n();
 </script>
 
 <template>
-    <div class="px-4 py-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('settings.title')"
             :description="t('settings.description')"
         />
 
-        <div class="flex flex-col lg:flex-row lg:space-x-12">
-            <aside class="w-full max-w-xl lg:w-48">
+        <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
+            <aside class="w-full shrink-0 lg:w-52">
                 <nav
-                    class="flex flex-col space-y-1 space-x-0"
+                    class="flex flex-col gap-1"
                     :aria-label="t('settings.title')"
                 >
                     <Button
@@ -54,7 +55,9 @@ const { t } = useI18n();
                         variant="ghost"
                         :class="[
                             'w-full justify-start',
-                            { 'bg-muted': isCurrentOrParentUrl(item.href) },
+                            isCurrentOrParentUrl(item.href)
+                                ? 'bg-primary-soft font-medium text-primary-soft-foreground hover:bg-primary-soft hover:text-primary-soft-foreground'
+                                : 'text-muted-foreground',
                         ]"
                         as-child
                     >
@@ -66,13 +69,9 @@ const { t } = useI18n();
                 </nav>
             </aside>
 
-            <Separator class="my-6 lg:hidden" />
-
-            <div class="flex-1 md:max-w-2xl">
-                <section class="max-w-xl space-y-12">
-                    <slot />
-                </section>
-            </div>
+            <PageSection class="min-w-0 flex-1 gap-10 lg:max-w-2xl">
+                <slot />
+            </PageSection>
         </div>
-    </div>
+    </PageContainer>
 </template>

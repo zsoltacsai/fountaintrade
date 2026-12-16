@@ -15,6 +15,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useI18n } from '@/composables/useI18n';
 import { index as lotsIndex } from '@/routes/inventory/lots';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type LocationOption = {
     id: number;
@@ -77,7 +80,7 @@ const applyFilters = (pageNumber = 1): void => {
 <template>
     <Head :title="t('inventory::inventory.lots.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+    <PageContainer width="5xl">
         <Heading
             :title="t('inventory::inventory.lots.title')"
             :description="t('inventory::inventory.lots.description')"
@@ -85,7 +88,7 @@ const applyFilters = (pageNumber = 1): void => {
 
         <div
             v-if="locations.length === 0"
-            class="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground"
+            class="rounded-lg border border-dashed border-border bg-card p-6 text-sm text-muted-foreground"
         >
             {{ t('inventory::inventory.stock.no_active_locations') }}
         </div>
@@ -99,10 +102,9 @@ const applyFilters = (pageNumber = 1): void => {
                     <Label for="lots-location">{{
                         t('inventory::inventory.stock.location')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="lots-location"
                         v-model="locationFilter"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         @change="applyFilters()"
                     >
                         <option
@@ -112,16 +114,15 @@ const applyFilters = (pageNumber = 1): void => {
                         >
                             {{ option.name }}
                         </option>
-                    </select>
+                    </NativeSelect>
                 </div>
                 <div class="grid gap-1">
                     <Label for="lots-status">{{
                         t('inventory::inventory.lots.filters.status')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="lots-status"
                         v-model="statusFilter"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         @change="applyFilters()"
                     >
                         <option value="expiring">
@@ -135,7 +136,7 @@ const applyFilters = (pageNumber = 1): void => {
                         <option value="all">
                             {{ t('inventory::inventory.lots.filters.all') }}
                         </option>
-                    </select>
+                    </NativeSelect>
                 </div>
                 <div class="grid gap-1">
                     <Label for="lots-days">{{
@@ -156,21 +157,15 @@ const applyFilters = (pageNumber = 1): void => {
             </form>
 
             <div class="grid gap-3 sm:grid-cols-2">
-                <div
-                    class="rounded-lg border border-border p-4"
-                    data-test="lots-summary-expired"
-                >
+                <PageSection as="div" data-test="lots-summary-expired">
                     <div class="text-sm text-muted-foreground">
                         {{ t('inventory::inventory.lots.summary.expired') }}
                     </div>
-                    <div class="text-2xl font-semibold text-destructive">
+                    <div class="text-kpi text-destructive">
                         {{ summary.expired }}
                     </div>
-                </div>
-                <div
-                    class="rounded-lg border border-border p-4"
-                    data-test="lots-summary-expiring"
-                >
+                </PageSection>
+                <PageSection as="div" data-test="lots-summary-expiring">
                     <div class="text-sm text-muted-foreground">
                         {{
                             t('inventory::inventory.lots.summary.expiring', {
@@ -178,13 +173,13 @@ const applyFilters = (pageNumber = 1): void => {
                             })
                         }}
                     </div>
-                    <div class="text-2xl font-semibold text-amber-600">
+                    <div class="text-kpi text-amber-600">
                         {{ summary.expiring }}
                     </div>
-                </div>
+                </PageSection>
             </div>
 
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -273,7 +268,7 @@ const applyFilters = (pageNumber = 1): void => {
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
 
             <div
                 v-if="pagination.last_page > 1"
@@ -310,5 +305,5 @@ const applyFilters = (pageNumber = 1): void => {
                 </div>
             </div>
         </template>
-    </div>
+    </PageContainer>
 </template>

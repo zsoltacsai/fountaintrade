@@ -3,6 +3,8 @@ import { Head, Link } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
 import { index as closingsIndex } from '@/routes/pos/closings';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type VatRow = {
     vat_rate_bp: number;
@@ -78,7 +80,7 @@ const { t } = useI18n();
 <template>
     <Head :title="t('pos::pos.closings.detail_title', { id: closing.id })" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+    <PageContainer width="5xl">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <Heading
                 :title="t('pos::pos.closings.detail_title', { id: closing.id })"
@@ -108,11 +110,11 @@ const { t } = useI18n();
         </p>
 
         <div class="grid gap-4 sm:grid-cols-3">
-            <div class="rounded-lg border border-border p-4">
+            <PageSection as="div">
                 <div class="text-xs text-muted-foreground">
                     {{ t('pos::pos.closings.sales_summary') }}
                 </div>
-                <div class="mt-1 text-2xl font-semibold">
+                <div class="mt-1 text-kpi">
                     {{ closing.sales_gross_total_formatted }}
                 </div>
                 <div class="mt-1 text-xs text-muted-foreground">
@@ -122,12 +124,12 @@ const { t } = useI18n();
                         })
                     }}
                 </div>
-            </div>
-            <div class="rounded-lg border border-border p-4">
+            </PageSection>
+            <PageSection as="div">
                 <div class="text-xs text-muted-foreground">
                     {{ t('pos::pos.closings.returns_summary') }}
                 </div>
-                <div class="mt-1 text-2xl font-semibold">
+                <div class="mt-1 text-kpi">
                     {{ closing.returns_gross_total_formatted }}
                 </div>
                 <div class="mt-1 text-xs text-muted-foreground">
@@ -137,12 +139,12 @@ const { t } = useI18n();
                         })
                     }}
                 </div>
-            </div>
-            <div class="rounded-lg border border-border p-4">
+            </PageSection>
+            <PageSection as="div">
                 <div class="text-xs text-muted-foreground">
                     {{ t('pos::pos.closings.net_closing_summary') }}
                 </div>
-                <div class="mt-1 text-2xl font-semibold">
+                <div class="mt-1 text-kpi">
                     {{ closing.gross_total_formatted }}
                 </div>
                 <div class="mt-1 text-xs text-muted-foreground">
@@ -151,14 +153,14 @@ const { t } = useI18n();
                     {{ t('pos::pos.totals.vat') }}:
                     {{ closing.vat_total_formatted }}
                 </div>
-            </div>
+            </PageSection>
         </div>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('pos::pos.closings.vat_breakdown_title') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
+            <PageSection as="div" flush class="overflow-x-auto">
                 <table class="w-full border-collapse text-sm">
                     <thead class="bg-muted/40 text-left text-muted-foreground">
                         <tr>
@@ -211,7 +213,7 @@ const { t } = useI18n();
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </PageSection>
         </div>
 
         <div
@@ -221,12 +223,10 @@ const { t } = useI18n();
             "
             class="flex flex-col gap-3"
         >
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('pos::pos.closings.manual_title') }}
             </h2>
-            <div
-                class="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2"
-            >
+            <PageSection as="div" class="grid gap-3 sm:grid-cols-2">
                 <div>
                     <p class="text-sm text-muted-foreground">
                         {{ t('pos::pos.closings.manual_sales') }}
@@ -269,14 +269,14 @@ const { t } = useI18n();
                         }}
                     </p>
                 </div>
-            </div>
+            </PageSection>
         </div>
 
         <div class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-section-title">
                 {{ t('pos::pos.closings.payment_breakdown_title') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
+            <PageSection as="div" flush class="overflow-x-auto">
                 <table class="w-full border-collapse text-sm">
                     <thead class="bg-muted/40 text-left text-muted-foreground">
                         <tr>
@@ -347,12 +347,10 @@ const { t } = useI18n();
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </PageSection>
         </div>
 
-        <div
-            class="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-4"
-        >
+        <PageSection as="div" class="grid gap-3 sm:grid-cols-4">
             <div>
                 <div class="text-xs text-muted-foreground">
                     {{ t('pos::pos.closings.cash_metrics.opening_float') }}
@@ -385,6 +383,6 @@ const { t } = useI18n();
                     {{ closing.cash_summary.expected_cash_total_formatted }}
                 </div>
             </div>
-        </div>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

@@ -11,6 +11,8 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type ShortageRow = {
     product: { sku: string | null; name: string | null; unit: string | null };
@@ -41,7 +43,7 @@ const toggle = (): void => {
 <template>
     <Head :title="t('manufacturing::shortages.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+    <PageContainer width="5xl">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <Heading
                 :title="t('manufacturing::shortages.title')"
@@ -72,10 +74,7 @@ const toggle = (): void => {
             {{ t('manufacturing::shortages.empty') }}
         </p>
 
-        <div
-            v-else
-            class="overflow-hidden rounded-xl border bg-card shadow-card"
-        >
+        <PageSection as="div" flush v-else>
             <Table data-test="shortage-table">
                 <TableHeader>
                     <TableRow>
@@ -133,6 +132,6 @@ const toggle = (): void => {
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

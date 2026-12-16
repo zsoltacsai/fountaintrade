@@ -7,6 +7,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
+import PageSection from '@/components/PageSection.vue';
 
 const props = defineProps<{
     locations: { id: number; name: string }[];
@@ -35,10 +38,10 @@ const submit = (): void => {
 <template>
     <Head :title="t('manufacturing::orders.edit.assemble_title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <PageContainer width="3xl">
         <Heading :title="t('manufacturing::orders.edit.assemble_title')" />
 
-        <form class="grid gap-4" @submit.prevent="submit">
+        <PageSection as="form" class="grid gap-4" @submit.prevent="submit">
             <div class="grid gap-2 sm:grid-cols-2">
                 <div class="grid gap-2">
                     <Label for="assemble-product">{{
@@ -56,10 +59,9 @@ const submit = (): void => {
                     <Label for="assemble-location">{{
                         t('manufacturing::orders.edit.location')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="assemble-location"
                         v-model="form.location_id"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
                         <option
                             v-for="location in locations"
@@ -68,7 +70,7 @@ const submit = (): void => {
                         >
                             {{ location.name }}
                         </option>
-                    </select>
+                    </NativeSelect>
                     <InputError :message="form.errors.location_id" />
                 </div>
             </div>
@@ -120,6 +122,6 @@ const submit = (): void => {
                     }}</Link>
                 </Button>
             </div>
-        </form>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

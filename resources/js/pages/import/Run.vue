@@ -40,6 +40,9 @@ import {
     store as storeTemplate,
 } from '@/routes/import/templates';
 import { update as updateMapping } from '@/routes/import/runs/mapping';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 
 type Rows = {
     total: number;
@@ -558,7 +561,7 @@ const sizeKb = computed(() =>
 <template>
     <Head :title="t('import::import.run.title', { name: run.original_name })" />
 
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
+    <PageContainer>
         <Heading
             :title="run.original_name"
             :description="
@@ -582,10 +585,12 @@ const sizeKb = computed(() =>
             }}
         </p>
 
-        <p
+        <PageSection
+            as="p"
+            tone="muted"
             v-if="previous_run"
             role="status"
-            class="rounded-lg border border-border bg-muted/40 p-3 text-sm"
+            class="text-sm"
         >
             {{
                 t('import::import.previous_run', {
@@ -594,7 +599,7 @@ const sizeKb = computed(() =>
                         : '',
                 })
             }}
-        </p>
+        </PageSection>
 
         <p
             v-if="run.failure_message"
@@ -616,7 +621,8 @@ const sizeKb = computed(() =>
             {{ t('import::import.poll_failed') }}
         </p>
 
-        <p
+        <PageSection
+            as="p"
             v-if="
                 !run.file_available &&
                 ![
@@ -630,10 +636,10 @@ const sizeKb = computed(() =>
                 ].includes(status)
             "
             role="status"
-            class="rounded-lg border border-border p-3 text-sm"
+            class="text-sm"
         >
             {{ t('import::import.file_expired') }}
-        </p>
+        </PageSection>
 
         <p
             v-else-if="!run.file_available"
@@ -666,10 +672,7 @@ const sizeKb = computed(() =>
             </div>
         </section>
 
-        <section
-            v-if="editable && preview"
-            class="grid gap-4 rounded-lg border border-border p-4"
-        >
+        <PageSection v-if="editable && preview" class="grid gap-4">
             <h2 class="text-base font-semibold">
                 {{ t('import::import.mapping.title') }}
             </h2>
@@ -686,10 +689,9 @@ const sizeKb = computed(() =>
                 <Label for="import-profile">{{
                     t('import::import.profile.title')
                 }}</Label>
-                <select
+                <NativeSelect
                     id="import-profile"
                     v-model="profile"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     @change="chooseProfile(profile)"
                 >
                     <option value="">
@@ -702,19 +704,21 @@ const sizeKb = computed(() =>
                     >
                         {{ item.name }}
                     </option>
-                </select>
+                </NativeSelect>
                 <p class="text-xs text-muted-foreground">
                     {{
                         profiles.available.find((item) => item.key === profile)
                             ?.description ?? t('import::import.profile.help')
                     }}
                 </p>
-                <p
+                <PageSection
+                    as="p"
+                    tone="muted"
                     v-if="
                         profiles.detected && profile !== profiles.detected.key
                     "
                     role="status"
-                    class="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-3 text-sm"
+                    class="flex flex-wrap items-center gap-3 text-sm"
                 >
                     {{
                         t('import::import.profile.detected', {
@@ -730,7 +734,7 @@ const sizeKb = computed(() =>
                     >
                         {{ t('import::import.profile.use_detected') }}
                     </Button>
-                </p>
+                </PageSection>
                 <p
                     v-if="profiles.mismatch"
                     role="alert"
@@ -745,10 +749,9 @@ const sizeKb = computed(() =>
                     t('import::import.templates.title')
                 }}</Label>
                 <div class="flex flex-wrap items-center gap-2">
-                    <select
+                    <NativeSelect
                         id="import-template"
                         :value="template"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         :disabled="(templates?.length ?? 0) === 0"
                         @change="
                             chooseTemplate(
@@ -766,7 +769,7 @@ const sizeKb = computed(() =>
                         >
                             {{ item.name }}
                         </option>
-                    </select>
+                    </NativeSelect>
                     <Button
                         v-if="template !== ''"
                         type="button"
@@ -811,10 +814,9 @@ const sizeKb = computed(() =>
                     <Label for="import-sheet">{{
                         t('import::import.mapping.sheet')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="import-sheet"
                         v-model="sheet"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         @change="reloadPreview()"
                     >
                         <option
@@ -824,16 +826,15 @@ const sizeKb = computed(() =>
                         >
                             {{ item.name }}
                         </option>
-                    </select>
+                    </NativeSelect>
                 </div>
                 <div v-if="!isSpreadsheet" class="grid gap-2">
                     <Label for="import-encoding">{{
                         t('import::import.mapping.encoding')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="import-encoding"
                         v-model="encoding"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         @change="reloadPreview()"
                     >
                         <option
@@ -843,16 +844,15 @@ const sizeKb = computed(() =>
                         >
                             {{ item }}
                         </option>
-                    </select>
+                    </NativeSelect>
                 </div>
                 <div v-if="!isSpreadsheet" class="grid gap-2">
                     <Label for="import-delimiter">{{
                         t('import::import.mapping.delimiter')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="import-delimiter"
                         v-model="delimiter"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         @change="reloadPreview()"
                     >
                         <option value="semicolon">
@@ -866,7 +866,7 @@ const sizeKb = computed(() =>
                         <option value="tab">
                             {{ t('import::import.mapping.delimiters.tab') }}
                         </option>
-                    </select>
+                    </NativeSelect>
                 </div>
                 <div class="grid gap-2">
                     <Label for="import-header-row">{{
@@ -875,7 +875,7 @@ const sizeKb = computed(() =>
                     <select
                         id="import-header-row"
                         v-model.number="headerRow"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                        class="h-10 rounded-lg border border-input bg-card px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
                         @change="reloadPreview()"
                     >
                         <option v-for="n in 20" :key="n" :value="n">
@@ -885,7 +885,7 @@ const sizeKb = computed(() =>
                 </div>
             </div>
 
-            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <PageSection as="div" flush>
                 <Table>
                     <caption class="sr-only">
                         {{ t('import::import.mapping.preview') }}
@@ -917,7 +917,7 @@ const sizeKb = computed(() =>
                         </TableRow>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
 
             <div class="grid gap-3 sm:grid-cols-2">
                 <div
@@ -935,10 +935,9 @@ const sizeKb = computed(() =>
                             ({{ t('import::import.upload.key') }})</span
                         >
                     </Label>
-                    <select
+                    <NativeSelect
                         :id="'map-' + field.key"
                         v-model="mapping[field.key]"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
                         <option value="">
                             {{ t('import::import.mapping.skip') }}
@@ -950,7 +949,7 @@ const sizeKb = computed(() =>
                         >
                             {{ header }}
                         </option>
-                    </select>
+                    </NativeSelect>
                 </div>
             </div>
 
@@ -963,10 +962,9 @@ const sizeKb = computed(() =>
                     <Label :for="'opt-' + option.key">{{
                         t(`import::import.options.${option.key}.label`)
                     }}</Label>
-                    <select
+                    <NativeSelect
                         :id="'opt-' + option.key"
                         v-model="options[option.key]"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
                         <option
                             v-for="value in option.values"
@@ -979,7 +977,7 @@ const sizeKb = computed(() =>
                                 )
                             }}
                         </option>
-                    </select>
+                    </NativeSelect>
                     <p class="text-xs text-muted-foreground">
                         {{ t(`import::import.options.${option.key}.help`) }}
                     </p>
@@ -990,10 +988,9 @@ const sizeKb = computed(() =>
                     class="grid gap-1"
                 >
                     <Label :for="'opt-' + option.key">{{ option.label }}</Label>
-                    <select
+                    <NativeSelect
                         :id="'opt-' + option.key"
                         v-model="options[option.key]"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
                         <option
                             v-for="value in option.values"
@@ -1002,7 +999,7 @@ const sizeKb = computed(() =>
                         >
                             {{ value.label }}
                         </option>
-                    </select>
+                    </NativeSelect>
                     <p v-if="option.help" class="text-xs text-muted-foreground">
                         {{ option.help }}
                     </p>
@@ -1014,7 +1011,7 @@ const sizeKb = computed(() =>
                     {{ t('import::import.mapping.save') }}
                 </Button>
             </div>
-        </section>
+        </PageSection>
 
         <section v-if="can.manage" class="flex flex-wrap items-center gap-3">
             <Button
@@ -1105,18 +1102,14 @@ const sizeKb = computed(() =>
                 {{ t('import::import.summary.title') }}
             </h2>
             <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                <div
-                    v-for="key in summaryKeys"
-                    :key="key"
-                    class="rounded-lg border border-border p-3"
-                >
+                <PageSection as="div" v-for="key in summaryKeys" :key="key">
                     <dt class="text-xs text-muted-foreground">
                         {{ t(`import::import.summary.${key}`) }}
                     </dt>
                     <dd class="text-xl font-semibold">
                         {{ formatNumber(run.rows[key]) }}
                     </dd>
-                </div>
+                </PageSection>
             </dl>
 
             <ul
@@ -1190,9 +1183,7 @@ const sizeKb = computed(() =>
                         {{ item.message }} ({{ formatNumber(item.count) }})
                     </li>
                 </ul>
-                <div
-                    class="overflow-hidden rounded-xl border bg-card shadow-card"
-                >
+                <PageSection as="div" flush>
                     <Table>
                         <caption class="sr-only">
                             {{ t('import::import.revert.skipped_title') }}
@@ -1221,7 +1212,7 @@ const sizeKb = computed(() =>
                             </TableRow>
                         </TableBody>
                     </Table>
-                </div>
+                </PageSection>
             </div>
         </section>
 
@@ -1234,9 +1225,8 @@ const sizeKb = computed(() =>
                     <Label for="problem-filter" class="text-sm">{{
                         t('import::import.problems.filter')
                     }}</Label>
-                    <select
+                    <NativeSelect
                         id="problem-filter"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         :value="problems.filter"
                         @change="
                             filterProblems(
@@ -1253,7 +1243,7 @@ const sizeKb = computed(() =>
                         <option value="warnings">
                             {{ t('import::import.problems.warnings') }}
                         </option>
-                    </select>
+                    </NativeSelect>
                 </div>
             </div>
 
@@ -1264,7 +1254,7 @@ const sizeKb = computed(() =>
                 {{ t('import::import.problems.empty') }}
             </p>
 
-            <div v-else class="overflow-x-auto rounded-lg border border-border">
+            <PageSection as="div" flush v-else class="overflow-x-auto">
                 <Table>
                     <caption class="sr-only">
                         {{ t('import::import.problems.title') }}
@@ -1308,7 +1298,7 @@ const sizeKb = computed(() =>
                         </template>
                     </TableBody>
                 </Table>
-            </div>
+            </PageSection>
 
             <div
                 v-if="problems.page > 1 || problems.has_more"
@@ -1332,5 +1322,5 @@ const sizeKb = computed(() =>
                 </Button>
             </div>
         </section>
-    </div>
+    </PageContainer>
 </template>

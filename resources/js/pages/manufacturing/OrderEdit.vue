@@ -15,6 +15,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import PageContainer from '@/components/PageContainer.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
+import PageSection from '@/components/PageSection.vue';
 
 type Product = { sku: string | null; name: string | null };
 type Component = {
@@ -146,7 +149,7 @@ const cancel = (): void => {
 <template>
     <Head :title="t('manufacturing::orders.title')" />
 
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
+    <PageContainer width="4xl">
         <Heading
             :title="
                 order
@@ -171,7 +174,7 @@ const cancel = (): void => {
             {{ order.close_reason }}
         </p>
 
-        <form class="grid gap-4" @submit.prevent="submit">
+        <PageSection as="form" class="grid gap-4" @submit.prevent="submit">
             <fieldset :disabled="!editable" class="grid gap-4">
                 <div class="grid gap-2 sm:grid-cols-2">
                     <div class="grid gap-2">
@@ -190,10 +193,9 @@ const cancel = (): void => {
                         <Label for="order-location">{{
                             t('manufacturing::orders.edit.location')
                         }}</Label>
-                        <select
+                        <NativeSelect
                             id="order-location"
                             v-model="form.location_id"
-                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         >
                             <option
                                 v-for="location in locations"
@@ -202,7 +204,7 @@ const cancel = (): void => {
                             >
                                 {{ location.name }}
                             </option>
-                        </select>
+                        </NativeSelect>
                         <InputError :message="form.errors.location_id" />
                     </div>
                 </div>
@@ -275,7 +277,7 @@ const cancel = (): void => {
                     }}</Link>
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
         <section
             v-if="order && (costs || planned_costs)"
@@ -465,7 +467,8 @@ const cancel = (): void => {
             />
         </section>
 
-        <form
+        <PageSection
+            as="form"
             v-if="
                 order &&
                 can_complete &&
@@ -503,9 +506,10 @@ const cancel = (): void => {
             <Button type="submit" :disabled="completeForm.processing">{{
                 t('manufacturing::orders.edit.complete')
             }}</Button>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
             v-if="
                 order &&
                 can_manage &&
@@ -527,9 +531,10 @@ const cancel = (): void => {
             <Button type="submit" variant="outline">{{
                 t('manufacturing::orders.edit.close')
             }}</Button>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
             v-if="
                 order &&
                 can_manage &&
@@ -549,6 +554,6 @@ const cancel = (): void => {
             <Button type="submit" variant="destructive">{{
                 t('manufacturing::orders.edit.cancel')
             }}</Button>
-        </form>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

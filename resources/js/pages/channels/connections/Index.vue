@@ -11,6 +11,8 @@ import { Head, Link } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/useI18n';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 defineProps<{
     connections: {
@@ -30,7 +32,7 @@ const { t } = useI18n();
 <template>
     <Head :title="t('channels::channels.connections.title')" />
 
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
+    <PageContainer width="4xl">
         <Heading
             :title="t('channels::channels.connections.title')"
             :description="t('channels::channels.connections.description')"
@@ -55,10 +57,7 @@ const { t } = useI18n();
             {{ t('channels::channels.connections.empty') }}
         </p>
 
-        <div
-            v-else
-            class="overflow-hidden rounded-xl border bg-card shadow-card"
-        >
+        <PageSection as="div" flush v-else>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -119,6 +118,6 @@ const { t } = useI18n();
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

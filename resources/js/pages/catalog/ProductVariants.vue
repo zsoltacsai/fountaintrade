@@ -22,6 +22,8 @@ import {
     store as storeVariant,
     update as updateVariant,
 } from '@/routes/catalog/products/variants';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type ProductSummary = {
     id: number;
@@ -134,7 +136,7 @@ const removeVariant = (variant: VariantItem): void => {
 <template>
     <Head :title="t('catalog::products.variants.title')" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+    <PageContainer width="5xl">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <Heading
                 :title="t('catalog::products.variants.title')"
@@ -152,7 +154,7 @@ const removeVariant = (variant: VariantItem): void => {
             </Link>
         </div>
 
-        <div class="rounded-lg border border-border bg-muted/30 p-4 text-sm">
+        <PageSection as="div" tone="muted" class="text-sm">
             <span class="font-mono text-xs text-muted-foreground">
                 {{ product.sku }}
             </span>
@@ -164,11 +166,12 @@ const removeVariant = (variant: VariantItem): void => {
                     })
                 }}
             </span>
-        </div>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
             v-if="canManage && editingId === null"
-            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"
+            class="grid gap-4 sm:grid-cols-2"
             @submit.prevent="submitCreate"
         >
             <div class="grid gap-2">
@@ -249,11 +252,13 @@ const removeVariant = (variant: VariantItem): void => {
                     {{ t('catalog::products.variants.form.create') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <form
+        <PageSection
+            as="form"
+            tone="editing"
             v-if="canManage && editingId !== null"
-            class="grid gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4 sm:grid-cols-2"
+            class="grid gap-4 sm:grid-cols-2"
             @submit.prevent="submitEdit"
         >
             <div class="grid gap-2">
@@ -315,9 +320,9 @@ const removeVariant = (variant: VariantItem): void => {
                     {{ t('catalog::products.variants.form.update') }}
                 </Button>
             </div>
-        </form>
+        </PageSection>
 
-        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+        <PageSection as="div" flush>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -398,6 +403,6 @@ const removeVariant = (variant: VariantItem): void => {
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
-    </div>
+        </PageSection>
+    </PageContainer>
 </template>

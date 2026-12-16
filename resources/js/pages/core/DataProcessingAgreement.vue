@@ -8,6 +8,8 @@ import {
     download,
 } from '@/routes/core/tenant-settings/dpa';
 import { show as tenantSettings } from '@/routes/core/tenant-settings';
+import PageSection from '@/components/PageSection.vue';
+import PageContainer from '@/components/PageContainer.vue';
 
 type Acceptance = {
     version: string;
@@ -44,7 +46,7 @@ const accept = (): void => {
 <template>
     <Head :title="t('core::dpa.title')" />
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <PageContainer width="3xl">
         <Heading
             :title="t('core::dpa.title')"
             :description="t('core::dpa.description')"
@@ -66,10 +68,7 @@ const accept = (): void => {
             {{ t('core::dpa.untranslated_notice') }}
         </p>
 
-        <section
-            class="flex flex-col gap-3 rounded-lg border border-border p-4 text-sm"
-            data-test="dpa-status"
-        >
+        <PageSection class="flex flex-col gap-3 text-sm" data-test="dpa-status">
             <p v-if="acceptance !== null" data-test="dpa-accepted">
                 {{
                     t('core::dpa.status.accepted', {
@@ -107,7 +106,7 @@ const accept = (): void => {
                     {{ t('core::dpa.actions.download') }}
                 </a>
             </div>
-        </section>
+        </PageSection>
 
         <article
             class="legal-document text-sm leading-relaxed"
@@ -115,9 +114,9 @@ const accept = (): void => {
             v-html="document.html"
         />
 
-        <section
+        <PageSection
             v-if="history.length > 0"
-            class="flex flex-col gap-2 rounded-lg border border-border p-4 text-sm"
+            class="flex flex-col gap-2 text-sm"
             data-test="dpa-history"
         >
             <h3 class="font-medium">{{ t('core::dpa.history.title') }}</h3>
@@ -130,7 +129,7 @@ const accept = (): void => {
                     })
                 }}
             </p>
-        </section>
+        </PageSection>
 
         <div class="flex gap-4 text-sm">
             <Link
@@ -141,5 +140,5 @@ const accept = (): void => {
                 {{ t('core::tenant-settings.title') }}
             </Link>
         </div>
-    </div>
+    </PageContainer>
 </template>
