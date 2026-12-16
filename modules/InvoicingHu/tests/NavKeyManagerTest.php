@@ -6,10 +6,12 @@ namespace FountainTrade\InvoicingHu\Tests;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Invoicing\Contracts\NavEnvironment;
+use FountainTrade\Invoicing\Contracts\NavSoftwareIdentifier;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
 use FountainTrade\InvoicingHu\Keys\NavKeyRefused;
 use FountainTrade\InvoicingHu\Models\NavPendingCredential;
 use FountainTrade\InvoicingHu\Nav\NavCallOutcome;
+use FountainTrade\InvoicingHu\Nav\NavClient;
 use FountainTrade\InvoicingHu\Tests\Concerns\PreparesNavKeys;
 use FountainTrade\InvoicingHu\Tests\Fakes\FakeNavOnlineInvoice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -217,6 +219,162 @@ final class NavKeyManagerTest extends TestCase
 
         Http::assertNothingSent();
         $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+    }
+
+    public function test_the_own_invoicer_permission_is_not_enough_to_manage_the_nav_credentials(): void
+    {
+        [$tenantId, $manager] = $this->navTenant(role: SystemRole::Manager);
+        $this->giveTwoFactor($manager);
+        $this->grantRole($tenantId, $manager, ['invoicing.own.manage']);
+        $this->fakeNav();
+
+        $this->assertRefused(NavKeyRefused::UNAVAILABLE, fn () => $this->manager()->submit($manager, NavEnvironment::Test, $this->navValues(), 'password', null, null));
+        $this->assertRefused(NavKeyRefused::UNAVAILABLE, fn () => $this->manager()->status($manager));
+        $this->assertRefused(NavKeyRefused::UNAVAILABLE, fn () => $this->manager()->revoke($manager, NavEnvironment::Test, 'password', null, null));
+
+        Http::assertNothingSent();
+        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+    }
+
+    public function test_the_dedicated_permission_is_enough_for_a_member_who_is_not_the_owner(): void
+    {
+        [$tenantId, $manager] = $this->navTenant(role: SystemRole::Manager);
+        $this->giveTwoFactor($manager);
+        $this->grantRole($tenantId, $manager, ['invoicing.nav-credentials.manage']);
+        $this->fakeNav();
+
+        $attempt = $this->manager()->submit($manager, NavEnvironment::Test, $this->navValues(), 'password', null, null);
+
+        $this->assertTrue($attempt->activated);
+    }
+
+    public function test_the_permission_of_another_tenant_does_not_apply(): void
+    {
+        [$tenantA, $ownerA] = $this->navTenant();
+        [$tenantB] = $this->navTenant();
+        $this->switchTenant($tenantB);
+        $this->fakeNav();
+
+        $this->assertRefused(NavKeyRefused::UNAVAILABLE, fn () => $this->manager()->submit($ownerA, NavEnvironment::Test, $this->navValues(), 'password', null, null));
+        $this->assertNotSame($tenantA, $tenantB);
+        Http::assertNothingSent();
+    }
+
+    public function test_revoking_removes_the_active_credentials_and_the_pending_ones_without_any_nav_call(): void
+    {
+        [$tenantId, $owner] = $this->navTenant();
+        $fake = $this->fakeNav();
+        $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null);
+        $fake->unreachable = true;
+        $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(['login' => 'second']), 'password', null, null);
+        $requests = count($fake->requests);
+
+        $revoked = $this->manager()->revoke($owner, NavEnvironment::Test, 'password', '203.0.113.7', 'phpunit');
+
+        $this->assertTrue($revoked);
+        $this->assertCount($requests, $fake->requests);
+        $directory = $this->app->make(NavTechnicalUserSettingsDirectory::class);
+        $this->assertFalse($directory->credentials(NavEnvironment::Test)?->configured() === true);
+        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+        $status = $this->manager()->status($owner)['test'];
+        $this->assertFalse($status->configured);
+        $this->assertNull($status->verifiedAt);
+        $audit = (string) DB::table('core_audit_logs')->where('action', 'invoicing-hu.nav-keys.revoked')->where('tenant_id', $tenantId)->value('context');
+        $this->assertSame(['environment' => 'test'], json_decode($audit, true));
+        $changed = (string) DB::table('core_audit_logs')->where('action', 'invoicing.nav_credentials.changed')->orderByDesc('id')->value('context');
+        $this->assertStringContainsString('removed', $changed);
+        foreach ([$this->navAccount['password'], $this->navAccount['signing_key'], $this->navAccount['exchange_key']] as $secret) {
+            $this->assertStringNotContainsString($secret, $audit.$changed);
+        }
+    }
+
+    public function test_after_a_revocation_the_client_refuses_to_call_nav(): void
+    {
+        [, $owner] = $this->navTenant();
+        $fake = $this->fakeNav();
+        $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null);
+        $this->manager()->revoke($owner, NavEnvironment::Test, 'password', null, null);
+        $requests = count($fake->requests);
+        $credentials = $this->app->make(NavTechnicalUserSettingsDirectory::class)->credentials(NavEnvironment::Test);
+        $this->assertNotNull($credentials);
+
+        $result = $this->app->make(NavClient::class)->tokenExchange(NavEnvironment::Test, $credentials);
+
+        $this->assertSame('CREDENTIALS_MISSING', $result->call->errorCode);
+        $this->assertSame(NavCallOutcome::Halted, $result->call->outcome);
+        $this->assertCount($requests, $fake->requests);
+    }
+
+    public function test_revoking_one_environment_leaves_the_other_and_other_tenants_alone(): void
+    {
+        config(['invoicing-hu.nav.production_enabled' => true]);
+        [, $owner] = $this->navTenant();
+        $this->fakeNav();
+        $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null);
+        $this->manager()->submit($owner, NavEnvironment::Production, $this->navValues(), 'password', null, null);
+        [$tenantB, $ownerB] = $this->navTenant();
+        $this->switchTenant($tenantB);
+        $this->manager()->submit($ownerB, NavEnvironment::Test, $this->navValues(), 'password', null, null);
+
+        $this->manager()->revoke($ownerB, NavEnvironment::Test, 'password', null, null);
+        $this->assertFalse($this->manager()->status($ownerB)['test']->configured);
+
+        $this->switchTenant((int) DB::table('core_tenant_user')->where('user_id', $owner->id)->value('tenant_id'));
+        $this->assertTrue($this->manager()->status($owner)['test']->configured);
+        $this->manager()->revoke($owner, NavEnvironment::Production, 'password', null, null);
+        $status = $this->manager()->status($owner);
+        $this->assertTrue($status['test']->configured);
+        $this->assertFalse($status['production']->configured);
+    }
+
+    public function test_revoking_with_nothing_active_changes_and_audits_nothing(): void
+    {
+        [, $owner] = $this->navTenant();
+        $this->fakeNav();
+
+        $this->assertFalse($this->manager()->revoke($owner, NavEnvironment::Test, 'password', null, null));
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'invoicing-hu.nav-keys.revoked')->count());
+    }
+
+    public function test_every_refused_entry_condition_also_refuses_the_revocation(): void
+    {
+        [, $owner] = $this->navTenant();
+        $this->fakeNav();
+        $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null);
+
+        $this->assertRefused(NavKeyRefused::PASSWORD_INVALID, fn () => $this->manager()->revoke($owner, NavEnvironment::Test, 'wrong', null, null));
+        $this->assertTrue($this->manager()->status($owner)['test']->configured);
+
+        [, $accountant] = $this->navTenant(role: SystemRole::Accountant);
+        $this->assertRefused(NavKeyRefused::UNAVAILABLE, fn () => $this->manager()->revoke($accountant, NavEnvironment::Test, 'password', null, null));
+
+        [, $plain] = $this->navTenant(twoFactor: false);
+        $this->assertRefused(NavKeyRefused::TWO_FACTOR_REQUIRED, fn () => $this->manager()->revoke($plain, NavEnvironment::Test, 'password', null, null));
+    }
+
+    public function test_a_malformed_software_identifier_refuses_the_submission_before_anything_is_stored_or_sent(): void
+    {
+        config(['invoicing.nav.software.id' => 'vendolum-inv-0001']);
+        [, $owner] = $this->navTenant();
+        $this->fakeNav();
+
+        $this->assertRefused(NavKeyRefused::SOFTWARE_NOT_READY, fn () => $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null));
+
+        Http::assertNothingSent();
+        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+    }
+
+    public function test_the_placeholder_software_identifier_is_refused_for_production_but_accepted_for_the_test_environment(): void
+    {
+        config(['invoicing-hu.nav.production_enabled' => true, 'invoicing.nav.software.id' => NavSoftwareIdentifier::PLACEHOLDER]);
+        [, $owner] = $this->navTenant();
+        $fake = $this->fakeNav();
+
+        $this->assertRefused(NavKeyRefused::SOFTWARE_NOT_READY, fn () => $this->manager()->submit($owner, NavEnvironment::Production, $this->navValues(), 'password', null, null));
+        $this->assertSame([], $fake->requests);
+        $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
+
+        $this->assertTrue($this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null)->activated);
     }
 
     public function test_the_status_is_refused_for_a_tenant_without_the_flag(): void

@@ -6,12 +6,14 @@ namespace FountainTrade\InvoicingHu\Tests\Concerns;
 
 use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Features\FeatureScope;
 use FountainTrade\InvoicingHu\Keys\NavKeyManager;
 use FountainTrade\InvoicingHu\Tests\Fakes\FakeNavOnlineInvoice;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\Concerns\InteractsWithTenants;
 
 trait PreparesNavKeys
@@ -65,6 +67,47 @@ trait PreparesNavKeys
     protected function navValues(array $override = []): array
     {
         return ['login' => 'techuser', ...$this->navAccount, ...$override];
+    }
+
+    /**
+     * @param  list<string>  $permissions
+     */
+    protected function grantRole(int $tenantId, User $user, array $permissions): void
+    {
+        $roleId = (int) DB::table('core_roles')->insertGetId([
+            'tenant_id' => $tenantId,
+            'name' => 'Custom '.bin2hex(random_bytes(4)),
+            'guard_name' => TenantPermissions::GUARD,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        foreach ($permissions as $permission) {
+            DB::table('core_role_has_permissions')->insert([
+                'permission_id' => (int) DB::table('core_permissions')->where('name', $permission)->value('id'),
+                'role_id' => $roleId,
+            ]);
+        }
+
+        DB::table('core_model_has_roles')->insert([
+            'role_id' => $roleId,
+            'model_type' => $user->getMorphClass(),
+            'model_id' => $user->id,
+            'tenant_id' => $tenantId,
+        ]);
+
+        $this->app->make(PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->app->make(TenantPermissions::class)->forget();
+    }
+
+    protected function giveTwoFactor(User $user): void
+    {
+        $template = User::factory()->withTwoFactor()->make();
+        $user->forceFill([
+            'two_factor_secret' => $template->getAttributes()['two_factor_secret'],
+            'two_factor_recovery_codes' => $template->getAttributes()['two_factor_recovery_codes'],
+            'two_factor_confirmed_at' => $template->getAttributes()['two_factor_confirmed_at'],
+        ])->save();
     }
 
     protected function manager(): NavKeyManager

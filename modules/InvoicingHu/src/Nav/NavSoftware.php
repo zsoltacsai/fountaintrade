@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingHu\Nav;
 
+use FountainTrade\Invoicing\Contracts\NavEnvironment;
+use FountainTrade\Invoicing\Contracts\NavSoftwareIdentifier;
+
 final readonly class NavSoftware
 {
     public function __construct(
@@ -33,6 +36,30 @@ final readonly class NavSoftware
             countryCode: $country,
             taxNumber: $country === null ? null : $taxNumber,
         );
+    }
+
+    /**
+     * @throws NavSoftwareInvalid
+     */
+    public function assertUsable(NavEnvironment $environment): void
+    {
+        if (! NavSoftwareIdentifier::isWellFormed($this->id)) {
+            throw NavSoftwareInvalid::because(NavSoftwareInvalid::MALFORMED_ID);
+        }
+
+        if ($environment === NavEnvironment::Production && NavSoftwareIdentifier::isPlaceholder($this->id)) {
+            throw NavSoftwareInvalid::because(NavSoftwareInvalid::PLACEHOLDER_ID);
+        }
+
+        if (
+            $this->name === '' || mb_strlen($this->name) > 50
+            || ! in_array($this->operation, ['LOCAL_SOFTWARE', 'ONLINE_SERVICE'], true)
+            || $this->mainVersion === '' || mb_strlen($this->mainVersion) > 15
+            || $this->devName === '' || mb_strlen($this->devName) > 512
+            || filter_var($this->devContact, FILTER_VALIDATE_EMAIL) === false
+        ) {
+            throw NavSoftwareInvalid::because(NavSoftwareInvalid::INCOMPLETE);
+        }
     }
 
     private static function text(mixed $value): string

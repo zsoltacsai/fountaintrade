@@ -13,4 +13,5 @@ Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:invoicing-hu.na
         Route::post('{environment}', [NavKeysController::class, 'submit'])->name('submit');
         Route::post('{environment}/verify', [NavKeysController::class, 'verify'])->name('verify');
         Route::post('{environment}/discard', [NavKeysController::class, 'discard'])->name('discard');
+        Route::post('{environment}/revoke', [NavKeysController::class, 'revoke'])->name('revoke');
     });

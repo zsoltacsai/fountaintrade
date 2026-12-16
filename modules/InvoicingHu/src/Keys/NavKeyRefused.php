@@ -20,6 +20,8 @@ final class NavKeyRefused extends RuntimeException
 
     public const string NOTHING_PENDING = 'nothing_pending';
 
+    public const string SOFTWARE_NOT_READY = 'software_not_ready';
+
     private function __construct(public readonly string $reason)
     {
         parent::__construct('NAV key management refused: '.$reason);

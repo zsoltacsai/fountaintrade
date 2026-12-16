@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingHu\Tests\Nav;
 
 use FountainTrade\Invoicing\Contracts\NavEnvironment;
+use FountainTrade\Invoicing\Contracts\NavSoftwareIdentifier;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserCredentials;
 use FountainTrade\InvoicingHu\Nav\NavCallOutcome;
 use FountainTrade\InvoicingHu\Nav\NavClient;
 use FountainTrade\InvoicingHu\Nav\NavEndpointRefused;
 use FountainTrade\InvoicingHu\Nav\NavErrorClassifier;
+use FountainTrade\InvoicingHu\Nav\NavSoftwareInvalid;
 use FountainTrade\InvoicingHu\Tests\Fakes\FakeNavOnlineInvoice;
 use Illuminate\Support\Facades\Http;
 use LogicException;
@@ -167,6 +169,49 @@ final class NavClientTest extends TestCase
             $this->assertSame([], $fake->requests);
             Http::assertNothingSent();
         }
+    }
+
+    public function test_incomplete_credentials_halt_without_any_request(): void
+    {
+        $fake = FakeNavOnlineInvoice::register(['techuser' => self::ACCOUNT]);
+        $blank = new NavTechnicalUserCredentials(array_fill_keys(NavTechnicalUserCredentials::FIELDS, ''));
+
+        $token = $this->client()->tokenExchange(NavEnvironment::Test, $blank)->call;
+        $taxpayer = $this->client()->queryTaxpayer(NavEnvironment::Test, $blank, '12345678')->call;
+
+        $this->assertSame(['CREDENTIALS_MISSING', 'CREDENTIALS_MISSING'], [$token->errorCode, $taxpayer->errorCode]);
+        $this->assertSame([NavCallOutcome::Halted, NavCallOutcome::Halted], [$token->outcome, $taxpayer->outcome]);
+        $this->assertSame([], $fake->requests);
+    }
+
+    public function test_a_malformed_software_identifier_stops_the_call_before_any_request(): void
+    {
+        config(['invoicing.nav.software.id' => 'too-short']);
+        $fake = FakeNavOnlineInvoice::register(['techuser' => self::ACCOUNT]);
+
+        try {
+            $this->client()->tokenExchange(NavEnvironment::Test, $this->credentials());
+            $this->fail('A malformed software identifier must stop the call.');
+        } catch (NavSoftwareInvalid $invalid) {
+            $this->assertSame(NavSoftwareInvalid::MALFORMED_ID, $invalid->reason);
+        }
+
+        $this->assertSame([], $fake->requests);
+    }
+
+    public function test_the_placeholder_identifier_stops_a_production_call_before_any_request(): void
+    {
+        config(['invoicing-hu.nav.production_enabled' => true, 'invoicing.nav.software.id' => NavSoftwareIdentifier::PLACEHOLDER]);
+        $fake = FakeNavOnlineInvoice::register(['techuser' => self::ACCOUNT]);
+
+        try {
+            $this->client()->queryTaxpayer(NavEnvironment::Production, $this->credentials(), '12345678');
+            $this->fail('The placeholder identifier must stop a production call.');
+        } catch (NavSoftwareInvalid $invalid) {
+            $this->assertSame(NavSoftwareInvalid::PLACEHOLDER_ID, $invalid->reason);
+        }
+
+        $this->assertSame([], $fake->requests);
     }
 
     public function test_the_taxpayer_query_returns_the_validity_and_the_name(): void

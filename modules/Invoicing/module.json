@@ -29,7 +29,11 @@
             "roles": ["manager", "accountant"]
         },
         "invoicing.own.manage": {
-            "description": "Activate and configure the own invoicer: number series, appearance and tax authority credentials.",
+            "description": "Activate and configure the own invoicer: number series and appearance.",
+            "roles": []
+        },
+        "invoicing.nav-credentials.manage": {
+            "description": "Manage the tax authority (NAV Online Számla) technical user credentials: save, verify, replace and revoke.",
             "roles": []
         }
     },

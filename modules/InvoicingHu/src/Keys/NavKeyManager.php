@@ -21,6 +21,8 @@ use FountainTrade\InvoicingHu\Models\NavPendingCredential;
 use FountainTrade\InvoicingHu\Nav\NavCallOutcome;
 use FountainTrade\InvoicingHu\Nav\NavClient;
 use FountainTrade\InvoicingHu\Nav\NavEndpointRefused;
+use FountainTrade\InvoicingHu\Nav\NavSoftware;
+use FountainTrade\InvoicingHu\Nav\NavSoftwareInvalid;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use SensitiveParameter;
@@ -29,7 +31,7 @@ final readonly class NavKeyManager
 {
     public const string FLAG = 'invoicing-hu.nav-reporting';
 
-    public const string PERMISSION = 'invoicing.own.manage';
+    public const string PERMISSION = 'invoicing.nav-credentials.manage';
 
     public const string MODULE = 'invoicing';
 
@@ -47,6 +49,7 @@ final readonly class NavKeyManager
         private Entitlements $entitlements,
         private NavTechnicalUserSettingsDirectory $directory,
         private NavClient $client,
+        private NavSoftware $software,
         private AuditLog $audit,
     ) {}
 
@@ -65,11 +68,13 @@ final readonly class NavKeyManager
             $rotation = $this->directory->rotation($environment);
             $pending = $this->pending($environment);
 
+            $configured = $this->directory->credentials($environment)?->configured() === true;
+
             $statuses[$environment->value] = new NavKeyStatus(
                 available: $this->environmentAvailable($environment),
-                configured: $this->directory->credentials($environment)?->configured() === true,
+                configured: $configured,
                 changedAt: $rotation?->changedAt,
-                verifiedAt: $rotation?->verifiedAt,
+                verifiedAt: $configured ? $rotation?->verifiedAt : null,
                 pending: $pending !== null,
                 lastAttemptCode: $pending?->last_attempt_code,
                 lastAttemptAt: $pending?->last_attempt_at,
@@ -93,6 +98,7 @@ final readonly class NavKeyManager
         ?string $userAgent,
     ): NavKeyAttempt {
         $tenantId = $this->assertMayChange($actor, $environment, $password);
+        $this->assertSoftwareReady($environment);
         $values = $this->completeValues($values);
         $this->assertSellerTaxNumber($values['tax_number']);
 
@@ -121,6 +127,7 @@ final readonly class NavKeyManager
     public function verifyPending(User $actor, NavEnvironment $environment, #[SensitiveParameter] string $password, ?string $ip, ?string $userAgent): NavKeyAttempt
     {
         $tenantId = $this->assertMayChange($actor, $environment, $password);
+        $this->assertSoftwareReady($environment);
         $pending = $this->pending($environment);
 
         if ($pending === null) {
@@ -143,6 +150,34 @@ final readonly class NavKeyManager
         }
     }
 
+    /**
+     * @throws NavKeyRefused
+     */
+    public function revoke(User $actor, NavEnvironment $environment, #[SensitiveParameter] string $password, ?string $ip, ?string $userAgent): bool
+    {
+        $tenantId = $this->assertMayChange($actor, $environment, $password);
+        $blank = array_fill_keys(NavTechnicalUserCredentials::FIELDS, '');
+
+        $revoked = DB::transaction(function () use ($tenantId, $environment, $blank): bool {
+            DB::table('tenants')->where('id', $tenantId)->lockForUpdate()->value('id');
+            NavPendingCredential::query()->where('environment', $environment->value)->delete();
+
+            if ($this->directory->credentials($environment)?->configured() !== true) {
+                return false;
+            }
+
+            $this->directory->save($blank, $environment);
+
+            return true;
+        });
+
+        if ($revoked) {
+            $this->record('invoicing-hu.nav-keys.revoked', $tenantId, $actor, $environment, [], $ip, $userAgent);
+        }
+
+        return $revoked;
+    }
+
     private function verify(User $actor, int $tenantId, NavEnvironment $environment, int $revision, ?string $ip, ?string $userAgent): NavKeyAttempt
     {
         $pending = NavPendingCredential::query()->where('environment', $environment->value)->first();
@@ -157,6 +192,8 @@ final readonly class NavKeyManager
             $result = $this->client->tokenExchange($environment, new NavTechnicalUserCredentials($values))->call;
         } catch (NavEndpointRefused) {
             throw NavKeyRefused::because(NavKeyRefused::UNAVAILABLE);
+        } catch (NavSoftwareInvalid) {
+            throw NavKeyRefused::because(NavKeyRefused::SOFTWARE_NOT_READY);
         }
 
         if (! $result->succeeded()) {
@@ -258,6 +295,18 @@ final readonly class NavKeyManager
         }
 
         return $tenantId;
+    }
+
+    /**
+     * @throws NavKeyRefused
+     */
+    private function assertSoftwareReady(NavEnvironment $environment): void
+    {
+        try {
+            $this->software->assertUsable($environment);
+        } catch (NavSoftwareInvalid) {
+            throw NavKeyRefused::because(NavKeyRefused::SOFTWARE_NOT_READY);
+        }
     }
 
     private function environmentAvailable(NavEnvironment $environment): bool

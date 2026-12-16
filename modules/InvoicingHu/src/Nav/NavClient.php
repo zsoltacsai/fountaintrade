@@ -28,6 +28,11 @@ final readonly class NavClient
     public function tokenExchange(NavEnvironment $environment, NavTechnicalUserCredentials $credentials): NavTokenResult
     {
         $requestId = NavRequestSigner::requestId();
+
+        if (! $credentials->configured()) {
+            return new NavTokenResult($this->missing($requestId));
+        }
+
         $xml = $this->send($environment, 'tokenExchange', 'TokenExchangeRequest', $credentials, $requestId);
 
         if ($xml === null) {
@@ -52,6 +57,11 @@ final readonly class NavClient
     public function queryTaxpayer(NavEnvironment $environment, NavTechnicalUserCredentials $credentials, string $taxNumber): NavTaxpayerResult
     {
         $requestId = NavRequestSigner::requestId();
+
+        if (! $credentials->configured()) {
+            return new NavTaxpayerResult($this->missing($requestId));
+        }
+
         $xml = $this->send(
             $environment,
             'queryTaxpayer',
@@ -96,6 +106,7 @@ final readonly class NavClient
     ): ?array {
         $endpoint = NavEndpoint::for($environment);
         $url = $endpoint->url($operation);
+        $this->software->assertUsable($environment);
         $payload = NavRequestXml::build(
             $rootElement,
             $credentials,
@@ -185,6 +196,11 @@ final readonly class NavClient
         $token = openssl_decrypt($encrypted, 'aes-128-ecb', $exchangeKey, OPENSSL_RAW_DATA);
 
         return is_string($token) && trim($token) !== '' ? trim($token) : null;
+    }
+
+    private function missing(string $requestId): NavCallResult
+    {
+        return new NavCallResult(NavCallOutcome::Halted, $requestId, 'CREDENTIALS_MISSING');
     }
 
     private function unreachable(string $requestId): NavCallResult

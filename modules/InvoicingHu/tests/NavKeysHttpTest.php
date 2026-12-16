@@ -109,6 +109,39 @@ final class NavKeysHttpTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_the_own_invoicer_permission_alone_does_not_open_the_nav_key_routes(): void
+    {
+        [$tenantId, $manager] = $this->navTenant(role: SystemRole::Manager);
+        $this->giveTwoFactor($manager);
+        $this->grantRole($tenantId, $manager, ['invoicing.own.manage']);
+        $this->fakeNav();
+
+        $this->actingAs($manager)->getJson(route('invoicing.hu.nav-keys.show'))->assertForbidden();
+        $this->actingAs($manager)->postJson(route('invoicing.hu.nav-keys.submit', 'test'), $this->payload())->assertForbidden();
+        $this->actingAs($manager)->postJson(route('invoicing.hu.nav-keys.revoke', 'test'), ['current_password' => 'password'])->assertForbidden();
+
+        $this->grantRole($tenantId, $manager, ['invoicing.nav-credentials.manage']);
+        $this->actingAs($manager)->getJson(route('invoicing.hu.nav-keys.show'))->assertOk();
+        Http::assertNothingSent();
+    }
+
+    public function test_the_active_credentials_can_be_revoked_over_http_and_only_with_the_password(): void
+    {
+        [, $owner] = $this->navTenant();
+        $this->fakeNav();
+        $this->captureLogs();
+        $this->actingAs($owner)->postJson(route('invoicing.hu.nav-keys.submit', 'test'), $this->payload())->assertOk();
+
+        $this->actingAs($owner)->postJson(route('invoicing.hu.nav-keys.revoke', 'test'), ['current_password' => 'wrong'])
+            ->assertUnprocessable()->assertJsonValidationErrors('current_password');
+        $this->actingAs($owner)->getJson(route('invoicing.hu.nav-keys.show'))->assertJsonPath('environments.test.configured', true);
+
+        $response = $this->actingAs($owner)->postJson(route('invoicing.hu.nav-keys.revoke', 'test'), ['current_password' => 'password']);
+
+        $response->assertOk()->assertJsonPath('environments.test.configured', false)->assertJsonPath('environments.test.verified_at', null);
+        $this->assertNoSecret((string) $response->getContent(), (string) json_encode($this->logged));
+    }
+
     public function test_an_unknown_environment_does_not_resolve(): void
     {
         [, $owner] = $this->navTenant();

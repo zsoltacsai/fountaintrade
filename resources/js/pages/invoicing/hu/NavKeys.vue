@@ -53,6 +53,13 @@ const verifyPending = (): void => {
     });
 };
 
+const revoke = (): void => {
+    confirmation.post(`${base()}/revoke`, {
+        preserveScroll: true,
+        onFinish: () => confirmation.reset(),
+    });
+};
+
 const discardPending = (): void => {
     confirmation.post(`${base()}/discard`, {
         preserveScroll: true,
@@ -110,6 +117,32 @@ const discardPending = (): void => {
             <p v-else-if="state.configured" class="text-sm">
                 {{ t('invoicing-hu::nav-keys.page.never_verified') }}
             </p>
+        </PageSection>
+
+        <PageSection v-if="state.configured" class="grid gap-3">
+            <p class="text-sm text-muted-foreground">
+                {{ t('invoicing-hu::nav-keys.page.revoke_description') }}
+            </p>
+            <div class="grid gap-2">
+                <Label for="nav-keys-revoke-password">{{
+                    t('invoicing-hu::nav-keys.page.current_password')
+                }}</Label>
+                <Input
+                    id="nav-keys-revoke-password"
+                    v-model="confirmation.current_password"
+                    type="password"
+                    autocomplete="current-password"
+                />
+                <InputError :message="confirmation.errors.current_password" />
+            </div>
+            <Button
+                type="button"
+                variant="outline"
+                :disabled="confirmation.processing"
+                @click="revoke"
+            >
+                {{ t('invoicing-hu::nav-keys.page.revoke') }}
+            </Button>
         </PageSection>
 
         <PageSection v-if="state.pending" class="grid gap-3">

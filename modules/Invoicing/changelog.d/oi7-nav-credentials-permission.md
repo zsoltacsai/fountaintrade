@@ -1,0 +1,1 @@
+- OI7: új jogosultság `invoicing.nav-credentials.manage` (Tulajdonos) a NAV technikai felhasználó kulcsainak kezelésére; az `invoicing.own.manage` ehhez nem elég, és leírásából kikerült az adóhatósági kulcs.

@@ -6,6 +6,7 @@ namespace FountainTrade\InvoicingHu\Tests;
 
 use FountainTrade\Invoicing\Contracts\NavEnvironment;
 use FountainTrade\InvoicingHu\Console\ProbeNavCommand;
+use FountainTrade\InvoicingHu\Nav\NavClient;
 use FountainTrade\InvoicingHu\Tests\Concerns\PreparesNavKeys;
 use FountainTrade\InvoicingHu\Tests\Fakes\FakeNavOnlineInvoice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -36,6 +37,21 @@ final class ProbeNavCommandTest extends TestCase
         $this->assertCount(2, $fake->requests);
         $this->assertSame(FakeNavOnlineInvoice::TEST_HOST, $fake->requests[1]['host']);
         $this->assertSame('/invoiceService/v3/tokenExchange', $fake->requests[1]['path']);
+    }
+
+    public function test_the_probe_stops_on_unusable_software_data_without_a_request(): void
+    {
+        [$tenantId, $owner] = $this->navTenant();
+        $fake = $this->fakeNav();
+        $this->app->forgetInstance(NavClient::class);
+        config(['invoicing.nav.software.id' => 'VENDOLUM-INV-00001']);
+        $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null);
+        $requests = count($fake->requests);
+        config(['invoicing.nav.software.id' => 'not-valid']);
+        $this->app->forgetInstance(NavClient::class);
+
+        $this->assertSame(1, Artisan::call(ProbeNavCommand::NAME, ['operation' => 'token', '--tenant' => (string) $tenantId]));
+        $this->assertCount($requests, $fake->requests);
     }
 
     public function test_the_taxpayer_probe_needs_a_valid_tax_number(): void

@@ -105,6 +105,31 @@ final readonly class NavKeysController
         return back();
     }
 
+    public function revoke(ConfirmNavKeysRequest $request, string $environment): RedirectResponse|JsonResponse
+    {
+        $actor = $this->actor($request);
+
+        try {
+            $this->keys->revoke(
+                $actor,
+                $this->environment($environment),
+                (string) $request->validated('current_password'),
+                $request->ip(),
+                $request->userAgent(),
+            );
+        } catch (NavKeyRefused $refused) {
+            $this->fail($refused);
+        }
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json($this->payload($actor));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => (string) __('invoicing-hu::nav-keys.revoked')]);
+
+        return back();
+    }
+
     private function actor(Request $request): User
     {
         $actor = $request->user();
@@ -146,6 +171,7 @@ final readonly class NavKeysController
                 NavKeyRefused::TWO_FACTOR_REQUIRED => __('invoicing-hu::nav-keys.errors.two_factor_required'),
                 NavKeyRefused::TAX_NUMBER_MISMATCH => __('invoicing-hu::nav-keys.errors.tax_number_mismatch'),
                 NavKeyRefused::NOTHING_PENDING => __('invoicing-hu::nav-keys.errors.nothing_pending'),
+                NavKeyRefused::SOFTWARE_NOT_READY => __('invoicing-hu::nav-keys.errors.software_not_ready'),
                 default => __('invoicing-hu::nav-keys.errors.credentials_incomplete'),
             },
         ]);

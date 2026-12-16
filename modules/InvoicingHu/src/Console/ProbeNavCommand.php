@@ -11,6 +11,7 @@ use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
 use FountainTrade\InvoicingHu\Nav\NavCallResult;
 use FountainTrade\InvoicingHu\Nav\NavClient;
 use FountainTrade\InvoicingHu\Nav\NavEndpoint;
+use FountainTrade\InvoicingHu\Nav\NavSoftwareInvalid;
 use Illuminate\Console\Command;
 
 final class ProbeNavCommand extends Command
@@ -45,19 +46,25 @@ final class ProbeNavCommand extends Command
             return self::FAILURE;
         }
 
-        $call = $tenants->runAs($tenant, function () use ($directory, $client, $operation, $taxpayer): ?NavCallResult {
-            $credentials = $directory->credentials(NavEnvironment::Test);
+        try {
+            $call = $tenants->runAs($tenant, function () use ($directory, $client, $operation, $taxpayer): ?NavCallResult {
+                $credentials = $directory->credentials(NavEnvironment::Test);
 
-            if ($credentials === null || ! $credentials->configured()) {
-                return null;
-            }
+                if ($credentials === null || ! $credentials->configured()) {
+                    return null;
+                }
 
-            if ($operation === 'token') {
-                return $client->tokenExchange(NavEnvironment::Test, $credentials)->call;
-            }
+                if ($operation === 'token') {
+                    return $client->tokenExchange(NavEnvironment::Test, $credentials)->call;
+                }
 
-            return $client->queryTaxpayer(NavEnvironment::Test, $credentials, (string) $taxpayer)->call;
-        });
+                return $client->queryTaxpayer(NavEnvironment::Test, $credentials, (string) $taxpayer)->call;
+            });
+        } catch (NavSoftwareInvalid $invalid) {
+            $this->components->error('The NAV software data is not usable: '.$invalid->reason);
+
+            return self::FAILURE;
+        }
 
         if ($call === null) {
             $this->components->error('The tenant has no complete test credentials.');
