@@ -17,6 +17,8 @@ interface IntlFormatter
         ?int $maxFractionDigits = null,
     ): string;
 
+    public function formatQuantity(int|float|string $value, ?string $locale = null): string;
+
     public function formatCurrency(Money $money, ?string $locale = null): string;
 
     public function formatCurrencyMinor(int $minorAmount, Currency|string $currency, ?string $locale = null): string;

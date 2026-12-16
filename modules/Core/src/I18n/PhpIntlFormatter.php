@@ -50,6 +50,18 @@ final readonly class PhpIntlFormatter implements IntlFormatter
         return $formatted;
     }
 
+    public function formatQuantity(int|float|string $value, ?string $locale = null): string
+    {
+        $text = is_string($value) ? trim($value) : (string) $value;
+        $digits = 0;
+
+        if (preg_match('/^[+-]?\d*\.(\d+)$/', $text, $matches) === 1) {
+            $digits = min(strlen(rtrim($matches[1], '0')), 6);
+        }
+
+        return $this->formatNumber($value, $locale, 0, $digits);
+    }
+
     public function formatCurrency(Money $money, ?string $locale = null): string
     {
         $intlLocale = $this->resolveIntlLocale($locale);

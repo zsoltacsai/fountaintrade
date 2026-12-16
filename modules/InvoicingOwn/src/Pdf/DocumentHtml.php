@@ -187,7 +187,7 @@ final readonly class DocumentHtml
             $rows[] = [
                 'index' => (string) $index,
                 'description' => (string) ($line['description'] ?? ''),
-                'quantity' => (string) ($line['quantity'] ?? ''),
+                'quantity' => $this->quantity($line['quantity'] ?? null, $locale),
                 'unit' => (string) ($line['unit'] ?? ''),
                 'unit_price' => $money($line['unit_price_net'] ?? 0),
                 'net' => $money($line['net'] ?? 0),
@@ -244,6 +244,19 @@ final readonly class DocumentHtml
     private function address(array $parts): string
     {
         return implode(' ', array_filter(array_map(static fn (mixed $part): string => is_string($part) ? trim($part) : '', $parts), static fn (string $part): bool => $part !== ''));
+    }
+
+    private function quantity(mixed $value, string $locale): string
+    {
+        if (! is_string($value) && ! is_int($value) && ! is_float($value)) {
+            return '';
+        }
+
+        if (is_string($value) && ! is_numeric(trim($value))) {
+            return $value;
+        }
+
+        return $this->intl->formatQuantity($value, $locale);
     }
 
     private function nullableString(mixed $value): ?string

@@ -24,6 +24,21 @@ final class IntlFormatterTest extends TestCase
         $this->assertSame("1\u{00A0}234,56", $hu);
     }
 
+    public function test_quantity_drops_trailing_zeros_and_keeps_meaningful_fractions(): void
+    {
+        $formatter = $this->app->make(IntlFormatter::class);
+
+        $this->assertSame('5', $formatter->formatQuantity('5.000', 'hu'));
+        $this->assertSame('5', $formatter->formatQuantity('5', 'en'));
+        $this->assertSame('0', $formatter->formatQuantity('0.000', 'hu'));
+        $this->assertSame('5,1', $formatter->formatQuantity('5.100', 'hu'));
+        $this->assertSame('5.1', $formatter->formatQuantity('5.100', 'en'));
+        $this->assertSame('2,125', $formatter->formatQuantity('2.125', 'hu'));
+        $this->assertSame('-3,5', $formatter->formatQuantity('-3.500', 'hu'));
+        $this->assertSame("12\u{00A0}345", $formatter->formatQuantity('12345.000', 'hu'));
+        $this->assertSame('12,345', $formatter->formatQuantity('12345.000', 'en'));
+    }
+
     public function test_currency_formatting_for_huf_and_eur_in_hu_and_en(): void
     {
         $formatter = $this->app->make(IntlFormatter::class);

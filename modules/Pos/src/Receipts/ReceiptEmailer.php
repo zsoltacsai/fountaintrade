@@ -57,6 +57,7 @@ final readonly class ReceiptEmailer
         $sale = $receipt->sale;
         $locale ??= app()->getLocale();
         $money = static fn (int $amount): string => Money::ofMinor($amount, $sale->currencyCode)->format($locale);
+        $intl = $this->intl;
 
         Mail::to($address)->locale($locale)->queue(new ReceiptMail(
             merchantName: $receipt->merchant['company_name'] ?? $receipt->merchant['name'],
@@ -64,7 +65,7 @@ final readonly class ReceiptEmailer
             completedAt: $this->intl->formatDateTime($sale->completedAt, $locale, $this->timezones->forTenant($sale->tenantId)),
             lines: array_map(static fn (SaleLineData $line): array => [
                 'name' => $line->description,
-                'quantity' => $line->quantity,
+                'quantity' => $intl->formatQuantity($line->quantity, $locale),
                 'total' => $money($line->grossTotal),
             ], $sale->lines),
             totals: [
