@@ -1,0 +1,1 @@
+- Rendelés-átvétel (`channels_orders`, `channels_order_lines`), verziózott feldolgozás webhookból és ütemezett lekérdezésből (`PollOrders`, `ft:channels:orders:poll`), a nyitott rendelések levonása a kiküldött készletből, `ChannelOrderDirectory`, megőrzési szabály és vevőadat-export/törlés.

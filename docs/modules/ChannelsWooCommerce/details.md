@@ -15,6 +15,10 @@ A rövid, kötelező rész: [`modules/ChannelsWooCommerce/AGENTS.md`](../../../m
 - **C7 (készül):** `pushPrices()` megvalósítva: `regular_price` decimális szövegként (a pénznem tizedeshelyeivel, pl. `1300`, `12.50`), termékek a `products/batch`, változatok a `products/{szülő}/variations/batch` végponton, legfeljebb 100 elem; negatív, 15 számjegynél nagyobb vagy hibás pénznemkódú ár `invalid_price` elutasítás hívás nélkül. A `sale_price` nem része a kérésnek (a C2 mérése szerint a normál ár frissítése az akciós árat megtartja).
 - **C8 (készül):** `registerWebhooks()` (három téma: `order.created|updated|deleted`, hiba esetén a már létrehozottak törlése), `removeWebhooks()` (`DELETE …?force=true`, a már nem létezőt nem hibaként kezeli), `verifyWebhook()` (HMAC-SHA256 base64 a nyers törzsön, `hash_equals`, az összes átadott titokkal; a kézbesítés-azonosító az `X-WC-Webhook-Delivery-Id`).
 
+## Rendelések (C9)
+
+- `fetchOrder()`: `GET orders/{id}`, a 404 `null`; `listOrdersModifiedSince()`: `GET orders` (`modified_after`, `dates_are_gmt`, `orderby=modified`, `order=asc`, `status=any`, `per_page` ≤ 100), a lapozó a lapszám (`^[1-9]\d{0,4}$`). Az `OrderMapper` a pénznem tizedesei szerint váltja minor egységre az összegeket; a tétel ÁFA-kulcsa a `tax_lines` `rate_id` → `rate_percent` párosításból jön (0, ha nincs adó; ismeretlen, ha nem egyértelmű); a vevőadat csak a számlázási és szállítási blokk megnevezett mezői (nincs IP és böngésző).
+
 ## Tesztek
 
 - `WooCommerceConnectorContractTest`: a `Channels\Contracts\Testing\AbstractChannelReadContract` olvasó szerződéses készlet (képességek, `verify`, az összes hibaok a két olvasó műveletre, lapozás), memóriabeli hamis WooCommerce-bolttal (`Illuminate\Http\Client\Factory::fake`). A teljes, író és webhook műveleteket is lefedő `AbstractChannelConnectorContract` a C6–C9 szelettel kerül ide.

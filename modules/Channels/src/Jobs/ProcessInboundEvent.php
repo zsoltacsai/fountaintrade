@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace FountainTrade\Channels\Jobs;
 
 use Carbon\CarbonInterface;
+use FountainTrade\Channels\Contracts\ConnectorFailure;
+use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Models\InboundEvent;
+use FountainTrade\Channels\Services\OrderIngest;
 use FountainTrade\Channels\Services\Webhooks;
 use FountainTrade\Core\Contracts\Features\RequiresFeature;
 use FountainTrade\Core\Contracts\Queue\TenantFairness;
@@ -61,7 +64,7 @@ final class ProcessInboundEvent implements ShouldBeUniqueUntilProcessing, Should
         return [new RequiresFeature(Webhooks::FLAG), new TenantFairness];
     }
 
-    public function handle(): void
+    public function handle(OrderIngest $orders): void
     {
         $event = InboundEvent::query()->find($this->eventId);
 
@@ -72,10 +75,27 @@ final class ProcessInboundEvent implements ShouldBeUniqueUntilProcessing, Should
         $gate = 'channels:reread:'.$event->connection_id.':'.$event->resource_type.':'.$event->external_id;
         $admitted = Cache::add($gate, 1, self::REREAD_INTERVAL_SECONDS);
 
+        $status = InboundEvent::IGNORED;
+
+        if ($admitted && $event->resource_type === 'order') {
+            $status = $this->reread($orders, $event);
+        }
+
         InboundEvent::query()->whereKey($event->id)->where('status', InboundEvent::RECEIVED)->update([
-            'status' => InboundEvent::IGNORED,
+            'status' => $status,
             'reread_at' => $admitted ? now() : null,
             'processed_at' => now(),
         ]);
+    }
+
+    private function reread(OrderIngest $orders, InboundEvent $event): string
+    {
+        try {
+            $orders->ingestExternal($event->connection_id, $event->external_id, 'webhook');
+        } catch (ConnectorFailure|InvalidChannelOperation) {
+            return InboundEvent::FAILED;
+        }
+
+        return InboundEvent::PROCESSED;
     }
 }

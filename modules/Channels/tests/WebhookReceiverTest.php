@@ -14,6 +14,7 @@ use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Models\InboundEvent;
 use FountainTrade\Channels\Services\ChannelsDataPurger;
 use FountainTrade\Channels\Services\Connections;
+use FountainTrade\Channels\Services\OrderIngest;
 use FountainTrade\Channels\Services\Webhooks;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithChannelsTenants;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithConnections;
@@ -195,7 +196,7 @@ final class WebhookReceiverTest extends TestCase
         $this->world();
 
         $this->deliver($this->key(), $this->body(), $this->secret())->assertOk();
-        (new ProcessInboundEvent($this->tenantId, (int) DB::table('channels_inbound_events')->value('id')))->handle();
+        (new ProcessInboundEvent($this->tenantId, (int) DB::table('channels_inbound_events')->value('id')))->handle($this->app->make(OrderIngest::class));
         $this->deliver($this->key(), $this->body(), $this->secret())->assertOk();
 
         $this->assertSame(1, $this->events());
@@ -207,7 +208,7 @@ final class WebhookReceiverTest extends TestCase
         $this->world();
 
         $this->deliver($this->key(), $this->body('d-1', '501'), $this->secret())->assertOk();
-        (new ProcessInboundEvent($this->tenantId, (int) DB::table('channels_inbound_events')->value('id')))->handle();
+        (new ProcessInboundEvent($this->tenantId, (int) DB::table('channels_inbound_events')->value('id')))->handle($this->app->make(OrderIngest::class));
         $this->deliver($this->key(), $this->body('d-1', '999'), $this->secret())->assertOk();
 
         $this->assertSame(1, $this->events());
@@ -514,24 +515,25 @@ final class WebhookReceiverTest extends TestCase
     public function test_processing_closes_the_event_and_rereads_one_order_once_per_ten_seconds(): void
     {
         $this->world();
+        $this->enableFeature('channels.orders');
         $this->deliver($this->key(), $this->body('p-1'), $this->secret())->assertOk();
         $this->deliver($this->key(), $this->body('p-2'), $this->secret())->assertOk();
         $this->deliver($this->key(), $this->body('p-3', orderId: '777'), $this->secret())->assertOk();
         $ids = InboundEvent::query()->orderBy('id')->pluck('id')->all();
 
         foreach ($ids as $id) {
-            (new ProcessInboundEvent($this->tenantId, (int) $id))->handle();
+            (new ProcessInboundEvent($this->tenantId, (int) $id))->handle($this->app->make(OrderIngest::class));
         }
 
         $events = InboundEvent::query()->orderBy('id')->get();
-        $this->assertSame(['ignored', 'ignored', 'ignored'], $events->pluck('status')->all());
+        $this->assertSame(['processed', 'ignored', 'processed'], $events->pluck('status')->all());
         $this->assertNotNull($events[0]->reread_at);
         $this->assertNull($events[1]->reread_at);
         $this->assertNotNull($events[2]->reread_at);
 
         $this->travel(11)->seconds();
         $this->deliver($this->key(), $this->body('p-4'), $this->secret())->assertOk();
-        (new ProcessInboundEvent($this->tenantId, (int) InboundEvent::query()->latest('id')->value('id')))->handle();
+        (new ProcessInboundEvent($this->tenantId, (int) InboundEvent::query()->latest('id')->value('id')))->handle($this->app->make(OrderIngest::class));
         $this->assertNotNull(InboundEvent::query()->latest('id')->first()?->reread_at);
     }
 
@@ -546,7 +548,7 @@ final class WebhookReceiverTest extends TestCase
         ]);
         $this->app->make(ManagesTenantContext::class)->set((string) $otherTenant);
 
-        (new ProcessInboundEvent($otherTenant, $eventId))->handle();
+        (new ProcessInboundEvent($otherTenant, $eventId))->handle($this->app->make(OrderIngest::class));
 
         $this->assertSame('received', DB::table('channels_inbound_events')->where('id', $eventId)->value('status'));
     }
