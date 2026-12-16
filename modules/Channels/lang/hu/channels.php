@@ -221,6 +221,13 @@ return [
     ],
     'errors' => [
         'generic' => 'A művelet nem hajtható végre.',
+        'reject_reason_required' => 'Adj meg legfeljebb 500 karakteres indokot. Ne írj bele a vevő személyes adatát.',
+        'invalid_batch' => 'Válassz 1 és 50 közötti számú rendelést.',
+        'order_not_approvable' => 'Ez a rendelés a jelenlegi állapotában nem hagyható jóvá.',
+        'order_not_rejectable' => 'Ez a rendelés a jelenlegi állapotában nem utasítható el.',
+        'operation_key_conflict' => 'Ez a műveleti kulcs már egy másik művelethez tartozik.',
+        'invalid_operation_key' => 'A műveleti kulcs nem érvényes.',
+        'fulfilment_location_missing' => 'Jóváhagyás előtt add meg a kapcsolat teljesítő telephelyét.',
         'invalid_transition' => 'Ez a művelet a kapcsolat jelenlegi állapotában nem lehetséges.',
         'blocked_address' => 'Ez a bolt-cím nem használható. Add meg a bolt nyilvános https:// címét.',
         'store_unauthorized' => 'A bolt elutasította a hozzáférést. Ellenőrizd a kulcsot és a jogosultságát.',
@@ -297,6 +304,10 @@ return [
         'webhook_registration_failed' => [
             'title' => 'A webhookok nem regisztrálódtak',
             'body' => 'A bolt nem fogadta el a(z) „:name” kapcsolat webhookjait. Az ütemezett rendelés-lekérdezés ettől még működik; a webhook-titok cseréjével újra megpróbálható.',
+        ],
+        'order_changed_after_approval' => [
+            'title' => 'Egy jóváhagyott rendelés megváltozott a boltban',
+            'body' => 'A(z) :number rendelés a jóváhagyás után megváltozott a boltban. Nézd át, és szükség esetén igazítsd a készletet kézzel.',
         ],
         'webhook_rotation_failed' => [
             'title' => 'A webhook-titok cseréje nem sikerült',

@@ -76,7 +76,12 @@ final class OrderPrivacyTest extends TestCase
         $id = $this->order('1', '2026-01-01 10:00:00');
         $other = $this->otherTenantOrder();
 
+        DB::table('channels_orders')->where('id', $id)->update(['reject_reason' => 'free text', 'approved_by' => 5]);
+
         $this->app->make(ChannelsTenantData::class)->eraseTenant($this->tenantId);
+
+        $this->assertNull(DB::table('channels_orders')->where('id', $id)->value('reject_reason'));
+        $this->assertNull(DB::table('channels_orders')->where('id', $id)->value('approved_by'));
 
         $this->assertNull(DB::table('channels_orders')->where('id', $id)->value('buyer'));
         $this->assertNull(DB::table('channels_orders')->where('id', $id)->value('buyer_note'));

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace FountainTrade\Channels\Services;
 
-use Brick\Math\BigDecimal;
-use Brick\Math\Exception\MathException;
 use Carbon\CarbonImmutable;
 use FountainTrade\Channels\Contracts\ConnectionStatus;
 use FountainTrade\Channels\Contracts\ConnectorFailure;
@@ -17,6 +15,7 @@ use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Models\Order;
 use FountainTrade\Channels\Models\OrderLine;
 use FountainTrade\Channels\Models\ProductLink;
+use FountainTrade\Channels\Notifications\NoticeSender;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -29,8 +28,6 @@ final readonly class OrderIngest
 
     public const int MAX_LINES = 500;
 
-    public const string MAX_QUANTITY = '1000000';
-
     private const int MAX_BUYER_FIELDS = 40;
 
     public function __construct(
@@ -40,6 +37,7 @@ final readonly class OrderIngest
         private OpenOrderMarker $marker,
         private Repository $config,
         private LoggerInterface $logger,
+        private NoticeSender $notices,
     ) {}
 
     /**
@@ -80,10 +78,16 @@ final readonly class OrderIngest
             throw InvalidChannelOperation::because('connection_not_found');
         }
 
+        $alreadyFlagged = (bool) Order::query()->where('connection_id', $connection->id)->where('external_id', $remote->externalId)->value('changed_after_approval');
+
         try {
             [$outcome, $products] = $this->transact($connection, $remote, $startedAt, $source);
         } catch (UniqueConstraintViolationException) {
             [$outcome, $products] = $this->transact($connection, $remote, $startedAt, $source);
+        }
+
+        if ($outcome === OrderOutcome::ChangedAfterApproval && ! $alreadyFlagged) {
+            $this->notices->send($connection->tenant_id, $connection->id, 'order_changed_after_approval', ['number' => $remote->number]);
         }
 
         if ($products !== []) {
@@ -91,21 +95,6 @@ final readonly class OrderIngest
         }
 
         return $outcome;
-    }
-
-    private function validQuantity(string $quantity): bool
-    {
-        if (preg_match('/^(?:0|[1-9]\d{0,6})(?:\.\d{1,4})?$/', $quantity) !== 1) {
-            return false;
-        }
-
-        try {
-            $value = BigDecimal::of($quantity);
-        } catch (MathException) {
-            return false;
-        }
-
-        return $value->isPositive() && $value->isLessThanOrEqualTo(self::MAX_QUANTITY);
     }
 
     private function gone(Connection $connection, string $externalId): OrderOutcome
@@ -132,6 +121,18 @@ final readonly class OrderIngest
             $order = Order::query()->where('connection_id', $connection->id)->where('external_id', $remote->externalId)->lockForUpdate()->first();
 
             if (in_array($remote->externalStatus, OrderSettingsData::CANCELLING_STATUSES, true)) {
+                if ($order !== null && $order->status === Order::APPROVED && $remote->modifiedAt->getTimestamp() >= $order->external_modified_at->getTimestamp()) {
+                    $order->forceFill([
+                        'external_modified_at' => $remote->modifiedAt,
+                        'external_status' => mb_substr($remote->externalStatus, 0, 32),
+                        'last_fetched_at' => $startedAt,
+                        'version' => $order->version + 1,
+                        'changed_after_approval' => true,
+                    ])->save();
+
+                    return [OrderOutcome::ChangedAfterApproval, []];
+                }
+
                 if ($order === null || ! $this->open($order)) {
                     return [OrderOutcome::Skipped, []];
                 }
@@ -338,7 +339,7 @@ final readonly class OrderIngest
         foreach ($remoteLines as $line) {
             $quantity = $line->quantity;
 
-            if (! $this->validQuantity($quantity)) {
+            if (! OrderQuantity::isValid($quantity)) {
                 $reasons[] = 'invalid_quantity';
                 $quantity = '0';
             }

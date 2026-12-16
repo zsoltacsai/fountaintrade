@@ -15,10 +15,13 @@ use FountainTrade\Channels\Console\PollOrdersCommand;
 use FountainTrade\Channels\Console\PruneWebhookSecretsCommand;
 use FountainTrade\Channels\Console\ResumeConnectionCommand;
 use FountainTrade\Channels\Contracts\ChannelOrderDirectory;
+use FountainTrade\Channels\Contracts\ChannelOrderReportSource;
 use FountainTrade\Channels\Contracts\ConnectionDirectory;
 use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Contracts\OutboundTargets;
+use FountainTrade\Channels\Events\ChannelOrderApproved;
+use FountainTrade\Channels\Events\ChannelOrderRejected;
 use FountainTrade\Channels\Events\ConnectionChanged;
 use FountainTrade\Channels\Events\ProductLinksChanged;
 use FountainTrade\Channels\Http\ChannelsErrorRenderer;
@@ -35,6 +38,7 @@ use FountainTrade\Channels\Security\SafeOutboundUrl;
 use FountainTrade\Channels\Security\SystemHostResolver;
 use FountainTrade\Channels\Services\ChannelsDataPurger;
 use FountainTrade\Channels\Services\EloquentChannelOrderDirectory;
+use FountainTrade\Channels\Services\EloquentChannelOrderReportSource;
 use FountainTrade\Channels\Services\EloquentConnectionDirectory;
 use FountainTrade\Channels\Services\InMemoryConnectorRegistry;
 use FountainTrade\Channels\Services\OpenOrderDeductions;
@@ -71,6 +75,7 @@ final class ChannelsServiceProvider extends ServiceProvider
         $this->app->bind(OpenOrderDeductions::class, OrderDeductions::class);
         $this->app->scoped(ConnectionDirectory::class, EloquentConnectionDirectory::class);
         $this->app->scoped(ChannelOrderDirectory::class, EloquentChannelOrderDirectory::class);
+        $this->app->scoped(ChannelOrderReportSource::class, EloquentChannelOrderReportSource::class);
         $this->app->tag([ChannelsDataPurger::class], TenantDataPurger::TAG);
         $this->app->tag([ChannelsRetentionRules::class], RetentionRuleSource::TAG);
         $this->app->tag([ExpiredOrderAnonymizer::class], ExpiredRecordAnonymizer::TAG);
@@ -87,6 +92,8 @@ final class ChannelsServiceProvider extends ServiceProvider
 
         Event::listen(ConnectionChanged::class, RecordChannelsAudit::class);
         Event::listen(ProductLinksChanged::class, RecordChannelsAudit::class);
+        Event::listen(ChannelOrderApproved::class, RecordChannelsAudit::class);
+        Event::listen(ChannelOrderRejected::class, RecordChannelsAudit::class);
         Event::listen(StockChanged::class, MarkStockForOutbound::class);
         Event::listen(ProductPriceChanged::class, MarkPriceForOutbound::class);
         Event::listen(ProductArchived::class, ExcludeLinksOfRemovedProducts::class);

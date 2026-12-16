@@ -25,7 +25,7 @@ final readonly class ChannelsTenantData implements TenantDataEraser, TenantPerso
         Order::query()
             ->withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
-            ->where(static fn ($query) => $query->whereNotNull('buyer')->orWhereNotNull('buyer_note'))
+            ->where(static fn ($query) => $query->whereNotNull('buyer')->orWhereNotNull('buyer_note')->orWhereNotNull('reject_reason'))
             ->orderBy('id')
             ->each(function (Order $order) use (&$records): void {
                 $records[] = [
@@ -34,6 +34,7 @@ final readonly class ChannelsTenantData implements TenantDataEraser, TenantPerso
                     'number' => $order->number,
                     'buyer' => $order->buyer === null ? null : json_encode($order->buyer, JSON_THROW_ON_ERROR),
                     'buyer_note' => $order->buyer_note,
+                    'reject_reason' => $order->reject_reason,
                 ];
             });
 
@@ -42,7 +43,7 @@ final readonly class ChannelsTenantData implements TenantDataEraser, TenantPerso
 
     public function eraseTenant(int $tenantId): ErasureOutcome
     {
-        $cleared = DB::table('channels_orders')->where('tenant_id', $tenantId)->update(['buyer' => null, 'buyer_note' => null]);
+        $cleared = DB::table('channels_orders')->where('tenant_id', $tenantId)->update(['buyer' => null, 'buyer_note' => null, 'reject_reason' => null, 'approved_by' => null, 'rejected_by' => null]);
 
         return new ErasureOutcome('channels_orders', anonymized: $cleared);
     }

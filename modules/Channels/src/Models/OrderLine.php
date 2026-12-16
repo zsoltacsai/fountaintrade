@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $line_gross
  * @property int|null $link_id
  * @property int|null $product_id
+ * @property int|null $stock_movement_id
  */
 final class OrderLine extends Model
 {

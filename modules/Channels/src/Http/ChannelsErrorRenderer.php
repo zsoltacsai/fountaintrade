@@ -47,6 +47,13 @@ final readonly class ChannelsErrorRenderer
         'webhooks_not_registered' => 'channels::channels.errors.webhooks_not_registered',
         'rotation_in_progress' => 'channels::channels.errors.rotation_in_progress',
         'webhook_rotation_failed' => 'channels::channels.errors.webhook_rotation_failed',
+        'order_not_approvable' => 'channels::channels.errors.order_not_approvable',
+        'order_not_rejectable' => 'channels::channels.errors.order_not_rejectable',
+        'operation_key_conflict' => 'channels::channels.errors.operation_key_conflict',
+        'invalid_operation_key' => 'channels::channels.errors.invalid_operation_key',
+        'fulfilment_location_missing' => 'channels::channels.errors.fulfilment_location_missing',
+        'reject_reason_required' => 'channels::channels.errors.reject_reason_required',
+        'invalid_batch' => 'channels::channels.errors.invalid_batch',
     ];
 
     public function __construct(private ExceptionHandler $handler) {}
