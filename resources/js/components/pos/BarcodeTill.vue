@@ -11,6 +11,7 @@ import {
     watch,
 } from 'vue';
 import InputError from '@/components/InputError.vue';
+import CustomerPicker from '@/components/pos/CustomerPicker.vue';
 import SegmentedControl from '@/components/SegmentedControl.vue';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -53,6 +54,7 @@ const props = defineProps<{
     locations: LocationOption[];
     customers: CustomerOption[];
     customerQuery: string;
+    customerSearchEnabled: boolean;
     paymentMethods: PaymentMethodOption[];
     vatRates: VatRateOption[];
     currency: string;
@@ -1112,40 +1114,52 @@ const lineTotal = (index: number): string =>
                     <Label :for="`${uid}-customer-search`">{{
                         t('pos::pos.form.customer')
                     }}</Label>
-                    <div class="flex gap-2">
-                        <Input
-                            :id="`${uid}-customer-search`"
-                            v-model="customerQuery"
-                            class="h-11"
-                            :placeholder="t('pos::pos.form.customer_search')"
-                            @keydown.enter.prevent="submitCustomerSearch"
-                        />
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="lg"
-                            @click="submitCustomerSearch"
-                        >
-                            {{ t('pos::pos.form.search') }}
-                        </Button>
-                    </div>
-                    <select
+                    <CustomerPicker
+                        v-if="customerSearchEnabled"
                         v-model="form.customer_id"
-                        :aria-label="t('pos::pos.form.customer')"
-                        class="h-11 rounded-md border border-input bg-background px-3 text-sm"
-                    >
-                        <option :value="null">
-                            {{ t('pos::pos.form.customer_none') }}
-                        </option>
-                        <option
-                            v-for="customer in customers"
-                            :key="customer.id"
-                            :value="customer.id"
+                        :input-id="`${uid}-customer-search`"
+                        input-class="h-11"
+                    />
+                    <template v-else>
+                        <div class="flex gap-2">
+                            <Input
+                                :id="`${uid}-customer-search`"
+                                v-model="customerQuery"
+                                class="h-11"
+                                :placeholder="
+                                    t('pos::pos.form.customer_search')
+                                "
+                                @keydown.enter.prevent="submitCustomerSearch"
+                            />
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="lg"
+                                @click="submitCustomerSearch"
+                            >
+                                {{ t('pos::pos.form.search') }}
+                            </Button>
+                        </div>
+                        <select
+                            v-model="form.customer_id"
+                            :aria-label="t('pos::pos.form.customer')"
+                            class="h-11 rounded-md border border-input bg-background px-3 text-sm"
                         >
-                            {{ customer.name
-                            }}{{ customer.email ? ' — ' + customer.email : '' }}
-                        </option>
-                    </select>
+                            <option :value="null">
+                                {{ t('pos::pos.form.customer_none') }}
+                            </option>
+                            <option
+                                v-for="customer in customers"
+                                :key="customer.id"
+                                :value="customer.id"
+                            >
+                                {{ customer.name
+                                }}{{
+                                    customer.email ? ' — ' + customer.email : ''
+                                }}
+                            </option>
+                        </select>
+                    </template>
                     <InputError :message="form.errors.customer_id" />
                 </div>
 

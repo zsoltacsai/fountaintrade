@@ -102,6 +102,8 @@
     "Regards,": "Üdvözlettel,",
     "If you're having trouble clicking the \":actionText\" button, copy and paste the URL below\ninto your web browser:": "Ha a(z) „:actionText” gomb nem működik, másold az alábbi címet\na böngésződbe:",
     "All rights reserved.": "Minden jog fenntartva.",
+    "address.choose_city": "Több település tartozik ehhez az irányítószámhoz. Válassz:",
+    "address.postal_source": "Településnevek: GeoNames, CC BY 4.0.",
     "common.cancel": "Mégse",
     "common.continue": "Tovább",
     "common.back": "Vissza",

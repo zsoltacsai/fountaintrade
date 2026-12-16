@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import BarcodeTill from '@/components/pos/BarcodeTill.vue';
+import CustomerPicker from '@/components/pos/CustomerPicker.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -88,6 +89,7 @@ const props = defineProps<{
     manualLineRequiresApproval: boolean;
     saleSoundEnabled: boolean;
     barcodeSaleEnabled: boolean;
+    customerSearchEnabled: boolean;
     canManageSettings: boolean;
 }>();
 
@@ -221,6 +223,7 @@ const submit = (): void => {
             :locations="locations"
             :customers="customers"
             :customer-query="customer_query"
+            :customer-search-enabled="customerSearchEnabled"
             :payment-methods="payment_methods"
             :vat-rates="vat_rates"
             :currency="currency"
@@ -313,7 +316,18 @@ const submit = (): void => {
                 </div>
             </div>
 
-            <div class="grid gap-4 sm:grid-cols-3">
+            <div v-if="customerSearchEnabled" class="grid gap-2">
+                <Label for="sale-customer-search">{{
+                    t('pos::pos.form.customer')
+                }}</Label>
+                <CustomerPicker
+                    v-model="createForm.customer_id"
+                    input-id="sale-customer-search"
+                />
+                <InputError :message="createForm.errors.customer_id" />
+            </div>
+
+            <div v-else class="grid gap-4 sm:grid-cols-3">
                 <div class="grid gap-2 sm:col-span-2">
                     <Label for="sale-customer-search">{{
                         t('pos::pos.form.customer')

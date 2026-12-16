@@ -11,6 +11,7 @@ use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Customers\Contracts\CustomerData;
 use FountainTrade\Customers\Contracts\CustomerDirectory;
 use FountainTrade\Customers\Models\Customer;
+use FountainTrade\Customers\Services\CustomerInputNormalizer;
 use FountainTrade\Customers\Services\LikePattern;
 
 final readonly class EloquentCustomerDirectory implements CustomerDirectory
@@ -54,14 +55,21 @@ final readonly class EloquentCustomerDirectory implements CustomerDirectory
 
         $limit = max(1, min($limit, 100));
         $pattern = LikePattern::contains($term);
+        $taxKey = CustomerInputNormalizer::taxNumberKey($term);
+        $taxPattern = $taxKey === null || mb_strlen($taxKey) < 3 ? null : LikePattern::contains($taxKey);
 
         /** @var list<CustomerData> $customers */
         $customers = Customer::query()
             ->whereNull('anonymized_at')
-            ->where(static function ($query) use ($pattern): void {
+            ->where(static function ($query) use ($pattern, $taxPattern): void {
                 $query->where('name', 'like', $pattern)
                     ->orWhere('email', 'like', $pattern)
                     ->orWhere('phone', 'like', $pattern);
+
+                if ($taxPattern !== null) {
+                    $query->orWhere('tax_number_key', 'like', $taxPattern)
+                        ->orWhere('tax_number', 'like', $taxPattern);
+                }
             })
             ->orderBy('name')
             ->orderBy('id')

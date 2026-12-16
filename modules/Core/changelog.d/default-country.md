@@ -1,0 +1,2 @@
+- Új `Contracts\Tenancy\TenantDefaultCountry` szerződés és `tenant.settings` beállítás: a bérlő alapértelmezett országa (`settings.default_country`, hiányában a cég országa); `PATCH /app/settings/tenant` `default_country` mező auditálva; Inertia megosztott `defaultCountry` prop.
+- A `features.platform_defaults` listája kiegészült a `pos.customer-search` flaggel (Tulajdonosi döntés).

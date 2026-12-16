@@ -24,6 +24,13 @@ type TenantItem = {
     country_code: string;
     currency_code: string;
     locale: string | null;
+    default_country: string | null;
+    effective_default_country: string;
+};
+
+type CountryItem = {
+    value: string;
+    label: string;
 };
 
 type ProfileItem = {
@@ -47,6 +54,7 @@ const props = defineProps<{
     tenant: TenantItem;
     profile: ProfileItem | null;
     locales: LocaleItem[];
+    countries: CountryItem[];
     timezones: string[];
     paymentMethods: string[];
     canManage: boolean;
@@ -58,6 +66,7 @@ const { can } = usePermissions();
 const settingsForm = useForm({
     name: props.tenant.name,
     locale: props.tenant.locale ?? '',
+    default_country: props.tenant.default_country ?? '',
 });
 
 const profileForm = useForm({
@@ -90,6 +99,8 @@ const submitSettings = (): void => {
         .transform((data) => ({
             ...data,
             locale: data.locale === '' ? null : data.locale,
+            default_country:
+                data.default_country === '' ? null : data.default_country,
         }))
         .patch(updateSettings.url(), { preserveScroll: true });
 };
@@ -196,6 +207,40 @@ const selectClass =
             <p class="text-xs text-muted-foreground sm:col-span-2">
                 {{ t('core::tenant-settings.general.country_help') }}
             </p>
+
+            <div class="grid gap-2 sm:col-span-2">
+                <Label for="tenant-default-country">{{
+                    t('core::tenant-settings.general.default_country')
+                }}</Label>
+                <select
+                    id="tenant-default-country"
+                    v-model="settingsForm.default_country"
+                    :class="selectClass"
+                    :disabled="!canManage"
+                    data-test="default-country"
+                >
+                    <option value="">
+                        {{
+                            t(
+                                'core::tenant-settings.general.default_country_inherit',
+                            )
+                        }}
+                    </option>
+                    <option
+                        v-for="country in countries"
+                        :key="country.value"
+                        :value="country.value"
+                    >
+                        {{ country.label }}
+                    </option>
+                </select>
+                <p class="text-xs text-muted-foreground">
+                    {{
+                        t('core::tenant-settings.general.default_country_help')
+                    }}
+                </p>
+                <InputError :message="settingsForm.errors.default_country" />
+            </div>
 
             <div v-if="canManage" class="flex justify-end sm:col-span-2">
                 <Button

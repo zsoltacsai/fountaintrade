@@ -1,0 +1,1 @@
+- Vevőkereső az eladási oldalon (`pos.customer-search` flag, platformszinten alapból be): `GET /app/pos/customers/search` (név, e-mail, telefon, adószám; legfeljebb 8 találat) és billentyűzettel kezelhető, késleltetett keresőmező; kikapcsolt flagnél a korábbi `customer_q` keresés marad.

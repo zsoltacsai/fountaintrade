@@ -35,6 +35,7 @@ use FountainTrade\Pos\Receipts\ReceiptEmailer;
 use FountainTrade\Pos\Receipts\ReceiptService;
 use FountainTrade\Pos\Returns\QuantityMillis;
 use FountainTrade\Pos\Sales\Checkout;
+use FountainTrade\Pos\Sales\CustomerSearchGate;
 use FountainTrade\Pos\Sales\SaleKeyConflict;
 use FountainTrade\Pos\Sales\SaleRequestFingerprint;
 use FountainTrade\Pos\Sales\SaleSubmissionLedger;
@@ -75,7 +76,8 @@ final readonly class SaleController
         $locale = app()->getLocale();
         $timezone = $this->timezones->current();
         $currency = $this->currencyCode();
-        $customerQuery = mb_substr(trim((string) $request->query('customer_q', '')), 0, 100);
+        $customerSearchEnabled = $this->features->active(CustomerSearchGate::FLAG);
+        $customerQuery = $customerSearchEnabled ? '' : mb_substr(trim((string) $request->query('customer_q', '')), 0, 100);
 
         $locations = array_values(array_filter(
             $this->locations->all(),
@@ -126,6 +128,7 @@ final readonly class SaleController
             'canUseManualLines' => Gate::allows('pos.sales.manual-line') && (! $this->settings->enabled(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL) || Gate::allows('pos.sales.approve-manual-line')),
             'manualLineRequiresApproval' => $this->settings->enabled(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL),
             'barcodeSaleEnabled' => $this->till->enabled(),
+            'customerSearchEnabled' => $customerSearchEnabled,
             'saleSoundEnabled' => $this->features->active('pos.sale-sound') && $this->settings->enabled(PosSettings::SALE_SOUND),
             'canManageSettings' => Gate::allows('pos.settings.manage'),
         ]);
