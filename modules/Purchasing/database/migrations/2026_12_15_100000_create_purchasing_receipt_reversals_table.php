@@ -30,8 +30,5 @@ return new class extends Migration
         });
     }
 
-    public function down(): void
-    {
-        Schema::dropIfExists('purchasing_receipt_reversals');
-    }
+    public function down(): void {}
 };

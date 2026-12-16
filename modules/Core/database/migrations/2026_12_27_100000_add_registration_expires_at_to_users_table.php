@@ -20,14 +20,5 @@ return new class extends Migration
         }, OnlineAlgorithm::Inplace);
     }
 
-    public function down(): void
-    {
-        OnlineSchema::table('users', static function (Blueprint $table): void {
-            $table->dropIndex(['registration_expires_at']);
-        }, OnlineAlgorithm::Inplace);
-
-        OnlineSchema::table('users', static function (Blueprint $table): void {
-            $table->dropColumn('registration_expires_at');
-        }, OnlineAlgorithm::Instant);
-    }
+    public function down(): void {}
 };
