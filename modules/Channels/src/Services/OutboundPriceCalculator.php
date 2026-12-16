@@ -14,9 +14,6 @@ final readonly class OutboundPriceCalculator
 {
     public const int MAX_MINOR = 999_999_999_999_999;
 
-    /**
-     * @return OutboundPrice|string
-     */
     public function calculate(Connection $connection, ProductLink $link, ?ProductData $product): OutboundPrice|string
     {
         if ($connection->prices_include_tax === null) {
