@@ -113,6 +113,47 @@ final class CashLimitsAndIdempotencyTest extends TestCase
         $this->assertSame(1500, (int) DB::table('cash_sessions')->where('id', $session->id)->value('expected_cash'));
     }
 
+    public function test_a_replayed_submission_returns_the_original_movement_after_the_session_was_closed(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $session = $this->openSession($this->createRegister($this->createLocation($tenantId))->id, '1000');
+        $payload = ['session_id' => $session->id, 'type' => 'in', 'amount' => '500', 'note' => 'float top-up', 'operation_key' => 'c7b2d8f3-5e20-4b4a-8e63-1d2a4f9b8c21'];
+
+        $first = $this->actingAs($manager)->postJson(route('cash.movements.store'), $payload)->assertCreated();
+        $this->app->make(CashBook::class)->close($session->id, '1500', $manager->id);
+        $replay = $this->actingAs($manager)->postJson(route('cash.movements.store'), $payload)->assertCreated();
+
+        $this->assertSame($first->json('movement.id'), $replay->json('movement.id'));
+        $this->assertSame(1, DB::table('cash_movements')->count());
+
+        $this->actingAs($manager)
+            ->postJson(route('cash.movements.store'), [...$payload, 'operation_key' => 'd8c3e9a4-6f31-4c5b-9f74-2e3b5a0c9d32'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('amount');
+        $this->assertSame(1, DB::table('cash_movements')->count());
+    }
+
+    public function test_the_same_key_with_another_reference_or_note_is_a_duplicate_operation(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $session = $this->openSession($this->createRegister($this->createLocation($tenantId))->id, '1000');
+        $sale = ['session_id' => $session->id, 'type' => 'sale', 'amount' => '500', 'reference' => '12', 'note' => 'first', 'operation_key' => 'e9d4f0b5-7a42-4d6c-a085-3f4c6b1d0e43'];
+        $this->actingAs($manager)->postJson(route('cash.movements.store'), $sale)->assertCreated();
+
+        foreach ([['reference' => '13'], ['note' => 'second'], ['note' => null]] as $change) {
+            $this->actingAs($manager)
+                ->postJson(route('cash.movements.store'), [...$sale, ...$change])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('operation_key');
+        }
+
+        $this->actingAs($manager)->postJson(route('cash.movements.store'), $sale)->assertCreated();
+        $this->assertSame(1, DB::table('cash_movements')->count());
+        $this->assertSame(1500, (int) DB::table('cash_sessions')->where('id', $session->id)->value('expected_cash'));
+    }
+
     public function test_a_replayed_refund_keeps_one_movement(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
