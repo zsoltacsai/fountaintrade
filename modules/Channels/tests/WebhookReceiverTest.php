@@ -215,7 +215,7 @@ final class WebhookReceiverTest extends TestCase
         Queue::assertPushed(ProcessInboundEvent::class, 1);
     }
 
-    public function test_a_redelivery_of_an_event_that_never_left_the_received_state_queues_it_again(): void
+    public function test_a_redelivery_of_a_received_event_adds_no_row_and_does_not_double_queue_it(): void
     {
         $this->world();
 
@@ -223,7 +223,7 @@ final class WebhookReceiverTest extends TestCase
         $this->deliver($this->key(), $this->body(), $this->secret())->assertOk();
 
         $this->assertSame(1, $this->events());
-        Queue::assertPushed(ProcessInboundEvent::class, 2);
+        Queue::assertPushed(ProcessInboundEvent::class, 1);
     }
 
     public function test_the_maintenance_requeues_stale_received_events_and_prunes_old_ones(): void
@@ -574,7 +574,7 @@ final class WebhookReceiverTest extends TestCase
         $body = str_repeat('x', 1_048_577);
 
         $this->call('POST', '/api/channels/v1/hooks/'.$this->key(), [], [], [], ['CONTENT_TYPE' => 'application/json', 'CONTENT_LENGTH' => '10'], $body)->assertStatus(413);
-        $this->call('POST', '/api/channels/v1/hooks/'.$this->key(), [], [], [], ['CONTENT_TYPE' => 'application/json', 'CONTENT_LENGTH' => '2000000'], 'small')->assertNotFound();
+        $this->call('POST', '/api/channels/v1/hooks/'.$this->key(), [], [], [], ['CONTENT_TYPE' => 'application/json', 'CONTENT_LENGTH' => '2000000'], 'small')->assertStatus(413);
         $this->assertSame(0, $this->events());
     }
 
