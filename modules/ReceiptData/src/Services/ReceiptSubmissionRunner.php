@@ -45,7 +45,13 @@ final readonly class ReceiptSubmissionRunner
             return null;
         }
 
-        if ($submission === null || ! $this->claim($submission)) {
+        if ($submission === null) {
+            return null;
+        }
+
+        if (! $this->claim($submission)) {
+            $this->exhaustIfStale($submission);
+
             return null;
         }
 
@@ -130,7 +136,9 @@ final readonly class ReceiptSubmissionRunner
                             $when->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', $now);
                         });
                 })->orWhere(static function (Builder $expired) use ($now): void {
-                    $expired->where('status', ReceiptSubmissionStatus::Submitting->value)->where('locked_until', '<', $now);
+                    $expired->where('status', ReceiptSubmissionStatus::Submitting->value)
+                        ->where('locked_until', '<', $now)
+                        ->where('attempts', '<', self::MAX_ATTEMPTS);
                 });
             })
             ->update([
@@ -141,6 +149,26 @@ final readonly class ReceiptSubmissionRunner
                 'next_attempt_at' => null,
                 'updated_at' => $now,
             ]) === 1;
+    }
+
+    private function exhaustIfStale(ReceiptSubmission $submission): void
+    {
+        $affected = ReceiptSubmission::query()
+            ->whereKey($submission->id)
+            ->where('status', ReceiptSubmissionStatus::Submitting->value)
+            ->where('locked_until', '<', now())
+            ->where('attempts', '>=', self::MAX_ATTEMPTS)
+            ->update([
+                'status' => ReceiptSubmissionStatus::Failed->value,
+                'error_code' => 'attempts_exhausted',
+                'locked_until' => null,
+                'next_attempt_at' => null,
+                'updated_at' => now(),
+            ]);
+
+        if ($affected === 1) {
+            $this->auditor->record($submission->refresh(), ReceiptSubmissionStatus::Failed->value);
+        }
     }
 
     private function accepted(ReceiptSubmission $submission, string $receiptId): null

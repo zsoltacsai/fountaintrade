@@ -20,6 +20,8 @@ final class SubmitReceiptData implements ShouldQueue, TenantAware
 
     public int $tries = 1;
 
+    public int $timeout = 150;
+
     public function __construct(
         public readonly int $tenantId,
         public readonly int $submissionId,

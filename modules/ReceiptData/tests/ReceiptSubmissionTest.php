@@ -1127,6 +1127,37 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertGreaterThanOrEqual(300, ReceiptSubmissionRunner::LEASE_SECONDS);
     }
 
+    public function test_the_queue_job_has_a_timeout_that_covers_the_worst_case_attempt(): void
+    {
+        $this->assertGreaterThanOrEqual(130, (new SubmitReceiptData(1, 1))->timeout);
+    }
+
+    public function test_a_stale_submission_that_used_all_its_attempts_is_failed_instead_of_claimed_again(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake();
+        Queue::fake();
+        $this->submissions()->submit($this->day());
+        $id = (int) ReceiptSubmission::query()->value('id');
+        DB::table('receipt_data_submissions')->where('id', $id)->update([
+            'status' => ReceiptSubmissionStatus::Submitting->value,
+            'attempts' => ReceiptSubmissionRunner::MAX_ATTEMPTS,
+            'outcome_uncertain' => true,
+            'locked_until' => now()->subMinute(),
+        ]);
+
+        $this->assertNull($this->runner()->run($id));
+
+        $row = DB::table('receipt_data_submissions')->where('id', $id)->first();
+        $this->assertNotNull($row);
+        $this->assertSame('failed', $row->status);
+        $this->assertSame('attempts_exhausted', $row->error_code);
+        $this->assertSame(ReceiptSubmissionRunner::MAX_ATTEMPTS, (int) $row->attempts);
+        $this->assertSame('attempts_exhausted', $this->auditContext('receipt_data.submission.failed')['error_code']);
+        Http::assertNothingSent();
+    }
+
     public function test_an_accepted_submission_cannot_be_retried_manually(): void
     {
         $this->sellOn(self::DAY, [['100', 'standard']]);
