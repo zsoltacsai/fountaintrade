@@ -9,6 +9,7 @@ use FountainTrade\ReceiptData\Console\ProcessDueReceiptSubmissionsCommand;
 use FountainTrade\ReceiptData\Console\ProductionReadinessCommand;
 use FountainTrade\ReceiptData\Console\SaveProductionCredentialsCommand;
 use FountainTrade\ReceiptData\Console\SubmitReceiptDataCommand;
+use FountainTrade\ReceiptData\Console\VerifySubmittedReceiptDaysCommand;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
 use FountainTrade\ReceiptData\Services\NavReceiptAuthToken;
 use FountainTrade\ReceiptData\Services\NavReceiptClient;
@@ -41,12 +42,14 @@ final class ReceiptDataServiceProvider extends ServiceProvider
         $this->commands([
             SubmitReceiptDataCommand::class,
             ProcessDueReceiptSubmissionsCommand::class,
+            VerifySubmittedReceiptDaysCommand::class,
             CheckReceiptDeadlinesCommand::class,
             SaveProductionCredentialsCommand::class,
             ProductionReadinessCommand::class,
         ]);
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(ProcessDueReceiptSubmissionsCommand::NAME)->everyFiveMinutes()->withoutOverlapping();
+            $schedule->command(VerifySubmittedReceiptDaysCommand::NAME)->dailyAt('06:30')->timezone('Europe/Budapest')->withoutOverlapping();
             $schedule->command(CheckReceiptDeadlinesCommand::NAME)->dailyAt('08:00')->timezone('Europe/Budapest')->withoutOverlapping();
         });
     }

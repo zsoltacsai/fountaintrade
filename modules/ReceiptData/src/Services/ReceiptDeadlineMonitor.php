@@ -87,7 +87,7 @@ final readonly class ReceiptDeadlineMonitor
         return ReceiptSubmission::query()
             ->where('applicable_date', $day->toDateString())
             ->where('environment', NavEnvironment::Production->value)
-            ->where('status', ReceiptSubmissionStatus::Submitted->value)
+            ->whereIn('status', [ReceiptSubmissionStatus::Submitted->value, ReceiptSubmissionStatus::NeedsCorrection->value])
             ->exists();
     }
 

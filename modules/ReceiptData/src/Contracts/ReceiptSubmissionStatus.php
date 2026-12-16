@@ -13,6 +13,7 @@ enum ReceiptSubmissionStatus: string
     case Rejected = 'rejected';
     case Failed = 'failed';
     case Conflict = 'conflict';
+    case NeedsCorrection = 'needs_correction';
 
     public function isInFlight(): bool
     {
