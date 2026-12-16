@@ -91,7 +91,12 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
             ->where('applicable_date', $report->applicableDate->toDateString())
             ->lockForUpdate()
             ->first();
-        $environment = NavReceiptEndpoint::environment();
+
+        if (NavReceiptEndpoint::environment() !== $report->environment) {
+            throw ReceiptSubmissionBlocked::because(['environment_changed']);
+        }
+
+        $environment = $report->environment;
         $values = [
             'environment' => $environment,
             'currency_code' => $report->currencyCode,

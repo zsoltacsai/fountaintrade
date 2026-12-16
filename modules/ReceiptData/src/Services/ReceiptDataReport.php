@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\ReceiptData\Services;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use InvalidArgumentException;
 
 final readonly class ReceiptDataReport
@@ -20,6 +21,7 @@ final readonly class ReceiptDataReport
         public int $totalMinor,
         public int $saleDocumentCount,
         public int $modifyingDocumentCount,
+        public NavEnvironment $environment = NavEnvironment::Sandbox,
     ) {}
 
     /**
