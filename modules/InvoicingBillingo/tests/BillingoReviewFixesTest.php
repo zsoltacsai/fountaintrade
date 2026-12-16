@@ -181,6 +181,49 @@ final class BillingoReviewFixesTest extends TestCase
         $this->assertSame('provider_items_mismatch', $result->messageCode);
     }
 
+    public function test_the_measured_item_amounts_of_one_rate_are_accepted(): void
+    {
+        $invoice = $this->preparedInvoice([[999, 270], [83, 22]]);
+        $document = BillingoResponses::matching($invoice, $this->baseDocument());
+        $document['items'][0] = [...$document['items'][0], 'net_amount' => 999, 'vat_amount' => 269.73, 'gross_amount' => 1268.73];
+        $document['items'][1] = [...$document['items'][1], 'net_amount' => 83.25, 'vat_amount' => 22.48, 'gross_amount' => 105.73];
+        $this->created = $document;
+
+        $result = $this->provider()->issue($invoice, $this->credentials(), self::OPERATION_KEY);
+
+        $this->assertSame(InvoiceStatus::Issued, $result->status);
+    }
+
+    /** @return array<string, array{float, float}> */
+    public static function manyOffsettingItems(): array
+    {
+        return [
+            'net amounts a little off in opposite directions' => [0.4, 0.0],
+            'vat amounts a little off in opposite directions' => [0.0, 0.9],
+        ];
+    }
+
+    #[DataProvider('manyOffsettingItems')]
+    public function test_many_small_offsetting_item_deviations_do_not_add_up_to_an_accepted_document(float $netShift, float $vatShift): void
+    {
+        $invoice = $this->preparedInvoice(array_fill(0, 8, [100, 27]));
+        $document = BillingoResponses::matching($invoice, $this->baseDocument());
+
+        foreach ($document['items'] as $position => $item) {
+            $sign = $position % 2 === 0 ? 1 : -1;
+            $net = 100 + $sign * $netShift;
+            $vat = 27 + $sign * $vatShift;
+            $document['items'][$position] = [...$item, 'net_amount' => $net, 'vat_amount' => $vat, 'gross_amount' => $net + $vat];
+        }
+
+        $this->created = $document;
+
+        $result = $this->provider()->issue($invoice, $this->credentials(), self::OPERATION_KEY);
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('provider_items_mismatch', $result->messageCode);
+    }
+
     public function test_an_item_whose_gross_is_not_its_net_plus_vat_is_not_accepted(): void
     {
         $invoice = $this->preparedInvoice();

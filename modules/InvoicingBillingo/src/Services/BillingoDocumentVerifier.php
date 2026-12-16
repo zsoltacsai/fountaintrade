@@ -20,6 +20,10 @@ final readonly class BillingoDocumentVerifier
 
     private const float RATE_ROUNDING_TOLERANCE = 0.5;
 
+    private const float NET_DEVIATION_CAP_PER_CODE = 1.0;
+
+    private const float VAT_DEVIATION_CAP_PER_CODE = 2.0;
+
     private const float PROVIDER_SUM_TOLERANCE = 0.011;
 
     public function __construct(private BillingoTenantMappingDirectory $mappings) {}
@@ -122,15 +126,21 @@ final readonly class BillingoDocumentVerifier
                 return self::ITEMS_MISMATCH;
             }
 
-            $current = $perCode[$code] ?? ['vat' => 0.0, 'allowance' => self::RATE_ROUNDING_TOLERANCE];
+            $current = $perCode[$code] ?? ['net' => 0.0, 'vat' => 0.0, 'vat_abs' => 0.0, 'net_vat' => 0.0];
             $perCode[$code] = [
+                'net' => $current['net'] + abs($netDeviation),
                 'vat' => $current['vat'] + $vatDeviation,
-                'allowance' => $current['allowance'] + abs($netDeviation) * $line->vatRateBasisPoints / 10000 + self::PROVIDER_SUM_TOLERANCE,
+                'vat_abs' => $current['vat_abs'] + abs($vatDeviation),
+                'net_vat' => $current['net_vat'] + abs($netDeviation) * $line->vatRateBasisPoints / 10000,
             ];
         }
 
         foreach ($perCode as $totals) {
-            if (abs($totals['vat']) > $totals['allowance']) {
+            if (
+                $totals['net'] > self::NET_DEVIATION_CAP_PER_CODE
+                || $totals['vat_abs'] > self::VAT_DEVIATION_CAP_PER_CODE
+                || abs($totals['vat']) > self::RATE_ROUNDING_TOLERANCE + $totals['net_vat'] + self::PROVIDER_SUM_TOLERANCE
+            ) {
                 return self::ITEMS_MISMATCH;
             }
         }
