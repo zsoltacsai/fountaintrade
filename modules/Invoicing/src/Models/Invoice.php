@@ -49,6 +49,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $original_invoice_id
  * @property string|null $provider_code
  * @property string|null $provider_invoice_id
+ * @property string|null $provider_message_code
  * @property string|null $operation_key
  * @property string|null $pdf_path
  * @property string|null $pdf_sha256
@@ -97,6 +98,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'original_invoice_id',
     'provider_code',
     'provider_invoice_id',
+    'provider_message_code',
     'pdf_path',
     'fulfillment_date',
     'invoice_date',
@@ -208,6 +210,7 @@ final class Invoice extends Model
             exchangeRate: $this->exchange_rate,
             exchangeRateSource: $this->exchange_rate_source,
             exchangeRateDate: $this->exchange_rate_date?->toImmutable(),
+            providerMessageCode: $this->provider_message_code,
         );
     }
 }

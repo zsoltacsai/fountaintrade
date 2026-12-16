@@ -13,13 +13,6 @@ use FountainTrade\InvoicingBillingo\Providers\UnsupportedInvoiceData;
 
 final readonly class BillingoDocumentMapper
 {
-    private const array VAT_CODES = [
-        '0%', '1%', '10%', '11%', '12%', '13%', '13,5%', '14%', '15%', '16%', '17%', '18%', '19%',
-        '2%', '20%', '21%', '22%', '23%', '24%', '25%', '25,5%', '26%', '27%', '3%', '4%', '5%',
-        '5,5%', '6%', '7%', '7,7%', '8%', '8,1%', '9%', '9,5%', 'AAM', 'AM', 'EU', 'EUK', 'F.AFA',
-        'FAD', 'K.AFA', 'MAA', 'TAM', 'ÁKK', 'ÁTHK',
-    ];
-
     public function __construct(private BillingoTenantMappingDirectory $mappings) {}
 
     /** @return array<string, mixed> */
@@ -154,7 +147,7 @@ final readonly class BillingoDocumentMapper
                 ? null
                 : $this->mappings->vatCodeFor($line->vatRateCode, $line->vatRateBasisPoints);
 
-            if ($vatCode === null || ! in_array($vatCode, self::VAT_CODES, true)) {
+            if ($vatCode === null || ! BillingoVatCodeRules::matches($vatCode, $line->vatRateBasisPoints, $line->vatTreatment)) {
                 $missing[] = 'billingo_vat_code';
 
                 continue;

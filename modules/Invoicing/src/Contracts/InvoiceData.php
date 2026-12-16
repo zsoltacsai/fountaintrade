@@ -54,5 +54,6 @@ final readonly class InvoiceData
         public ?string $exchangeRate = null,
         public ?string $exchangeRateSource = null,
         public ?CarbonImmutable $exchangeRateDate = null,
+        public ?string $providerMessageCode = null,
     ) {}
 }

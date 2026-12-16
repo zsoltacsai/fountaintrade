@@ -17,6 +17,11 @@ final readonly class RecordInvoiceProviderResult
 
     public function record(int $invoiceId, string $operationKey, InvoiceProviderResult $result): Invoice
     {
+        return $this->recordOutcome($invoiceId, $operationKey, $result)->invoice;
+    }
+
+    public function recordOutcome(int $invoiceId, string $operationKey, InvoiceProviderResult $result): RecordedProviderResult
+    {
         [$updated, $becameIssued] = DB::transaction(function () use ($invoiceId, $operationKey, $result): array {
             $invoice = Invoice::query()->with('lines')->lockForUpdate()->findOrFail($invoiceId);
 
@@ -38,17 +43,22 @@ final readonly class RecordInvoiceProviderResult
                 'status' => $issued ? InvoiceStatus::Issued : InvoiceStatus::Uncertain,
                 'invoice_number' => $issued ? $result->invoiceNumber : null,
                 'provider_invoice_id' => $result->providerInvoiceId,
+                'provider_message_code' => $issued ? null : $result->messageCode,
                 'issued_at' => $issued ? ($result->issuedAt ?? now()->toImmutable()) : null,
                 'invoice_date' => $issued && $result->invoiceDate !== null
                     ? $result->invoiceDate->toDateString()
                     : $invoice->invoice_date,
             ])->save();
 
+            if (! $issued) {
+                $this->failures->recordUncertainResult($invoice, $result);
+            }
+
             return [$invoice, $issued];
         });
 
         if (! $becameIssued || $updated->invoice_number === null) {
-            return $updated;
+            return new RecordedProviderResult($updated, false);
         }
 
         event(new InvoiceIssued(
@@ -69,7 +79,7 @@ final readonly class RecordInvoiceProviderResult
             $updated->refresh();
         }
 
-        return $updated;
+        return new RecordedProviderResult($updated, true);
     }
 
     private function confirmsExistingDocument(InvoiceProviderResult $result): bool

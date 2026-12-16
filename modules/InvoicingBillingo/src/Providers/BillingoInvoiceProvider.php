@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingBillingo\Providers;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderAvailability;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderDerivedReconciliation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
@@ -20,12 +22,16 @@ use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingBillingo\Client\BillingoApiException;
 use FountainTrade\InvoicingBillingo\Client\BillingoClient;
 use FountainTrade\InvoicingBillingo\Services\BillingoDocumentMapper;
+use FountainTrade\InvoicingBillingo\Services\BillingoDocumentVerifier;
+use FountainTrade\InvoicingBillingo\Services\BillingoPartnerVerifier;
 use FountainTrade\InvoicingBillingo\Services\BillingoSellerProfileVerifier;
 use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
 use LogicException;
 
-final readonly class BillingoInvoiceProvider implements InvoiceProvider, InvoiceProviderDerivedReconciliation, InvoiceProviderPreflight
+final readonly class BillingoInvoiceProvider implements InvoiceProvider, InvoiceProviderAvailability, InvoiceProviderDerivedReconciliation, InvoiceProviderPreflight
 {
+    public const string FEATURE = 'invoicing-billingo.provider';
+
     private const int LIST_PAGE_SIZE = 100;
 
     private const int LIST_MAX_PAGES = 5;
@@ -33,14 +39,22 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
     public function __construct(
         private BillingoClient $client,
         private BillingoDocumentMapper $mapper,
+        private BillingoDocumentVerifier $verifier,
+        private BillingoPartnerVerifier $partners,
         private BillingoTenantMappingDirectory $mappings,
         private BillingoSellerProfileVerifier $sellerVerifier,
         private VatRateResolver $vatRates,
+        private FeatureFlags $features,
     ) {}
 
     public function code(): string
     {
         return 'billingo';
+    }
+
+    public function isAvailableForCurrentTenant(): bool
+    {
+        return $this->features->active(self::FEATURE);
     }
 
     public function configurationRules(): array
@@ -114,12 +128,22 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
             throw new UnsupportedInvoiceData(['seller_profile_changed']);
         }
 
+        if (preg_match('/^[A-Za-z0-9-]{4,32}$/D', $this->mappings->installationId()) !== 1) {
+            throw new UnsupportedInvoiceData(['installation_id']);
+        }
+
         $apiKey = $this->apiKey($credentials);
         $vendorId = $this->mappings->vendorIdForInvoice($invoice);
         $existing = $this->documentByVendorId($apiKey, $vendorId);
 
         if ($existing !== null) {
             return $this->documentResult($invoice, $existing, $vendorId);
+        }
+
+        $partnerId = $this->mappings->partnerIdFor($invoice);
+
+        if ($partnerId !== null && $this->partners->mismatch($invoice, $partnerId, $apiKey) !== null) {
+            throw InvoiceProviderRejected::because(BillingoPartnerVerifier::MISMATCH);
         }
 
         try {
@@ -165,6 +189,12 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
                 null,
                 'provider_document_mismatch',
             );
+        }
+
+        $mismatch = $this->verifier->mismatch($invoice, $document);
+
+        if ($mismatch !== null) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, $mismatch);
         }
 
         return new InvoiceProviderResult(
@@ -360,6 +390,11 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
         $vendorId = $this->mappings->vendorIdForInvoice($invoice);
         $document = $this->documentByVendorId($apiKey, $vendorId);
 
+        if ($document === null && $this->mappings->installationId() !== '') {
+            $vendorId = $this->mappings->legacyVendorIdForInvoice($invoice);
+            $document = $this->documentByVendorId($apiKey, $vendorId);
+        }
+
         if ($document === null) {
             throw InvoiceProviderRejected::because('document_not_found', 404);
         }
@@ -430,6 +465,12 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
 
         if ($partnerId !== null && (! is_int($partnerId) || $this->mappings->partnerIdFor($invoice) !== (string) $partnerId)) {
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'partner_mismatch');
+        }
+
+        $mismatch = $this->verifier->mismatch($invoice, $document);
+
+        if ($mismatch !== null) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, $mismatch);
         }
 
         return new InvoiceProviderResult(InvoiceStatus::Issued, (string) $id, $number, invoiceDate: $invoiceDate);

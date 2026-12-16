@@ -50,6 +50,8 @@ final class BillingoProviderRejectionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->enableFeature('invoicing-billingo.provider');
+        config(['invoicing-billingo.installation_id' => 'test-installation']);
         Http::preventStrayRequests();
         config(['invoicing-billingo.issuance_enabled' => true]);
     }
@@ -126,7 +128,7 @@ final class BillingoProviderRejectionTest extends TestCase
     {
         $invoice = $this->verifiedInvoice(400);
         $this->postBody = BillingoResponses::error('Duplicate vendor id. (id:28f4b8a70696f69bfc29dfb964225275)');
-        $this->createdByPost = ['partner' => ['id' => 303, 'name' => 'Test Buyer']] + BillingoResponses::invoice(4242, 'FT-2026-4242', false, CarbonImmutable::today('Europe/Budapest')->toDateString());
+        $this->createdByPost = BillingoResponses::matching($invoice, ['partner' => ['id' => 303, 'name' => 'Test Buyer']] + BillingoResponses::invoice(4242, 'FT-2026-4242', false, CarbonImmutable::today('Europe/Budapest')->toDateString()));
 
         $result = $this->app->make(BillingoInvoiceProvider::class)->issue($invoice, $this->credentials(), self::OPERATION_KEY);
 
@@ -159,12 +161,27 @@ final class BillingoProviderRejectionTest extends TestCase
     {
         $invoice = $this->verifiedInvoice(400);
         $this->postBody = BillingoResponses::error('Duplicate vendor id. (id:28f4b8a70696f69bfc29dfb964225275)');
-        $this->createdByPost = $overrides + BillingoResponses::invoice(4242, 'FT-2026-4242', false, CarbonImmutable::today('Europe/Budapest')->toDateString());
+        $this->createdByPost = BillingoResponses::matching($invoice, BillingoResponses::invoice(4242, 'FT-2026-4242', false, CarbonImmutable::today('Europe/Budapest')->toDateString()), $overrides);
 
         $result = $this->app->make(BillingoInvoiceProvider::class)->issue($invoice, $this->credentials(), self::OPERATION_KEY);
 
         $this->assertSame(InvoiceStatus::Uncertain, $result->status);
         $this->assertSame($messageCode, $result->messageCode);
+        $this->assertNull($result->invoiceNumber);
+    }
+
+    public function test_a_document_behind_a_duplicate_vendor_id_with_other_item_amounts_is_not_adopted(): void
+    {
+        $invoice = $this->verifiedInvoice(400);
+        $this->postBody = BillingoResponses::error('Duplicate vendor id. (id:28f4b8a70696f69bfc29dfb964225275)');
+        $document = BillingoResponses::matching($invoice, ['partner' => ['id' => 303, 'name' => 'Test Buyer']] + BillingoResponses::invoice(4242, 'FT-2026-4242', false, CarbonImmutable::today('Europe/Budapest')->toDateString()));
+        $document['items'][0]['vat_amount'] += 1;
+        $this->createdByPost = $document;
+
+        $result = $this->app->make(BillingoInvoiceProvider::class)->issue($invoice, $this->credentials(), self::OPERATION_KEY);
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('provider_items_mismatch', $result->messageCode);
         $this->assertNull($result->invoiceNumber);
     }
 
@@ -219,14 +236,14 @@ final class BillingoProviderRejectionTest extends TestCase
     public function test_a_document_that_was_created_despite_the_rejection_is_adopted_instead_of_duplicated(): void
     {
         $invoice = $this->verifiedInvoice(422);
-        $this->vendorDocument = [
+        $this->vendorDocument = BillingoResponses::matching($invoice, [
             'id' => 4242,
             'invoice_number' => 'FT-2026-4242',
             'type' => 'invoice',
             'cancelled' => false,
             'invoice_date' => CarbonImmutable::today('Europe/Budapest')->toDateString(),
             'vendor_id' => $this->app->make(BillingoTenantMappingDirectory::class)->vendorIdForInvoice($invoice),
-        ];
+        ]);
 
         $result = $this->app->make(BillingoInvoiceProvider::class)->issue($invoice, $this->credentials(), 'operation-key-third-attempt-12');
 
@@ -282,6 +299,7 @@ final class BillingoProviderRejectionTest extends TestCase
     private function fakeBillingo(): void
     {
         Http::fake([
+            'https://api.billingo.hu/v3/partners/303' => Http::response(['id' => 303, 'name' => 'Test Buyer', 'taxcode' => '12345678-1-42']),
             'https://api.billingo.hu/v3/document-blocks*' => Http::response(['data' => [['id' => 101, 'name' => 'Block', 'prefix' => 'FT']], 'last_page' => 1]),
             'https://api.billingo.hu/v3/bank-accounts/202' => Http::response(['account_number' => '11111111-22222222-33333333']),
             'https://api.billingo.hu/v3/bank-accounts*' => Http::response(['data' => [['id' => 202, 'name' => 'Main', 'currency' => 'HUF', 'account_number' => '11111111-22222222-33333333']], 'last_page' => 1]),

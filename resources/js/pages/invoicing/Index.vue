@@ -45,6 +45,7 @@ type Invoice = {
     original_invoice_id: number | null;
     has_pdf: boolean;
     status_label: string;
+    uncertain_reason_label: string | null;
     buyer_name: string;
     buyer_tax_number: string | null;
     buyer_country_code: string;
@@ -1183,6 +1184,12 @@ const reconcileInvoice = (invoice: Invoice): void => {
                             {{ invoice.invoice_number ?? invoice.id }}
                             <div class="text-muted-foreground">
                                 {{ invoice.status_label }}
+                            </div>
+                            <div
+                                v-if="invoice.uncertain_reason_label"
+                                class="mt-1 max-w-56 font-sans text-xs text-amber-700 dark:text-amber-400"
+                            >
+                                {{ invoice.uncertain_reason_label }}
                             </div>
                         </TableCell>
                         <TableCell>

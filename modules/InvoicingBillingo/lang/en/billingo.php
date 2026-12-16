@@ -29,6 +29,9 @@ return [
         'invoice_block' => 'Invoice block ID',
         'bank_account' => 'Seller bank account ID',
     ],
+    'errors' => [
+        'vat_code_mismatch' => 'The Billingo VAT code must match the VAT rate: a percentage code needs the same rate, other codes only apply to a 0% rate.',
+    ],
     'vat' => [
         'title' => 'VAT code mappings',
         'empty' => 'No VAT mappings are configured.',
@@ -41,5 +44,7 @@ return [
         'empty' => 'Create an invoice before assigning a Billingo partner.',
         'invoice' => 'Invoice customer',
         'provider_id' => 'Billingo partner ID',
+        'unavailable' => 'Billingo partner could not be checked right now. Try again later.',
+        'mismatch' => 'The Billingo partner does not match the buyer on this invoice (name or tax number).',
     ],
 ];

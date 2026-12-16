@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingBillingo\Tests\Fixtures;
 
+use FountainTrade\Invoicing\Contracts\InvoiceData;
+
 final class BillingoResponses
 {
     /**
@@ -44,6 +46,53 @@ final class BillingoResponses
             'kobak_receipt_message' => null,
             'discount' => null,
             'recurring_id' => null,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $document
+     * @param  array<string, mixed>  $overrides
+     * @param  array<string, string>  $vatCodes
+     * @return array<string, mixed>
+     */
+    public static function matching(InvoiceData $invoice, array $document, array $overrides = [], array $vatCodes = ['HU_STANDARD' => '27%']): array
+    {
+        $items = [];
+        $rates = [];
+
+        foreach ($invoice->lines as $line) {
+            $code = $vatCodes[$line->vatRateCode ?? ''] ?? '27%';
+            $items[] = [
+                'name' => $line->description,
+                'quantity' => (float) $line->quantity,
+                'unit' => $line->unit,
+                'net_unit_amount' => $line->unitPriceNet,
+                'net_amount' => $line->netTotal,
+                'vat' => $code,
+                'vat_amount' => $line->vatTotal,
+                'gross_amount' => $line->grossTotal,
+            ];
+            $current = $rates[$code] ?? [0, 0, 0];
+            $rates[$code] = [$current[0] + $line->netTotal, $current[1] + $line->vatTotal, $current[2] + $line->grossTotal];
+        }
+
+        $summaryRates = [];
+
+        foreach ($rates as $code => [$net, $vat, $gross]) {
+            $summaryRates[] = ['vat_name' => $code, 'vat_rate_net_amount' => $net, 'vat_rate_vat_amount_local' => $vat, 'vat_rate_gross_amount' => $gross];
+        }
+
+        return [
+            ...$document,
+            'gross_total' => $invoice->grossTotal,
+            'items' => $items,
+            'summary' => [
+                'net_amount_local' => $invoice->netTotal,
+                'vat_amount_local' => $invoice->vatTotal,
+                'gross_amount_local' => $invoice->grossTotal,
+                'vat_rate_summary' => $summaryRates,
+            ],
+            ...$overrides,
         ];
     }
 

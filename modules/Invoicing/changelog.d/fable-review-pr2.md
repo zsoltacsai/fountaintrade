@@ -1,0 +1,3 @@
+- A záró írást a `RecordInvoiceProviderResult` végzi: a késő `Uncertain` eredmény nem írja felül az igazolt `Issued` számlát; a nem elérhető szolgáltató kiállítása elutasított.
+- Új `provider_message_code` oszlop (bővítő migráció), `invoicing.provider_result_uncertain` naplóbejegyzés és a felületen megjelenő ok az `Uncertain` számláknál; az `InvoiceData` új, opcionális `providerMessageCode` mezője.
+- `ft:invoicing:resolve-uncertain`: naplózott operátori feloldás (visszaállítás piszkozatra vagy kézzel ellenőrzött bizonylat megerősítése).

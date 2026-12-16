@@ -30,6 +30,8 @@ final class BillingoStornoTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->enableFeature('invoicing-billingo.provider');
+        config(['invoicing-billingo.installation_id' => 'test-installation']);
         Http::preventStrayRequests();
         config(['invoicing-billingo.issuance_enabled' => true]);
     }
@@ -551,7 +553,7 @@ final class BillingoStornoTest extends TestCase
         $vendorA = $directory->vendorIdForInvoice($tenantA);
         $this->assertNotSame($vendorA, $directory->vendorIdForInvoice($tenantB));
         Http::fake([
-            'https://api.billingo.hu/v3/documents/vendor/'.$vendorA => Http::response(array_diff_key($this->document(42, 'invoice', 'FT-1', false, CarbonImmutable::today('Europe/Budapest')->toDateString()), ['partner' => true])),
+            'https://api.billingo.hu/v3/documents/vendor/'.$vendorA => Http::response(BillingoResponses::matching($tenantA, array_diff_key($this->document(42, 'invoice', 'FT-1', false, CarbonImmutable::today('Europe/Budapest')->toDateString()), ['partner' => true]))),
             'https://api.billingo.hu/v3/documents/vendor/*' => Http::response([], 404),
         ]);
 

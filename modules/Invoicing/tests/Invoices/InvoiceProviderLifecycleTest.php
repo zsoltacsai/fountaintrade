@@ -50,6 +50,7 @@ final class InvoiceProviderLifecycleTest extends TestCase
         FakeInvoiceProvider::$preflightOperation = null;
         FakeInvoiceProvider::$pdfContents = null;
         FakeInvoiceProvider::$issueResult = null;
+        FakeInvoiceProvider::$whileIssuing = null;
         config(['invoicing.providers.fake' => FakeInvoiceProvider::class]);
     }
 
@@ -165,6 +166,7 @@ final class InvoiceProviderLifecycleTest extends TestCase
         $provider->shouldReceive('issue')->never();
         $registry = Mockery::mock(InvoiceProviderRegistry::class);
         $registry->shouldReceive('find')->with('fake')->andReturn($provider);
+        $registry->shouldReceive('availableForTenant')->andReturn(true);
         $this->app->instance(InvoiceProviderRegistry::class, $registry);
         $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
             'invoice_date' => '2026-12-02',
@@ -297,6 +299,7 @@ final class InvoiceProviderLifecycleTest extends TestCase
         $provider->shouldReceive('issue')->never();
         $registry = Mockery::mock(InvoiceProviderRegistry::class);
         $registry->shouldReceive('find')->with('fake')->andReturn($provider);
+        $registry->shouldReceive('availableForTenant')->andReturn(true);
         $this->app->instance(InvoiceProviderRegistry::class, $registry);
         $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
             'invoice_date' => '2026-12-02',
@@ -322,5 +325,34 @@ final class InvoiceProviderLifecycleTest extends TestCase
             $this->app->instance(VatRateResolver::class, $rate);
             $this->assertSame(VatTreatment::from($expected), $this->app->make(VatRateResolver::class)->find('HU', $code)?->treatment);
         }
+    }
+
+    public function test_a_late_uncertain_result_does_not_undo_a_confirmed_issue(): void
+    {
+        Queue::fake();
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
+            'invoice_date' => '2026-12-02',
+            'lines' => [['description' => 'Consulting', 'quantity' => '1', 'unit_price' => '1000', 'vat_rate_bp' => 2700, 'vat_rate_code' => 'standard']],
+        ]));
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+        $operationKey = 'invoice-issue-'.bin2hex(random_bytes(12));
+        FakeInvoiceProvider::$whileIssuing = fn () => $this->app->make(RecordInvoiceProviderResult::class)->record(
+            $invoice->id,
+            $operationKey,
+            new InvoiceProviderResult(InvoiceStatus::Issued, 'P-1', 'N-2026-1', issuedAt: now()->toImmutable()),
+        );
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => $operationKey])
+            ->assertOk();
+
+        $stored = $invoice->refresh();
+        $this->assertSame(InvoiceStatus::Issued, $stored->status);
+        $this->assertSame('N-2026-1', $stored->invoice_number);
+        $this->assertSame('P-1', $stored->provider_invoice_id);
+        Queue::assertPushed(ArchiveInvoicePdf::class, 1);
     }
 }

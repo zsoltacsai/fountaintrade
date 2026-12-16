@@ -15,6 +15,7 @@ use FountainTrade\Invoicing\Console\BackfillInvoiceMoney;
 use FountainTrade\Invoicing\Console\ExportTenantInvoicePdfs;
 use FountainTrade\Invoicing\Console\PruneExpiredInvoicePdfs;
 use FountainTrade\Invoicing\Console\PruneExpiredTenantInvoicePdfs;
+use FountainTrade\Invoicing\Console\ResolveUncertainInvoiceCommand;
 use FountainTrade\Invoicing\Console\SetInvoiceLegalHold;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfileRegistry;
 use FountainTrade\Invoicing\Contracts\Country\VatTreatmentCatalog;
@@ -106,6 +107,7 @@ final class InvoicingServiceProvider extends ServiceProvider
             SetInvoiceLegalHold::class,
             BackfillInvoiceMoney::class,
             ArchiveMissingInvoicePdfs::class,
+            ResolveUncertainInvoiceCommand::class,
         ]);
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(PrunePrivateApiCalls::NAME)->daily();

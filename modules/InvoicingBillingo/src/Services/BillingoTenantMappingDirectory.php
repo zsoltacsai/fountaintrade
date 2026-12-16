@@ -26,7 +26,21 @@ final readonly class BillingoTenantMappingDirectory
         return BillingoTenantSetting::query()->first();
     }
 
+    public function installationId(): string
+    {
+        $installation = config('invoicing-billingo.installation_id');
+
+        return is_string($installation) ? trim($installation) : '';
+    }
+
     public function vendorReference(InvoiceData $invoice): string
+    {
+        $installation = $this->installationId();
+
+        return hash('sha256', 'invoice-issue:'.($installation === '' ? '' : $installation.':').$invoice->id);
+    }
+
+    public function legacyVendorReference(InvoiceData $invoice): string
     {
         return hash('sha256', 'invoice-issue:'.$invoice->id);
     }
@@ -34,6 +48,11 @@ final readonly class BillingoTenantMappingDirectory
     public function vendorIdForInvoice(InvoiceData $invoice): string
     {
         return $this->vendorIdFor($invoice->tenantId, $this->vendorReference($invoice));
+    }
+
+    public function legacyVendorIdForInvoice(InvoiceData $invoice): string
+    {
+        return $this->vendorIdFor($invoice->tenantId, $this->legacyVendorReference($invoice));
     }
 
     public function vendorIdFor(int $tenantId, string $operationKey): string
@@ -126,8 +145,12 @@ final readonly class BillingoTenantMappingDirectory
             throw new InvalidArgumentException('Invalid VAT rate basis points.');
         }
 
-        if (preg_match('/^[A-Za-z0-9._%-]{1,64}$/D', $billingoVatCode) !== 1) {
+        if (preg_match('/^[A-Za-z0-9._%-]{1,64}$/D', $billingoVatCode) !== 1 || ! BillingoVatCodeRules::isKnown($billingoVatCode)) {
             throw new InvalidArgumentException('Invalid Billingo VAT code.');
+        }
+
+        if (! BillingoVatCodeRules::matches($billingoVatCode, $rateBasisPoints)) {
+            throw new InvalidArgumentException('The Billingo VAT code contradicts the VAT rate.');
         }
 
         $mapping = BillingoVatMapping::query()->firstOrNew(['vat_rate_code' => $vatRateCode]);
