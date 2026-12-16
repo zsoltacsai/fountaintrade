@@ -6,8 +6,7 @@ namespace FountainTrade\InvoicingBillingo\Tests;
 
 use FountainTrade\InvoicingBillingo\Client\BillingoApiException;
 use FountainTrade\InvoicingBillingo\Client\BillingoClient;
-use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Psr7\Response;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -16,11 +15,11 @@ final class BillingoOutboundTest extends TestCase
     public function test_the_api_key_is_never_sent_along_a_redirect(): void
     {
         $seen = [];
-        Http::globalOptions(['handler' => HandlerStack::create(function ($request, array $options) use (&$seen) {
+        Http::fake(function (Request $request, array $options) use (&$seen) {
             $seen[] = $options['allow_redirects'] ?? true;
 
-            return new Response(302, ['Location' => 'https://elsewhere.example/documents']);
-        })]);
+            return Http::response('', 302, ['Location' => 'https://elsewhere.example/documents']);
+        });
 
         try {
             $this->app->make(BillingoClient::class)->get('secret-key', 'documents');
