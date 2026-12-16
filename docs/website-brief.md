@@ -20,7 +20,7 @@ A `GET /` útvonalon (`home`, `resources/js/pages/Welcome.vue`) a Laravel starte
 
 1. **Hero:** „Kassza, készlet és számlázás egy helyen.” Alcím: magyar kisboltoknak, webshopoknak; felhőben, telepítés nélkül. Két gomb: „14 napos próba” (regisztráció) és „Bemutató kérése” (`mailto:contact@zsoltacsai.com`).
 2. **Funkciók** (kártyák, a valós 1.6.0-s képességekkel, „(Demo)” felirat nélkül):
-   - vonalkódos kassza, nyugta, napi zárás, kasszakezelés;
+   - vonalkódos kassza, blokk, napi zárás, kasszakezelés;
    - készlet, beszerzés, leltár, több telephely, vonalkód- és címkenyomtatás;
    - számlázás: Számlázz.hu és NAV Online Számla;
    - WooCommerce-szinkron és beérkező webshop-rendelések jóváhagyással;

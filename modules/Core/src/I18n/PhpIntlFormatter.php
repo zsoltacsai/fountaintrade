@@ -50,6 +50,33 @@ final readonly class PhpIntlFormatter implements IntlFormatter
         return $formatted;
     }
 
+    public function formatQuantity(int|float|string $value, ?string $locale = null): string
+    {
+        $text = match (true) {
+            is_int($value) => (string) $value,
+            is_float($value) => $this->plainDecimal($value),
+            default => trim($value),
+        };
+
+        if (preg_match('/^([+-])?(\d+)(?:\.(\d+))?$/', $text, $matches) !== 1) {
+            throw new InvalidArgumentException(sprintf('Value [%s] is not a decimal quantity.', $text));
+        }
+
+        $whole = ltrim($matches[2], '0');
+        $whole = $whole === '' ? '0' : $whole;
+        $fraction = rtrim($matches[3] ?? '', '0');
+        $negative = $matches[1] === '-' && ($whole !== '0' || $fraction !== '');
+
+        $formatter = new NumberFormatter($this->resolveIntlLocale($locale), NumberFormatter::DECIMAL);
+        $group = $formatter->getSymbol(NumberFormatter::GROUPING_SEPARATOR_SYMBOL);
+        $decimal = $formatter->getSymbol(NumberFormatter::DECIMAL_SEPARATOR_SYMBOL);
+        $minus = $formatter->getSymbol(NumberFormatter::MINUS_SIGN_SYMBOL);
+
+        $grouped = implode($group, array_reverse(array_map('strrev', str_split(strrev($whole), 3))));
+
+        return ($negative ? $minus : '').$grouped.($fraction === '' ? '' : $decimal.$fraction);
+    }
+
     public function formatCurrency(Money $money, ?string $locale = null): string
     {
         $intlLocale = $this->resolveIntlLocale($locale);
@@ -130,6 +157,32 @@ final readonly class PhpIntlFormatter implements IntlFormatter
         }
 
         return $formatted;
+    }
+
+    private function plainDecimal(float $value): string
+    {
+        if (! is_finite($value)) {
+            throw new InvalidArgumentException('A quantity must be a finite number.');
+        }
+
+        $shortest = (string) json_encode($value);
+
+        if (preg_match('/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/', $shortest, $parts) !== 1) {
+            throw new InvalidArgumentException(sprintf('Value [%s] is not a decimal quantity.', $shortest));
+        }
+
+        $digits = $parts[2].($parts[3] ?? '');
+        $point = strlen($parts[2]) + (int) ($parts[4] ?? 0);
+
+        if ($point <= 0) {
+            return $parts[1].'0.'.str_repeat('0', -$point).$digits;
+        }
+
+        if ($point >= strlen($digits)) {
+            return $parts[1].$digits.str_repeat('0', $point - strlen($digits));
+        }
+
+        return $parts[1].substr($digits, 0, $point).'.'.substr($digits, $point);
     }
 
     private function resolveIntlLocale(?string $locale): string

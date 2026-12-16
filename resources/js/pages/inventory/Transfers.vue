@@ -46,7 +46,7 @@ const props = defineProps<{
     canManage: boolean;
 }>();
 
-const { t, formatNumber, formatDateTime } = useI18n();
+const { t, formatQuantity, formatDateTime } = useI18n();
 
 const activeLocations = computed(() =>
     props.locations.filter((location) => location.active),
@@ -287,11 +287,7 @@ const lineError = (index: number, field: string): string | undefined =>
                                         `#${line.product_id}`
                                     }}
                                     ×
-                                    {{
-                                        formatNumber(line.quantity, {
-                                            maximumFractionDigits: 3,
-                                        })
-                                    }}
+                                    {{ formatQuantity(line.quantity) }}
                                 </div>
                             </TableCell>
                         </TableRow>

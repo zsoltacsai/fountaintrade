@@ -32,7 +32,7 @@ const props = defineProps<{
     can_manage: boolean;
 }>();
 
-const { t } = useI18n();
+const { t, formatQuantity } = useI18n();
 const status = ref(props.filters.status ?? '');
 
 const search = (page = 1): void => {
@@ -129,8 +129,12 @@ const search = (page = 1): void => {
                             >{{ order.product.sku }} ·
                             {{ order.product.name }}</TableCell
                         >
-                        <TableCell>{{ order.planned_quantity }}</TableCell>
-                        <TableCell>{{ order.completed_quantity }}</TableCell>
+                        <TableCell>{{
+                            formatQuantity(order.planned_quantity)
+                        }}</TableCell>
+                        <TableCell>{{
+                            formatQuantity(order.completed_quantity)
+                        }}</TableCell>
                         <TableCell>{{ order.due_on ?? '' }}</TableCell>
                         <TableCell>{{ order.status_label }}</TableCell>
                     </TableRow>

@@ -112,7 +112,7 @@ const props = defineProps<{
     canManage: boolean;
 }>();
 
-const { t } = useI18n();
+const { t, unitLabel } = useI18n();
 
 const editingId = ref<number | null>(null);
 
@@ -1103,7 +1103,7 @@ const removeProduct = (product: ProductItem): void => {
                                     v-if="product.unit"
                                     class="text-xs text-muted-foreground"
                                 >
-                                    / {{ product.unit }}
+                                    / {{ unitLabel(product.unit) }}
                                 </span>
                             </template>
                         </TableCell>

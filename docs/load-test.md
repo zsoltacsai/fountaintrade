@@ -42,10 +42,10 @@ A termék-, készlet- és eladás-modulok még nem léteznek (az 1. és 3–4. s
 | Tábla | Tartalom | Indexek (mind `tenant_id`-vel kezdődik) |
 |---|---|---|
 | `lt_tenants` | bérlő-profil (méret, termékszám, napi eladás, kasszák) | elsődleges kulcs |
-| `lt_registers` | kassza és utolsó nyugtaszám (sorzárral növelt számláló) | `(tenant_id, register_no)` egyedi |
+| `lt_registers` | kassza és utolsó blokkszám (sorzárral növelt számláló) | `(tenant_id, register_no)` egyedi |
 | `lt_products` | termék: cikkszám, vonalkód, név, ár (fillér), ÁFA-kulcs | `(tenant_id, sku)` és `(tenant_id, barcode)` egyedi, `(tenant_id, name)` |
 | `lt_stock` | készlet termékenként és telephelyenként | `(tenant_id, product_id, location_id)` egyedi |
-| `lt_sales` | eladás (nyugta): kassza, nyugtaszám, végösszeg, ÁFA, fizetési mód, időpont | `(tenant_id, created_at)` |
+| `lt_sales` | eladás (blokk): kassza, blokkszám, végösszeg, ÁFA, fizetési mód, időpont | `(tenant_id, created_at)` |
 | `lt_sale_items` | eladási tétel | `(tenant_id, sale_id)`, `(tenant_id, product_id)` |
 | `lt_stock_movements` | készletmozgás (nyitó, beérkezés, eladás) | `(tenant_id, product_id, created_at)` |
 

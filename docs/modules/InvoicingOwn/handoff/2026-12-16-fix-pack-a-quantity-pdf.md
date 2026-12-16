@@ -1,0 +1,2 @@
+### 2026-12-16, Fix-pakk A, InvoicingOwn: mennyiség a PDF-en (Fix-pakk A)
+- Készült: a saját számla PDF tételeinek mennyisége a területi beállítás szerint, záró nullák nélkül jelenik meg (`DocumentHtml`, `IntlFormatter::formatQuantity()`); a mértékegység, a tárolt tételadat és a NAV-felé menő adat nem változott. Részletek: [`docs/handoff/entries/2026-12-16-fix-pack-a-units-quantity-blokk.md`](../../../handoff/entries/2026-12-16-fix-pack-a-units-quantity-blokk.md).

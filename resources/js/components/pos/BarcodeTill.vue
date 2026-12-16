@@ -61,7 +61,7 @@ const props = defineProps<{
     saleSoundEnabled: boolean;
 }>();
 
-const { t } = useI18n();
+const { t, unitLabel } = useI18n();
 const uid = useId();
 
 const form = useForm({
@@ -123,8 +123,6 @@ const focusScan = async (): Promise<void> => {
 const announce = (kind: 'ok' | 'error', text: string): void => {
     scanFeedback.value = { kind, text };
 };
-
-const unitLabel = (unit: string | null): string => (unit ? ` ${unit}` : '');
 
 let scanChain: Promise<void> = Promise.resolve();
 
@@ -903,7 +901,7 @@ const lineTotal = (index: number): string =>
                                             <span
                                                 class="text-xs text-muted-foreground"
                                                 >{{
-                                                    unitLabel(line.unit).trim()
+                                                    unitLabel(line.unit)
                                                 }}</span
                                             >
                                         </div>

@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { IDLE_STATE, openDisplayChannel } from './display';
 import type { DisplayState } from './display';
 import { createDisplayApi } from './displayApi';
-import { detectLocale, setLocale, t } from './i18n';
+import { detectLocale, formatQuantity, setLocale, t } from './i18n';
 import { normalizePairingCode } from './pairing';
 import { encodeQr, qrPath } from './qr';
 
@@ -180,7 +180,7 @@ const qr = computed(() => {
                     <span>
                         {{ line.name }}
                         <span class="text-muted-foreground"
-                            >× {{ line.quantity }}</span
+                            >× {{ formatQuantity(line.quantity) }}</span
                         >
                     </span>
                     <span class="font-medium tabular-nums">{{

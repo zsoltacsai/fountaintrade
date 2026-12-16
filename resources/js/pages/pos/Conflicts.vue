@@ -61,7 +61,7 @@ const props = defineProps<{
     window_hours: number;
 }>();
 
-const { t, formatDateTime } = useI18n();
+const { t, formatDateTime, formatQuantity } = useI18n();
 
 const notes = reactive<Record<number, string>>({});
 
@@ -278,7 +278,7 @@ const lineLabel = (line: PayloadLine): string =>
                     >
                         <span>{{ lineLabel(line) }}</span>
                         <span class="text-muted-foreground">
-                            {{ line.quantity }} ×
+                            {{ formatQuantity(line.quantity) }} ×
                             {{ line.unit_price }}
                             ({{
                                 line.price_basis === 'gross'

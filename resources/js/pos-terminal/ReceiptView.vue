@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Button } from '@/components/ui/button';
-import { formatDateTime, formatMoney, t } from './i18n';
+import { formatDateTime, formatMoney, formatQuantity, t } from './i18n';
 import { parseMajor } from './money';
 import { encodeQr, qrPath } from './qr';
 import { useTerminal } from './terminal';
@@ -63,7 +63,7 @@ function print(): void {
                         <td class="pr-2">
                             {{ line.name }}
                             <div class="text-xs text-muted-foreground">
-                                {{ line.quantity }} ×
+                                {{ formatQuantity(line.quantity) }} ×
                                 {{ unitPrice(line.unit_price) }}
                             </div>
                         </td>

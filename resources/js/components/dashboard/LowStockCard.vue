@@ -19,10 +19,7 @@ defineEmits<{
     retry: [];
 }>();
 
-const { t, formatNumber } = useI18n();
-
-const quantity = (value: string): string =>
-    formatNumber(value, { maximumFractionDigits: 3 });
+const { t, formatQuantity, unitLabel } = useI18n();
 </script>
 
 <template>
@@ -99,7 +96,7 @@ const quantity = (value: string): string =>
                                 >
                                     {{
                                         t('dashboard.low_stock.remaining', {
-                                            quantity: `${quantity(item.quantity)}${item.unit ? ' ' + item.unit : ''}`,
+                                            quantity: `${formatQuantity(item.quantity)}${item.unit ? ' ' + unitLabel(item.unit) : ''}`,
                                         })
                                     }}
                                     <template v-if="item.location">

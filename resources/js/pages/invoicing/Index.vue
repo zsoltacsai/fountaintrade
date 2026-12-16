@@ -86,7 +86,7 @@ const props = defineProps<{
     receiptDataSettingsUrl: string | null;
 }>();
 
-const { t } = useI18n();
+const { t, formatQuantity } = useI18n();
 
 const page = usePage();
 const invoiceError = computed(() => page.props.errors?.invoice ?? '');
@@ -1225,7 +1225,8 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                 :key="line.id"
                                 class="text-xs"
                             >
-                                {{ line.quantity }} × {{ line.description }} —
+                                {{ formatQuantity(line.quantity) }} ×
+                                {{ line.description }} —
                                 {{ line.gross_total_formatted }}
                             </div>
                         </TableCell>

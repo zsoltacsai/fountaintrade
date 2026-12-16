@@ -80,7 +80,7 @@ const props = defineProps<{
     canExport: boolean;
 }>();
 
-const { t } = useI18n();
+const { t, formatQuantity } = useI18n();
 
 const otherCurrencyList = (counts: Record<string, number>): string =>
     Object.entries(counts)
@@ -365,7 +365,7 @@ const exportLinks = computed<
                         >
                             <TableCell>{{ product.description }}</TableCell>
                             <TableCell class="font-mono text-xs">
-                                {{ product.quantity }}
+                                {{ formatQuantity(product.quantity) }}
                             </TableCell>
                             <TableCell>
                                 {{ product.net_total_formatted }}
@@ -482,7 +482,7 @@ const exportLinks = computed<
                             </TableCell>
                             <TableCell>{{ row.product_name ?? '–' }}</TableCell>
                             <TableCell class="font-mono text-xs">
-                                {{ row.quantity }}
+                                {{ formatQuantity(row.quantity) }}
                             </TableCell>
                         </TableRow>
                         <TableRow v-if="stock.length === 0">

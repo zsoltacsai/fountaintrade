@@ -90,7 +90,7 @@ const props = defineProps<{
     canCloseOrders: boolean;
 }>();
 
-const { t } = useI18n();
+const { t, formatQuantity } = useI18n();
 
 const statuses = [
     'draft',
@@ -822,8 +822,12 @@ const goToPage = (page: number): void => {
                         >
                             <TableCell>{{ row.label }}</TableCell>
                             <TableCell>{{ row.ordered }}</TableCell>
-                            <TableCell>{{ row.received }}</TableCell>
-                            <TableCell>{{ row.remaining }}</TableCell>
+                            <TableCell>{{
+                                formatQuantity(row.received)
+                            }}</TableCell>
+                            <TableCell>{{
+                                formatQuantity(row.remaining)
+                            }}</TableCell>
                             <TableCell>
                                 <Input
                                     v-model="row.quantity"
@@ -937,8 +941,8 @@ const goToPage = (page: number): void => {
                                     :key="line.id"
                                     class="text-xs text-muted-foreground"
                                 >
-                                    {{ line.received_quantity }} /
-                                    {{ line.quantity }} ×
+                                    {{ formatQuantity(line.received_quantity) }}
+                                    / {{ formatQuantity(line.quantity) }} ×
                                     {{ line.description }} —
                                     {{ line.gross_total_formatted }}
                                 </div>

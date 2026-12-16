@@ -1,5 +1,6 @@
 import { localeLoaders } from 'virtual:ft-i18n';
 import { ref, shallowRef } from 'vue';
+import { formatQuantity as formatQuantityValue } from '@/lib/intl';
 
 export type Locale = 'hu' | 'en';
 
@@ -76,4 +77,13 @@ export function formatDateTime(iso: string): string {
         dateStyle: 'short',
         timeStyle: 'short',
     }).format(new Date(iso));
+}
+
+export function formatQuantity(
+    value: number | string | null | undefined,
+): string {
+    return formatQuantityValue(
+        value,
+        locale.value === 'hu' ? 'hu-HU' : 'en-GB',
+    );
 }

@@ -51,7 +51,7 @@ const props = defineProps<{
     canManage: boolean;
 }>();
 
-const { t, formatNumber } = useI18n();
+const { t, formatQuantity } = useI18n();
 
 const page = usePage();
 const stockTakeError = computed(() => page.props.errors?.stock_take ?? '');
@@ -110,9 +110,6 @@ const removeLine = (line: StockTakeLine): void => {
         { preserveScroll: true },
     );
 };
-
-const format = (value: string): string =>
-    formatNumber(value, { maximumFractionDigits: 3 });
 </script>
 
 <template>
@@ -223,10 +220,10 @@ const format = (value: string): string =>
                             {{ line.sku ?? '-' }}
                         </TableCell>
                         <TableCell class="text-right tabular-nums">
-                            {{ format(line.expected_quantity) }}
+                            {{ formatQuantity(line.expected_quantity) }}
                         </TableCell>
                         <TableCell class="text-right tabular-nums">
-                            {{ format(line.counted_quantity) }}
+                            {{ formatQuantity(line.counted_quantity) }}
                         </TableCell>
                         <TableCell
                             class="text-right tabular-nums"
@@ -238,7 +235,7 @@ const format = (value: string): string =>
                                       : ''
                             "
                         >
-                            {{ format(line.variance) }}
+                            {{ formatQuantity(line.variance) }}
                         </TableCell>
                         <TableCell class="text-right">
                             <Button

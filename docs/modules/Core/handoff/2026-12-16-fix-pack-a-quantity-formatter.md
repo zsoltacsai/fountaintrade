@@ -1,0 +1,2 @@
+### 2026-12-16, Fix-pakk A, Core: mennyiségformázó a nemzetköziesítési szerződésen (Fix-pakk A)
+- Készült: Az `IntlFormatter` szerződés új `formatQuantity()` metódusa (felesleges záró nullák nélküli, területi beállítás szerinti mennyiség); a `PhpIntlFormatter` valósítja meg, egyetlen megvalósítás van. Bővítő változás, meglévő hívást nem érint. Részletek: [`docs/handoff/entries/2026-12-16-fix-pack-a-units-quantity-blokk.md`](../../../handoff/entries/2026-12-16-fix-pack-a-units-quantity-blokk.md).

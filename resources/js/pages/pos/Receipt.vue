@@ -73,7 +73,7 @@ defineProps<{
     isPublic: boolean;
 }>();
 
-const { t } = useI18n();
+const { t, formatQuantity } = useI18n();
 
 const printPage = (): void => {
     window.print();
@@ -180,7 +180,7 @@ const printPage = (): void => {
                             </div>
                         </td>
                         <td class="py-1.5 text-right font-mono">
-                            {{ line.quantity }}
+                            {{ formatQuantity(line.quantity) }}
                         </td>
                         <td class="py-1.5 text-right">
                             {{ Math.trunc(line.vat_rate_bp / 100) }}%

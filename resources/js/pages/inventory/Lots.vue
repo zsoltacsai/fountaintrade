@@ -54,7 +54,7 @@ const props = defineProps<{
     summary: { expired: number; expiring: number };
 }>();
 
-const { t, formatNumber, formatDate } = useI18n();
+const { t, formatQuantity, formatDate } = useI18n();
 
 const locationFilter = ref<number | null>(props.location?.id ?? null);
 const statusFilter = ref<string>(props.filters.status);
@@ -72,9 +72,6 @@ const applyFilters = (pageNumber = 1): void => {
         { preserveScroll: true, preserveState: true },
     );
 };
-
-const formatQuantity = (quantity: string): string =>
-    formatNumber(quantity, { maximumFractionDigits: 3 });
 </script>
 
 <template>

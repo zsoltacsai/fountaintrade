@@ -1,0 +1,1 @@
+- `Contracts\I18n\IntlFormatter::formatQuantity()`: a mennyiség megjelenítése a decimális szövegből, kerekítés és lebegőpontos átalakítás nélkül, felesleges záró nullák nélkül, a nyelv csoportosításával és tizedesjelével (`5.000` → `5`, `5.100` → `5,1`). Csak megjelenítésre; a tárolt és az exportált érték nem változik.

@@ -27,7 +27,7 @@ const props = defineProps<{
     expand: boolean;
 }>();
 
-const { t } = useI18n();
+const { t, formatQuantity } = useI18n();
 
 const toggle = (): void => {
     router.get(
@@ -111,9 +111,15 @@ const toggle = (): void => {
                             {{ line.product.sku }} · {{ line.product.name }}
                         </TableCell>
                         <TableCell>{{ line.location.name }}</TableCell>
-                        <TableCell>{{ line.required_quantity }}</TableCell>
-                        <TableCell>{{ line.free_quantity }}</TableCell>
-                        <TableCell>{{ line.shortage_quantity }}</TableCell>
+                        <TableCell>{{
+                            formatQuantity(line.required_quantity)
+                        }}</TableCell>
+                        <TableCell>{{
+                            formatQuantity(line.free_quantity)
+                        }}</TableCell>
+                        <TableCell>{{
+                            formatQuantity(line.shortage_quantity)
+                        }}</TableCell>
                         <TableCell>{{ line.needed_by ?? '' }}</TableCell>
                         <TableCell>
                             <Link
