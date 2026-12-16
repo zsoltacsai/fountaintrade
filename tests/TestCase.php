@@ -23,6 +23,7 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        config(['features.platform_defaults' => []]);
         $this->withoutVite();
     }
 

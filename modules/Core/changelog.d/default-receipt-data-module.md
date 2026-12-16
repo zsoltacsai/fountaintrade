@@ -1,1 +1,1 @@
-- A `receipt-data` modul minden csomag alapmoduljai között van (`PlanSeeder::START_MODULES`), a meglévő csomagokat idempotens adat-migráció tölti fel.
+- A `receipt-data` modul minden csomag alapmoduljai között van (`PlanSeeder::START_MODULES`), a meglévő csomagokat idempotens adat-migráció tölti fel (a migráció a katalógus-cache-t is érvényteleníti). Új `features.platform_defaults` konfiguráció: az itt felsorolt flag (alapból `cash-management.sessions`) platformszinten be van, ha nincs tárolt értéke; a tárolt érték felülírja.

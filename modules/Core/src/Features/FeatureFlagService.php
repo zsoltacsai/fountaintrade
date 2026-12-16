@@ -130,9 +130,10 @@ final class FeatureFlagService implements FeatureFlags, ManagesFeatureFlags
         $scopes = $context->scopes();
         $stored = $this->values->valuesFor($scopes);
         $result = [];
+        $defaults = $this->platformDefaults();
 
         foreach (array_keys($this->catalog->all()) as $flag) {
-            $result[$flag] = false;
+            $result[$flag] = in_array($flag, $defaults, true);
 
             foreach ($scopes as $scope) {
                 $value = $stored[$scope->key()][$flag] ?? null;
@@ -146,6 +147,16 @@ final class FeatureFlagService implements FeatureFlags, ManagesFeatureFlags
         }
 
         return $this->resolved[$key] = $result;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function platformDefaults(): array
+    {
+        $defaults = config('features.platform_defaults');
+
+        return is_array($defaults) ? array_values(array_filter($defaults, is_string(...))) : [];
     }
 
     private function changed(string $flag, FeatureScope $scope, ?bool $previous, ?bool $current, FeatureChangeOrigin $origin): void

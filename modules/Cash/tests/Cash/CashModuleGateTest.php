@@ -10,6 +10,9 @@ use FountainTrade\Cash\Tests\Concerns\InteractsWithCashTenants;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Entitlements\PlanSlug;
+use FountainTrade\Core\Contracts\Features\FeatureChangeOrigin;
+use FountainTrade\Core\Contracts\Features\FeatureScope;
+use FountainTrade\Core\Contracts\Features\ManagesFeatureFlags;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +31,25 @@ final class CashModuleGateTest extends TestCase
 
         $this->actingAs($manager)->getJson(route('cash.index'))->assertNotFound();
         $this->actingAs($manager)->get(route('cash.help'))->assertNotFound();
+    }
+
+    public function test_the_platform_default_turns_the_flag_on_without_a_stored_value_and_the_entitlement_still_applies(): void
+    {
+        $shipped = require dirname(__DIR__, 3).'/Core/config/features.php';
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->app->make(ManagesFeatureFlags::class)->forget('cash-management.sessions', FeatureScope::platform(), new FeatureChangeOrigin('test', 'phpunit'));
+        config(['features.platform_defaults' => $shipped['platform_defaults']]);
+        $this->actAsTenant($tenantId);
+
+        $this->assertSame(0, DB::table('core_feature_flags')->where('flag', 'cash-management.sessions')->count());
+        $this->actingAs($manager)->getJson(route('cash.index'))->assertOk();
+
+        $this->disableFeature('cash-management.sessions');
+        $this->actingAs($manager)->getJson(route('cash.index'))->assertNotFound();
+
+        $this->app->make(ManagesFeatureFlags::class)->forget('cash-management.sessions', FeatureScope::platform(), new FeatureChangeOrigin('test', 'phpunit'));
+        $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, PlanSlug::Start);
+        $this->actingAs($manager)->getJson(route('cash.index'))->assertForbidden();
     }
 
     public function test_a_start_plan_tenant_is_refused_even_with_the_flag_on(): void
