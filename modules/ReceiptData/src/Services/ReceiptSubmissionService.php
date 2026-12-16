@@ -148,7 +148,7 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
      */
     private function storeAndAudit(ReceiptDataReport $report, ?int $requestedBy, bool $forceRetry, bool $allowOpenDay): array
     {
-        $previous = ReceiptSubmission::query()->where('applicable_date', $report->applicableDate->toDateString())->first();
+        $previous = ReceiptSubmission::query()->where('applicable_date', $report->applicableDate->toDateString())->lockForUpdate()->first();
         $previousState = $previous === null ? null : [
             'previous_status' => $previous->status->value,
             'previous_environment' => $previous->environment->value,
