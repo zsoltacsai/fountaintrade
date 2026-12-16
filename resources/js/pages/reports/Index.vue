@@ -171,7 +171,10 @@ const exportLinks = computed<
                     {{ t('reports::reports.labels.vat') }}:
                     {{ sales.vat_total_formatted }}
                 </p>
-                <p class="text-xs text-muted-foreground" data-test="sales-returns">
+                <p
+                    class="text-xs text-muted-foreground"
+                    data-test="sales-returns"
+                >
                     {{ t('reports::reports.labels.returns') }}:
                     {{ sales.returns_gross_total_formatted }}
                     ({{ sales.returns_count }}) ·
