@@ -61,12 +61,35 @@ final class IntlFormatterTest extends TestCase
         $this->assertSame($en, $formatter->formatQuantity($input, 'en'));
     }
 
+    /**
+     * @return array<string, array{0: float, 1: string, 2: string}>
+     */
+    public static function quantityFloatCases(): array
+    {
+        return [
+            'tiny float' => [0.0000000000004, '0,0000000000004', '0.0000000000004'],
+            'simple float' => [1.5, '1,5', '1.5'],
+            'exponent float' => [1e-7, '0,0000001', '0.0000001'],
+            'negative tiny float' => [-2.5e-9, '-0,0000000025', '-0.0000000025'],
+            'huge float' => [1e25, "10\u{00A0}000\u{00A0}000\u{00A0}000\u{00A0}000\u{00A0}000\u{00A0}000\u{00A0}000\u{00A0}000", '10,000,000,000,000,000,000,000,000'],
+            'grouped float' => [123456.789, "123\u{00A0}456,789", '123,456.789'],
+        ];
+    }
+
+    #[DataProvider('quantityFloatCases')]
+    public function test_a_float_quantity_is_expanded_from_its_shortest_exact_form_without_rounding(float $input, string $hu, string $en): void
+    {
+        $formatter = $this->app->make(IntlFormatter::class);
+
+        $this->assertSame($hu, $formatter->formatQuantity($input, 'hu'));
+        $this->assertSame($en, $formatter->formatQuantity($input, 'en'));
+    }
+
     public function test_quantity_accepts_integers_and_rejects_non_decimal_text(): void
     {
         $formatter = $this->app->make(IntlFormatter::class);
 
         $this->assertSame('7', $formatter->formatQuantity(7, 'en'));
-        $this->assertSame('1,5', $formatter->formatQuantity(1.5, 'hu'));
 
         $this->expectException(InvalidArgumentException::class);
         $formatter->formatQuantity('abc', 'en');

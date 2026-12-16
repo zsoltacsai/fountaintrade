@@ -173,7 +173,7 @@ final class ReceiptEmailTest extends TestCase
     {
         $this->enableFeature('pos.receipt-email');
         $saleId = (int) $this->actingAs($this->cashier)
-            ->postJson(route('pos.store'), $this->salePayload($this->locationId, ['lines' => [[
+            ->postJson(route('pos.store'), $this->salePayload($this->locationId, ['cash_received' => '5000', 'lines' => [[
                 'product_sku' => null,
                 'description' => 'Kávé',
                 'quantity' => '2.500',

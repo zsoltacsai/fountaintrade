@@ -37,6 +37,27 @@ describe('formatQuantity', () => {
         expect(formatQuantity(input, 'en-US')).toBe(en);
     });
 
+    const floats: [number, string, string][] = [
+        [0.0000000000004, '0,0000000000004', '0.0000000000004'],
+        [1.5, '1,5', '1.5'],
+        [1e-7, '0,0000001', '0.0000001'],
+        [-2.5e-9, '-0,0000000025', '-0.0000000025'],
+        [
+            1e25,
+            `10${nbsp}000${nbsp}000${nbsp}000${nbsp}000${nbsp}000${nbsp}000${nbsp}000${nbsp}000`,
+            '10,000,000,000,000,000,000,000,000',
+        ],
+        [123456.789, `123${nbsp}456,789`, '123,456.789'],
+    ];
+
+    it.each(floats)(
+        'formats the float %s from its shortest exact form',
+        (input, hu, en) => {
+            expect(formatQuantity(input, 'hu-HU')).toBe(hu);
+            expect(formatQuantity(input, 'en-US')).toBe(en);
+        },
+    );
+
     it('accepts numbers and empty values', () => {
         expect(formatQuantity(7, 'en-US')).toBe('7');
         expect(formatQuantity(1.5, 'hu-HU')).toBe('1,5');

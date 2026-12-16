@@ -941,9 +941,7 @@ const goToPage = (page: number): void => {
                                     :key="line.id"
                                     class="text-xs text-muted-foreground"
                                 >
-                                    {{
-                                        formatQuantity(line.received_quantity)
-                                    }}
+                                    {{ formatQuantity(line.received_quantity) }}
                                     / {{ formatQuantity(line.quantity) }} ×
                                     {{ line.description }} —
                                     {{ line.gross_total_formatted }}

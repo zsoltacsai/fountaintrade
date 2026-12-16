@@ -39,6 +39,33 @@ function quantitySymbols(intlLocale: string): QuantitySymbols {
     return symbols;
 }
 
+function plainDecimal(value: number): string | null {
+    if (!Number.isFinite(value)) {
+        return null;
+    }
+
+    const parts = /^(-?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(
+        String(value),
+    );
+
+    if (!parts) {
+        return null;
+    }
+
+    const digits = parts[2] + (parts[3] ?? '');
+    const point = parts[2].length + Number(parts[4] ?? 0);
+
+    if (point <= 0) {
+        return `${parts[1]}0.${'0'.repeat(-point)}${digits}`;
+    }
+
+    if (point >= digits.length) {
+        return parts[1] + digits + '0'.repeat(point - digits.length);
+    }
+
+    return `${parts[1]}${digits.slice(0, point)}.${digits.slice(point)}`;
+}
+
 export function formatQuantity(
     value: number | string | null | undefined,
     intlLocale: string,
@@ -47,7 +74,10 @@ export function formatQuantity(
         return '';
     }
 
-    const text = typeof value === 'string' ? value.trim() : String(value);
+    const text =
+        typeof value === 'string'
+            ? value.trim()
+            : (plainDecimal(value) ?? String(value));
     const match = /^([+-])?(\d+)(?:\.(\d+))?$/.exec(text);
 
     if (!match) {
