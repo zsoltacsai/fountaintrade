@@ -117,7 +117,7 @@ final class OwnDocumentDiff
         $first = is_int($first) ? (string) $first : $first;
         $second = is_int($second) ? (string) $second : $second;
 
-        if (is_string($first) && is_string($second) && preg_match(self::NUMBER, $first) === 1 && preg_match(self::NUMBER, $second) === 1) {
+        if (is_string($first) && is_string($second) && is_numeric($first) && is_numeric($second) && preg_match(self::NUMBER, $first) === 1 && preg_match(self::NUMBER, $second) === 1) {
             return bccomp($first, $second, 9) === 0;
         }
 

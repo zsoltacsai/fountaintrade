@@ -143,8 +143,8 @@ final class OwnCorrectionTest extends TestCase
         [$tenantId] = $this->readyTenant();
         $original = $this->issueOriginal($tenantId, 'orig-8');
         $invoiceId = $this->insertInvoiceRow($tenantId, 'storno-bad');
-        $lines = $this->negatedLines();
-        $lines[1] = new InvoiceLineData(2, 'Line two', '1', 5, 2700, -4, -1, -5, 'db', 'HU_STANDARD', VatTreatment::Standard);
+        [$first, , $third] = $this->negatedLines();
+        $lines = [$first, new InvoiceLineData(2, 'Line two', '1', 5, 2700, -4, -1, -5, 'db', 'HU_STANDARD', VatTreatment::Standard), $third];
         $invoice = $this->invoiceData(id: $invoiceId, tenantId: $tenantId, lines: $lines, netTotal: -14, vatTotal: -4, grossTotal: -18, type: InvoiceType::Storno, originalInvoiceId: $original->id);
 
         $this->assertRejected('storno_not_exact_negative', fn () => $this->provider()->requestStorno($invoice, $original, $this->credentials(), 'storno-bad'));
