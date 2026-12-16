@@ -34,7 +34,7 @@ final class CustomerTaxNumberRule implements DataAwareRule, ValidationRule
         $failure = $this->validator->failure($value, $this->data['type'] ?? null, $this->data['country_code'] ?? null);
 
         if ($failure !== null) {
-            $fail(__('customers::customers.validation.'.$failure));
+            $fail(__($failure));
         }
     }
 }

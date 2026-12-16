@@ -9,11 +9,11 @@ use FountainTrade\Customers\Contracts\CustomerType;
 
 final readonly class CustomerTaxNumberValidator
 {
-    public const string FORMAT = 'tax_number_format';
+    public const string FORMAT = 'customers::customers.validation.tax_number_format';
 
-    public const string COUNTRY = 'tax_number_country';
+    public const string COUNTRY = 'customers::customers.validation.tax_number_country';
 
-    public const string CHECK_DIGIT = 'tax_number_check_digit';
+    public const string CHECK_DIGIT = 'customers::customers.validation.tax_number_check_digit';
 
     private const string DOMESTIC_COUNTRY = 'HU';
 

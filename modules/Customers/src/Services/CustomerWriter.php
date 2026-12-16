@@ -161,7 +161,7 @@ final readonly class CustomerWriter
         $failure = $this->taxNumbers->failure($taxNumber, $attributes['type'], $attributes['country_code'] ?? null);
 
         if ($failure !== null) {
-            throw ValidationException::withMessages(['tax_number' => [__('customers::customers.validation.'.$failure)]]);
+            throw ValidationException::withMessages(['tax_number' => [__($failure)]]);
         }
     }
 
