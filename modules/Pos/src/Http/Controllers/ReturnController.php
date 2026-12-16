@@ -13,10 +13,13 @@ use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
 use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
 use FountainTrade\Pos\Contracts\InvalidSaleReturn;
 use FountainTrade\Pos\Contracts\PaymentMethod;
+use FountainTrade\Pos\Contracts\ReturnDirectory;
 use FountainTrade\Pos\Contracts\SaleReturnData;
 use FountainTrade\Pos\Http\Requests\StoreReturnRequest;
 use FountainTrade\Pos\Http\Requests\StoreStornoRequest;
 use FountainTrade\Pos\Returns\ProcessReturn;
+use FountainTrade\Pos\Returns\ReturnSubmissionLedger;
+use FountainTrade\Pos\Sales\SaleKeyConflict;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,6 +31,8 @@ final readonly class ReturnController
 {
     public function __construct(
         private ProcessReturn $returns,
+        private ReturnSubmissionLedger $submissions,
+        private ReturnDirectory $directory,
     ) {}
 
     public function store(StoreReturnRequest $request, int $sale): RedirectResponse|JsonResponse
@@ -41,17 +46,25 @@ final readonly class ReturnController
             ? PaymentMethod::from($validated['refund_method'])
             : null;
 
+        $lines = array_map(static fn (array $line): array => [
+            'sale_line_id' => (int) $line['sale_line_id'],
+            'quantity' => (string) $line['quantity'],
+        ], $validated['lines']);
+
         try {
-            $return = $this->returns->partial(
-                saleId: $sale,
-                lines: array_map(static fn (array $line): array => [
-                    'sale_line_id' => (int) $line['sale_line_id'],
-                    'quantity' => (string) $line['quantity'],
-                ], $validated['lines']),
-                refundMethod: $refundMethod,
-                reason: $validated['reason'] ?? null,
-                actorId: $this->actorId($request),
+            [$return, $replayed] = $this->once(
+                $request,
+                ['kind' => 'partial', 'sale' => $sale, 'refund_method' => $refundMethod?->value, 'reason' => $validated['reason'] ?? null, 'lines' => $lines],
+                fn (): SaleReturnData => $this->returns->partial(
+                    saleId: $sale,
+                    lines: $lines,
+                    refundMethod: $refundMethod,
+                    reason: $validated['reason'] ?? null,
+                    actorId: $this->actorId($request),
+                ),
             );
+        } catch (SaleKeyConflict) {
+            throw ValidationException::withMessages(['sale' => __('pos::pos.returns.key_conflict')]);
         } catch (InvalidSaleReturn $exception) {
             if ($exception->reason === 'unknown_sale') {
                 abort(404);
@@ -70,7 +83,7 @@ final readonly class ReturnController
             ]);
         }
 
-        return $this->respond($request, $return, $sale);
+        return $this->respond($request, $return, $sale, $replayed);
     }
 
     public function storno(StoreStornoRequest $request, int $sale): RedirectResponse|JsonResponse
@@ -85,12 +98,18 @@ final readonly class ReturnController
             : null;
 
         try {
-            $return = $this->returns->storno(
-                saleId: $sale,
-                refundMethod: $refundMethod,
-                reason: $validated['reason'] ?? null,
-                actorId: $this->actorId($request),
+            [$return, $replayed] = $this->once(
+                $request,
+                ['kind' => 'storno', 'sale' => $sale, 'refund_method' => $refundMethod?->value, 'reason' => $validated['reason'] ?? null],
+                fn (): SaleReturnData => $this->returns->storno(
+                    saleId: $sale,
+                    refundMethod: $refundMethod,
+                    reason: $validated['reason'] ?? null,
+                    actorId: $this->actorId($request),
+                ),
             );
+        } catch (SaleKeyConflict) {
+            throw ValidationException::withMessages(['sale' => __('pos::pos.returns.key_conflict')]);
         } catch (InvalidSaleReturn $exception) {
             if ($exception->reason === 'unknown_sale') {
                 abort(404);
@@ -109,10 +128,49 @@ final readonly class ReturnController
             ]);
         }
 
-        return $this->respond($request, $return, $sale);
+        return $this->respond($request, $return, $sale, $replayed);
     }
 
-    private function respond(Request $request, SaleReturnData $return, int $sale): RedirectResponse|JsonResponse
+    /**
+     * @param  array<string, mixed>  $fingerprint
+     * @param  \Closure(): SaleReturnData  $perform
+     * @return array{0: SaleReturnData, 1: bool}
+     *
+     * @throws SaleKeyConflict
+     */
+    private function once(Request $request, array $fingerprint, \Closure $perform): array
+    {
+        $key = $request->header(ReturnSubmissionLedger::HEADER);
+
+        if ($key === null) {
+            return [$perform(), false];
+        }
+
+        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $key) !== 1) {
+            throw ValidationException::withMessages(['sale' => __('pos::pos.returns.invalid_key')]);
+        }
+
+        $recorded = null;
+        $result = $this->submissions->run(
+            $key,
+            hash('sha256', json_encode(['user' => (string) $request->user()?->getAuthIdentifier(), ...$fingerprint], JSON_THROW_ON_ERROR)),
+            function () use ($perform, &$recorded): int {
+                $recorded = $perform();
+
+                return $recorded->id;
+            },
+        );
+
+        if (! $result['replayed']) {
+            return [$recorded instanceof SaleReturnData ? $recorded : abort(404), false];
+        }
+
+        $existing = $this->directory->find($result['return_id']);
+
+        return [$existing ?? abort(404), true];
+    }
+
+    private function respond(Request $request, SaleReturnData $return, int $sale, bool $replayed = false): RedirectResponse|JsonResponse
     {
         if ($request->wantsJson() && ! $request->inertia()) {
             $locale = app()->getLocale();
@@ -148,7 +206,7 @@ final readonly class ReturnController
                         'gross_total' => $line->grossTotal,
                     ], $return->lines),
                 ],
-            ], 201);
+            ], $replayed ? 200 : 201, $replayed ? ['Idempotent-Replayed' => 'true'] : []);
         }
 
         Inertia::flash('toast', [

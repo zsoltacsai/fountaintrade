@@ -1,0 +1,8 @@
+- Javítva (Fable záró átvizsgálás, közepes/alacsony tételek): a bizonylatsorszám-foglalás előbb zároló olvasást végez, így a párhuzamos eladások nem akadnak holtpontra.
+- Javítva: az egységár, a mennyiség és az átvett készpénz tizedesvesszővel is érvényes (nem 500).
+- Új: `Sales\AmountLimit`: az eladás tételei, végösszegei, a fizetett és a visszajáró összeg nem haladhatják meg a 32 bites tárolási határt (`amount_out_of_range`, 422); a napi zárás sem tud meghaladni (`closing_amount_out_of_range`). Az oszlopok szélesítése külön, nyitott feladat.
+- Javítva: az eszköz-API-n érkező kézi tétel jogosultság (és a beállított jóváhagyási kötelezettség) nélkül `invalid_sale` / `manual_line_forbidden` ütközés lesz, nem eladás.
+- Új: az online visszáru és sztornó idempotens az `X-Return-Key` fejléccel (`pos_return_submissions`); azonos kulcs és azonos kérés 200 `Idempotent-Replayed`, eltérő kérés 422. A felület (`Show.vue`) kulcsot küld.
+- Javítva: a `/api/v1/pos` sebességkorlát címenként is számol, az ismeretlen tokenek váltogatása nem nullázza.
+- Javítva: a napi zárás előnézetének időszaka legfeljebb 93 nap; a POS webes útvonalai `entitlement:pos` mögött vannak.
+- Új: a `SaleTenantData` bérlői személyes adat forrás is (`TenantPersonalDataSource`), és a törléskor a visszáru-okot, valamint az ütközések személyes adatait (`receipt_email`, `note`, `customer_id`, `resolution_note`) is törli.

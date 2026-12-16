@@ -38,6 +38,11 @@ final class InvalidDailyClosing extends RuntimeException
         return new self('day_not_finished');
     }
 
+    public static function amountOutOfRange(): self
+    {
+        return new self('amount_out_of_range');
+    }
+
     public static function closingInProgress(): self
     {
         return new self('closing_in_progress');

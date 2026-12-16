@@ -1,0 +1,2 @@
+### 2026-12-16, POS szál, POS és Catalog: a Fable záró átvizsgálás közepes/alacsony tételei (C PR)
+- Részletek: `docs/modules/Pos/handoff/2026-12-16-fable-low.md` és `docs/modules/Catalog/handoff/2026-12-16-fable-low.md`. A záró átvizsgálás maradék tételei: sorszám-holtpont, tizedesvessző, összeghatár, kézi tétel az eszköz-API-n, visszáru-idempotencia, API-sebességkorlát, előnézeti tartomány, `entitlement:pos`, bérlői adat-életciklus; Catalog: törölt termék a változás-folyamban, ár-határ, nem szöveges ár, nettó törlése, jogosultság a validáció előtt.

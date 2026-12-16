@@ -64,6 +64,7 @@ final readonly class SaleQuote
             }
 
             $priced = $this->pricing->resolve($this->product($line['product_sku'] ?? null), $line, $currency);
+            AmountLimit::assertProductFits($currency, $priced->unitPrice, $quantity);
             $unitPrice = Money::ofMajor($priced->unitPrice, $currency, RoundingRule::HalfUp);
             $rate = $this->vatRates->resolve($tenant->summary->countryCode, $priced->vatRateCode, $date);
 
@@ -73,6 +74,7 @@ final readonly class SaleQuote
                 $split = $this->vat->fromNet($unitPrice->multipliedBy($quantity, RoundingRule::HalfUp), $rate->rateBasisPoints, $rate->code);
             }
 
+            AmountLimit::assertMoneyFits($split->net, $split->vat, $split->gross);
             $net = $net->plus($split->net);
             $vat = $vat->plus($split->vat);
             $gross = $gross->plus($split->gross);
@@ -101,6 +103,12 @@ final readonly class SaleQuote
                 'vat' => $row['vat']->plus($split->vat),
                 'gross' => $row['gross']->plus($split->gross),
             ];
+        }
+
+        AmountLimit::assertMoneyFits($net, $vat, $gross);
+
+        if ($paymentMethod === PaymentMethod::Cash && $cashReceived !== null && $cashReceived !== '') {
+            AmountLimit::assertMajorFits($currency, $cashReceived);
         }
 
         $rounding = CashRounding::difference($gross->minorAmount(), $currency, $paymentMethod);

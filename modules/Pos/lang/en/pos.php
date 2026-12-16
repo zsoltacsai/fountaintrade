@@ -148,6 +148,8 @@ return [
         'storno' => 'Full storno',
     ],
     'returns' => [
+        'key_conflict' => 'A different return was already recorded with this key. Reload the page and try again.',
+        'invalid_key' => 'The return key is invalid. Reload the page and try again.',
         'title' => 'Sale #:id',
         'description' => 'Review the sale, issue a partial return or perform a full storno.',
         'completed' => 'Return #:id recorded.',
@@ -342,6 +344,7 @@ return [
         'price_mismatch' => 'A line price or VAT rate does not match the catalog.',
         'manual_price_forbidden' => 'You are not allowed to set the price of a product by hand.',
         'insufficient_stock' => 'There is not enough stock for one of the products.',
+        'manual_line_forbidden' => 'A manual line arrived from the device without the required permission or approval.',
         'stock_rejected' => 'The stock movement was rejected.',
         'return_empty_lines' => 'Specify at least one line to return.',
         'unknown_sale_line' => 'The selected line does not belong to this sale.',
@@ -359,5 +362,8 @@ return [
         'day_not_finished' => 'Only a finished day can be closed; pick a date before today in the workspace time zone.',
         'cash_session_required' => 'Open a cash session for this location before taking a cash payment.',
         'day_closed' => 'This day is already closed; no new sale or return can be recorded on it.',
+        'closing_amount_out_of_range' => 'The day total exceeds the largest amount that can be recorded, so it cannot be closed. Contact the operator.',
+        'preview_range_too_long' => 'The report range can be at most :days days, and the end date cannot be before the start.',
+        'amount_out_of_range' => 'The amount exceeds the largest value that can be recorded (a line, the total or the cash received is too large).',
     ],
 ];

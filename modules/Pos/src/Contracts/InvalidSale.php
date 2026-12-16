@@ -73,6 +73,11 @@ final class InvalidSale extends RuntimeException
         return new self('cash_session_required');
     }
 
+    public static function amountOutOfRange(): self
+    {
+        return new self('amount_out_of_range');
+    }
+
     public static function dayClosed(): self
     {
         return new self('day_closed');

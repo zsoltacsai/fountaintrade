@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace FountainTrade\Pos\Offline;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
+use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Vat\VatRateNotFound;
@@ -30,6 +32,7 @@ use FountainTrade\Pos\Returns\ProcessReturn;
 use FountainTrade\Pos\Sales\CashDrawerGate;
 use FountainTrade\Pos\Sales\Checkout;
 use FountainTrade\Pos\Sales\SaleVatDate;
+use FountainTrade\Pos\Settings\PosSettings;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -52,6 +55,8 @@ final readonly class OfflineSynchronizer
         private AuditLog $audit,
         private ReceiptEmailer $receiptEmails,
         private LocaleResolver $locales,
+        private TenantPermissions $permissions,
+        private PosSettings $settings,
     ) {}
 
     /**
@@ -340,6 +345,10 @@ final readonly class OfflineSynchronizer
             return [ConflictReason::TokenCollision, null];
         }
 
+        if (! $override && $this->manualLineForbidden($device, $payload['lines'])) {
+            return [ConflictReason::InvalidSale, 'manual_line_forbidden'];
+        }
+
         $tenant = $this->tenants->find($device->tenant_id);
 
         if ($tenant !== null) {
@@ -353,6 +362,35 @@ final readonly class OfflineSynchronizer
         }
 
         return null;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $lines
+     */
+    private function manualLineForbidden(Device $device, array $lines): bool
+    {
+        $hasManualLine = false;
+
+        foreach ($lines as $line) {
+            if (trim((string) ($line['product_sku'] ?? '')) === '') {
+                $hasManualLine = true;
+
+                break;
+            }
+        }
+
+        if (! $hasManualLine) {
+            return false;
+        }
+
+        $user = $device->paired_by === null ? null : User::query()->find($device->paired_by);
+
+        if (! $user instanceof User || ! $this->permissions->allows($user, 'pos.sales.manual-line')) {
+            return true;
+        }
+
+        return $this->settings->enabled(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL)
+            && ! $this->permissions->allows($user, 'pos.sales.approve-manual-line');
     }
 
     /**

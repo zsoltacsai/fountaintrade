@@ -24,6 +24,7 @@ use FountainTrade\Pos\Events\DailyClosingCreated;
 use FountainTrade\Pos\Models\DailyClosing;
 use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Models\SaleReturn;
+use FountainTrade\Pos\Sales\AmountLimit;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
@@ -336,6 +337,12 @@ final readonly class DailyClosingService
 
                 $window = $this->windows->forClosing($tenantId, $date, $scopeKey);
                 $preview = $this->report($window, $date, $date, $locationId, $currencyCode);
+
+                foreach ([$preview->salesNetTotal, $preview->salesVatTotal, $preview->salesGrossTotal, $preview->returnsNetTotal, $preview->returnsVatTotal, $preview->returnsGrossTotal, $preview->netTotal, $preview->vatTotal, $preview->grossTotal] as $total) {
+                    if (abs($total) > AmountLimit::MAX_MINOR) {
+                        throw InvalidDailyClosing::amountOutOfRange();
+                    }
+                }
 
                 $closing = DailyClosing::query()->create([
                     'closing_date' => $closingDate,

@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
+use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Inventory\Contracts\LocationReferenceGuard;
 use FountainTrade\Inventory\Contracts\TableLocationReferenceGuard;
@@ -55,6 +56,7 @@ final class PosServiceProvider extends ServiceProvider
         $this->app->tag([SalePersonalDataSource::class], PersonalDataSource::TAG);
         $this->app->tag([SalePersonalDataEraser::class], PersonalDataEraser::TAG);
         $this->app->tag([SaleTenantData::class], TenantDataEraser::ERASER_TAG);
+        $this->app->tag([SaleTenantData::class], TenantPersonalDataSource::SOURCE_TAG);
         $this->app->tag([ExpiredSaleAnonymizer::class], ExpiredRecordAnonymizer::TAG);
     }
 
@@ -73,8 +75,10 @@ final class PosServiceProvider extends ServiceProvider
         RateLimiter::for('pos-pair', static fn (Request $request): Limit => Limit::perMinute(5)->by('pos-pair:'.$request->ip()));
         RateLimiter::for('pos-receipt-email', static fn (Request $request): Limit => Limit::perMinute(20)->by('pos-receipt-email:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('pos-lookup', static fn (Request $request): Limit => Limit::perMinute(240)->by('pos-lookup:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
-        RateLimiter::for('pos-api', static fn (Request $request): Limit => Limit::perMinute(300)
-            ->by('pos-api:'.hash('sha256', (string) ($request->bearerToken() ?? $request->ip()))));
+        RateLimiter::for('pos-api', static fn (Request $request): array => [
+            Limit::perMinute(300)->by('pos-api:'.hash('sha256', (string) ($request->bearerToken() ?? $request->ip()))),
+            Limit::perMinute(1500)->by('pos-api-ip:'.$request->ip()),
+        ]);
 
         Event::listen([
             SaleCompleted::class,

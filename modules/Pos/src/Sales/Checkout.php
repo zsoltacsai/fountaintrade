@@ -119,15 +119,20 @@ final readonly class Checkout
         $roundingMinor = CashRounding::difference($grossTotal->minorAmount(), $currency, $paymentMethod);
         $payable = Money::ofMinor($grossTotal->minorAmount() + $roundingMinor, $currency);
 
+        if ($paymentMethod === PaymentMethod::Cash) {
+            AmountLimit::assertMajorFits($currency, $cashReceived ?? '0');
+        }
+
         $paid = $paymentMethod === PaymentMethod::Card
             ? $grossTotal
-            : Money::ofMajor($cashReceived ?? '0', $currency, RoundingRule::HalfUp);
+            : Money::ofMajor(str_replace(',', '.', trim($cashReceived ?? '0')), $currency, RoundingRule::HalfUp);
 
         if ($paymentMethod === PaymentMethod::Cash && $paid->lessThan($payable)) {
             throw InvalidSale::cashShort();
         }
 
         $change = $paid->minus($payable);
+        AmountLimit::assertMoneyFits($netTotal, $vatTotal, $grossTotal, $payable, $paid, $change);
 
         $sale = $connection->transaction(function () use (
             $connection,
@@ -307,7 +312,8 @@ final readonly class Checkout
                 $manualPrice = $priced->manualPrice;
             }
 
-            $unitPrice = Money::ofMajor($unitPriceInput, $currency, RoundingRule::HalfUp);
+            AmountLimit::assertProductFits($currency, $unitPriceInput, $quantity);
+            $unitPrice = Money::ofMajor(str_replace(',', '.', trim($unitPriceInput)), $currency, RoundingRule::HalfUp);
             $vatRate = $this->vatRates->resolve($countryCode, $vatRateCode, $this->vatDates->at($tenantId, $offline?->vatAt));
 
             if ($priceBasis === 'gross') {
@@ -317,6 +323,8 @@ final readonly class Checkout
                 $unitNet = $unitPrice;
                 $breakdown = $this->vat->fromNet($unitNet->multipliedBy($quantity, RoundingRule::HalfUp), $vatRate->rateBasisPoints, $vatRate->code);
             }
+
+            AmountLimit::assertMoneyFits($unitNet, $breakdown->net, $breakdown->vat, $breakdown->gross);
 
             $prepared[] = [
                 'product_id' => $product?->id,
