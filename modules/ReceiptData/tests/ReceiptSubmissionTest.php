@@ -2060,6 +2060,35 @@ final class ReceiptSubmissionTest extends TestCase
         $this->command(VerifySubmittedReceiptDaysCommand::NAME, ['--days' => 0])->assertExitCode(2);
     }
 
+    public function test_the_vat_lookups_of_a_report_do_not_grow_with_the_number_of_sales(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $single = $this->vatLookupQueries();
+
+        foreach (range(1, 4) as $ignored) {
+            $this->sellOn(self::DAY, [['100', 'standard']]);
+        }
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $this->assertGreaterThan(0, $single);
+        $this->assertSame($single, $this->vatLookupQueries());
+    }
+
+    private function vatLookupQueries(): int
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->reports()->forDate($this->day());
+        DB::disableQueryLog();
+
+        return count(array_filter(
+            DB::getQueryLog(),
+            static fn (array $query): bool => str_contains($query['query'], 'core_vat_rates') || str_contains($query['query'], 'receipt_data_nav_vat_category_mappings'),
+        ));
+    }
+
     public function test_the_submission_job_runs_on_the_invoicing_queue(): void
     {
         $this->assertSame('invoicing', (new SubmitReceiptData(1, 1))->queue);

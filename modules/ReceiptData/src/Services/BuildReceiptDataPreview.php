@@ -46,6 +46,7 @@ final readonly class BuildReceiptDataPreview
 
         $categories = [];
         $findings = new PreviewFindings;
+        $lookups = new PreviewLookups;
         $serialRange = new ReceiptSerialRange;
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
 
@@ -60,7 +61,7 @@ final readonly class BuildReceiptDataPreview
             foreach ($sale->lines as $line) {
                 $amounts = $this->lineAmounts($line, $findings);
                 $documentAmounts = $documentAmounts->plus($amounts);
-                $key = $this->addLine($categories, $line, $amounts, false, $tenantId, $sale->completedAt, true, $findings);
+                $key = $this->addLine($categories, $line, $amounts, false, $tenantId, $sale->completedAt, true, $findings, $lookups);
                 $documentKeys[$key] = ($documentKeys[$key] ?? 0) + $amounts->gross;
             }
 
@@ -74,7 +75,7 @@ final readonly class BuildReceiptDataPreview
                 $findings->missingModifyingSerial = true;
             }
 
-            $sale = $this->sales->find($return->saleId);
+            $sale = $lookups->sale($this->sales, $return->saleId);
             $originalDate = $sale->completedAt ?? $applicableDate;
             $documentAmounts = VatAmounts::zero();
             $documentKeys = [];
@@ -82,7 +83,7 @@ final readonly class BuildReceiptDataPreview
             foreach ($return->lines as $line) {
                 $amounts = $this->lineAmounts($line, $findings);
                 $documentAmounts = $documentAmounts->plus($amounts);
-                $key = $this->addLine($categories, $line, $amounts->negated(), true, $tenantId, $originalDate, $sale !== null, $findings);
+                $key = $this->addLine($categories, $line, $amounts->negated(), true, $tenantId, $originalDate, $sale !== null, $findings, $lookups);
                 $documentKeys[$key] = ($documentKeys[$key] ?? 0) + $amounts->gross;
             }
 
@@ -184,11 +185,12 @@ final readonly class BuildReceiptDataPreview
         CarbonImmutable $transactionDate,
         bool $originalSaleFound,
         PreviewFindings $findings,
+        PreviewLookups $lookups,
     ): string {
         $transactionDate = BudapestCalendarDay::of($transactionDate);
         $rateCode = $line->vatRateCode;
         $treatment = $line->vatTreatment?->value;
-        $rate = $rateCode === null ? null : $this->vatRates->find('HU', $rateCode, $transactionDate);
+        $rate = $rateCode === null ? null : $lookups->rate($this->vatRates, $rateCode, $transactionDate);
         $identityIsValid = $originalSaleFound
             && $rate !== null
             && $treatment !== null
@@ -201,7 +203,7 @@ final readonly class BuildReceiptDataPreview
         }
 
         $mapping = $identityIsValid
-            ? $this->vatCategoryMappings->findForRate($tenantId, $rate, $transactionDate)
+            ? $lookups->mapping($this->vatCategoryMappings, $tenantId, $rate, $transactionDate)
             : null;
 
         if ($mapping === null) {
