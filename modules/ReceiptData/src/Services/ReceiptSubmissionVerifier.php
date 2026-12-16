@@ -62,17 +62,26 @@ final readonly class ReceiptSubmissionVerifier
         $stored = ReceiptDataReport::fromPayload($submission->payload);
         $this->auditor->record($submission->refresh(), ReceiptSubmissionStatus::NeedsCorrection->value, [
             'stored_hash' => $submission->payload_hash,
-            'current_hash' => $current?->hash(),
             'stored_total_minor' => $stored->totalMinor,
-            'current_total_minor' => $current?->totalMinor ?? 0,
             'stored_sale_documents' => $stored->saleDocumentCount,
-            'current_sale_documents' => $current?->saleDocumentCount ?? 0,
             'stored_modifying_documents' => $stored->modifyingDocumentCount,
-            'current_modifying_documents' => $current?->modifyingDocumentCount ?? 0,
             'nav_receipt_id' => $submission->nav_receipt_id,
-        ]);
+        ] + $this->currentFigures($current));
 
         return self::DRIFTED;
+    }
+
+    /**
+     * @return array{current_hash: ?string, current_total_minor: int, current_sale_documents: int, current_modifying_documents: int}
+     */
+    private function currentFigures(?ReceiptDataReport $current): array
+    {
+        return [
+            'current_hash' => $current?->hash(),
+            'current_total_minor' => $current?->totalMinor ?? 0,
+            'current_sale_documents' => $current?->saleDocumentCount ?? 0,
+            'current_modifying_documents' => $current?->modifyingDocumentCount ?? 0,
+        ];
     }
 
     private function transition(ReceiptSubmission $submission, ReceiptSubmissionStatus $from, ReceiptSubmissionStatus $to): bool

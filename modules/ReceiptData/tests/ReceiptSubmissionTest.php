@@ -449,7 +449,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->system()->submitAsSystem($this->day());
 
         $this->sellOn(self::DAY, [['100', 'standard']]);
-        $this->assertSame(2, DB::table('pos_sales')->count());
+        $this->assertSame(2, $this->posSaleCount());
 
         DB::table('receipt_data_submissions')->update(['environment' => 'production', 'status' => 'submitted']);
         $this->postJsonOn(self::DAY, route('pos.store'), [
@@ -461,7 +461,7 @@ final class ReceiptSubmissionTest extends TestCase
             'lines' => [['product_sku' => null, 'description' => 'Manual line', 'quantity' => '1', 'unit_price' => '100', 'vat_rate_code' => 'standard']],
         ])->assertUnprocessable()->assertJsonValidationErrors('sale');
 
-        $this->assertSame(2, DB::table('pos_sales')->count());
+        $this->assertSame(2, $this->posSaleCount());
     }
 
     public function test_the_submitted_day_lookup_is_tenant_scoped(): void
@@ -1619,6 +1619,21 @@ final class ReceiptSubmissionTest extends TestCase
         });
     }
 
+    private function posSaleCount(): int
+    {
+        return DB::table('pos_sales')->count();
+    }
+
+    private function needsCorrectionNotices(): int
+    {
+        return DB::table('core_notifications')->where('notifiable_id', $this->owner->id)->where('data', 'like', '%receipt_data.submission.needs_correction%')->count();
+    }
+
+    private function storedStatus(): string
+    {
+        return (string) DB::table('receipt_data_submissions')->value('status');
+    }
+
     private function failureNotices(int $userId): int
     {
         return DB::table('core_notifications')->where('notifiable_id', $userId)->where('data', 'like', '%receipt_data.submission.rejected%')->count();
@@ -1739,7 +1754,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertSame(1, DB::table('core_notifications')->where('notifiable_id', $this->owner->id)->where('data', 'like', '%receipt_data.submission.needs_correction%')->count());
 
         $this->command(VerifySubmittedReceiptDaysCommand::NAME)->expectsOutputToContain('Flagged 0 day(s)')->assertSuccessful();
-        $this->assertSame(1, DB::table('core_notifications')->where('notifiable_id', $this->owner->id)->where('data', 'like', '%receipt_data.submission.needs_correction%')->count());
+        $this->assertSame(1, $this->needsCorrectionNotices());
         $this->assertBlocked(['already_submitted_with_different_data'], fn () => $this->system()->submitAsSystem($this->day()));
         $this->assertSame(1, DB::table('receipt_data_submissions')->count());
     }
@@ -1761,7 +1776,7 @@ final class ReceiptSubmissionTest extends TestCase
 
         $this->assertSame('submitted', DB::table('receipt_data_submissions')->value('status'));
         $this->assertNotSame($acceptedHash, (string) DB::table('receipt_data_submissions')->value('payload_hash'));
-        $this->assertNotNull($this->auditContext('receipt_data.submission.correction_resolved'));
+        $this->assertArrayHasKey('applicable_date', $this->auditContext('receipt_data.submission.correction_resolved'));
     }
 
     public function test_the_verification_ignores_open_days_other_statuses_and_tenants_without_the_module_and_validates_its_option(): void
@@ -1778,11 +1793,11 @@ final class ReceiptSubmissionTest extends TestCase
 
         DB::table('receipt_data_submissions')->update(['status' => 'submitted']);
         $this->command(VerifySubmittedReceiptDaysCommand::NAME, ['--days' => 1])->expectsOutputToContain('Flagged 0 day(s)')->assertSuccessful();
-        $this->assertSame('submitted', DB::table('receipt_data_submissions')->value('status'));
+        $this->assertSame('submitted', $this->storedStatus());
 
         $this->app->make(Entitlements::class)->disableModuleForTenant($this->tenantId, 'receipt-data');
         $this->command(VerifySubmittedReceiptDaysCommand::NAME)->expectsOutputToContain('Flagged 0 day(s)')->assertSuccessful();
-        $this->assertSame('submitted', DB::table('receipt_data_submissions')->value('status'));
+        $this->assertSame('submitted', $this->storedStatus());
 
         $this->command(VerifySubmittedReceiptDaysCommand::NAME, ['--days' => 0])->assertExitCode(2);
     }
