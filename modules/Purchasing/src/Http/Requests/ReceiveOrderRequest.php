@@ -6,6 +6,7 @@ namespace FountainTrade\Purchasing\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 final class ReceiveOrderRequest extends FormRequest
 {
@@ -26,6 +27,11 @@ final class ReceiveOrderRequest extends FormRequest
             'delivery_note_number' => $this->normalizedDeliveryNote(),
             'delivery_note_override_reason' => $this->normalizedDeliveryNoteOverride(),
         ]);
+    }
+
+    public function authorize(): bool
+    {
+        return Gate::allows('purchasing.manage');
     }
 
     /**

@@ -55,6 +55,10 @@ final readonly class ReceivePurchase
             throw InvalidPurchase::unknownSupplier();
         }
 
+        if ($supplier !== null && ! $supplier->active) {
+            throw InvalidPurchase::inactiveSupplier();
+        }
+
         $location = $this->locations->find($locationId);
 
         if ($location === null) {
