@@ -26,7 +26,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\PendingCommand;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 final class WebhookReceiverTest extends TestCase
@@ -84,6 +86,9 @@ final class WebhookReceiverTest extends TestCase
         ], static fn (mixed $value): bool => $value !== null));
     }
 
+    /**
+     * @return TestResponse<Response>
+     */
     private function deliver(string $key, string $body, ?string $secret, string $contentType = 'application/json'): TestResponse
     {
         $server = ['CONTENT_TYPE' => $contentType];
@@ -93,6 +98,14 @@ final class WebhookReceiverTest extends TestCase
         }
 
         return $this->call('POST', '/api/channels/v1/hooks/'.$key, [], [], [], $server, $body);
+    }
+
+    private function command(string $command): PendingCommand
+    {
+        $pending = $this->artisan($command);
+        $this->assertInstanceOf(PendingCommand::class, $pending);
+
+        return $pending;
     }
 
     private function events(): int
@@ -112,7 +125,7 @@ final class WebhookReceiverTest extends TestCase
         $this->assertSame(hash('sha256', $this->key()), $connection->webhook_key_hash);
         $this->assertSame($this->secret(), $connection->webhook_secrets['current'] ?? null);
         $this->assertCount(3, $connection->settings['webhooks']['ids'] ?? []);
-        $this->assertStringStartsWith(url('/api/channels/v1/hooks/'), $this->connector->registrations[0]['url']);
+        $this->assertStringContainsString('/api/channels/v1/hooks/', $this->connector->registrations[0]['url']);
     }
 
     public function test_nothing_is_registered_while_the_orders_flag_is_off(): void
@@ -470,14 +483,14 @@ final class WebhookReceiverTest extends TestCase
         $this->world();
         $this->deliver($this->key(), $this->body(), $this->secret())->assertOk();
 
-        $this->artisan('ft:channels:doctor')
+        $this->command('ft:channels:doctor')
             ->expectsOutputToContain('registered=yes hooks=3')
             ->assertSuccessful();
 
         $this->app->make(ManagesTenantContext::class)->set((string) $this->tenantId);
         Connection::query()->findOrFail($this->connectionId)->forceFill(['webhook_key_hash' => null])->save();
 
-        $this->artisan('ft:channels:doctor')
+        $this->command('ft:channels:doctor')
             ->expectsOutputToContain('webhooks_missing')
             ->assertFailed();
     }

@@ -259,7 +259,7 @@ final readonly class Webhooks
             $now = now()->toIso8601String();
 
             $settings['webhooks'] = [
-                'ids' => array_values(array_map(static fn (RemoteWebhook $hook): string => $hook->externalId, $hooks)),
+                'ids' => array_map(static fn (RemoteWebhook $hook): string => $hook->externalId, $hooks),
                 'stale_ids' => $stale,
                 'registered_at' => $rotated ? ($previous['registered_at'] ?? $now) : $now,
                 'rotated_at' => $rotated ? $now : null,
