@@ -8,6 +8,7 @@ use FountainTrade\Pos\Contracts\SubmittedDayLookup;
 use FountainTrade\ReceiptData\Console\CheckReceiptDeadlinesCommand;
 use FountainTrade\ReceiptData\Console\ProcessDueReceiptSubmissionsCommand;
 use FountainTrade\ReceiptData\Console\ProductionReadinessCommand;
+use FountainTrade\ReceiptData\Console\ResolveReceiptConflictCommand;
 use FountainTrade\ReceiptData\Console\SaveProductionCredentialsCommand;
 use FountainTrade\ReceiptData\Console\SubmitReceiptDataCommand;
 use FountainTrade\ReceiptData\Console\VerifySubmittedReceiptDaysCommand;
@@ -49,6 +50,7 @@ final class ReceiptDataServiceProvider extends ServiceProvider
             CheckReceiptDeadlinesCommand::class,
             SaveProductionCredentialsCommand::class,
             ProductionReadinessCommand::class,
+            ResolveReceiptConflictCommand::class,
         ]);
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(ProcessDueReceiptSubmissionsCommand::NAME)->everyFiveMinutes()->withoutOverlapping();

@@ -22,6 +22,7 @@ use FountainTrade\Pos\Contracts\SubmittedDayLookup;
 use FountainTrade\ReceiptData\Console\CheckReceiptDeadlinesCommand;
 use FountainTrade\ReceiptData\Console\ProcessDueReceiptSubmissionsCommand;
 use FountainTrade\ReceiptData\Console\ProductionReadinessCommand;
+use FountainTrade\ReceiptData\Console\ResolveReceiptConflictCommand;
 use FountainTrade\ReceiptData\Console\VerifySubmittedReceiptDaysCommand;
 use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
@@ -1158,6 +1159,129 @@ final class ReceiptSubmissionTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_an_operator_can_close_a_conflicting_day_with_a_nav_receipt_id_and_it_is_audited(): void
+    {
+        $id = $this->conflictingSubmission();
+        Http::fake();
+
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY, '--nav-id' => 'invalid'])->assertFailed();
+        $this->assertSame('conflict', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
+
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY, '--nav-id' => '12345678_20261201_9'])->assertSuccessful();
+
+        $row = DB::table('receipt_data_submissions')->where('id', $id)->first();
+        $this->assertNotNull($row);
+        $this->assertSame('submitted', $row->status);
+        $this->assertSame('12345678_20261201_9', $row->nav_receipt_id);
+        $this->assertSame('12345678_20261201_9', $this->auditContext('receipt_data.submission.conflict_accepted')['accepted_nav_id']);
+        Http::assertNothingSent();
+    }
+
+    public function test_a_nav_receipt_id_of_another_day_or_taxpayer_cannot_close_the_conflict(): void
+    {
+        $id = $this->conflictingSubmission();
+        Http::fake();
+
+        foreach (['12345678_20261202_9', '87654321_20261201_9'] as $foreign) {
+            $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY, '--nav-id' => $foreign])->assertFailed();
+            $this->assertSame('conflict', DB::table('receipt_data_submissions')->where('id', $id)->value('status'), $foreign);
+        }
+
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'receipt_data.submission.conflict_accepted')->count());
+    }
+
+    public function test_the_resolve_command_rejects_a_date_that_does_not_exist(): void
+    {
+        $id = $this->conflictingSubmission();
+
+        foreach (['2026-02-30', '2026-13-01', '2026-12-1'] as $date) {
+            $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => $date, '--nav-id' => '12345678_20261201_9'])->assertExitCode(2);
+        }
+
+        $this->assertSame('conflict', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
+    }
+
+    public function test_a_tenant_without_the_module_or_the_flag_cannot_resolve_a_conflict(): void
+    {
+        $id = $this->conflictingSubmission();
+        Http::fake($this->navResponses(list: [Http::response($this->emptyList())]));
+
+        $this->app->make(Entitlements::class)->disableModuleForTenant($this->tenantId, 'receipt-data');
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY, '--nav-id' => '12345678_20261201_9'])->assertFailed();
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY])->assertFailed();
+        $this->assertSame('conflict', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
+
+        $this->assertSame(0, $this->requestsTo('/receipt/list'));
+    }
+
+    public function test_a_tenant_with_the_module_flag_off_cannot_resolve_a_conflict(): void
+    {
+        $id = $this->conflictingSubmission();
+        Http::fake($this->navResponses(list: [Http::response($this->emptyList())]));
+        $this->disableFeature('receipt-data.enyugta');
+
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY, '--nav-id' => '12345678_20261201_9'])->assertFailed();
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY])->assertFailed();
+
+        $this->assertSame('conflict', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
+        $this->assertSame(0, $this->requestsTo('/receipt/list'));
+    }
+
+    public function test_re_checking_a_conflict_with_nav_closes_it_when_nav_holds_the_same_data(): void
+    {
+        $id = $this->conflictingSubmission();
+        Http::fake($this->navResponses(list: [Http::response($this->listWith('12345678_20261201_9', 'FT-000001', 1, 0, 127))]));
+
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY])->assertSuccessful();
+
+        $this->assertSame('submitted', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
+        $this->assertSame('12345678_20261201_9', DB::table('receipt_data_submissions')->where('id', $id)->value('nav_receipt_id'));
+        $this->assertSame('12345678_20261201_9', $this->auditContext('receipt_data.submission.conflict_reconciled')['accepted_nav_id']);
+    }
+
+    public function test_re_checking_a_conflict_requeues_the_day_when_nav_holds_nothing(): void
+    {
+        $id = $this->conflictingSubmission();
+        Http::fake($this->navResponses(list: [Http::response($this->emptyList())]));
+
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY])->assertSuccessful();
+
+        $this->assertSame('queued', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
+        $this->assertArrayHasKey('previous_request_id', $this->auditContext('receipt_data.submission.conflict_requeued'));
+        Queue::assertPushed(SubmitReceiptData::class);
+    }
+
+    public function test_re_checking_a_conflict_that_nav_still_disputes_changes_nothing(): void
+    {
+        $id = $this->conflictingSubmission();
+        Http::fake($this->navResponses(list: [Http::response($this->listWith('12345678_20261201_9', 'FT-000001', 1, 0, 999))]));
+
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY])->assertFailed();
+
+        $this->assertSame('conflict', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
+    }
+
+    public function test_the_resolve_command_rejects_a_malformed_tenant_id(): void
+    {
+        $id = $this->conflictingSubmission();
+
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId.'abc', 'date' => self::DAY, '--nav-id' => '12345678_20261201_9'])->assertExitCode(2);
+
+        $this->assertSame('conflict', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
+    }
+
+    public function test_only_a_conflicting_day_can_be_resolved(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
+        $this->system()->submitAsSystem($this->day());
+
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY, '--nav-id' => '12345678_20261201_9'])->assertFailed();
+
+        $this->assertSame('12345678_20261201_5', DB::table('receipt_data_submissions')->value('nav_receipt_id'));
+    }
+
     public function test_an_accepted_submission_cannot_be_retried_manually(): void
     {
         $this->sellOn(self::DAY, [['100', 'standard']]);
@@ -1678,6 +1802,23 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertNotNull($context, 'The audit entry '.$action.' is missing.');
 
         return json_decode((string) $context, true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    private function conflictingSubmission(): int
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Queue::fake();
+        $this->system()->submitAsSystem($this->day());
+        $id = (int) ReceiptSubmission::query()->value('id');
+        DB::table('receipt_data_submissions')->where('id', $id)->update([
+            'status' => ReceiptSubmissionStatus::Conflict->value,
+            'error_code' => 'conflict',
+            'outcome_uncertain' => true,
+            'attempts' => 2,
+        ]);
+
+        return $id;
     }
 
     private function deadlineNoticeTitle(): string
