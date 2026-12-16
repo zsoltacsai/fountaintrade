@@ -20,7 +20,6 @@ defaults:
 
 env:
     COMPOSE_FILE: compose.yaml:compose.ci.yaml
-    FT_CI_SHARDS: ${{ vars.CI_SHARDS || '2' }}
     FT_CI_DEPLOY_GROUPS: ${{ vars.CI_DEPLOY_GROUPS || '2' }}
 
 jobs:
@@ -38,6 +37,7 @@ jobs:
             docs_only: ${{ steps.plan.outputs.docs_only }}
             compat: ${{ steps.plan.outputs.compat }}
             compat_base: ${{ steps.plan.outputs.compat_base }}
+            shards: ${{ steps.plan.outputs.shards }}
         steps:
             - uses: actions/checkout@v6
               with:
@@ -48,6 +48,9 @@ jobs:
               env:
                   GH_TOKEN: ${{ github.token }}
                   GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+                  CI_SHARDS: ${{ vars.CI_SHARDS }}
+                  CI_TESTS_PER_SHARD: ${{ vars.CI_TESTS_PER_SHARD }}
+                  CI_SHARDS_MAX: ${{ vars.CI_SHARDS_MAX }}
               run: bash scripts/ci-plan.sh
 
     lint:
@@ -58,6 +61,7 @@ jobs:
         timeout-minutes: 20
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-lint
+            FT_CI_SHARDS: ${{ needs.plan.outputs.shards }}
             APP_IMAGE: fountaintrade-app:ci-${{ github.run_id }}-${{ github.run_attempt }}-lint
         steps:
             - uses: actions/checkout@v6
@@ -111,6 +115,7 @@ jobs:
         timeout-minutes: 30
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-tests
+            FT_CI_SHARDS: ${{ needs.plan.outputs.shards }}
             APP_IMAGE: fountaintrade-app:ci-${{ github.run_id }}-${{ github.run_attempt }}-tests
         steps:
             - uses: actions/checkout@v6
@@ -186,6 +191,7 @@ jobs:
         timeout-minutes: 40
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-compat
+            FT_CI_SHARDS: ${{ needs.plan.outputs.shards }}
             APP_IMAGE: fountaintrade-app:ci-${{ github.run_id }}-${{ github.run_attempt }}-compat
         steps:
             - uses: actions/checkout@v6

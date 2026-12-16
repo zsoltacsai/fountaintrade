@@ -181,3 +181,49 @@ push_to_main() {
         GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/work GITHUB_EVENT_BEFORE=$before plan
     [ "$(output_of reuse)" = false ]
 }
+
+make_tests() {
+    local directory=$1 count=$2 index
+    mkdir -p "$TREE/$directory"
+    for ((index = 1; index <= count; index++)); do
+        printf '<?php\nfinal class T%s extends X\n{\n    public function test_%s(): void\n    {\n    }\n}\n' "$index" "$index" >"$TREE/$directory/T${index}Test.php"
+    done
+}
+
+plan_shards() {
+    local before
+    : >"$OUTPUT"
+    before=$(git -C "$TREE" rev-parse HEAD)
+    echo "$RANDOM" >"$TREE/app/Base.php"
+    commit code
+    GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/work GITHUB_EVENT_BEFORE=$before plan >/dev/null 2>&1
+    output_of shards
+}
+
+@test "the shard count follows the number of tests, at least two" {
+    make_tests tests/Unit 3
+    [ "$(plan_shards)" = 2 ]
+
+    make_tests tests/Feature 1000
+    [ "$(CI_TESTS_PER_SHARD=300 plan_shards)" = 4 ]
+    [ "$(CI_TESTS_PER_SHARD=1000 plan_shards)" = 2 ]
+    [ "$(CI_TESTS_PER_SHARD=100 CI_SHARDS_MAX=5 plan_shards)" = 5 ]
+}
+
+@test "modules and the load test count too" {
+    make_tests modules/Alpha/tests 500
+    make_tests modules/Beta/tests 500
+    make_tests loadtest/tests 500
+    [ "$(CI_TESTS_PER_SHARD=500 CI_SHARDS_MAX=9 plan_shards)" = 3 ]
+}
+
+@test "a positive CI_SHARDS fixes the count, anything else is ignored" {
+    make_tests tests/Unit 3
+    [ "$(CI_SHARDS=7 plan_shards)" = 7 ]
+    [ "$(CI_SHARDS=0 plan_shards)" = 2 ]
+    [ "$(CI_SHARDS=many CI_TESTS_PER_SHARD=x CI_SHARDS_MAX=y plan_shards)" = 2 ]
+}
+
+@test "a tree without tests still plans two shards" {
+    [ "$(plan_shards)" = 2 ]
+}

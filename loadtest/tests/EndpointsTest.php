@@ -103,6 +103,7 @@ final class EndpointsTest extends LoadTestCase
     public function a_feed_contains_exactly_the_tenants_products_in_every_format(): void
     {
         $expected = DB::table('lt_products')->where('tenant_id', 1)->count();
+        $timeLimit = ini_get('max_execution_time');
 
         foreach (['csv', 'json', 'xml'] as $format) {
             $this->postJson('/loadtest/feeds/generate', ['format' => $format], $this->tenantHeader(1))
@@ -117,6 +118,7 @@ final class EndpointsTest extends LoadTestCase
             $this->postJson('/loadtest/feeds/generate', [], $this->tenantHeader(2))->json('checksum'),
         );
         $this->postJson('/loadtest/feeds/generate', ['format' => 'yaml'], $this->tenantHeader(1))->assertUnprocessable();
+        $this->assertSame($timeLimit, ini_get('max_execution_time'));
     }
 
     #[Test]

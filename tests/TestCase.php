@@ -26,6 +26,13 @@ abstract class TestCase extends BaseTestCase
         $this->withoutVite();
     }
 
+    protected function tearDown(): void
+    {
+        set_time_limit(0);
+
+        parent::tearDown();
+    }
+
     /**
      * @return array<class-string, class-string>
      */

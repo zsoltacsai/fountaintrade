@@ -32,7 +32,7 @@ Következtetések, amelyekre a változtatások épülnek:
 | Téma | Régi | Új |
 |---|---|---|
 | Döntés a futtatandó jobokról | nincs | **`plan` job** (`scripts/ci-plan.sh`): docs-only felismerés, `main`-futás újrafelhasználása, compat-döntés; kimenete a `heavy`, `reuse`, `compat`, `compat_base` |
-| `tests` | egy PHPUnit-folyamat | **N párhuzamos shard egy jobon belül** (`scripts/ci-shards.sh`, alapból 2) |
+| `tests` | egy PHPUnit-folyamat | **N párhuzamos shard egy jobon belül** (`scripts/ci-shards.sh`; N a tesztszámból számolódik, lásd 2.1.1) |
 | `compat` | egy folyamat, a futtatóban döntött a kihagyásról | a döntés a `plan`-ben; N párhuzamos shard az előző kiadás tesztkészletén |
 | `deploy` | sorosan minden bats-könyvtár | párhuzamos csoportok, alapból 2 (a shellcheck az utolsóban; a könyvtárak a mért bats-idők szerint osztva) |
 | `CI Gate` | mind a hat `success` | minden job **pontosan azt az eredményt** adja, amit a `plan` várt (`success`, illetve kihagyásnál `skipped`); `scripts/ci-gate.sh` |
@@ -46,6 +46,18 @@ Következtetések, amelyekre a változtatások épülnek:
 - **Elkülönítés:** minden shard saját munkamappa-másolatot (`.ci-shards/sN`, `.git` nélkül), saját Compose projektet (`<projekt>-sN`), saját MariaDB-t, RustFS-t, Redist, `vendor` és `node_modules` kötetet kap; semmi nincs megosztva a shardok között, a két futtató pedig külön dind-démon, így nem ütközhetnek. A kimenet shardonként külön naplócsoportban jelenik meg, a sikertelen shard hibaannotációt kap.
 - **Lefedettség:** a `lint` job minden futáson ellenőrzi (`php docker/ci/phpunit-shard.php --verify=N`), hogy a shardok párosával diszjunktak, együtt minden tesztfájlt lefednek, és egyik sem üres; ugyanezt egységteszt is ellenőrzi (`tests/Unit/Ci/PhpunitShardTest.php`). Üres shard hiba.
 - A `phpunit --do-not-cache-result` miatt a shardok nem írnak közös eredmény-gyorsítótárat.
+
+#### 2.1.1 A shardok száma a tesztszámmal nő (2026-12-16-tól)
+
+A shardok számát a `plan` job számolja (`scripts/ci-plan.sh`, kimenete: `shards`), és a `lint`, `tests`, `compat` ezt használja (`FT_CI_SHARDS`):
+
+`shards = ceil(tesztek száma / CI_TESTS_PER_SHARD)`, legalább 2, legfeljebb `CI_SHARDS_MAX`.
+
+- A tesztek számát `grep` adja (`public function test…` és `#[Test]` a `tests/`, `modules/*/tests/`, `loadtest/tests/` `*Test.php` fájljaiban), PHP nélkül; a szám a tényleges futásnál kb. 15–20%-kal nagyobb (a nem teszt `test…` nevű segédmetódusok és a data providerek miatt), ezért az alap 800 a gyakorlatban ~600–700 tesztet jelent shardonként.
+- Alapértékekkel (2026-12-16: ~3560 számolt teszt) **5 shard**; a suite 800-asával növekedve újabb shardot kap, 6-nál megáll (`CI_SHARDS_MAX`).
+- A `CI_SHARDS` (pozitív egész) rögzíti a számot, a számolást kihagyva.
+- A `lint` shard-lefedettségi ellenőrzése (`--verify`) ugyanazt a számot kapja, így az új shardszám is ellenőrzött.
+- A GitHub-hosted 2 vCPU/7 GB VM-en 5–6 shard memóriában szűk (shardonként MariaDB + RustFS + Redis + PHP); ott `CI_SHARDS_MAX=3` vagy `CI_SHARDS=2` állítandó (lásd 2.5, 3).
 
 ### 2.2 `plan` és a docs-only kihagyás
 
@@ -83,7 +95,7 @@ A gyorsítótár takarítása a dind-ben: `docker volume rm ft-ci-cache` (a köv
 
 A saját futtatók felfüggesztése óta a szűk keresztmetszet a **perc-keret** (privát tár, jobonként felfelé kerekített számlázás), nem a sor. Ezért:
 
-- a shardok száma alapból **2** (a 2 vCPU/7 GB-os VM-en több shard memóriát és kerekítést kockáztat, percet alig spórol); a shardok egy jobon belül futnak, így nem nő a számlázott jobok száma (a mátrixnál minden shard külön jobként kerekítődne);
+- a shardok száma hosted módban `CI_SHARDS_MAX=3` (vagy `CI_SHARDS=2`) javasolt (a 2 vCPU/7 GB-os VM-en több shard memóriát és kerekítést kockáztat, percet alig spórol); az alap 2.1.1 szerinti automatikus szám a self-hosted futtatóra van hangolva; a shardok egy jobon belül futnak, így nem nő a számlázott jobok száma (a mátrixnál minden shard külön jobként kerekítődne);
 - a docs-only PR ~4 percet fogyaszt (`plan` 1, `lint` 2, gate 1) a teljes futás ~26 perce helyett, a `main`-futás újrafelhasználással ~2 percet;
 - a `concurrency` megszakítja a felülírt PR-futást;
 - a Docker-réteg-gyorsítótár `type=gha`; az `ft-ci-cache` kötet hosted módban futásonként új (nem gyorsít, nem is árt), `actions/cache` nem éri meg (a composer letöltése ~10 s);
@@ -95,10 +107,26 @@ Mind opcionális; alapértékkel a viselkedés az itt leírt.
 
 | Változó | Alap | Hatás |
 |---|---|---|
-| `CI_SHARDS` | `2` | a `tests` és a `compat` shardjainak száma egy jobon belül; `1` = egyetlen folyamat (mint régen, de az új szerkezetben) |
+| `CI_SHARDS` | (számolt, 2.1.1) | a `tests` és a `compat` shardjainak **rögzített** száma egy jobon belül; `1` = egyetlen folyamat (mint régen, de az új szerkezetben) |
+| `CI_TESTS_PER_SHARD` | `800` | az automatikus shardszám osztója (számolt tesztek / shard) |
+| `CI_SHARDS_MAX` | `6` | az automatikus shardszám felső határa |
 | `CI_DEPLOY_GROUPS` | `2` | a `deploy` bats-csoportjainak száma (legfeljebb 8 könyvtár van) |
 | `CI_RUNS_ON` | self-hosted | minden job futtatója ([`../ci-runners.md`](../ci-runners.md)) |
 | `CI_RUNS_ON_HEAVY` | `CI_RUNS_ON` | **csak** a nehéz jobok (`tests`, `compat`, `deploy`) futtatója; lásd 5. pont |
+
+## 3.1 A „Maximum execution time of 120 seconds exceeded” hiba (2026-12-16)
+
+**Tünet:** a `tests` job egyik shardja ismétlődően elhasalt, több teszt egymás után `Maximum execution time of 120 seconds exceeded` hibával (a shard ~93%-ánál), újraindításra néha zöld lett.
+
+**Ok:** a `loadtest/src/Http/FeedController.php` feltétel nélkül `set_time_limit(120)`-at hívott. A `loadtest/tests/EndpointsTest.php` a végpontot a tesztfolyamaton belül hívja, a `set_time_limit` pedig **újraindítja az időzítőt és a folyamat hátralévő részére 120 másodperces korlátot állít** (a CLI alapból 0). Így az a shard, amelyikbe az `EndpointsTest` esett, a teszt után legfeljebb 120 másodpercig futhatott; amint a hátralévő tesztek ennél tovább tartottak (a suite növekedésével egyre gyakrabban, és a shard-hozzárendelés crc32-je miatt csak az egyik shardon), minden további teszt hibázott. Az újraindításkor a futásidő-ingadozás miatt néha belefért.
+
+**Javítás és védelem:**
+
+- a `FeedController` csak webes kérésnél állít időkorlátot (`PHP_SAPI !== 'cli'`); a végpont éles (php-fpm) viselkedése változatlan;
+- a `phpunit.xml` `max_execution_time = 0`-t állít (a teszt-futtatás explicit beállítása, nem függ a php.ini-től);
+- a `tests/TestCase::tearDown()` minden teszt után `set_time_limit(0)`-t hív, így egy vendor- vagy jövőbeli kód sem hagyhat korlátot a folyamaton;
+- `tests/Unit/Ci/ExecutionTimeLimitTest`: hibázik, ha az `app/`, a `modules/*/src/` vagy a `loadtest/src/` `PHP_SAPI`-védelem nélkül hív `set_time_limit(`-et vagy állít `max_execution_time`-ot, és ha a `phpunit.xml`-ből kiesik a 0;
+- az `EndpointsTest` feed-tesztje azt is ellenőrzi, hogy a kérés után a `max_execution_time` nem változott.
 
 ## 4. Visszalépés
 
