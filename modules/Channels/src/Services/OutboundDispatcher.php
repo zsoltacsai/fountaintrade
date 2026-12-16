@@ -213,7 +213,15 @@ final readonly class OutboundDispatcher
             return null;
         }
 
-        $links = ProductLink::query()->whereIn('id', $items->pluck('link_id')->all())->get()->keyBy('id');
+        $linkIds = $items->pluck('link_id')->all();
+        $links = ProductLink::query()->withoutGlobalScopes()
+            ->whereIn('id', $linkIds)
+            ->where('tenant_id', $connection->tenant_id)
+            ->where('connection_id', $connection->id)
+            ->get()->keyBy('id');
+        $foreign = ProductLink::query()->withoutGlobalScopes()
+            ->whereIn('id', array_values(array_diff($linkIds, $links->keys()->all())))
+            ->pluck('id')->flip();
         $usable = $links->filter(static fn (ProductLink $link): bool => in_array($link->status, [LinkStatus::Linked, LinkStatus::Excluded], true) && $link->external_id !== null);
         $prepared = $kind === OutboundItem::KIND_PRICE
             ? $this->preparePrices($connection, $items, $usable)
@@ -224,6 +232,12 @@ final readonly class OutboundDispatcher
         foreach ($items as $item) {
             $link = $usable->get($item->link_id);
             $row = $prepared[$item->id] ?? self::DROP;
+
+            if ($foreign->has($item->link_id)) {
+                $this->fail($connection, $item, $token, 'link_mismatch');
+
+                continue;
+            }
 
             if ($link === null || $row === self::DROP) {
                 $this->drop($item, $token);

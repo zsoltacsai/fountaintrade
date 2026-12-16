@@ -301,4 +301,33 @@ final class OutboundPriceTest extends TestCase
 
         $this->assertSame(0, OutboundItem::query()->withoutGlobalScopes()->where('connection_id', $foreign)->count());
     }
+
+    public function test_a_price_item_pointing_at_another_tenants_link_is_failed_and_never_sent(): void
+    {
+        $this->world();
+        $otherTenant = (int) DB::table('tenants')->insertGetId([
+            'name' => 'Other', 'slug' => 'other-'.bin2hex(random_bytes(4)), 'country_code' => 'HU', 'currency_code' => 'HUF',
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $otherConnection = (int) DB::table('channels_connections')->insertGetId([
+            'tenant_id' => $otherTenant, 'connector' => 'fake', 'name' => 'Other shop', 'status' => 'active', 'mode' => 'live',
+            'base_url' => 'https://other.example.com', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $foreignLink = (int) DB::table('channels_product_links')->insertGetId([
+            'tenant_id' => $otherTenant, 'connection_id' => $otherConnection, 'product_id' => 999, 'external_id' => '555',
+            'status' => 'linked', 'matched_by' => 'sku', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        OutboundItem::query()->delete();
+        $itemId = (int) DB::table('channels_outbound_items')->insertGetId([
+            'tenant_id' => $this->tenantId, 'connection_id' => $this->connectionId, 'link_id' => $foreignLink, 'kind' => 'price',
+            'status' => 'dirty', 'not_before' => now()->subMinute(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->sync();
+
+        $this->assertSame(0, $this->connector->calls('pushPrices'));
+        $this->assertSame('failed', DB::table('channels_outbound_items')->where('id', $itemId)->value('status'));
+        $this->assertSame('link_mismatch', DB::table('channels_outbound_items')->where('id', $itemId)->value('last_error_code'));
+        $this->assertNull(DB::table('channels_product_links')->where('id', $foreignLink)->value('price_synced_hash'));
+    }
 }
