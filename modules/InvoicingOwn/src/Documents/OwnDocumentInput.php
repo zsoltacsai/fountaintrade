@@ -31,5 +31,6 @@ final readonly class OwnDocumentInput
         public string $rendererVersion,
         public string $appearance,
         public array $body,
+        public ?OwnCorrectionRequest $correction = null,
     ) {}
 }

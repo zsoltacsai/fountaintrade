@@ -9,6 +9,8 @@ use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Invoicing\Contracts\Country\DocumentDraft;
+use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfile;
+use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfileRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
@@ -32,13 +34,14 @@ final readonly class IssueOwnDocument
         private AuditLog $audit,
         private BrandingManager $branding,
         private PdfRenderer $renderer,
+        private InvoiceCountryProfileRegistry $profiles,
     ) {}
 
     /**
      * @throws OwnIssueRefused
      * @throws OwnInvoiceQuotaExceeded
      */
-    public function issue(InvoiceData $invoice, string $operationKey): OwnDocument
+    public function issue(InvoiceData $invoice, string $operationKey, ?InvoiceData $original = null): OwnDocument
     {
         if (count($invoice->lines) > self::MAX_LINES) {
             throw OwnIssueRefused::because('invalid_document', ['lines:too_many']);
@@ -54,10 +57,16 @@ final readonly class IssueOwnDocument
             return $existing;
         }
 
-        $seller = $invoice->seller;
-        $profile = $this->activation->sellerProfile();
+        $corrective = $invoice->type !== InvoiceType::Normal;
 
-        if ($seller === null || $invoice->type !== InvoiceType::Normal || $profile === null || $profile->countryCode() !== strtoupper($seller->countryCode)) {
+        if ($corrective !== ($original !== null)) {
+            throw OwnIssueRefused::because('invalid_invoice_state');
+        }
+
+        $seller = $invoice->seller;
+        $profile = $this->profileFor($invoice, $original);
+
+        if ($seller === null || $profile === null || $profile->countryCode() !== strtoupper($seller->countryCode)) {
             throw OwnIssueRefused::because('invalid_invoice_state');
         }
 
@@ -101,13 +110,22 @@ final readonly class IssueOwnDocument
             rendererVersion: $this->renderer->version(),
             appearance: $appearance->value,
             body: OwnDocumentPayload::body($draft, $profile, $branding, $appearance),
+            correction: $original === null ? null : new OwnCorrectionRequest($invoice->type, $original->id),
         );
 
-        $outcome = $this->quota->admit(InvoiceOperation::Issue, function (QuotaOutcome $quota) use ($input, $invoice): OwnDocument|OwnIssueRefused {
+        $outcome = $this->quota->admit($this->operation($invoice->type), function (QuotaOutcome $quota) use ($input, $invoice): OwnDocument|OwnIssueRefused {
             try {
                 $document = $this->writer->write($input);
             } catch (OwnIssueRefused $refused) {
                 return $refused;
+            }
+
+            if ($document->wasRecentlyCreated && $document->original_document_id !== null) {
+                $this->record('invoicing-own.document.'.$document->type.'_issued', $invoice, [
+                    'document_number' => $document->document_number,
+                    'original_document_id' => $document->original_document_id,
+                    'modification_index' => $document->modification_index,
+                ]);
             }
 
             if ($quota === QuotaOutcome::OverLimitWarning) {
@@ -126,6 +144,34 @@ final readonly class IssueOwnDocument
         }
 
         return $outcome;
+    }
+
+    private function profileFor(InvoiceData $invoice, ?InvoiceData $original): ?InvoiceCountryProfile
+    {
+        if ($original === null) {
+            return $this->activation->sellerProfile();
+        }
+
+        if ($invoice->originalInvoiceId !== $original->id) {
+            return null;
+        }
+
+        $document = OwnDocument::query()->where('invoice_id', $original->id)->first();
+
+        if ($document === null) {
+            throw OwnIssueRefused::because('original_document_not_found');
+        }
+
+        return $this->profiles->find($document->profile_country_code);
+    }
+
+    private function operation(InvoiceType $type): InvoiceOperation
+    {
+        return match ($type) {
+            InvoiceType::Normal => InvoiceOperation::Issue,
+            InvoiceType::Modification => InvoiceOperation::Modification,
+            InvoiceType::Storno => InvoiceOperation::Storno,
+        };
     }
 
     /**
