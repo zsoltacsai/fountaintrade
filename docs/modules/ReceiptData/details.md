@@ -110,6 +110,13 @@ A POS kerekítését az élesben igazolni kell: **az éles beküldés fail-close
 - Törlés: `DELETE /app/receipt-data/settings/vat-mappings/{mapping}` (`receipt-data.settings.vat-mappings.delete`, `nav-sandbox` limiter, bérlőre szűrt, `invoicing.invoices.manage`); a beállítások oldalon soronként „Törlés” gomb. Törlés után a nap `nav_vat_category_mapping` blokkolót kap, amíg a megfeleltetés újra fel nem vétele megtörténik.
 - Audit: `receipt_data.vat_mapping.saved` (az előző és a lecserélt sorok értékeivel) és `receipt_data.vat_mapping.deleted`.
 
+## Bérlőtörlés és adat-életciklus (M2, 2026-12-16)
+
+- `Privacy\ReceiptDataTenantData` (`TenantDataEraser`): a bérlő törlésekor törli az éles NAV technikai felhasználót (`receipt_data_production_credentials`), az ÁFA-megfeleltetéseket és a határidő-riasztásokat; a beküldések (`receipt_data_submissions`) számviteli megőrzés alatt maradnak (`accounting_records`), a `requested_by` felhasználóhivatkozás kiürül.
+- `Services\ReceiptDataDataPurger` (`TenantDataPurger`, modul: `receipt-data`): a megőrzési idő végén mind a négy táblát törli, így a bérlősor törölhető.
+- A `ReceiptDataTenantDataTest` minden `receipt_data_*` táblára követel döntést (törölt vagy megőrzött); új, `tenant_id`-s tábla felvételekor a teszt bukik, amíg a döntés nincs rögzítve.
+- Auditált visszavonás: `ft:receipt-data:revoke-production-credentials <tenant> [--force]`; audit: `receipt_data.production_credentials.revoked` (csak mezőnevek). Ugyanazt a `ReceiptDataCredentials::revokeProduction()` hívja, amelyet a felület később is használhat.
+
 ## Éles környezet előkészítése (2026-12-07)
 
 **Az éles végpont alapból tiltott; a bekapcsolás külön tulajdonosi döntés. Éles NAV-hívás ebben a munkában nem történt, és a tesztkörnyezetre sem készült új hívás (a tesztek `Http::fake`-kel futnak).**

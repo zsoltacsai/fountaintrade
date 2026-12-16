@@ -75,4 +75,27 @@ final readonly class ReceiptDataCredentials
 
         return new NavTechnicalUserCredentials($filtered);
     }
+
+    public function revokeProduction(): bool
+    {
+        $tenantId = (int) ($this->tenantContext->currentTenantId() ?? throw MissingTenantContext::forModel(ReceiptProductionCredential::class));
+        $setting = ReceiptProductionCredential::query()->first();
+
+        if ($setting === null) {
+            return false;
+        }
+
+        $setting->delete();
+
+        $this->audit->record(new AuditEntry(
+            action: 'receipt_data.production_credentials.revoked',
+            tenantId: $tenantId,
+            subjectType: 'receipt_data_production_credentials',
+            subjectId: $setting->id,
+            context: ['fields' => NavTechnicalUserCredentials::FIELDS],
+            occurredAt: CarbonImmutable::now(),
+        ));
+
+        return true;
+    }
 }
