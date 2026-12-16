@@ -6,6 +6,8 @@ namespace FountainTrade\Cash\Tests\Cash;
 
 use App\Models\User;
 use FountainTrade\Cash\Contracts\CashBook;
+use FountainTrade\Cash\Contracts\CashMovementType;
+use FountainTrade\Cash\Contracts\CashOperationRejected;
 use FountainTrade\Cash\Tests\Concerns\InteractsWithCashTenants;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -106,6 +108,95 @@ final class CashWriteRaceTest extends TestCase
         $this->assertSame(10000, (int) DB::table('cash_sessions')->where('id', $sessionA)->value('expected_cash'));
     }
 
+    public function test_a_movement_with_the_same_key_committed_by_another_connection_before_the_lock_is_replayed(): void
+    {
+        [$tenantId, $manager, $cash, , , $sessionA] = $this->twoOpenRegisters();
+        $this->assertSnapshotIsolationOnBothConnections();
+
+        $this->insertOnceBefore('for update', function () use ($tenantId, $sessionA): void {
+            $this->insertRacedKeyedMovement($tenantId, $sessionA, 'race-key-0001', 'in', 500, 'top-up');
+        });
+
+        $movement = $cash->recordMovement($sessionA, CashMovementType::In, '500', 'top-up', $manager->id, null, null, 'race-key-0001');
+
+        $this->assertSame(500, $movement->amount);
+        $this->assertSame(1, DB::table('cash_movements')->where('tenant_id', $tenantId)->where('operation_key', 'race-key-0001')->count());
+        $this->assertSame(10000, (int) DB::table('cash_sessions')->where('id', $sessionA)->value('expected_cash'));
+    }
+
+    public function test_a_movement_with_the_same_key_committed_before_the_session_was_closed_is_still_replayed(): void
+    {
+        [$tenantId, $manager, $cash, , , $sessionA] = $this->twoOpenRegisters();
+        $this->assertSnapshotIsolationOnBothConnections();
+
+        $this->insertOnceBefore('for update', function () use ($tenantId, $sessionA): void {
+            $this->insertRacedKeyedMovement($tenantId, $sessionA, 'race-key-0002', 'in', 500, null);
+            DB::connection('second')->table('cash_sessions')->where('id', $sessionA)->update(['status' => 'closed', 'closed_at' => now()]);
+        });
+
+        $movement = $cash->recordMovement($sessionA, CashMovementType::In, '500', null, $manager->id, null, null, 'race-key-0002');
+
+        $this->assertSame(500, $movement->amount);
+        $this->assertSame(1, DB::table('cash_movements')->where('tenant_id', $tenantId)->count());
+    }
+
+    public function test_a_movement_with_the_same_key_but_other_data_committed_by_another_connection_is_a_duplicate_operation(): void
+    {
+        [$tenantId, $manager, $cash, , , $sessionA] = $this->twoOpenRegisters();
+        $this->assertSnapshotIsolationOnBothConnections();
+
+        $this->insertOnceBefore('for update', function () use ($tenantId, $sessionA): void {
+            $this->insertRacedKeyedMovement($tenantId, $sessionA, 'race-key-0003', 'in', 500, 'first');
+        });
+
+        try {
+            $cash->recordMovement($sessionA, CashMovementType::In, '500', 'second', $manager->id, null, null, 'race-key-0003');
+            $this->fail('Expected the different data to be rejected.');
+        } catch (CashOperationRejected $exception) {
+            $this->assertSame('duplicate_operation', $exception->reason);
+        }
+
+        $this->assertSame(1, DB::table('cash_movements')->where('tenant_id', $tenantId)->count());
+        $this->assertSame(10000, (int) DB::table('cash_sessions')->where('id', $sessionA)->value('expected_cash'));
+    }
+
+    public function test_a_key_taken_by_another_connection_between_the_check_and_the_insert_is_reported_not_a_server_error(): void
+    {
+        [$tenantId, $manager, $cash, , $sessionB, $sessionA] = $this->twoOpenRegisters();
+        $this->assertSnapshotIsolationOnBothConnections();
+
+        $this->insertOnceBefore('insert into `cash_movements`', function () use ($tenantId, $sessionB): void {
+            $this->insertRacedKeyedMovement($tenantId, $sessionB, 'race-key-0004', 'in', 500, null);
+        });
+
+        try {
+            $cash->recordMovement($sessionA, CashMovementType::In, '500', null, $manager->id, null, null, 'race-key-0004');
+            $this->fail('Expected the key of another session to be rejected.');
+        } catch (CashOperationRejected $exception) {
+            $this->assertSame('duplicate_operation', $exception->reason);
+        }
+
+        $this->assertSame(1, DB::table('cash_movements')->where('tenant_id', $tenantId)->where('operation_key', 'race-key-0004')->count());
+        $this->assertSame(10000, (int) DB::table('cash_sessions')->where('id', $sessionA)->value('expected_cash'));
+    }
+
+    public function test_a_key_taken_by_another_connection_between_the_check_and_the_insert_over_http_is_a_validation_error(): void
+    {
+        [$tenantId, $manager, , , $sessionB, $sessionA] = $this->twoOpenRegisters();
+        $this->assertSnapshotIsolationOnBothConnections();
+
+        $this->insertOnceBefore('insert into `cash_movements`', function () use ($tenantId, $sessionB): void {
+            $this->insertRacedKeyedMovement($tenantId, $sessionB, 'race-key-0005', 'in', 500, null);
+        });
+
+        $this->actingAs($manager)
+            ->postJson(route('cash.movements.store'), ['session_id' => $sessionA, 'type' => 'in', 'amount' => '500', 'operation_key' => 'race-key-0005'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('operation_key');
+
+        $this->assertSame(10000, (int) DB::table('cash_sessions')->where('id', $sessionA)->value('expected_cash'));
+    }
+
     public function test_the_reference_uniqueness_migration_renames_existing_duplicates_and_keeps_the_oldest(): void
     {
         [$tenantId, , , , $sessionB, $sessionA] = $this->twoOpenRegisters();
@@ -192,6 +283,21 @@ final class CashWriteRaceTest extends TestCase
             'amount' => $amount,
             'reference' => $reference,
             'note' => 'raced',
+            'occurred_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function insertRacedKeyedMovement(int $tenantId, int $sessionId, string $operationKey, string $type, int $amount, ?string $note): void
+    {
+        DB::connection('second')->table('cash_movements')->insert([
+            'tenant_id' => $tenantId,
+            'session_id' => $sessionId,
+            'type' => $type,
+            'amount' => $amount,
+            'operation_key' => $operationKey,
+            'note' => $note,
             'occurred_at' => now(),
             'created_at' => now(),
             'updated_at' => now(),

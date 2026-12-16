@@ -99,6 +99,7 @@ const movementForm = useForm({
     amount: '',
     reference: '',
     note: '',
+    operation_key: crypto.randomUUID(),
 });
 
 const createRegister = (): void => {
@@ -143,6 +144,7 @@ const recordMovement = (): void => {
         preserveScroll: true,
         onSuccess: () => {
             movementForm.reset('amount', 'reference', 'note');
+            movementForm.operation_key = crypto.randomUUID();
         },
     });
 };
@@ -481,6 +483,7 @@ const recordMovement = (): void => {
                     "
                 />
                 <InputError :message="movementForm.errors.note" />
+                <InputError :message="movementForm.errors.operation_key" />
             </div>
 
             <div class="flex items-end justify-end">

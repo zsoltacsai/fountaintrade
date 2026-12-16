@@ -19,11 +19,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CashMovementType $type
  * @property int $amount
  * @property string|null $reference
+ * @property string|null $operation_key
  * @property string|null $note
  * @property int|null $actor_id
  * @property CarbonImmutable $occurred_at
  */
-#[Fillable(['session_id', 'type', 'amount', 'reference', 'note', 'actor_id', 'occurred_at'])]
+#[Fillable(['session_id', 'type', 'amount', 'reference', 'operation_key', 'note', 'actor_id', 'occurred_at'])]
 final class CashMovement extends Model
 {
     use BelongsToTenant;

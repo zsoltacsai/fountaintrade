@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Cash\Http\Requests;
 
+use FountainTrade\Cash\Contracts\CashLimits;
 use FountainTrade\Cash\Contracts\CashMovementType;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -21,6 +22,7 @@ final class StoreCashMovementRequest extends FormRequest
             'type' => ['required', Rule::in(array_column(CashMovementType::cases(), 'value'))],
             'amount' => ['required', 'string', 'max:16', 'regex:/^\d{1,9}([.,]\d{1,2})?$/'],
             'reference' => ['nullable', 'required_if:type,'.CashMovementType::Sale->value, 'string', 'regex:/^#\d{1,18}$/'],
+            'operation_key' => ['nullable', 'string', 'max:'.CashLimits::MAX_OPERATION_KEY_LENGTH, 'regex:/^[A-Za-z0-9-]{8,64}$/'],
             'note' => ['nullable', 'string', 'max:500'],
         ];
     }

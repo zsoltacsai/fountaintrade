@@ -83,5 +83,7 @@ return [
         'duplicate_reference' => 'A cash sale with this reference is already recorded.',
         'reference_required' => 'Enter the sale reference (for example #123).',
         'justification_required' => 'The count differs from the expected cash: enter a justification.',
+        'amount_too_large' => 'The amount is too large (the limit is 2,000,000,000 in the smallest currency unit).',
+        'duplicate_operation' => 'This submission was already recorded with different data.',
     ],
 ];

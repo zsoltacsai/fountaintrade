@@ -7,6 +7,7 @@ namespace FountainTrade\Cash\Cash;
 use Carbon\CarbonImmutable;
 use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Cash\Contracts\CashDailySummaryData;
+use FountainTrade\Cash\Contracts\CashLimits;
 use FountainTrade\Cash\Contracts\CashMovementData;
 use FountainTrade\Cash\Contracts\CashMovementType;
 use FountainTrade\Cash\Contracts\CashOperationRejected;
@@ -287,11 +288,11 @@ final readonly class EloquentCashBook implements CashBook
         return $session->toData();
     }
 
-    public function recordMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId, ?string $reference = null, ?CarbonImmutable $occurredAt = null): CashMovementData
+    public function recordMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId, ?string $reference = null, ?CarbonImmutable $occurredAt = null, ?string $operationKey = null): CashMovementData
     {
         $this->gate->authorize(CashGate::MANAGE);
 
-        return $this->persistMovement($sessionId, $type, $amount, $note, $actorId, $reference, $occurredAt);
+        return $this->persistMovement($sessionId, $type, $amount, $note, $actorId, $reference, $occurredAt, $operationKey);
     }
 
     public function recordSale(int $locationId, string $amount, string $reference, ?int $actorId, ?CarbonImmutable $occurredAt = null): ?CashMovementData
@@ -513,7 +514,7 @@ final readonly class EloquentCashBook implements CashBook
     private function persistPosMovement(int $sessionId, CashMovementType $type, string $amount, string $note, ?int $actorId, string $reference, ?CarbonImmutable $occurredAt, string $currency): CashMovementData
     {
         try {
-            return $this->persistMovement($sessionId, $type, $amount, $note, $actorId, $reference, $occurredAt);
+            return $this->persistMovement($sessionId, $type, $amount, $note, $actorId, $reference, $occurredAt, null);
         } catch (CashOperationRejected $rejected) {
             $existing = $rejected->reason === 'duplicate_reference' ? $this->movementByReference($type, $reference, $currency) : null;
 
@@ -530,24 +531,69 @@ final readonly class EloquentCashBook implements CashBook
         return CashMovement::query()->where('type', $type)->where('reference', $reference)->first()?->toData($currency);
     }
 
-    private function persistMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId, ?string $reference, ?CarbonImmutable $occurredAt): CashMovementData
+    private function persistMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId, ?string $reference, ?CarbonImmutable $occurredAt, ?string $operationKey): CashMovementData
     {
         try {
-            return $this->insertMovement($sessionId, $type, $amount, $note, $actorId, $reference, $occurredAt);
+            return $this->insertMovement($sessionId, $type, $amount, $note, $actorId, $reference, $occurredAt, $operationKey);
         } catch (UniqueConstraintViolationException) {
+            $replayed = $operationKey === null ? null : $this->replayedMovement($operationKey, $sessionId, $type, $amount, $note, $reference);
+
+            if ($replayed !== null) {
+                return $replayed;
+            }
+
             throw CashOperationRejected::duplicateReference();
         }
     }
 
-    private function insertMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId, ?string $reference, ?CarbonImmutable $occurredAt): CashMovementData
+    private function replayedMovement(string $operationKey, int $sessionId, CashMovementType $type, string $amount, ?string $note, ?string $reference): ?CashMovementData
+    {
+        $existing = CashMovement::query()->where('operation_key', $operationKey)->first();
+
+        if ($existing === null) {
+            return null;
+        }
+
+        $register = CashRegister::query()->whereKey(CashSession::query()->whereKey($existing->session_id)->value('register_id'))->first();
+        $currency = $register === null ? 'HUF' : $register->currency_code;
+
+        if (
+            $existing->session_id !== $sessionId
+            || $existing->type !== $type
+            || abs($existing->amount) !== $this->amount($amount, $currency)->minorAmount()
+            || $this->blankToNull($existing->note) !== $this->blankToNull($note)
+            || $this->blankToNull($existing->reference) !== $this->blankToNull($reference)
+        ) {
+            throw CashOperationRejected::duplicateOperation();
+        }
+
+        return $existing->toData($currency);
+    }
+
+    private function blankToNull(?string $value): ?string
+    {
+        $trimmed = $value === null ? '' : trim($value);
+
+        return $trimmed === '' ? null : $trimmed;
+    }
+
+    private function insertMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId, ?string $reference, ?CarbonImmutable $occurredAt, ?string $operationKey): CashMovementData
     {
         $connection = DB::connection();
 
-        return $connection->transaction(function () use ($connection, $sessionId, $type, $amount, $note, $actorId, $reference, $occurredAt): CashMovementData {
+        return $connection->transaction(function () use ($connection, $sessionId, $type, $amount, $note, $actorId, $reference, $occurredAt, $operationKey): CashMovementData {
             $session = CashSession::query()->whereKey($sessionId)->lockForUpdate()->first();
 
             if ($session === null) {
                 throw CashOperationRejected::unknownSession();
+            }
+
+            if ($operationKey !== null) {
+                $replayed = $this->replayedMovement($operationKey, $sessionId, $type, $amount, $note, $reference);
+
+                if ($replayed !== null) {
+                    return $replayed;
+                }
             }
 
             if ($session->status !== CashSessionStatus::Open) {
@@ -578,11 +624,16 @@ final readonly class EloquentCashBook implements CashBook
                 }
             }
 
+            if ($session->expected_cash + $cash->minorAmount() > CashLimits::MAX_MINOR_AMOUNT) {
+                throw CashOperationRejected::amountTooLarge();
+            }
+
             $movement = CashMovement::query()->create([
                 'session_id' => $session->id,
                 'type' => $type,
                 'amount' => $cash->minorAmount(),
                 'reference' => $reference,
+                'operation_key' => $operationKey,
                 'note' => $note,
                 'actor_id' => $actorId,
                 'occurred_at' => $this->movementTime($session, $occurredAt),
@@ -658,6 +709,10 @@ final readonly class EloquentCashBook implements CashBook
 
         if (! $allowZero && $money->isZero()) {
             throw CashOperationRejected::invalidAmount();
+        }
+
+        if ($money->minorAmount() > CashLimits::MAX_MINOR_AMOUNT) {
+            throw CashOperationRejected::amountTooLarge();
         }
 
         return $money;

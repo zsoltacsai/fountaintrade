@@ -87,4 +87,14 @@ final class CashOperationRejected extends RuntimeException
     {
         return new self('justification_required');
     }
+
+    public static function amountTooLarge(): self
+    {
+        return new self('amount_too_large');
+    }
+
+    public static function duplicateOperation(): self
+    {
+        return new self('duplicate_operation');
+    }
 }
