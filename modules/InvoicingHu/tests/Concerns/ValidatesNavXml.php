@@ -30,7 +30,7 @@ trait ValidatesNavXml
         libxml_clear_errors();
 
         $document = new DOMDocument;
-        $valid = $document->loadXML($xml) && $document->schemaValidate($this->schemaPath());
+        $valid = $document->loadXML($xml, LIBXML_NONET) && $document->schemaValidate($this->schemaPath());
         $messages = [];
 
         foreach (libxml_get_errors() as $error) {
@@ -52,7 +52,7 @@ trait ValidatesNavXml
         $document = new DOMDocument;
         $document->preserveWhiteSpace = false;
         $document->formatOutput = true;
-        $document->loadXML($xml);
+        $document->loadXML($xml, LIBXML_NONET);
 
         return (string) $document->saveXML();
     }
@@ -60,7 +60,7 @@ trait ValidatesNavXml
     protected function xpath(string $xml): DOMXPath
     {
         $document = new DOMDocument;
-        $document->loadXML($xml);
+        $document->loadXML($xml, LIBXML_NONET);
         $xpath = new DOMXPath($document);
         $xpath->registerNamespace('d', 'http://schemas.nav.gov.hu/OSA/3.0/data');
         $xpath->registerNamespace('b', 'http://schemas.nav.gov.hu/OSA/3.0/base');

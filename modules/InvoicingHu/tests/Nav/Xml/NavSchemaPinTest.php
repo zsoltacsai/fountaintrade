@@ -34,6 +34,15 @@ final class NavSchemaPinTest extends TestCase
         }
     }
 
+    public function test_the_nav_licence_text_accompanies_the_pinned_schemas(): void
+    {
+        $licence = (string) file_get_contents(__DIR__.'/schema/LICENCE-NAV.md');
+
+        $this->assertStringContainsString('MIT License', $licence);
+        $this->assertStringContainsString('Copyright (c) 2019 Nemzeti Adó - és Vámhivatal', $licence);
+        $this->assertStringContainsString('The above copyright notice and this permission notice shall be included in all copies', $licence);
+    }
+
     public function test_the_validator_rejects_an_invoice_data_document_without_content(): void
     {
         $errors = $this->schemaErrors('<InvoiceData xmlns="http://schemas.nav.gov.hu/OSA/3.0/data"/>');

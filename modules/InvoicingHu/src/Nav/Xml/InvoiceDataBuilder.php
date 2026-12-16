@@ -27,6 +27,12 @@ final readonly class InvoiceDataBuilder
 
     public const string EXEMPTION_REASON = 'Alanyi adómentes';
 
+    public const int MAX_XML_BYTES = 7340032;
+
+    public const int MIN_LINE_BYTES = 500;
+
+    public const int MAX_LINES = 14680;
+
     private const array PAYMENT_METHODS = [
         'transfer' => 'TRANSFER',
         'cash' => 'CASH',
@@ -85,6 +91,10 @@ final readonly class InvoiceDataBuilder
             ));
         }
 
+        if (count($draft->lines) > self::MAX_LINES) {
+            throw InvoiceDataUnbuildable::because(['lines: too_many']);
+        }
+
         $problems = $this->invariantProblems($draft);
 
         $writer = new XMLWriter;
@@ -110,11 +120,17 @@ final readonly class InvoiceDataBuilder
         $writer->endElement();
         $writer->endDocument();
 
+        $xml = $writer->outputMemory();
+
+        if (strlen($xml) > self::MAX_XML_BYTES) {
+            $problems[] = 'xml: too_large';
+        }
+
         if ($problems !== []) {
             throw InvoiceDataUnbuildable::because($problems);
         }
 
-        return $writer->outputMemory();
+        return $xml;
     }
 
     /**
@@ -134,8 +150,18 @@ final readonly class InvoiceDataBuilder
         $gross = 0;
 
         foreach ($draft->lines as $index => $line) {
+            $prefix = 'lines.'.($index + 1);
+
             if ($line->netTotal + $line->vatTotal !== $line->grossTotal) {
-                $problems[] = 'lines.'.($index + 1).': amounts_do_not_add_up';
+                $problems[] = $prefix.': amounts_do_not_add_up';
+            }
+
+            $quantity = $this->quantity($line);
+
+            if ($quantity === null) {
+                $problems[] = $prefix.'.quantity: invalid';
+            } elseif ($this->roundedNet($quantity, $line->unitPriceNet) !== (string) $line->netTotal) {
+                $problems[] = $prefix.': net_does_not_match_quantity_and_unit_price';
             }
 
             $key = $line->vatRateBasisPoints.'|'.$line->vatRateCode;
@@ -303,17 +329,12 @@ final readonly class InvoiceDataBuilder
     private function line(XMLWriter $writer, InvoiceLineData $line, int $number, array &$problems): void
     {
         $prefix = 'lines.'.$number;
-        $quantity = str_replace(',', '.', trim($line->quantity));
-
-        if (preg_match(self::QUANTITY, $quantity) !== 1) {
-            $problems[] = $prefix.'.quantity: invalid';
-        }
 
         $writer->startElement('line');
         $writer->writeElement('lineNumber', (string) $number);
         $writer->writeElement('lineExpressionIndicator', 'true');
         $writer->writeElement('lineDescription', $this->text($line->description, 512, $prefix.'.description', $problems));
-        $writer->writeElement('quantity', $quantity);
+        $writer->writeElement('quantity', (string) $this->quantity($line));
         $this->unit($writer, (string) $line->unit, $prefix, $problems);
         $writer->writeElement('unitPrice', (string) $line->unitPriceNet);
         $writer->writeElement('unitPriceHUF', (string) $line->unitPriceNet);
@@ -333,6 +354,24 @@ final readonly class InvoiceDataBuilder
         $writer->endElement();
         $writer->endElement();
         $writer->endElement();
+    }
+
+    private function quantity(InvoiceLineData $line): ?string
+    {
+        $quantity = str_replace(',', '.', trim($line->quantity));
+
+        if (preg_match(self::QUANTITY, $quantity) !== 1 || bccomp($quantity, '0', 10) <= 0) {
+            return null;
+        }
+
+        return $quantity;
+    }
+
+    private function roundedNet(string $quantity, int $unitPrice): string
+    {
+        $rounded = bcadd(bcmul($quantity, (string) abs($unitPrice), 10), '0.5', 0);
+
+        return $unitPrice < 0 && $rounded !== '0' ? '-'.$rounded : $rounded;
     }
 
     /**

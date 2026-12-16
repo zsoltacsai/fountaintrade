@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingHu\Tests\Nav\Xml;
 
+use DOMDocument;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\Country\DocumentDraft;
 use FountainTrade\Invoicing\Contracts\Country\VatSummaryLine;
@@ -117,6 +118,9 @@ final class InvoiceDataBuilderTest extends TestCase
             'vat summary that does not match the lines' => [static fn (self $t): DocumentDraft => $t->draft(['vatSummary' => [new VatSummaryLine(2700, 'standard', 1000, 271, 1271), new VatSummaryLine(500, 'reduced_2', 2000, 100, 2100)]]), 'vat_summary: does_not_match_lines'],
             'totals that do not match the lines' => [static fn (self $t): DocumentDraft => $t->draft(['grossTotal' => 3371]), 'totals: do_not_match_lines'],
             'line that does not add up' => [static fn (self $t): DocumentDraft => $t->draft(['lines' => [new InvoiceLineData(1, 'Broken', '1', 1000, 2700, 1000, 270, 1271, 'db', 'standard', VatTreatment::Standard)], 'netTotal' => 1000, 'vatTotal' => 270, 'grossTotal' => 1271, 'vatSummary' => [new VatSummaryLine(2700, 'standard', 1000, 270, 1271)]]), 'lines.1: amounts_do_not_add_up'],
+            'forged unit price' => [static fn (self $t): DocumentDraft => $t->draft(['lines' => [new InvoiceLineData(1, 'Forged', '1', 999, 2700, 1000, 270, 1270, 'db', 'standard', VatTreatment::Standard)], 'netTotal' => 1000, 'vatTotal' => 270, 'grossTotal' => 1270, 'vatSummary' => [new VatSummaryLine(2700, 'standard', 1000, 270, 1270)]]), 'lines.1: net_does_not_match_quantity_and_unit_price'],
+            'forged quantity' => [static fn (self $t): DocumentDraft => $t->draft(['lines' => [new InvoiceLineData(1, 'Forged', '2', 1000, 2700, 1000, 270, 1270, 'db', 'standard', VatTreatment::Standard)], 'netTotal' => 1000, 'vatTotal' => 270, 'grossTotal' => 1270, 'vatSummary' => [new VatSummaryLine(2700, 'standard', 1000, 270, 1270)]]), 'lines.1: net_does_not_match_quantity_and_unit_price'],
+            'zero quantity' => [static fn (self $t): DocumentDraft => $t->draft(['lines' => [new InvoiceLineData(1, 'Free', '0', 1000, 2700, 0, 0, 0, 'db', 'standard', VatTreatment::Standard)], 'netTotal' => 0, 'vatTotal' => 0, 'grossTotal' => 0, 'vatSummary' => [new VatSummaryLine(2700, 'standard', 0, 0, 0)]]), 'lines.1.quantity: invalid'],
             'malformed quantity' => [static fn (self $t): DocumentDraft => $t->draft(['lines' => [new InvoiceLineData(1, 'Broken', 'abc', 1000, 2700, 1000, 270, 1270, 'db', 'standard', VatTreatment::Standard)], 'netTotal' => 1000, 'vatTotal' => 270, 'grossTotal' => 1270, 'vatSummary' => [new VatSummaryLine(2700, 'standard', 1000, 270, 1270)]]), 'lines.1.quantity: invalid'],
             'description longer than the schema allows' => [static fn (self $t): DocumentDraft => $t->draft(['lines' => [new InvoiceLineData(1, str_repeat('á', 513), '1', 1000, 2700, 1000, 270, 1270, 'db', 'standard', VatTreatment::Standard)], 'netTotal' => 1000, 'vatTotal' => 270, 'grossTotal' => 1270, 'vatSummary' => [new VatSummaryLine(2700, 'standard', 1000, 270, 1270)]]), 'lines.1.description: too_long'],
             'postal code the schema refuses' => [static fn (self $t): DocumentDraft => $t->draft(['buyer' => $t->buyer(['postalCode' => '1'])]), 'buyer.postal_code: invalid'],
@@ -135,6 +139,81 @@ final class InvoiceDataBuilderTest extends TestCase
         } catch (InvoiceDataUnbuildable $unbuildable) {
             $this->assertContains($problem, $unbuildable->problems);
         }
+    }
+
+    public function test_a_fractional_quantity_must_round_half_up_to_the_whole_forint_line_net(): void
+    {
+        $lines = [
+            new InvoiceLineData(1, 'Half', '1,5', 333, 2700, 500, 135, 635, 'kg', 'standard', VatTreatment::Standard),
+            new InvoiceLineData(2, 'Third', '2.5', 1, 2700, 3, 1, 4, 'kg', 'standard', VatTreatment::Standard),
+        ];
+        $xml = $this->builder()->build($this->draft([
+            'lines' => $lines,
+            'netTotal' => 503,
+            'vatTotal' => 136,
+            'grossTotal' => 639,
+            'vatSummary' => [new VatSummaryLine(2700, 'standard', 503, 136, 639)],
+        ]), 'FT-2026/00010');
+
+        $this->assertValidInvoiceData($xml);
+        $this->assertSame('1.5', $this->xpath($xml)->evaluate('string(//d:line[d:lineNumber=1]/d:quantity)'));
+    }
+
+    public function test_a_rounding_that_goes_the_other_way_is_refused(): void
+    {
+        $lines = [new InvoiceLineData(1, 'Down', '1.5', 333, 2700, 499, 135, 634, 'kg', 'standard', VatTreatment::Standard)];
+
+        try {
+            $this->builder()->build($this->draft([
+                'lines' => $lines,
+                'netTotal' => 499,
+                'vatTotal' => 135,
+                'grossTotal' => 634,
+                'vatSummary' => [new VatSummaryLine(2700, 'standard', 499, 135, 634)],
+            ]), 'FT-2026/00010');
+            $this->fail('The line net must follow the half-up rounding of quantity times unit price.');
+        } catch (InvoiceDataUnbuildable $unbuildable) {
+            $this->assertContains('lines.1: net_does_not_match_quantity_and_unit_price', $unbuildable->problems);
+        }
+    }
+
+    public function test_a_document_with_more_lines_than_can_fit_the_nav_size_limit_is_refused_early(): void
+    {
+        try {
+            $this->builder()->build($this->uniformDraft(InvoiceDataBuilder::MAX_LINES + 1, 'x'), 'FT-2026/00011');
+            $this->fail('Too many lines must be refused.');
+        } catch (InvoiceDataUnbuildable $unbuildable) {
+            $this->assertSame(['lines: too_many'], $unbuildable->problems);
+        }
+    }
+
+    public function test_an_xml_over_the_size_limit_is_refused(): void
+    {
+        try {
+            $this->builder()->build($this->uniformDraft(7000, str_repeat('á', 512)), 'FT-2026/00012');
+            $this->fail('An oversized XML must be refused.');
+        } catch (InvoiceDataUnbuildable $unbuildable) {
+            $this->assertContains('xml: too_large', $unbuildable->problems);
+        }
+    }
+
+    public function test_the_smallest_possible_line_is_not_smaller_than_the_assumed_minimum(): void
+    {
+        $lines = [new InvoiceLineData(1, 'x', '1', 0, 2700, 0, 0, 0, 'm', 'standard', VatTreatment::Standard)];
+        $xml = $this->builder()->build($this->draft([
+            'lines' => $lines,
+            'netTotal' => 0,
+            'vatTotal' => 0,
+            'grossTotal' => 0,
+            'vatSummary' => [new VatSummaryLine(2700, 'standard', 0, 0, 0)],
+        ]), 'FT-2026/00013');
+        $document = new DOMDocument;
+        $document->loadXML($xml, LIBXML_NONET);
+        $line = $document->getElementsByTagNameNS('http://schemas.nav.gov.hu/OSA/3.0/data', 'line')->item(0);
+
+        $this->assertNotNull($line);
+        $this->assertGreaterThanOrEqual(InvoiceDataBuilder::MIN_LINE_BYTES, strlen((string) $document->saveXML($line)));
+        $this->assertSame(intdiv(InvoiceDataBuilder::MAX_XML_BYTES, InvoiceDataBuilder::MIN_LINE_BYTES), InvoiceDataBuilder::MAX_LINES);
     }
 
     public function test_the_refusal_reports_codes_only_and_no_personal_data(): void
@@ -227,6 +306,23 @@ final class InvoiceDataBuilderTest extends TestCase
     private function builder(): InvoiceDataBuilder
     {
         return new InvoiceDataBuilder(new HungarianInvoiceProfile(new ArrayFeatureFlags));
+    }
+
+    private function uniformDraft(int $count, string $description): DocumentDraft
+    {
+        $lines = [];
+
+        for ($number = 1; $number <= $count; $number++) {
+            $lines[] = new InvoiceLineData($number, $description, '1', 1000, 2700, 1000, 270, 1270, 'db', 'standard', VatTreatment::Standard);
+        }
+
+        return $this->draft([
+            'lines' => $lines,
+            'netTotal' => 1000 * $count,
+            'vatTotal' => 270 * $count,
+            'grossTotal' => 1270 * $count,
+            'vatSummary' => [new VatSummaryLine(2700, 'standard', 1000 * $count, 270 * $count, 1270 * $count)],
+        ]);
     }
 
     private function exemptDraft(): DocumentDraft

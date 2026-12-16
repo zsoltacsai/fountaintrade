@@ -12,4 +12,8 @@ Letöltés dátuma: 2026-12-16.
 
 A `nav-online-invoice.xsd` saját összekötő séma (nem NAV-fájl): a három hivatalos sémát `schemaLocation`-nel importálja, mert a hivatalos fájlok importjainak nincs `schemaLocation`-jük, ezért a PHP DOM sémaellenőrzője egyenként nem tudja összekötni őket.
 
+## Licenc
+
+Mindkét forrás-tár (`nav-gov-hu/Online-Invoice`, `nav-gov-hu/Common`) gyökerében azonos `LICENCE.md` van (git blob `d200e1ee6831e5350be24a820f00e09fe5e646f6`): **MIT licenc**, „Copyright (c) 2019 Nemzeti Adó - és Vámhivatal”, kétnyelvű (magyar és angol) szöveggel. A GitHub ezt „Other / NOASSERTION”-ként jelzi, mert a fájl két nyelven tartalmazza ugyanazt a szöveget; tartalmilag a szokásos MIT licenc, amely díjmentesen engedi a másolást, módosítást, terjesztést és értékesítést. Egyetlen feltétele, hogy a szerzői jogi nyilatkozatot és az engedélyezési szöveget a másolatokhoz mellékeljük: ezt a [`LICENCE-NAV.md`](LICENCE-NAV.md) teljesíti (az angol rész szó szerint). A sémafájlok nem módosítottak, ezért a tárban tarthatók és a tesztekben használhatók. Ha a sémát később a futó kódba is bevennénk, a `LICENCE-NAV.md` mellékelése akkor is kötelező marad. Ez a leírás a licenc szövegének olvasata, nem jogi vélemény; a TD21 szerinti jogi átnézés ezt is lefedheti.
+
 Az `invoiceApi.xsd` (a küldési boríték sémája) még nem szerepel itt; az OI10 szelet hozza, ha a borítékot is sémával ellenőrizzük.
