@@ -103,6 +103,7 @@ return [
             'paused' => 'Connection paused.',
             'resumed' => 'Connection resumed.',
             'revoked' => 'Connection revoked.',
+            'webhooks_rotated' => 'The webhook secret was rotated; the previous one stays valid for 24 hours.',
         ],
     ],
     'credentials' => [
@@ -233,6 +234,9 @@ return [
         'invalid_reason' => 'Choose a reason from the list.',
         'unknown_connector' => 'This connector is not available.',
         'verification_required' => 'Check the store successfully before confirming it.',
+        'webhooks_not_registered' => 'The webhooks of this connection are not registered.',
+        'rotation_in_progress' => 'The previous rotation is still in its 24-hour overlap.',
+        'webhook_rotation_failed' => 'The store did not accept the new webhooks; the previous ones stay in use.',
         'connection_changed' => 'The connection changed in the meantime. Reload and try again.',
         'wizard_running' => 'The wizard is already running for this connection.',
         'run_not_ready' => 'The wizard run is not finished yet, or it is already closed.',
@@ -284,5 +288,19 @@ return [
         ],
         'counts' => ['pending' => 'Waiting', 'failed' => 'Failed'],
         'outcome' => ['saved' => 'The settings were saved.', 'live' => 'The connection is live.'],
+    ],
+    'notifications' => [
+        'webhook_signature_failed' => [
+            'title' => 'Webhook signature failures',
+            'body' => 'Repeated webhooks with an invalid signature reached the connection ":name". If the store secret was changed, rotate the webhook secret.',
+        ],
+        'webhook_registration_failed' => [
+            'title' => 'Webhooks were not registered',
+            'body' => 'The store did not accept the webhooks of the connection ":name". The scheduled order query still works; rotate the webhook secret to try again.',
+        ],
+        'webhook_rotation_failed' => [
+            'title' => 'Webhook secret rotation failed',
+            'body' => 'The store did not accept the new webhooks of the connection ":name". The previous secret stays in use.',
+        ],
     ],
 ];

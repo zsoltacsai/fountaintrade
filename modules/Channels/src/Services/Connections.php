@@ -17,6 +17,7 @@ use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Entitlements\LimitExceeded;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -46,6 +47,7 @@ final readonly class Connections
         private OutboundTargets $urls,
         private Entitlements $entitlements,
         private TenantContext $tenantContext,
+        private Webhooks $webhooks,
     ) {}
 
     /**
@@ -188,7 +190,7 @@ final readonly class Connections
     {
         $this->gate->authorize(self::FLAG, self::MANAGE);
 
-        return ConnectionDetail::of(DB::transaction(function () use ($id): Connection {
+        DB::transaction(function () use ($id): Connection {
             $locked = $this->lock($id);
 
             if ($locked->status === ConnectionStatus::Active) {
@@ -205,7 +207,11 @@ final readonly class Connections
             $this->announce($locked, 'activated');
 
             return $locked;
-        }));
+        });
+
+        $this->webhooks->enable($id);
+
+        return ConnectionDetail::of($this->find($id));
     }
 
     public function pause(int $id, string $reason): ConnectionDetail
@@ -260,6 +266,8 @@ final readonly class Connections
             throw InvalidChannelOperation::because('invalid_reason');
         }
 
+        $this->webhooks->disable($id);
+
         return ConnectionDetail::of(DB::transaction(function () use ($id, $reason): Connection {
             $locked = $this->lock($id);
 
@@ -273,8 +281,9 @@ final readonly class Connections
                 'credentials_fingerprint' => null,
                 'webhook_secrets' => null,
                 'webhook_key_hash' => null,
+                'webhook_previous_key_hash' => null,
                 'paused_reason' => null,
-                'settings' => [...($locked->settings ?? []), 'revoke_reason' => $reason],
+                'settings' => [...Arr::except($locked->settings ?? [], ['webhooks']), 'revoke_reason' => $reason],
                 'revoked_by' => Auth::id(),
                 'revoked_at' => now(),
             ])->save();

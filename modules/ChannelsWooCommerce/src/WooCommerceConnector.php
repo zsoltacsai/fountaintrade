@@ -24,6 +24,7 @@ use FountainTrade\Channels\Contracts\RemoteOrder;
 use FountainTrade\Channels\Contracts\RemoteOrderPage;
 use FountainTrade\Channels\Contracts\RemoteProduct;
 use FountainTrade\Channels\Contracts\RemoteProductPage;
+use FountainTrade\Channels\Contracts\RemoteWebhook;
 use FountainTrade\Channels\Contracts\StoreProfile;
 use FountainTrade\ChannelsWooCommerce\Http\WooCommerceClient;
 use FountainTrade\Core\Contracts\Money\Currency;
@@ -37,6 +38,8 @@ final readonly class WooCommerceConnector implements ChannelConnector
     public const string MINIMUM_VERSION = '3.5';
 
     private const int BATCH_SIZE = 100;
+
+    private const array WEBHOOK_TOPICS = ['order.created', 'order.updated', 'order.deleted'];
 
     private const int MAX_VARIATION_PAGES = 20;
 
@@ -324,17 +327,90 @@ final readonly class WooCommerceConnector implements ChannelConnector
 
     public function registerWebhooks(ConnectionAccess $access, string $callbackUrl, #[SensitiveParameter] string $secret): array
     {
-        throw $this->notAvailable();
+        $registered = [];
+
+        try {
+            foreach (self::WEBHOOK_TOPICS as $topic) {
+                $body = $this->client->post($access, 'webhooks', [
+                    'name' => 'Vendolum '.$topic,
+                    'topic' => $topic,
+                    'delivery_url' => $callbackUrl,
+                    'secret' => $secret,
+                    'status' => 'active',
+                ])->body;
+
+                if (! is_scalar($body['id'] ?? null) || preg_match('/^\d{1,12}$/', (string) $body['id']) !== 1) {
+                    throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+                }
+
+                $registered[] = new RemoteWebhook((string) $body['id'], $topic, ($body['status'] ?? null) === 'active');
+            }
+        } catch (ConnectorFailure $failure) {
+            $this->removeQuietly($access, $registered);
+
+            throw $failure;
+        }
+
+        return $registered;
     }
 
     public function removeWebhooks(ConnectionAccess $access, array $externalIds): void
     {
-        throw $this->notAvailable();
+        $failure = null;
+
+        foreach ($externalIds as $externalId) {
+            if (preg_match('/^\d{1,12}$/', $externalId) !== 1) {
+                continue;
+            }
+
+            try {
+                $this->client->delete($access, 'webhooks/'.$externalId, ['force' => 'true']);
+            } catch (ConnectorFailure $exception) {
+                if ($exception->reason !== ConnectorFailureReason::NotFound) {
+                    $failure ??= $exception;
+                }
+            }
+        }
+
+        if ($failure !== null) {
+            throw $failure;
+        }
     }
 
     public function verifyWebhook(string $rawBody, array $headers, #[SensitiveParameter] array $secrets): ?InboundNotice
     {
-        throw $this->notAvailable();
+        $normalized = [];
+
+        foreach ($headers as $name => $value) {
+            $normalized[strtolower((string) $name)] = $value;
+        }
+
+        $signature = $normalized['x-wc-webhook-signature'] ?? '';
+        $valid = false;
+
+        foreach ($secrets as $secret) {
+            if ($signature !== '' && hash_equals(base64_encode(hash_hmac('sha256', $rawBody, $secret, true)), $signature)) {
+                $valid = true;
+            }
+        }
+
+        if (! $valid) {
+            return null;
+        }
+
+        $payload = json_decode($rawBody, true, 16);
+
+        if (! is_array($payload) || ! is_scalar($payload['id'] ?? null) || preg_match('/^\d{1,12}$/', (string) $payload['id']) !== 1) {
+            throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+        }
+
+        $topic = $normalized['x-wc-webhook-topic'] ?? '';
+        $resource = $normalized['x-wc-webhook-resource'] ?? '';
+        $externalId = (string) $payload['id'];
+        $bodyHash = hash('sha256', $rawBody);
+        $deliveryId = $normalized['x-wc-webhook-delivery-id'] ?? '';
+
+        return new InboundNotice($deliveryId !== '' ? $deliveryId : hash('sha256', $topic.'|'.$resource.'|'.$externalId.'|'.$bodyHash), $topic, $resource, $externalId, $bodyHash);
     }
 
     public function fetchOrder(ConnectionAccess $access, string $externalId): ?RemoteOrder
@@ -345,6 +421,18 @@ final readonly class WooCommerceConnector implements ChannelConnector
     public function listOrdersModifiedSince(ConnectionAccess $access, CarbonImmutable $since, ?string $cursor, int $limit): RemoteOrderPage
     {
         throw $this->notAvailable();
+    }
+
+    /**
+     * @param  list<RemoteWebhook>  $hooks
+     */
+    private function removeQuietly(ConnectionAccess $access, array $hooks): void
+    {
+        try {
+            $this->removeWebhooks($access, array_map(static fn (RemoteWebhook $hook): string => $hook->externalId, $hooks));
+        } catch (ConnectorFailure) {
+            return;
+        }
     }
 
     private function notAvailable(): InvalidChannelOperation

@@ -11,6 +11,7 @@ use FountainTrade\Channels\Http\Requests\PairConnectionRequest;
 use FountainTrade\Channels\Http\Requests\ReasonRequest;
 use FountainTrade\Channels\Services\ConnectionDetail;
 use FountainTrade\Channels\Services\Connections;
+use FountainTrade\Channels\Services\Webhooks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,9 +29,10 @@ final readonly class ConnectionController
         'paused' => 'channels::channels.connections.outcome.paused',
         'resumed' => 'channels::channels.connections.outcome.resumed',
         'revoked' => 'channels::channels.connections.outcome.revoked',
+        'webhooks_rotated' => 'channels::channels.connections.outcome.webhooks_rotated',
     ];
 
-    public function __construct(private Connections $connections, private ConnectorRegistry $registry) {}
+    public function __construct(private Connections $connections, private ConnectorRegistry $registry, private Webhooks $webhooks) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
     {
@@ -100,6 +102,13 @@ final readonly class ConnectionController
     public function resume(Request $request, int $connection): RedirectResponse|JsonResponse
     {
         return $this->done($request, $this->connections->resume($connection), 'resumed');
+    }
+
+    public function rotateWebhooks(Request $request, int $connection): RedirectResponse|JsonResponse
+    {
+        $this->webhooks->rotate($connection);
+
+        return $this->done($request, $this->connections->get($connection), 'webhooks_rotated');
     }
 
     public function revoke(ReasonRequest $request, int $connection): RedirectResponse|JsonResponse
