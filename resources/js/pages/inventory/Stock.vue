@@ -188,7 +188,7 @@ const quantityClass = (quantity: string): string =>
         />
 
         <ActionLinkBar>
-            <ActionLink :href="helpRoute()" data-test="stock-help-link">
+            <ActionLink :href="helpRoute().url" data-test="stock-help-link">
                 {{ t('inventory::inventory.help.nav') }}
             </ActionLink>
         </ActionLinkBar>

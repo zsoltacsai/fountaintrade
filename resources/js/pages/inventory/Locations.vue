@@ -162,7 +162,7 @@ const removeLocation = (location: LocationItem): void => {
         />
 
         <ActionLinkBar>
-            <ActionLink :href="helpRoute()" data-test="locations-help-link">
+            <ActionLink :href="helpRoute().url" data-test="locations-help-link">
                 {{ t('inventory::inventory.help.nav') }}
             </ActionLink>
         </ActionLinkBar>
