@@ -26,6 +26,13 @@ final class DailyClosingTimezoneTest extends TestCase
     use InteractsWithPosTenants;
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->travelTo(CarbonImmutable::parse('2030-01-01 12:00:00', 'UTC'));
+    }
+
     protected function tearDown(): void
     {
         CarbonImmutable::setTestNow();
@@ -308,13 +315,13 @@ final class DailyClosingTimezoneTest extends TestCase
         $this->actingAs($huManager)
             ->postJson(route('pos.closings.store'), [])
             ->assertCreated()
-            ->assertJsonPath('closing.closing_date', '2026-12-10');
+            ->assertJsonPath('closing.closing_date', '2026-12-09');
 
         $this->actAsTenant($laTenant);
         $this->actingAs($laManager)
             ->postJson(route('pos.closings.store'), [])
             ->assertCreated()
-            ->assertJsonPath('closing.closing_date', '2026-12-09')
+            ->assertJsonPath('closing.closing_date', '2026-12-08')
             ->assertJsonPath('closing.window.timezone', 'America/Los_Angeles');
     }
 
@@ -564,6 +571,8 @@ final class DailyClosingTimezoneTest extends TestCase
         $this->setTimezone($tenantId, 'Europe/Budapest');
         $this->createLocation($tenantId);
         $this->actAsTenant($tenantId);
+
+        $this->travelBack();
 
         $holder = Cache::lock('pos:closing:'.$tenantId.':all', 30);
         $this->assertTrue($holder->get());

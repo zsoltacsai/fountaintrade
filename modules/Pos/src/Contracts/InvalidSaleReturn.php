@@ -47,4 +47,14 @@ final class InvalidSaleReturn extends RuntimeException
     {
         return new self('already_fully_returned');
     }
+
+    public static function dayClosed(): self
+    {
+        return new self('day_closed');
+    }
+
+    public static function stockRejected(): self
+    {
+        return new self('stock_rejected');
+    }
 }

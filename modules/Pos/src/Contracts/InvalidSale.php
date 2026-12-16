@@ -67,4 +67,14 @@ final class InvalidSale extends RuntimeException
     {
         return new self('manual_price_forbidden');
     }
+
+    public static function cashSessionRequired(): self
+    {
+        return new self('cash_session_required');
+    }
+
+    public static function dayClosed(): self
+    {
+        return new self('day_closed');
+    }
 }

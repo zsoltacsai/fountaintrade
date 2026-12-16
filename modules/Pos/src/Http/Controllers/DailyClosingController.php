@@ -88,6 +88,7 @@ final readonly class DailyClosingController
                 'name' => $location->name,
                 'code' => $location->code,
             ], $locations),
+            'last_finished_date' => $today->subDay()->toDateString(),
             'preview' => $this->serializePreview($preview, $locale),
             'closings' => array_map(
                 fn (DailyClosingData $closing): array => $this->serializeClosing($closing, $locationNames, $locale, $timezone),
@@ -112,7 +113,7 @@ final readonly class DailyClosingController
         /** @var array{date?: string|null, location_id?: int|string|null, note?: string|null} $validated */
         $validated = $request->validated();
 
-        $date = isset($validated['date']) ? CarbonImmutable::parse($validated['date']) : $this->service->today();
+        $date = isset($validated['date']) ? CarbonImmutable::parse($validated['date']) : $this->service->today()->subDay();
         $locationId = isset($validated['location_id']) ? (int) $validated['location_id'] : null;
 
         try {
@@ -405,6 +406,7 @@ final readonly class DailyClosingController
             'unknown_location' => __('pos::pos.errors.unknown_location'),
             'window_overlaps_existing' => __('pos::pos.errors.window_overlaps_existing'),
             'closing_in_progress' => __('pos::pos.errors.closing_in_progress'),
+            'day_not_finished' => __('pos::pos.errors.day_not_finished'),
             default => __('pos::pos.errors.unknown_tenant'),
         };
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Pos\Tests\Concerns;
 
+use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Pos\Models\Device;
 use FountainTrade\Pos\Offline\DeviceRegistry;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,7 @@ trait InteractsWithOfflineDevices
         $this->actAsTenant($tenantId);
         $registry = $this->app->make(DeviceRegistry::class);
 
-        [$device, $code] = $registry->register($name, $locationId, null);
+        [$device, $code] = $registry->register($name, $locationId, $this->addTenantMember($tenantId, SystemRole::Manager)->id);
         $paired = $registry->pair($code);
         $this->assertNotNull($paired);
 

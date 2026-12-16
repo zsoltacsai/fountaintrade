@@ -79,7 +79,10 @@ A sor **eszközönként szigorúan FIFO** (`device_sequence` szerint); az ütkö
 | Ár eltér a katalógustól | a **vevő által fizetett ár nyer** (a kliens küldte); nincs ütközés |
 | ÁFA-kulcs | a kulcsot az **eszköz eladási napján** érvényes törzsből oldjuk fel; ismeretlen kulcskód: ütközés-sor `unknown_vat_rate` |
 | Inaktív vagy idegen telephely | ütközés-sor `invalid_location` |
-| A nap már le van zárva | az eladás ütközés-sorba kerül `closed_day`; elfogadáskor a `completed_at` a szerver ideje (a lezárt nap nem módosul), a `device_completed_at` megmarad |
+| A nap már le van zárva | az eladás ütközés-sorba kerül `closed_day`; elfogadáskor a `completed_at` a következő nyitott pillanat (a szerveridő, vagy ha az is lezárt ablakba esne, az ablak vége; a lezárt nap nem módosul), a `device_completed_at` megmarad |
+| Elutasított készletmozgás vagy telephely (archivált termék, inaktív telephely, túlcsordulás) | az eladás vagy visszáru ütközés-sorba kerül (`invalid_sale` / `invalid_return`, `detail = stock_rejected`), a válasz 202, nem 500; a sor nem akad el |
+| A bérlő felfüggesztett, csak olvasható módú, a POS modul nincs jogosultságban | az eszköz-API 503 (`tenant_suspended`, `billing_read_only` csak írásra, `module_not_entitled`); a kliens 5xx-re megáll, és a sor érintetlen marad, a helyreállás után újraküldi |
+| A párosító felhasználó tagsága megszűnt vagy elveszítette az eladási jogot | az eszköz-API 401 (`device_not_permitted`); újra kell párosítani |
 | Nincs nyitott kassza (készpénzes eladás) | az eladás megmarad, a `cash_not_recorded` jelölés; a mozgást a Vezető pótolja |
 | Visszárú: az eladás a szerveren még nincs meg | a sor FIFO-ban az eladás után jön; a visszárú az eladásra `sale_client_uuid`-dal hivatkozik; ismeretlen hivatkozás: ütközés-sor `unknown_sale` |
 | Visszárú többlet-mennyiség / dupla sztornó | ütközés-sor `invalid_return` |

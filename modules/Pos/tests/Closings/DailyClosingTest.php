@@ -91,6 +91,7 @@ final class DailyClosingTest extends TestCase
             ->assertCreated();
 
         $today = $this->tenantToday()->toDateString();
+        $this->travelTo(now()->addDay());
 
         $closingResponse = $this->actingAs($manager)
             ->postJson(route('pos.closings.store'), [
@@ -156,7 +157,8 @@ final class DailyClosingTest extends TestCase
 
         $directory = $this->app->make(DailyClosingDirectory::class);
         $this->assertNotNull($directory->find($closingId));
-        $this->assertCount(1, $directory->between($this->tenantToday(), $this->tenantToday()));
+        $closedDay = CarbonImmutable::createFromFormat('!Y-m-d', $today, 'UTC');
+        $this->assertCount(1, $directory->between($closedDay, $closedDay));
     }
 
     public function test_daily_closings_are_isolated_per_tenant_and_contract_requires_context(): void
@@ -175,7 +177,7 @@ final class DailyClosingTest extends TestCase
             ->assertCreated();
 
         $this->actingAs($managerB)
-            ->postJson(route('pos.closings.store'), ['date' => $this->tenantToday()->toDateString()])
+            ->postJson(route('pos.closings.store'), ['date' => $this->tenantToday()->subDay()->toDateString()])
             ->assertCreated();
 
         $foreignClosingId = (int) DailyClosing::withoutTenantScope()->value('id');
@@ -305,7 +307,7 @@ final class DailyClosingTest extends TestCase
 
         try {
             $this->actingAs($manager)
-                ->postJson(route('pos.closings.store'), ['date' => $this->tenantToday()->toDateString()])
+                ->postJson(route('pos.closings.store'), ['date' => $this->tenantToday()->subDay()->toDateString()])
                 ->assertUnprocessable()
                 ->assertJsonValidationErrors('date');
         } finally {

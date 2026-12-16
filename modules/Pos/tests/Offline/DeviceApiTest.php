@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Tests\Offline;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
+use FountainTrade\Core\Contracts\Tenancy\TenantAccess;
+use FountainTrade\Core\Contracts\Tenancy\TenantAccessMode;
 use FountainTrade\Pos\Models\Device;
 use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithOfflineDevices;
@@ -86,6 +90,77 @@ final class DeviceApiTest extends TestCase
         $this->getJson(route('pos.api.ping'), ['Authorization' => 'Bearer not-a-token'])->assertUnauthorized();
         $this->getJson(route('pos.index'), ['Authorization' => 'Bearer '.$token])->assertUnauthorized();
         $this->actingAs($manager)->getJson(route('pos.api.ping'))->assertUnauthorized();
+    }
+
+    public function test_a_suspended_workspace_stops_the_device_without_dropping_the_queue(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->enableFeature('pos.offline');
+        [, $token] = $this->pairedDevice($tenantId, $locationId);
+
+        DB::table('tenants')->where('id', $tenantId)->update(['status' => 'suspended']);
+
+        $this->apiPost('pos.api.sales.store', $token, $this->offlineSale(1))
+            ->assertStatus(503)
+            ->assertJsonPath('code', 'tenant_suspended');
+        $this->getJson(route('pos.api.ping'), ['Authorization' => 'Bearer '.$token])->assertStatus(503);
+        $this->assertSame(0, DB::table('pos_sales')->count());
+
+        DB::table('tenants')->where('id', $tenantId)->update(['status' => 'active']);
+
+        $this->apiPost('pos.api.sales.store', $token, $this->offlineSale(1))->assertCreated();
+    }
+
+    public function test_the_read_only_mode_blocks_device_writes_but_not_reads(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->enableFeature('pos.offline');
+        $this->enableFeature(TenantAccess::ENFORCEMENT_FLAG);
+        [, $token] = $this->pairedDevice($tenantId, $locationId);
+
+        $this->app->make(TenantAccess::class)->set($tenantId, TenantAccessMode::ReadOnly, 'test');
+
+        $this->apiPost('pos.api.sales.store', $token, $this->offlineSale(1))
+            ->assertStatus(503)
+            ->assertJsonPath('code', 'billing_read_only');
+        $this->assertSame(0, DB::table('pos_sales')->count());
+        $this->getJson(route('pos.api.ping'), ['Authorization' => 'Bearer '.$token])->assertOk();
+    }
+
+    public function test_a_disabled_pos_module_stops_the_device(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->enableFeature('pos.offline');
+        [, $token] = $this->pairedDevice($tenantId, $locationId);
+
+        $this->app->make(Entitlements::class)->disableModuleForTenant($tenantId, 'pos');
+
+        $this->apiPost('pos.api.sales.store', $token, $this->offlineSale(1))
+            ->assertStatus(503)
+            ->assertJsonPath('code', 'module_not_entitled');
+        $this->assertSame(0, DB::table('pos_sales')->count());
+    }
+
+    public function test_a_device_whose_pairing_user_left_the_workspace_is_rejected(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->enableFeature('pos.offline');
+        [$device, $token] = $this->pairedDevice($tenantId, $locationId);
+
+        $this->getJson(route('pos.api.ping'), ['Authorization' => 'Bearer '.$token])->assertOk();
+
+        DB::table('core_tenant_user')->where('tenant_id', $tenantId)->where('user_id', $device->paired_by)->delete();
+        DB::table('core_model_has_roles')->where('tenant_id', $tenantId)->where('model_id', $device->paired_by)->delete();
+        $this->app->make(TenantPermissions::class)->forget();
+
+        $this->apiPost('pos.api.sales.store', $token, $this->offlineSale(1))
+            ->assertUnauthorized()
+            ->assertJsonPath('code', 'device_not_permitted');
+        $this->assertSame(0, DB::table('pos_sales')->count());
     }
 
     public function test_a_revoked_device_token_stops_working(): void

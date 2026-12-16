@@ -110,6 +110,7 @@ const props = defineProps<{
         location_id: number | null;
     };
     locations: LocationOption[];
+    last_finished_date: string;
     preview: PreviewReport;
     closings: SavedClosing[];
     canManageClosings: boolean;
@@ -122,7 +123,10 @@ const toDate = ref(props.filters.to);
 const locationFilter = ref<number | null>(props.filters.location_id);
 
 const closeForm = useForm({
-    date: props.filters.to,
+    date:
+        props.filters.to < props.last_finished_date
+            ? props.filters.to
+            : props.last_finished_date,
     location_id: props.filters.location_id,
     note: '',
 });

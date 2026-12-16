@@ -162,7 +162,7 @@ final readonly class ReturnController
     private function returnField(string $reason): string
     {
         return match ($reason) {
-            'already_fully_returned' => 'sale',
+            'already_fully_returned', 'day_closed' => 'sale',
             default => 'lines',
         };
     }
@@ -176,6 +176,7 @@ final readonly class ReturnController
             'invalid_quantity' => __('pos::pos.errors.invalid_return_quantity'),
             'quantity_exceeds_remaining' => __('pos::pos.errors.quantity_exceeds_remaining'),
             'already_fully_returned' => __('pos::pos.errors.already_fully_returned'),
+            'day_closed' => __('pos::pos.errors.day_closed'),
             default => __('pos::pos.errors.return_rejected'),
         };
     }

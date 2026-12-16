@@ -356,5 +356,8 @@ return [
         'already_closed' => 'Erre a napra és körre már létezik napi zárás.',
         'window_overlaps_existing' => 'A zárás ablaka ütközik egy meglévő zárással; zárd előbb a szomszédos napot, vagy ellenőrizd a bérlő időzónáját.',
         'closing_in_progress' => 'Ugyanerre a körre éppen másik zárás készül; próbáld újra néhány másodperc múlva.',
+        'day_not_finished' => 'Csak befejezett nap zárható; a bérlő időzónája szerinti mai napnál korábbi dátumot válassz.',
+        'cash_session_required' => 'Készpénzes fizetés előtt nyiss kasszát ezen a telephelyen.',
+        'day_closed' => 'Ez a nap már le van zárva, rá új eladás vagy visszáru nem rögzíthető.',
     ],
 ];

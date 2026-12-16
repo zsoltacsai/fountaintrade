@@ -33,6 +33,11 @@ final class InvalidDailyClosing extends RuntimeException
         return new self('window_overlaps_existing');
     }
 
+    public static function dayNotFinished(): self
+    {
+        return new self('day_not_finished');
+    }
+
     public static function closingInProgress(): self
     {
         return new self('closing_in_progress');

@@ -311,6 +311,21 @@ final class CashManagementTest extends TestCase
         ]);
     }
 
+    public function test_an_online_cash_sale_without_an_open_session_is_rejected_when_the_location_has_a_register(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+        $this->createRegister($locationId);
+
+        $this->actingAs($manager)
+            ->post(route('pos.store'), $this->salePayload($locationId))
+            ->assertSessionHasErrors('payment_method');
+
+        $this->assertSame(0, DB::table('pos_sales')->count());
+        $this->assertSame(0, DB::table('cash_movements')->count());
+    }
+
     public function test_a_cash_out_movement_cannot_make_expected_cash_negative(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);

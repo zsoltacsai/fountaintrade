@@ -37,6 +37,7 @@ final readonly class DailyClosingService
         private LocationDirectory $locations,
         private CashBook $cash,
         private ClosingWindowResolver $windows,
+        private ClosingLock $closing,
     ) {}
 
     public function preview(CarbonImmutable $from, CarbonImmutable $to, ?int $locationId = null): DailyClosingPreview
@@ -301,6 +302,11 @@ final readonly class DailyClosingService
         [$tenantId, $currencyCode] = $this->resolveTenant($locationId);
 
         $closingDate = $date->toDateString();
+
+        if ($closingDate >= $this->windows->today($tenantId)->toDateString()) {
+            throw InvalidDailyClosing::dayNotFinished();
+        }
+
         $scopeKey = self::scopeKey($locationId);
         $connection = DB::connection();
 
@@ -316,6 +322,8 @@ final readonly class DailyClosingService
                 $note,
                 $actorId,
             ): DailyClosing {
+                $this->closing->exclusive();
+
                 $exists = DailyClosing::query()
                     ->whereDate('closing_date', $closingDate)
                     ->where('scope_key', $scopeKey)

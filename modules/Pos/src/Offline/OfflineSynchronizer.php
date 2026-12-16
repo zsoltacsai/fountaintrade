@@ -5,19 +5,21 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Offline;
 
 use Carbon\CarbonImmutable;
-use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Vat\VatRateNotFound;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
+use FountainTrade\Inventory\Contracts\InactiveLocation;
+use FountainTrade\Inventory\Contracts\InvalidStockMovement;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
-use FountainTrade\Pos\Closings\DailyClosingService;
+use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
+use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
+use FountainTrade\Pos\Closings\ClosedDayGuard;
 use FountainTrade\Pos\Contracts\InvalidSale;
 use FountainTrade\Pos\Contracts\InvalidSaleReturn;
 use FountainTrade\Pos\Contracts\PaymentMethod;
-use FountainTrade\Pos\Models\DailyClosing;
 use FountainTrade\Pos\Models\Device;
 use FountainTrade\Pos\Models\OfflineConflict;
 use FountainTrade\Pos\Models\Sale;
@@ -25,6 +27,7 @@ use FountainTrade\Pos\Models\SaleLine;
 use FountainTrade\Pos\Models\SaleReturn;
 use FountainTrade\Pos\Receipts\ReceiptEmailer;
 use FountainTrade\Pos\Returns\ProcessReturn;
+use FountainTrade\Pos\Sales\CashDrawerGate;
 use FountainTrade\Pos\Sales\Checkout;
 use FountainTrade\Pos\Sales\SaleVatDate;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -44,7 +47,8 @@ final readonly class OfflineSynchronizer
         private TenantDirectory $tenants,
         private VatRateResolver $vatRates,
         private SaleVatDate $vatDates,
-        private CashBook $cash,
+        private CashDrawerGate $drawers,
+        private ClosedDayGuard $closedDays,
         private AuditLog $audit,
         private ReceiptEmailer $receiptEmails,
         private LocaleResolver $locales,
@@ -119,6 +123,10 @@ final readonly class OfflineSynchronizer
             $this->advance($device, $serial, $payload);
 
             return $this->conflict($device, ConflictKind::Sale, $payload, ConflictReason::InvalidSale, $invalid->reason, $override);
+        } catch (InactiveLocation|ProductNotInCatalog|InvalidStockMovement|StockQuantityOverflow) {
+            $this->advance($device, $serial, $payload);
+
+            return $this->conflict($device, ConflictKind::Sale, $payload, ConflictReason::InvalidSale, 'stock_rejected', $override);
         } catch (UniqueConstraintViolationException $violation) {
             $raced = $this->knownSale($uuid);
 
@@ -203,6 +211,10 @@ final readonly class OfflineSynchronizer
             $this->advance($device, $serial, $payload);
 
             return $this->conflict($device, ConflictKind::Return, $payload, ConflictReason::InvalidReturn, $invalid->reason, $override);
+        } catch (InactiveLocation|ProductNotInCatalog|InvalidStockMovement|StockQuantityOverflow) {
+            $this->advance($device, $serial, $payload);
+
+            return $this->conflict($device, ConflictKind::Return, $payload, ConflictReason::InvalidReturn, 'stock_rejected', $override);
         } catch (UniqueConstraintViolationException $violation) {
             $raced = $this->knownReturn($uuid);
 
@@ -350,7 +362,7 @@ final readonly class OfflineSynchronizer
                 return [$window, null];
             }
 
-            if ($this->dayClosed($locationId, $at)) {
+            if ($this->closedDays->isClosed($locationId, $at)) {
                 return [ConflictReason::ClosedDay, null];
             }
         }
@@ -378,27 +390,6 @@ final readonly class OfflineSynchronizer
         return $at->greaterThan($anchor->toImmutable()->addHours(self::WINDOW_HOURS)) ? ConflictReason::OfflineWindowExceeded : null;
     }
 
-    private function dayClosed(int $locationId, CarbonImmutable $at): bool
-    {
-        $closings = DailyClosing::query()
-            ->whereIn('scope_key', [DailyClosingService::scopeKey(null), DailyClosingService::scopeKey($locationId)])
-            ->whereBetween('closing_date', [
-                $at->subDays(2)->toDateString(),
-                $at->addDays(2)->toDateString(),
-            ])
-            ->get();
-
-        foreach ($closings as $closing) {
-            $window = $closing->window();
-
-            if ($at >= $window->startsAt && $at < $window->endsAt) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     private function storable(CarbonImmutable $at): CarbonImmutable
     {
         $min = CarbonImmutable::createFromTimestampUTC(1);
@@ -414,10 +405,8 @@ final readonly class OfflineSynchronizer
 
     private function effectiveTime(Device $device, CarbonImmutable $at): CarbonImmutable
     {
-        $now = CarbonImmutable::now();
-
-        if ($this->implausible($device, $at) || $this->dayClosed($device->location_id, $at)) {
-            return $now;
+        if ($this->implausible($device, $at) || $this->closedDays->isClosed($device->location_id, $at)) {
+            return $this->closedDays->firstOpenInstant($device->location_id, CarbonImmutable::now());
         }
 
         return $at;
@@ -425,13 +414,7 @@ final readonly class OfflineSynchronizer
 
     private function cashSessionOpen(int $locationId): bool
     {
-        foreach ($this->cash->registers() as $register) {
-            if ($register->locationId === $locationId && $register->active && $this->cash->current($register->id) !== null) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->drawers->isOpen($locationId);
     }
 
     /**

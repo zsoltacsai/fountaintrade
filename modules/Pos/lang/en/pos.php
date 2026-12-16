@@ -356,5 +356,8 @@ return [
         'already_closed' => 'A daily closing already exists for this date and scope.',
         'window_overlaps_existing' => 'The closing window overlaps an existing closing; close the neighbouring day first or check the workspace time zone.',
         'closing_in_progress' => 'Another closing for this scope is being saved; try again in a few seconds.',
+        'day_not_finished' => 'Only a finished day can be closed; pick a date before today in the workspace time zone.',
+        'cash_session_required' => 'Open a cash session for this location before taking a cash payment.',
+        'day_closed' => 'This day is already closed; no new sale or return can be recorded on it.',
     ],
 ];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Sales;
 
 use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Core\Contracts\Money\Money;
@@ -19,6 +20,8 @@ use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
+use FountainTrade\Pos\Closings\ClosedDayGuard;
+use FountainTrade\Pos\Closings\ClosingLock;
 use FountainTrade\Pos\Contracts\InvalidSale;
 use FountainTrade\Pos\Contracts\PaymentMethod;
 use FountainTrade\Pos\Contracts\SaleData;
@@ -44,6 +47,9 @@ final readonly class Checkout
         private ReceiptNumberSequence $receiptNumbers,
         private SaleVatDate $vatDates,
         private LinePricing $pricing,
+        private ClosedDayGuard $closedDays,
+        private CashDrawerGate $drawers,
+        private ClosingLock $closing,
     ) {}
 
     /**
@@ -61,6 +67,12 @@ final readonly class Checkout
         bool $catalogPricing = false,
         bool $allowManualPrices = true,
     ): SaleData {
+        $connection = DB::connection();
+
+        if ($connection->transactionLevel() > 0) {
+            $this->closing->shared();
+        }
+
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
         $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
 
@@ -81,6 +93,16 @@ final readonly class Checkout
 
         if ($customerId !== null && $this->customers->find($customerId) === null) {
             throw InvalidSale::unknownCustomer();
+        }
+
+        if ($offline === null && $paymentMethod === PaymentMethod::Cash && $this->drawers->hasRegister($locationId) && ! $this->drawers->isOpen($locationId)) {
+            throw InvalidSale::cashSessionRequired();
+        }
+
+        $soldAt = $offline->completedAt ?? CarbonImmutable::now();
+
+        if ($this->closedDays->isClosed($locationId, $soldAt)) {
+            throw InvalidSale::dayClosed();
         }
 
         $prepared = $this->prepareLines($lines, $currency, $tenant->summary->countryCode, $tenantId, $offline, $catalogPricing && $offline === null, $allowManualPrices);
@@ -107,9 +129,9 @@ final readonly class Checkout
 
         $change = $paid->minus($payable);
 
-        $connection = DB::connection();
         $sale = $connection->transaction(function () use (
             $connection,
+            $soldAt,
             $locationId,
             $customerId,
             $paymentMethod,
@@ -125,6 +147,12 @@ final readonly class Checkout
             $roundingMinor,
             $offline,
         ): Sale {
+            $this->closing->shared();
+
+            if ($this->closedDays->isClosedUnderLock($locationId, $soldAt)) {
+                throw InvalidSale::dayClosed();
+            }
+
             $sale = Sale::query()->create([
                 'location_id' => $locationId,
                 'customer_id' => $customerId,

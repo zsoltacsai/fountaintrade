@@ -181,19 +181,20 @@ final readonly class SaleController
         $this->authorizeManualLines($validated['lines']);
 
         $catalogPricing = $this->till->enabled();
+        $allowManualPrices = $this->canSetManualPrices();
         $key = $this->saleKey($request);
         $replayed = false;
 
         try {
             if ($key === null) {
-                $sale = $this->complete($request, $validated, $catalogPricing);
+                $sale = $this->complete($request, $validated, $catalogPricing, $allowManualPrices);
             } else {
                 $recorded = null;
                 $result = $this->submissions->run(
                     $key,
                     $this->requestHash($request, $validated),
-                    function () use ($request, $validated, $catalogPricing, &$recorded): int {
-                        $recorded = $this->complete($request, $validated, $catalogPricing);
+                    function () use ($request, $validated, $catalogPricing, $allowManualPrices, &$recorded): int {
+                        $recorded = $this->complete($request, $validated, $catalogPricing, $allowManualPrices);
 
                         return $recorded->id;
                     },
@@ -254,7 +255,7 @@ final readonly class SaleController
     /**
      * @param  array{location_id: int, customer_id?: int|null, payment_method: string, cash_received?: string|null, note?: string|null, lines: list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string, price_basis?: string|null}>}  $validated
      */
-    private function complete(StoreSaleRequest $request, array $validated, bool $catalogPricing): SaleData
+    private function complete(StoreSaleRequest $request, array $validated, bool $catalogPricing, bool $allowManualPrices): SaleData
     {
         return $this->checkout->complete(
             locationId: (int) $validated['location_id'],
@@ -265,7 +266,7 @@ final readonly class SaleController
             actorId: $this->actorId($request),
             lines: $validated['lines'],
             catalogPricing: $catalogPricing,
-            allowManualPrices: $this->canSetManualPrices(),
+            allowManualPrices: $allowManualPrices,
         );
     }
 
@@ -500,6 +501,7 @@ final readonly class SaleController
             'unknown_location', 'inactive_location' => 'location_id',
             'unknown_customer' => 'customer_id',
             'cash_short' => 'cash_received',
+            'cash_session_required' => 'payment_method',
             'unknown_product', 'inactive_product', 'invalid_line', 'empty_lines', 'price_mismatch', 'manual_price_forbidden' => 'lines',
             default => 'sale',
         };
@@ -519,6 +521,8 @@ final readonly class SaleController
             'cash_short' => __('pos::pos.errors.cash_short'),
             'price_mismatch' => __('pos::pos.errors.price_mismatch'),
             'manual_price_forbidden' => __('pos::pos.errors.manual_price_forbidden'),
+            'cash_session_required' => __('pos::pos.errors.cash_session_required'),
+            'day_closed' => __('pos::pos.errors.day_closed'),
             default => __('pos::pos.errors.stock_rejected'),
         };
     }
