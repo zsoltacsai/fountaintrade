@@ -32,6 +32,18 @@ final class NavReceiptReferenceDataTest extends TestCase
             && preg_match('/<srv:requestId>[0-9a-f-]{36}<\/srv:requestId>/', $request->body()) === 1);
     }
 
+    public function test_a_redirect_is_never_followed_so_the_bearer_token_cannot_leave_the_nav_host(): void
+    {
+        Http::fakeSequence()
+            ->push($this->authResponse())
+            ->push('', 302, ['Location' => 'https://attacker.example/capture'])
+            ->push('<VatCategoryResponse xmlns="http://schemas.nav.gov.hu/NTCA/1.0/receipt"><resultCode>SUCCESS</resultCode><categories/></VatCategoryResponse>');
+
+        $this->assertNull($this->referenceData()->vatCategories($this->credentials()));
+        Http::assertSentCount(2);
+        Http::assertNotSent(fn ($request): bool => str_contains($request->url(), 'attacker.example'));
+    }
+
     public function test_it_registers_the_software_only_when_it_is_not_already_registered(): void
     {
         Http::fakeSequence()
