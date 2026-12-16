@@ -11,10 +11,13 @@ use FountainTrade\Core\Contracts\Entitlements\PlanSlug;
 use FountainTrade\Core\Contracts\Features\FeatureChangeOrigin;
 use FountainTrade\Core\Contracts\Features\FeatureScope;
 use FountainTrade\Core\Contracts\Features\ManagesFeatureFlags;
+use FountainTrade\Pos\Sales\CustomerLookup;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Tests\TestCase;
 
 final class CustomerLookupTest extends TestCase
@@ -160,6 +163,70 @@ final class CustomerLookupTest extends TestCase
         $this->customer($tenantId, 'Törölt Vevő', null, null, null, anonymized: true);
 
         $this->assertSame([], $this->names($cashier, 'Törölt'));
+    }
+
+    public function test_the_service_works_for_an_entitled_user_with_the_flag_on(): void
+    {
+        [$tenantId, $cashier] = $this->till();
+        $this->customer($tenantId, 'Kiss Béla', null, null, null);
+        $this->actingAs($cashier);
+
+        $found = $this->app->make(CustomerLookup::class)->search('Kiss');
+
+        $this->assertSame(['Kiss Béla'], array_map(static fn ($customer): string => $customer->name, $found));
+        $this->assertSame([], $this->app->make(CustomerLookup::class)->search('K'));
+    }
+
+    public function test_a_direct_service_call_with_the_flag_off_is_denied(): void
+    {
+        [$tenantId, $cashier] = $this->till();
+        $this->customer($tenantId, 'Kiss Béla', null, null, null);
+        $this->disableFeature('pos.customer-search');
+        $this->actingAs($cashier);
+
+        $this->assertDenied(fn () => $this->app->make(CustomerLookup::class)->search('Kiss'));
+    }
+
+    public function test_a_direct_service_call_without_the_pos_entitlement_is_denied(): void
+    {
+        [$tenantId, $cashier] = $this->till(plan: null);
+        $this->customer($tenantId, 'Kiss Béla', null, null, null);
+        $this->actingAs($cashier);
+
+        $this->assertDenied(fn () => $this->app->make(CustomerLookup::class)->search('Kiss'));
+    }
+
+    public function test_a_direct_service_call_without_the_sell_permission_is_denied(): void
+    {
+        [$tenantId] = $this->till();
+        $this->customer($tenantId, 'Kiss Béla', null, null, null);
+        $accountant = $this->addTenantMember($tenantId, SystemRole::Accountant);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($accountant);
+
+        $this->assertDenied(fn () => $this->app->make(CustomerLookup::class)->search('Kiss'));
+    }
+
+    public function test_a_direct_service_call_without_a_signed_in_user_is_denied(): void
+    {
+        [$tenantId] = $this->till();
+        $this->customer($tenantId, 'Kiss Béla', null, null, null);
+        $this->app['auth']->guard()->logout();
+
+        $this->assertDenied(fn () => $this->app->make(CustomerLookup::class)->search('Kiss'));
+    }
+
+    private function assertDenied(callable $call): void
+    {
+        try {
+            $call();
+        } catch (AuthorizationException|AccessDeniedHttpException) {
+            $this->addToAssertionCount(1);
+
+            return;
+        }
+
+        $this->fail('The service call was not denied.');
     }
 
     /**

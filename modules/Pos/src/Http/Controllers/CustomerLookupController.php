@@ -5,24 +5,17 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Http\Controllers;
 
 use FountainTrade\Customers\Contracts\CustomerData;
-use FountainTrade\Customers\Contracts\CustomerDirectory;
 use FountainTrade\Pos\Http\Requests\SearchCustomersRequest;
+use FountainTrade\Pos\Sales\CustomerLookup;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Gate;
 
 final readonly class CustomerLookupController
 {
-    public const string FLAG = 'pos.customer-search';
-
-    public const int LIMIT = 8;
-
-    public function __construct(private CustomerDirectory $customers) {}
+    public function __construct(private CustomerLookup $lookup) {}
 
     public function search(SearchCustomersRequest $request): JsonResponse
     {
-        Gate::authorize('pos.sales.sell');
-
-        $found = $this->customers->search((string) $request->string('q'), self::LIMIT);
+        $found = $this->lookup->search((string) $request->string('q'));
 
         return response()->json([
             'customers' => array_map(

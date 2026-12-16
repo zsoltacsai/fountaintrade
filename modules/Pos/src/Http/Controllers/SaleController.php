@@ -35,6 +35,7 @@ use FountainTrade\Pos\Receipts\ReceiptEmailer;
 use FountainTrade\Pos\Receipts\ReceiptService;
 use FountainTrade\Pos\Returns\QuantityMillis;
 use FountainTrade\Pos\Sales\Checkout;
+use FountainTrade\Pos\Sales\CustomerSearchGate;
 use FountainTrade\Pos\Sales\SaleKeyConflict;
 use FountainTrade\Pos\Sales\SaleRequestFingerprint;
 use FountainTrade\Pos\Sales\SaleSubmissionLedger;
@@ -75,7 +76,7 @@ final readonly class SaleController
         $locale = app()->getLocale();
         $timezone = $this->timezones->current();
         $currency = $this->currencyCode();
-        $customerSearchEnabled = $this->features->active(CustomerLookupController::FLAG);
+        $customerSearchEnabled = $this->features->active(CustomerSearchGate::FLAG);
         $customerQuery = $customerSearchEnabled ? '' : mb_substr(trim((string) $request->query('customer_q', '')), 0, 100);
 
         $locations = array_values(array_filter(
