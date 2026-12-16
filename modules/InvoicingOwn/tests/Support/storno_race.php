@@ -43,7 +43,7 @@ foreach (['lines', 'vat_summary'] as $key) {
     }
 }
 
-$body['totals'] = ['net' => -$body['totals']['net'], 'tax' => -$body['totals']['tax'], 'gross' => -$body['totals']['gross']];
+$body['totals'] = ['net' => -(int) $body['totals']['net'], 'tax' => -(int) $body['totals']['tax'], 'gross' => -(int) $body['totals']['gross']];
 
 $input = new OwnDocumentInput(
     invoiceId: (int) $stornoInvoiceId,
