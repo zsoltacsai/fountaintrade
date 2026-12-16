@@ -1,0 +1,1 @@
+- Új `core.default-country` feature flag (alapból be, a `features.platform_defaults` listában): `GET`/`PATCH /app/settings/default-country` oldal és menüpont az alapértelmezett országhoz, a `core.tenant-settings` flagtől függetlenül; a flag, a bérlő és a jogosultság a `Tenancy\DefaultCountrySettings` szolgáltatásban érvényesül, a módosítás auditált.

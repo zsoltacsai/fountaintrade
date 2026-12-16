@@ -1,0 +1,2 @@
+### 2026-12-16, Fix-pakk A, Core: `core.default-country` flag (Fix-pakk A)
+- Készült: az alapértelmezett ország beállításának saját, alapból bekapcsolt flagje, oldala és szolgáltatási belépési pontja (`DefaultCountrySettings`); a `core.tenant-settings` marad kikapcsolva. Részletek és a döntések (jogi sablonok érintetlenek, offline vevő-gyorsítótár nem készül): [`docs/handoff/entries/2026-12-16-default-country-flag.md`](../../../handoff/entries/2026-12-16-default-country-flag.md).

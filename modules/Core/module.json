@@ -71,6 +71,10 @@
         "core.tenant-settings": {
             "description": "Tenant settings endpoints.",
             "since": "2.0.0"
+        },
+        "core.default-country": {
+            "description": "Workspace setting for the default country of new customer, supplier and location addresses.",
+            "since": "2.0.1"
         }
     },
     "providers": [

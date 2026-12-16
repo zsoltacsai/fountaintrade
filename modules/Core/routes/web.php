@@ -6,6 +6,7 @@ use FountainTrade\Core\Contracts\Legal\TenantPrivacyTemplates;
 use FountainTrade\Core\Http\Controllers\AcceptTenantInvitationController;
 use FountainTrade\Core\Http\Controllers\AuditLogController;
 use FountainTrade\Core\Http\Controllers\DataProcessingAgreementController;
+use FountainTrade\Core\Http\Controllers\DefaultCountryController;
 use FountainTrade\Core\Http\Controllers\NotificationController;
 use FountainTrade\Core\Http\Controllers\PrivacyRegimeController;
 use FountainTrade\Core\Http\Controllers\PrivacyRequestController;
@@ -95,6 +96,16 @@ Route::middleware(['web', 'feature:core.notifications', 'auth', 'verified', 'ten
             ->name('notifications.read-all');
         Route::patch('notifications/{notification}/read', [NotificationController::class, 'markRead'])
             ->name('notifications.read');
+    });
+
+Route::middleware(['web', 'feature:core.default-country', 'auth', 'verified', 'tenant'])
+    ->prefix('app')
+    ->name('core.')
+    ->group(function (): void {
+        Route::get('settings/default-country', [DefaultCountryController::class, 'show'])
+            ->name('default-country.show');
+        Route::patch('settings/default-country', [DefaultCountryController::class, 'update'])
+            ->name('default-country.update');
     });
 
 Route::middleware(['web', 'feature:core.tenant-settings', 'auth', 'verified', 'tenant'])
