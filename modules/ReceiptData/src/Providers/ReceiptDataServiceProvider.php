@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\ReceiptData\Providers;
 
+use FountainTrade\Pos\Contracts\SubmittedDayLookup;
 use FountainTrade\ReceiptData\Console\CheckReceiptDeadlinesCommand;
 use FountainTrade\ReceiptData\Console\ProcessDueReceiptSubmissionsCommand;
 use FountainTrade\ReceiptData\Console\ProductionReadinessCommand;
@@ -17,6 +18,7 @@ use FountainTrade\ReceiptData\Services\NavReceiptReferenceData;
 use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
 use FountainTrade\ReceiptData\Services\ReceiptDataCredentials;
 use FountainTrade\ReceiptData\Services\ReceiptSubmissionService;
+use FountainTrade\ReceiptData\Services\ReceiptSubmittedDays;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
 
@@ -31,6 +33,7 @@ final class ReceiptDataServiceProvider extends ServiceProvider
         $this->app->singleton(NavVatCategoryMappings::class);
         $this->app->scoped(ReceiptDataCredentials::class);
         $this->app->scoped(ReceiptDataSubmissions::class, ReceiptSubmissionService::class);
+        $this->app->bind(SubmittedDayLookup::class, ReceiptSubmittedDays::class);
     }
 
     public function boot(): void
