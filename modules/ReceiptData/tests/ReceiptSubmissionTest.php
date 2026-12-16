@@ -671,6 +671,46 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertSame(['2026-12-01', '2026-12-01'], array_map(static fn (string $date): string => substr($date, 0, 10), DB::table('receipt_data_deadline_alerts')->orderBy('id')->pluck('applicable_date')->all()));
     }
 
+    public function test_a_deadline_alert_whose_notice_failed_is_raised_again_by_the_next_check(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 08:00:00', 'Europe/Budapest'));
+        $this->enableProduction();
+        $this->saveProductionCredentials();
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $this->app->extend(AuditLog::class, static fn (AuditLog $audit): AuditLog => new class($audit) implements AuditLog
+        {
+            private bool $failed = false;
+
+            public function __construct(private readonly AuditLog $inner) {}
+
+            public function record(AuditEntry $entry): void
+            {
+                if (! $this->failed && str_starts_with($entry->action, 'receipt_data.deadline.')) {
+                    $this->failed = true;
+
+                    throw new RuntimeException('Audit is unavailable.');
+                }
+
+                $this->inner->record($entry);
+            }
+
+            public function recent(?int $tenantId = null, int $limit = 50): array
+            {
+                return $this->inner->recent($tenantId, $limit);
+            }
+        });
+
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 0 deadline alert(s).')->assertSuccessful();
+        $this->assertSame(0, DB::table('receipt_data_deadline_alerts')->count());
+        $this->assertSame(0, $this->deadlineNotifications());
+
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 1 deadline alert(s).')->assertSuccessful();
+        $this->assertSame(1, DB::table('receipt_data_deadline_alerts')->count());
+        $this->assertSame(1, $this->deadlineNotifications('due_soon'));
+    }
+
     public function test_an_accepted_production_day_raises_no_deadline_alert_but_a_sandbox_acceptance_does_not_count(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-01 08:00:00', 'Europe/Budapest'));
