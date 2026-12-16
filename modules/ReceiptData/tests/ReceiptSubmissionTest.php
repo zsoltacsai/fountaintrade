@@ -7,6 +7,7 @@ namespace FountainTrade\ReceiptData\Tests;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
+use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
