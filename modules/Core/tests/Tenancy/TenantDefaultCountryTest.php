@@ -11,6 +11,7 @@ use FountainTrade\Core\Models\Tenant;
 use FountainTrade\Core\Tests\Concerns\InteractsWithAuditLog;
 use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -165,7 +166,7 @@ final class TenantDefaultCountryTest extends TestCase
                 ->where('tenant.effective_default_country', 'AT')
                 ->where('countries', static function (mixed $countries): bool {
                     /** @var list<array{value: string, label: string}> $options */
-                    $options = $countries;
+                    $options = $countries instanceof Collection ? $countries->all() : $countries;
                     $values = array_column($options, 'value');
 
                     return in_array('HU', $values, true) && in_array('AT', $values, true);

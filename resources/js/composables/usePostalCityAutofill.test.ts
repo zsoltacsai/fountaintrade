@@ -1,6 +1,11 @@
 import { nextTick, ref } from 'vue';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { usePostalCityAutofill } from '@/composables/usePostalCityAutofill';
+import { citiesForPostalCode } from '@/lib/postalCodes';
+
+beforeAll(async () => {
+    await citiesForPostalCode('HU', '2030');
+});
 
 const settle = async (): Promise<void> => {
     await nextTick();
