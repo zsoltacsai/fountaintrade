@@ -1,0 +1,495 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\InvoicingHu\Nav\Xml;
+
+use Carbon\CarbonImmutable;
+use FountainTrade\Invoicing\Contracts\BuyerTaxpayerStatus;
+use FountainTrade\Invoicing\Contracts\Country\DocumentBuyer;
+use FountainTrade\Invoicing\Contracts\Country\DocumentDraft;
+use FountainTrade\Invoicing\Contracts\Country\ProfileViolation;
+use FountainTrade\Invoicing\Contracts\InvoiceAppearance;
+use FountainTrade\Invoicing\Contracts\InvoiceLineData;
+use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
+use FountainTrade\Invoicing\Contracts\InvoiceType;
+use FountainTrade\InvoicingHu\Profile\HungarianInvoiceProfile;
+use FountainTrade\InvoicingHu\Profile\HungarianTaxNumber;
+use XMLWriter;
+
+final readonly class InvoiceDataBuilder
+{
+    public const string NAMESPACE = 'http://schemas.nav.gov.hu/OSA/3.0/data';
+
+    public const string BASE_NAMESPACE = 'http://schemas.nav.gov.hu/OSA/3.0/base';
+
+    public const string EXEMPTION_CASE = 'AAM';
+
+    public const string EXEMPTION_REASON = 'Alanyi adómentes';
+
+    private const array PAYMENT_METHODS = [
+        'transfer' => 'TRANSFER',
+        'cash' => 'CASH',
+        'card' => 'CARD',
+        'voucher' => 'VOUCHER',
+        'other' => 'OTHER',
+    ];
+
+    private const array UNITS = [
+        'db' => 'PIECE',
+        'darab' => 'PIECE',
+        'pcs' => 'PIECE',
+        'piece' => 'PIECE',
+        'kg' => 'KILOGRAM',
+        't' => 'TON',
+        'kwh' => 'KWH',
+        'nap' => 'DAY',
+        'day' => 'DAY',
+        'óra' => 'HOUR',
+        'hour' => 'HOUR',
+        'perc' => 'MINUTE',
+        'minute' => 'MINUTE',
+        'hónap' => 'MONTH',
+        'month' => 'MONTH',
+        'l' => 'LITER',
+        'liter' => 'LITER',
+        'km' => 'KILOMETER',
+        'm3' => 'CUBIC_METER',
+        'm³' => 'CUBIC_METER',
+        'm' => 'METER',
+        'fm' => 'LINEAR_METER',
+        'karton' => 'CARTON',
+        'csomag' => 'PACK',
+        'pack' => 'PACK',
+    ];
+
+    private const string POSTAL_CODE = '/^[A-Z0-9][A-Z0-9\s\-]{1,8}[A-Z0-9]$/';
+
+    private const string BANK_ACCOUNT = '/^(?:[0-9]{8}-[0-9]{8}-[0-9]{8}|[0-9]{8}-[0-9]{8}|[A-Z]{2}[0-9]{2}[0-9A-Za-z]{11,30})$/';
+
+    private const string QUANTITY = '/^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,10})?$/';
+
+    public function __construct(private HungarianInvoiceProfile $profile) {}
+
+    /**
+     * @throws InvoiceDataUnbuildable
+     */
+    public function build(DocumentDraft $draft, string $documentNumber): string
+    {
+        $violations = $this->profile->validate($draft);
+
+        if ($violations !== []) {
+            throw InvoiceDataUnbuildable::because(array_map(
+                static fn (ProfileViolation $violation): string => $violation->field.': '.$violation->code,
+                $violations,
+            ));
+        }
+
+        $problems = $this->invariantProblems($draft);
+
+        $writer = new XMLWriter;
+        $writer->openMemory();
+        $writer->setIndent(false);
+        $writer->startDocument('1.0', 'UTF-8');
+        $writer->startElementNs(null, 'InvoiceData', self::NAMESPACE);
+        $writer->writeAttribute('xmlns:base', self::BASE_NAMESPACE);
+        $writer->writeElement('invoiceNumber', $this->text($documentNumber, 50, 'invoice_number', $problems));
+        $writer->writeElement('invoiceIssueDate', $this->date($draft->invoiceDate, 'invoice_date', $problems));
+        $writer->writeElement('completenessIndicator', 'false');
+        $writer->startElement('invoiceMain');
+        $writer->startElement('invoice');
+        $writer->startElement('invoiceHead');
+        $this->supplier($writer, $draft->seller, $problems);
+        $this->customer($writer, $draft->buyer, $problems);
+        $this->detail($writer, $draft, $problems);
+        $writer->endElement();
+        $this->lines($writer, $draft, $problems);
+        $this->summary($writer, $draft);
+        $writer->endElement();
+        $writer->endElement();
+        $writer->endElement();
+        $writer->endDocument();
+
+        if ($problems !== []) {
+            throw InvoiceDataUnbuildable::because($problems);
+        }
+
+        return $writer->outputMemory();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function invariantProblems(DocumentDraft $draft): array
+    {
+        $problems = [];
+
+        if ($draft->type !== InvoiceType::Normal) {
+            $problems[] = 'type: invoice_type_not_supported';
+        }
+
+        $expected = [];
+        $net = 0;
+        $vat = 0;
+        $gross = 0;
+
+        foreach ($draft->lines as $index => $line) {
+            if ($line->netTotal + $line->vatTotal !== $line->grossTotal) {
+                $problems[] = 'lines.'.($index + 1).': amounts_do_not_add_up';
+            }
+
+            $key = $line->vatRateBasisPoints.'|'.$line->vatRateCode;
+            $current = $expected[$key] ?? [0, 0, 0];
+            $expected[$key] = [$current[0] + $line->netTotal, $current[1] + $line->vatTotal, $current[2] + $line->grossTotal];
+            $net += $line->netTotal;
+            $vat += $line->vatTotal;
+            $gross += $line->grossTotal;
+        }
+
+        $actual = [];
+
+        foreach ($draft->vatSummary as $summary) {
+            $actual[$summary->vatRateBasisPoints.'|'.$summary->vatRateCode] = [$summary->netTotal, $summary->vatTotal, $summary->grossTotal];
+        }
+
+        ksort($expected);
+        ksort($actual);
+
+        if ($expected !== $actual || count($actual) !== count($draft->vatSummary)) {
+            $problems[] = 'vat_summary: does_not_match_lines';
+        }
+
+        if ([$net, $vat, $gross] !== [$draft->netTotal, $draft->vatTotal, $draft->grossTotal]) {
+            $problems[] = 'totals: do_not_match_lines';
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @param  list<string>  $problems
+     */
+    private function supplier(XMLWriter $writer, InvoiceSellerSnapshot $seller, array &$problems): void
+    {
+        $writer->startElement('supplierInfo');
+        $this->taxNumber($writer, 'supplierTaxNumber', (string) $seller->taxNumber, 'seller.tax_number', $problems);
+        $writer->writeElement('supplierName', $this->text($seller->legalName, 512, 'seller.legal_name', $problems));
+
+        $writer->startElement('supplierAddress');
+        $streetType = NavText::clean((string) $seller->streetType);
+
+        if ($streetType !== '') {
+            $writer->startElement('base:detailedAddress');
+            $this->addressHead($writer, $seller->countryCode, $seller->postalCode, $seller->city, 'seller', $problems);
+            $writer->writeElement('base:streetName', $this->text($seller->streetName, 255, 'seller.street_name', $problems));
+            $writer->writeElement('base:publicPlaceCategory', $this->text($streetType, 50, 'seller.street_type', $problems));
+            $number = NavText::clean((string) $seller->houseNumber);
+
+            if ($number !== '') {
+                $writer->writeElement('base:number', $this->text($number, 50, 'seller.house_number', $problems));
+            }
+
+            $writer->endElement();
+        } else {
+            $writer->startElement('base:simpleAddress');
+            $this->addressHead($writer, $seller->countryCode, $seller->postalCode, $seller->city, 'seller', $problems);
+            $writer->writeElement('base:additionalAddressDetail', $this->text($seller->streetName.' '.$seller->houseNumber, 255, 'seller.street_name', $problems));
+            $writer->endElement();
+        }
+
+        $writer->endElement();
+
+        $account = $this->bankAccount($seller);
+
+        if ($account !== null) {
+            $writer->writeElement('supplierBankAccountNumber', $account);
+        }
+
+        $writer->endElement();
+    }
+
+    /**
+     * @param  list<string>  $problems
+     */
+    private function customer(XMLWriter $writer, DocumentBuyer $buyer, array &$problems): void
+    {
+        $writer->startElement('customerInfo');
+
+        if ($buyer->taxpayerStatus === BuyerTaxpayerStatus::PrivatePerson) {
+            $writer->writeElement('customerVatStatus', 'PRIVATE_PERSON');
+            $writer->endElement();
+
+            return;
+        }
+
+        if ($buyer->taxpayerStatus !== BuyerTaxpayerStatus::DomesticTaxpayer) {
+            $problems[] = 'buyer.taxpayer_status: buyer_status_not_supported';
+            $writer->endElement();
+
+            return;
+        }
+
+        $writer->writeElement('customerVatStatus', 'DOMESTIC');
+        $writer->startElement('customerVatData');
+        $this->taxNumber($writer, 'customerTaxNumber', (string) $buyer->taxNumber, 'buyer.tax_number', $problems);
+        $writer->endElement();
+        $writer->writeElement('customerName', $this->text($buyer->name, 512, 'buyer.name', $problems));
+        $writer->startElement('customerAddress');
+        $writer->startElement('base:simpleAddress');
+        $this->addressHead($writer, $buyer->countryCode, (string) $buyer->postalCode, (string) $buyer->city, 'buyer', $problems);
+        $line = NavText::clean((string) $buyer->addressLine);
+        $writer->writeElement('base:additionalAddressDetail', $this->text($line !== '' ? $line : trim((string) $buyer->street.' '.(string) $buyer->houseNumber), 255, 'buyer.address', $problems));
+        $writer->endElement();
+        $writer->endElement();
+        $writer->endElement();
+    }
+
+    /**
+     * @param  list<string>  $problems
+     */
+    private function detail(XMLWriter $writer, DocumentDraft $draft, array &$problems): void
+    {
+        $writer->startElement('invoiceDetail');
+        $writer->writeElement('invoiceCategory', 'NORMAL');
+        $writer->writeElement('invoiceDeliveryDate', $this->date($draft->fulfillmentDate, 'fulfillment_date', $problems));
+        $writer->writeElement('currencyCode', $draft->currencyCode);
+        $writer->writeElement('exchangeRate', '1');
+
+        $method = self::PAYMENT_METHODS[strtolower(trim((string) $draft->paymentMethod))] ?? null;
+
+        if ($method === null) {
+            $problems[] = 'payment_method: payment_method_not_supported';
+        } else {
+            $writer->writeElement('paymentMethod', $method);
+        }
+
+        if ($draft->dueDate !== null) {
+            $writer->writeElement('paymentDate', $this->date($draft->dueDate, 'due_date', $problems));
+        }
+
+        $appearance = match ($draft->appearance) {
+            InvoiceAppearance::Electronic => 'ELECTRONIC',
+            InvoiceAppearance::Paper => 'PAPER',
+            null => null,
+        };
+
+        if ($appearance === null) {
+            $problems[] = 'appearance: required';
+        } else {
+            $writer->writeElement('invoiceAppearance', $appearance);
+        }
+
+        $writer->endElement();
+    }
+
+    /**
+     * @param  list<string>  $problems
+     */
+    private function lines(XMLWriter $writer, DocumentDraft $draft, array &$problems): void
+    {
+        $writer->startElement('invoiceLines');
+        $writer->writeElement('mergedItemIndicator', 'false');
+
+        foreach (array_values($draft->lines) as $index => $line) {
+            $this->line($writer, $line, $index + 1, $problems);
+        }
+
+        $writer->endElement();
+    }
+
+    /**
+     * @param  list<string>  $problems
+     */
+    private function line(XMLWriter $writer, InvoiceLineData $line, int $number, array &$problems): void
+    {
+        $prefix = 'lines.'.$number;
+        $quantity = str_replace(',', '.', trim($line->quantity));
+
+        if (preg_match(self::QUANTITY, $quantity) !== 1) {
+            $problems[] = $prefix.'.quantity: invalid';
+        }
+
+        $writer->startElement('line');
+        $writer->writeElement('lineNumber', (string) $number);
+        $writer->writeElement('lineExpressionIndicator', 'true');
+        $writer->writeElement('lineDescription', $this->text($line->description, 512, $prefix.'.description', $problems));
+        $writer->writeElement('quantity', $quantity);
+        $this->unit($writer, (string) $line->unit, $prefix, $problems);
+        $writer->writeElement('unitPrice', (string) $line->unitPriceNet);
+        $writer->writeElement('unitPriceHUF', (string) $line->unitPriceNet);
+        $writer->startElement('lineAmountsNormal');
+        $writer->startElement('lineNetAmountData');
+        $writer->writeElement('lineNetAmount', $this->amount($line->netTotal));
+        $writer->writeElement('lineNetAmountHUF', $this->amount($line->netTotal));
+        $writer->endElement();
+        $this->vatRate($writer, 'lineVatRate', $line->vatRateBasisPoints, (string) $line->vatRateCode);
+        $writer->startElement('lineVatData');
+        $writer->writeElement('lineVatAmount', $this->amount($line->vatTotal));
+        $writer->writeElement('lineVatAmountHUF', $this->amount($line->vatTotal));
+        $writer->endElement();
+        $writer->startElement('lineGrossAmountData');
+        $writer->writeElement('lineGrossAmountNormal', $this->amount($line->grossTotal));
+        $writer->writeElement('lineGrossAmountNormalHUF', $this->amount($line->grossTotal));
+        $writer->endElement();
+        $writer->endElement();
+        $writer->endElement();
+    }
+
+    /**
+     * @param  list<string>  $problems
+     */
+    private function unit(XMLWriter $writer, string $unit, string $prefix, array &$problems): void
+    {
+        $clean = $this->text($unit, 50, $prefix.'.unit', $problems);
+        $known = self::UNITS[mb_strtolower($clean)] ?? null;
+
+        if ($known !== null) {
+            $writer->writeElement('unitOfMeasure', $known);
+
+            return;
+        }
+
+        $writer->writeElement('unitOfMeasure', 'OWN');
+        $writer->writeElement('unitOfMeasureOwn', $clean);
+    }
+
+    private function summary(XMLWriter $writer, DocumentDraft $draft): void
+    {
+        $writer->startElement('invoiceSummary');
+        $writer->startElement('summaryNormal');
+
+        foreach ($draft->vatSummary as $summary) {
+            $writer->startElement('summaryByVatRate');
+            $this->vatRate($writer, 'vatRate', $summary->vatRateBasisPoints, (string) $summary->vatRateCode);
+            $writer->startElement('vatRateNetData');
+            $writer->writeElement('vatRateNetAmount', $this->amount($summary->netTotal));
+            $writer->writeElement('vatRateNetAmountHUF', $this->amount($summary->netTotal));
+            $writer->endElement();
+            $writer->startElement('vatRateVatData');
+            $writer->writeElement('vatRateVatAmount', $this->amount($summary->vatTotal));
+            $writer->writeElement('vatRateVatAmountHUF', $this->amount($summary->vatTotal));
+            $writer->endElement();
+            $writer->startElement('vatRateGrossData');
+            $writer->writeElement('vatRateGrossAmount', $this->amount($summary->grossTotal));
+            $writer->writeElement('vatRateGrossAmountHUF', $this->amount($summary->grossTotal));
+            $writer->endElement();
+            $writer->endElement();
+        }
+
+        $writer->writeElement('invoiceNetAmount', $this->amount($draft->netTotal));
+        $writer->writeElement('invoiceNetAmountHUF', $this->amount($draft->netTotal));
+        $writer->writeElement('invoiceVatAmount', $this->amount($draft->vatTotal));
+        $writer->writeElement('invoiceVatAmountHUF', $this->amount($draft->vatTotal));
+        $writer->endElement();
+        $writer->startElement('summaryGrossData');
+        $writer->writeElement('invoiceGrossAmount', $this->amount($draft->grossTotal));
+        $writer->writeElement('invoiceGrossAmountHUF', $this->amount($draft->grossTotal));
+        $writer->endElement();
+        $writer->endElement();
+    }
+
+    private function vatRate(XMLWriter $writer, string $element, int $basisPoints, string $code): void
+    {
+        $writer->startElement($element);
+
+        if ($code === HungarianInvoiceProfile::EXEMPT_CODE) {
+            $writer->startElement('vatExemption');
+            $writer->writeElement('case', self::EXEMPTION_CASE);
+            $writer->writeElement('reason', self::EXEMPTION_REASON);
+            $writer->endElement();
+        } else {
+            $writer->writeElement('vatPercentage', sprintf('%d.%04d', intdiv($basisPoints, 10000), $basisPoints % 10000));
+        }
+
+        $writer->endElement();
+    }
+
+    /**
+     * @param  list<string>  $problems
+     */
+    private function taxNumber(XMLWriter $writer, string $element, string $taxNumber, string $field, array &$problems): void
+    {
+        $normalized = HungarianTaxNumber::normalize($taxNumber);
+
+        if ($normalized === null) {
+            $problems[] = $field.': invalid';
+
+            return;
+        }
+
+        [$taxpayerId, $vatCode, $countyCode] = explode('-', $normalized);
+        $writer->startElement($element);
+        $writer->writeElement('base:taxpayerId', $taxpayerId);
+        $writer->writeElement('base:vatCode', $vatCode);
+        $writer->writeElement('base:countyCode', $countyCode);
+        $writer->endElement();
+    }
+
+    /**
+     * @param  list<string>  $problems
+     */
+    private function addressHead(XMLWriter $writer, string $country, string $postalCode, string $city, string $party, array &$problems): void
+    {
+        $postal = NavText::clean($postalCode);
+
+        if (preg_match('/^[A-Z]{2}$/', $country) !== 1) {
+            $problems[] = $party.'.country_code: invalid';
+        }
+
+        if (preg_match(self::POSTAL_CODE, $postal) !== 1) {
+            $problems[] = $party.'.postal_code: invalid';
+        }
+
+        $writer->writeElement('base:countryCode', $country);
+        $writer->writeElement('base:postalCode', $postal);
+        $writer->writeElement('base:city', $this->text($city, 255, $party.'.city', $problems));
+    }
+
+    private function bankAccount(InvoiceSellerSnapshot $seller): ?string
+    {
+        foreach ([$seller->bankAccount, $seller->iban] as $candidate) {
+            $account = strtoupper((string) preg_replace('/\s+/', '', (string) $candidate));
+
+            if ($account !== '' && preg_match(self::BANK_ACCOUNT, $account) === 1) {
+                return $account;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  list<string>  $problems
+     */
+    private function text(string $value, int $maxLength, string $field, array &$problems): string
+    {
+        $clean = NavText::clean($value);
+
+        if ($clean === '') {
+            $problems[] = $field.': required';
+        } elseif (mb_strlen($clean) > $maxLength) {
+            $problems[] = $field.': too_long';
+        }
+
+        return $clean;
+    }
+
+    /**
+     * @param  list<string>  $problems
+     */
+    private function date(?CarbonImmutable $date, string $field, array &$problems): string
+    {
+        if ($date === null || $date->year < 2010) {
+            $problems[] = $field.': invalid';
+
+            return '';
+        }
+
+        return $date->format('Y-m-d');
+    }
+
+    private function amount(int $value): string
+    {
+        return sprintf('%d.00', $value);
+    }
+}
