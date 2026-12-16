@@ -279,4 +279,26 @@ final class OutboundPriceTest extends TestCase
             $this->assertSame('feature_disabled', $exception->reason);
         }
     }
+
+    public function test_another_tenants_connection_is_not_found_when_configuring_price_sync(): void
+    {
+        $this->world(priceSync: false);
+        $otherTenant = (int) DB::table('tenants')->insertGetId([
+            'name' => 'Other', 'slug' => 'other-'.bin2hex(random_bytes(4)), 'country_code' => 'HU', 'currency_code' => 'HUF',
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $foreign = (int) DB::table('channels_connections')->insertGetId([
+            'tenant_id' => $otherTenant, 'connector' => 'fake', 'name' => 'Foreign shop', 'status' => 'active', 'mode' => 'shadow',
+            'base_url' => 'https://other.example.com', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        try {
+            $this->app->make(OutboundControl::class)->configure($foreign, [], 'fixed', '0', 30, 60, true, 'vendolum');
+            $this->fail('A foreign connection was reachable.');
+        } catch (InvalidChannelOperation $exception) {
+            $this->assertSame('connection_not_found', $exception->reason);
+        }
+
+        $this->assertSame(0, OutboundItem::query()->withoutGlobalScopes()->where('connection_id', $foreign)->count());
+    }
 }
