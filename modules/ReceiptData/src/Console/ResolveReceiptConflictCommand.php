@@ -27,7 +27,7 @@ final class ResolveReceiptConflictCommand extends Command
         $argument = $this->argument('tenant');
         $date = CarbonImmutable::createFromFormat('!Y-m-d', (string) $this->argument('date'), 'Europe/Budapest');
 
-        if (! is_string($argument) || preg_match('/\A[1-9][0-9]{0,17}\z/', $argument) !== 1 || ! $date instanceof CarbonImmutable || $date->format('Y-m-d') !== (string) $this->argument('date')) {
+        if (preg_match('/\A[1-9][0-9]{0,17}\z/', $argument) !== 1 || ! $date instanceof CarbonImmutable || $date->format('Y-m-d') !== (string) $this->argument('date')) {
             $this->error('The tenant must be a positive whole id and the date must be formatted as Y-m-d.');
 
             return self::INVALID;

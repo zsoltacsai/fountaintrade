@@ -1236,7 +1236,7 @@ final class ReceiptSubmissionTest extends TestCase
 
         $this->assertSame('submitted', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
         $this->assertSame('12345678_20261201_9', DB::table('receipt_data_submissions')->where('id', $id)->value('nav_receipt_id'));
-        $this->assertNotNull($this->auditContext('receipt_data.submission.conflict_reconciled'));
+        $this->assertSame('12345678_20261201_9', $this->auditContext('receipt_data.submission.conflict_reconciled')['accepted_nav_id']);
     }
 
     public function test_re_checking_a_conflict_requeues_the_day_when_nav_holds_nothing(): void
@@ -1247,7 +1247,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY])->assertSuccessful();
 
         $this->assertSame('queued', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
-        $this->assertNotNull($this->auditContext('receipt_data.submission.conflict_requeued'));
+        $this->assertArrayHasKey('previous_request_id', $this->auditContext('receipt_data.submission.conflict_requeued'));
         Queue::assertPushed(SubmitReceiptData::class);
     }
 
