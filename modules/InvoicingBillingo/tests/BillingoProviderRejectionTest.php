@@ -170,6 +170,21 @@ final class BillingoProviderRejectionTest extends TestCase
         $this->assertNull($result->invoiceNumber);
     }
 
+    public function test_a_document_behind_a_duplicate_vendor_id_with_other_item_amounts_is_not_adopted(): void
+    {
+        $invoice = $this->verifiedInvoice(400);
+        $this->postBody = BillingoResponses::error('Duplicate vendor id. (id:28f4b8a70696f69bfc29dfb964225275)');
+        $document = BillingoResponses::matching($invoice, ['partner' => ['id' => 303, 'name' => 'Test Buyer']] + BillingoResponses::invoice(4242, 'FT-2026-4242', false, CarbonImmutable::today('Europe/Budapest')->toDateString()));
+        $document['items'][0]['vat_amount'] += 1;
+        $this->createdByPost = $document;
+
+        $result = $this->app->make(BillingoInvoiceProvider::class)->issue($invoice, $this->credentials(), self::OPERATION_KEY);
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('provider_items_mismatch', $result->messageCode);
+        $this->assertNull($result->invoiceNumber);
+    }
+
     public function test_a_duplicate_vendor_id_answer_without_a_findable_document_stays_uncertain(): void
     {
         $invoice = $this->verifiedInvoice(400);

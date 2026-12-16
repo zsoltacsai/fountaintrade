@@ -10,9 +10,11 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
+use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Invoicing\Invoices\ResolveUncertainInvoice;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use FountainTrade\Invoicing\Tests\Fakes\FakeInvoiceProvider;
@@ -109,6 +111,31 @@ final class UncertainInvoiceResolutionTest extends TestCase
         $this->assertSame('P-77', $stored->provider_invoice_id);
         $this->assertNull($stored->provider_message_code);
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'invoicing.invoice.uncertain_confirmed')->count());
+    }
+
+    public function test_a_confirmation_is_not_audited_when_the_locked_invoice_did_not_become_issued(): void
+    {
+        [, , $invoice] = $this->uncertainInvoice('provider_totals_mismatch');
+        $retrievals = 0;
+        Invoice::retrieved(function (Invoice $model) use (&$retrievals): void {
+            $retrievals++;
+
+            if ($retrievals === 2) {
+                $model->operation_key = 'operation-key-changed-meanwhile';
+            }
+        });
+
+        try {
+            $this->app->make(ResolveUncertainInvoice::class)->confirmIssued($invoice->id, 'P-77', 'FT-2026-77', CarbonImmutable::parse('2026-12-02'), 'ops@example.com', 'Totals verified by hand');
+            $this->fail('Expected the confirmation to be refused.');
+        } catch (InvalidInvoice $exception) {
+            $this->assertSame('not_uncertain', $exception->reason);
+        }
+
+        $stored = Invoice::withoutTenantScope()->findOrFail($invoice->id);
+        $this->assertSame(InvoiceStatus::Uncertain, $stored->status);
+        $this->assertNull($stored->invoice_number);
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'invoicing.invoice.uncertain_confirmed')->count());
     }
 
     public function test_the_operator_command_refuses_to_run_without_an_operator_a_reason_or_exactly_one_action(): void

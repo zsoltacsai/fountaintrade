@@ -14,6 +14,8 @@ final readonly class BillingoDocumentVerifier
 
     public const string ITEMS_MISMATCH = 'provider_items_mismatch';
 
+    private const float ITEM_AMOUNT_TOLERANCE = 1.0;
+
     public function __construct(private BillingoTenantMappingDirectory $mappings) {}
 
     /**
@@ -54,23 +56,25 @@ final readonly class BillingoDocumentVerifier
             return self::TOTALS_MISMATCH;
         }
 
-        return $this->itemsMatch($invoice, array_values($items)) ? null : self::ITEMS_MISMATCH;
+        return $this->itemsMismatch($invoice, array_values($items));
     }
 
     /**
      * @param  list<mixed>  $items
      */
-    private function itemsMatch(InvoiceData $invoice, array $items): bool
+    private function itemsMismatch(InvoiceData $invoice, array $items): ?string
     {
         if (count($items) !== count($invoice->lines)) {
-            return false;
+            return self::ITEMS_MISMATCH;
         }
+
+        $unverifiable = false;
 
         foreach ($invoice->lines as $position => $line) {
             $item = $items[$position];
 
             if (! is_array($item)) {
-                return false;
+                return self::ITEMS_MISMATCH;
             }
 
             $code = $line->vatRateCode === null ? null : $this->mappings->vatCodeFor($line->vatRateCode, $line->vatRateBasisPoints);
@@ -87,11 +91,25 @@ final readonly class BillingoDocumentVerifier
                 || ! (is_int($unitPrice) || is_float($unitPrice))
                 || abs((float) $unitPrice - $line->unitPriceNet) > 0.0005
             ) {
-                return false;
+                return self::ITEMS_MISMATCH;
+            }
+
+            $amounts = [
+                [$item['net_amount'] ?? null, $line->netTotal],
+                [$item['vat_amount'] ?? null, $line->vatTotal],
+                [$item['gross_amount'] ?? null, $line->grossTotal],
+            ];
+
+            foreach ($amounts as [$actual, $expected]) {
+                if (! (is_int($actual) || is_float($actual))) {
+                    $unverifiable = true;
+                } elseif (abs((float) $actual - (float) $expected) >= self::ITEM_AMOUNT_TOLERANCE) {
+                    return self::ITEMS_MISMATCH;
+                }
             }
         }
 
-        return true;
+        return $unverifiable ? self::UNVERIFIABLE : null;
     }
 
     /**

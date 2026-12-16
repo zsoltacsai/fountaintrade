@@ -64,11 +64,27 @@ final class BillingoReviewFixesTest extends TestCase
             'another item quantity' => [['items' => [['name' => 'Test line', 'quantity' => 2, 'net_unit_amount' => 1000, 'vat' => '27%']]], 'provider_items_mismatch'],
             'another item unit price' => [['items' => [['name' => 'Test line', 'quantity' => 1, 'net_unit_amount' => 900, 'vat' => '27%']]], 'provider_items_mismatch'],
             'another item vat code' => [['items' => [['name' => 'Test line', 'quantity' => 1, 'net_unit_amount' => 1000, 'vat' => '5%']]], 'provider_items_mismatch'],
+            'another item net amount with equal totals' => [['items' => [self::itemWith(['net_amount' => 1001])]], 'provider_items_mismatch'],
+            'another item vat amount with equal totals' => [['items' => [self::itemWith(['vat_amount' => 269])]], 'provider_items_mismatch'],
+            'another item gross amount with equal totals' => [['items' => [self::itemWith(['gross_amount' => 1271])]], 'provider_items_mismatch'],
+            'an item without amounts' => [['items' => [self::itemWith(['net_amount' => null, 'vat_amount' => null, 'gross_amount' => null])]], 'provider_document_unverifiable'],
             'an additional item' => [['items' => [
                 ['name' => 'Test line', 'quantity' => 1, 'net_unit_amount' => 1000, 'vat' => '27%'],
                 ['name' => 'Extra', 'quantity' => 1, 'net_unit_amount' => 1, 'vat' => '27%'],
             ]], 'provider_items_mismatch'],
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     * @return array<string, mixed>
+     */
+    private static function itemWith(array $changes): array
+    {
+        return array_filter(
+            [...['name' => 'Test line', 'quantity' => 1, 'net_unit_amount' => 1000, 'vat' => '27%', 'net_amount' => 1000, 'vat_amount' => 270, 'gross_amount' => 1270], ...$changes],
+            static fn (mixed $value): bool => $value !== null,
+        );
     }
 
     /** @param array<string, mixed> $override */
@@ -109,6 +125,16 @@ final class BillingoReviewFixesTest extends TestCase
 
         $this->assertSame(InvoiceStatus::Issued, $result->status);
         $this->assertSame('FT-2026-4242', $result->invoiceNumber);
+    }
+
+    public function test_item_amounts_that_differ_only_by_the_per_rate_rounding_do_not_block_the_issue(): void
+    {
+        $invoice = $this->preparedInvoice();
+        $this->created = [...BillingoResponses::matching($invoice, $this->baseDocument()), 'items' => [self::itemWith(['net_amount' => 1000.4, 'vat_amount' => 270.45, 'gross_amount' => 1270.85])]];
+
+        $result = $this->provider()->issue($invoice, $this->credentials(), self::OPERATION_KEY);
+
+        $this->assertSame(InvoiceStatus::Issued, $result->status);
     }
 
     public function test_issuing_without_an_installation_id_is_rejected_before_any_document_is_sent(): void
