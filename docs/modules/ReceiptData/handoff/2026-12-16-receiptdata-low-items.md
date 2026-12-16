@@ -1,0 +1,19 @@
+### 2026-12-16, fejlesztő szál, ReceiptData: az alacsony súlyú átvizsgálási tételek (A1–A5, A7, A9)
+- Készült (a K1-re épül, mert a kapu és a szolgáltatás ugyanazt az állományt érinti):
+  - **A1** a beküldés és az újrapróbálás értesítése a tényleges környezetet és kimenetet mondja: éles környezetben nem „sandbox", a már befogadott napról és a változatlan adatú, `failed`/`rejected` napról (amit a beküldés nem állít újra sorba) külön szöveg szól és az újrapróbálás gombra utal (`submission_queued_production`, `submission_already_submitted`, `submission_unchanged_use_retry`).
+  - **A2** a `ReceiptDataGate` a magyar bérlőt is megköveteli (flag + modul-jogosultság + HU), így a szolgáltatás, a futtató és a `process-due` söprő is betartja, nem csak az útvonalak.
+  - **A3** a negatív készpénz-kerekítés a dokumentum kategóriái között szétoszlik (a legnagyobbtól indulva, kategóriánként legfeljebb a dokumentum saját összegéig), így a két kulcsú, 2 Ft-os készpénzes vásárlás nem ad `negative_sale_document` blokkolót; az eddigi, egy kategóriába kerülő eset nem változik.
+  - **A4** ha a NAV-lista több oldalas, mint a lekérdezett oldalkorlát, a visszaadott eredmény `list_incomplete` (újrapróbálható), nem „nincs meg"; továbbá a beküldés **elutasítása egy korábbi, nem egyeztetett létrehozás után** nem lesz végleges `rejected`, hanem a következő kísérlet előbb egyeztet (a „kettős létrehozás" hiba elveszett válasz után ne tűnjön végleges elutasításnak). A kísérletszám-korlát végén `failed`, `outcome_uncertain` megmarad.
+  - **A5** a referenciaadat-hívások sem követnek átirányítást (a bearer token nem hagyhatja el a NAV-kiszolgálót).
+  - **A6** a `docs/permissions.md` rögzíti, hogy a modul az `invoicing.invoices.manage` jogot használja, és hogy a CLI rendszerhívás.
+  - **A7** a riportépítés ÁFA-kulcs, megfeleltetés és eredeti-eladás keresései a hívás alatt memoizáltak (`PreviewLookups`); a lekérdezések száma nem nő az eladások számával.
+  - **A9** ha az értesítés (audit vagy tulajdonosi értesítés) elbukik, a határidő-riasztás sora törlődik, így a következő ellenőrzés újra megpróbálja; eddig a sor megmaradt és soha többé nem értesített.
+- Tesztek: `ReceiptSubmissionTest` (A1, A2, A3, A4-elutasítás, A7, A9), `NavReceiptClientTest` (A4-lista), `NavReceiptReferenceDataTest` (A5).
+- Szerződésváltozás: nincs.
+- **Nincs javítva (prioritással):**
+  - A4 kategóriabontás-összevetés (közepes-alacsony): a NAV-lista válaszában csak darabszám és végösszeg van; a kategóriabontás összevetéséhez a hivatalos séma kell, ezt nem találgatjuk.
+  - A10 a beküldések nincsenek a bérlői exportban, az ÁFA-megfeleltetés csak a mai kulcsra menthető (alacsony); az adatkezelés az M2 szeletben (törlés, tisztítás) van, az export külön Architekt-egyeztetés.
+  - A7 a határidő-figyelő napokra tölti be az eladásokat (alacsony; a nap darabszáma korlátos, csak ha a forgalom nagy).
+  - Reports alacsony tételei (a hitelesítés előtti 422 és a 403 sorrendje, tizedesvessző, bájtsorrendű rendezés, a top termék kulcsa, beragadt `heavy` zár, riportonként egy per bérlő, lapozás hiánya, exportnapló): nem készültek el.
+  - A „kettős létrehozás hiba" pontos NAV-kódját a sandboxban kell ellenőrizni; a mostani védelem kód nélkül, óvatosan egyeztet.
+- Nincs kipróbálva helyben (a GitHub CI a döntő); `php -l` lefutott. NAV-hívás nem történt.

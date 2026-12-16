@@ -105,6 +105,8 @@ A modul elérése három feltételhez kötött: a `cash-management.sessions` fea
 
 A `invoicing.invoices.issue` és `.send` jogot a `2026_12_26_110000_grant_invoice_issue_and_send_to_custom_roles` adatmigráció minden egyedi szerepkörnek megadja, amelyik ma `invoicing.invoices.manage` jogot tart, így aki a szétválasztás előtt kiállíthatott, utána is kiállíthat; a rendszerszerepkörök (Tulajdonos, Vezető) a modul `module.json` fájlja szerint kapják.
 
+A ReceiptData modul (NAV eNyugta napi adatszolgáltatás) nem vezet be saját jogot: az útvonalai, a szolgáltatása és a beküldést kérő hívásai az `invoicing.invoices.manage` jogot kérik, a `receipt-data` modul-jogosultság (entitlement) és a `receipt-data.enyugta` feature flag mellett, magyar bérlőre. A CLI-parancsok (`ft:receipt-data:*`) rendszerhívások, ezeknek felhasználójuk nincs; a pilot-bérlőknek a modult bérlőnként kell bekapcsolni.
+
 ## manufacturing
 
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
