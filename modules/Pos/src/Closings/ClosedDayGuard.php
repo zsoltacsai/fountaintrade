@@ -17,6 +17,8 @@ final readonly class ClosedDayGuard
 
     private const int RECORD_CHANGED = 1020;
 
+    private const int MAX_STEPS = 366;
+
     public function __construct(
         private SubmittedDayLookup $submitted,
         private TenantTimezone $timezones,
@@ -43,11 +45,11 @@ final readonly class ClosedDayGuard
         }
     }
 
-    public function firstOpenInstant(int $locationId, CarbonImmutable $at): CarbonImmutable
+    public function firstOpenInstant(int $locationId, CarbonImmutable $at): ?CarbonImmutable
     {
         $instant = $at;
 
-        for ($guard = 0; $guard < 10; $guard++) {
+        for ($step = 0; $step < self::MAX_STEPS; $step++) {
             $end = $this->closedWindowEnd($locationId, $instant) ?? $this->submittedDayEnd($locationId, $instant);
 
             if (! $end instanceof CarbonImmutable) {
@@ -57,7 +59,7 @@ final readonly class ClosedDayGuard
             $instant = $end;
         }
 
-        return $instant;
+        return null;
     }
 
     private function submittedDayEnd(int $locationId, CarbonImmutable $at): ?CarbonImmutable

@@ -352,6 +352,27 @@ final class OfflineSaleSyncTest extends TestCase
         $this->assertSame('2026-12-09 23:00:00', DB::table('pos_sales')->value('completed_at'));
     }
 
+    public function test_a_conflict_stays_pending_when_no_open_day_can_be_found(): void
+    {
+        $this->travelTo('2026-12-09 01:00:00');
+        $this->app->instance(SubmittedDayLookup::class, new SubmittedDaysFake([], everyDay: true));
+
+        $conflictId = (int) $this->apiPost('pos.api.sales.store', $this->token, $this->offlineSale(1, ['device_completed_at' => '2026-12-08 22:30:00']))
+            ->assertAccepted()
+            ->assertJsonPath('conflict.reason', 'closed_day')
+            ->json('conflict.id');
+
+        $this->actAsTenant($this->tenantId);
+        $this->enableFeature('pos.offline');
+        $this->actingAs($this->manager)
+            ->postJson(route('pos.conflicts.accept', ['conflict' => $conflictId]))
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'still_in_conflict');
+
+        $this->assertSame(0, DB::table('pos_sales')->count());
+        $this->assertSame('pending', DB::table('pos_offline_conflicts')->where('id', $conflictId)->value('status'));
+    }
+
     public function test_accepting_a_closed_day_conflict_lands_on_the_next_open_instant(): void
     {
         $this->travelTo('2026-12-09 01:00:00');

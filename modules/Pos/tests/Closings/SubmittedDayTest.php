@@ -112,7 +112,44 @@ final class SubmittedDayTest extends TestCase
 
         $instant = $guard->firstOpenInstant($locationId, CarbonImmutable::parse('2026-12-10 12:00:00', 'UTC'));
 
+        $this->assertInstanceOf(CarbonImmutable::class, $instant);
         $this->assertSame('2026-12-11 23:00:00', $instant->setTimezone('UTC')->toDateTimeString());
+    }
+
+    public function test_the_first_open_instant_walks_a_run_of_submitted_days_longer_than_ten(): void
+    {
+        $this->travelTo('2026-12-10 12:00:00');
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $days = [];
+
+        for ($day = 10; $day <= 24; $day++) {
+            $days[] = sprintf('2026-12-%02d', $day);
+        }
+
+        $this->app->instance(SubmittedDayLookup::class, new SubmittedDaysFake($days));
+        $guard = $this->app->make(ClosedDayGuard::class);
+
+        $instant = $guard->firstOpenInstant($locationId, CarbonImmutable::parse('2026-12-10 12:00:00', 'UTC'));
+
+        $this->assertInstanceOf(CarbonImmutable::class, $instant);
+        $this->assertSame('2026-12-24 23:00:00', $instant->setTimezone('UTC')->toDateTimeString());
+        $this->assertFalse($guard->isClosed($locationId, $instant));
+    }
+
+    public function test_the_first_open_instant_gives_up_instead_of_returning_a_closed_instant(): void
+    {
+        $this->travelTo('2026-12-10 12:00:00');
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $this->app->instance(SubmittedDayLookup::class, new SubmittedDaysFake([], everyDay: true));
+        $guard = $this->app->make(ClosedDayGuard::class);
+
+        $this->assertNull($guard->firstOpenInstant($locationId, CarbonImmutable::parse('2026-12-10 12:00:00', 'UTC')));
     }
 
     /**

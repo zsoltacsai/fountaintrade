@@ -92,6 +92,14 @@ final readonly class OfflineSynchronizer
             $flags[] = OfflineFlag::CashNotRecorded;
         }
 
+        $completedAt = $this->effectiveTime($device, $at);
+
+        if ($completedAt === null) {
+            $this->advance($device, $serial, $payload);
+
+            return $this->conflict($device, ConflictKind::Sale, $payload, ConflictReason::ClosedDay, 'no_open_day', $override);
+        }
+
         $input = new OfflineSaleInput(
             deviceId: $device->id,
             clientUuid: $uuid,
@@ -99,7 +107,7 @@ final readonly class OfflineSynchronizer
             receiptNumber: $number,
             receiptToken: (string) $payload['receipt_token'],
             deviceCompletedAt: $this->storable($at),
-            completedAt: $this->effectiveTime($device, $at),
+            completedAt: $completedAt,
             vatAt: $vatAt,
             flags: $flags,
         );
@@ -189,13 +197,21 @@ final readonly class OfflineSynchronizer
         }
 
         $flags = $serial > $device->last_receipt_serial + 1 ? [OfflineFlag::SequenceGap] : [];
+        $returnedAt = $this->effectiveTime($device, $at);
+
+        if ($returnedAt === null) {
+            $this->advance($device, $serial, $payload);
+
+            return $this->conflict($device, ConflictKind::Return, $payload, ConflictReason::ClosedDay, 'no_open_day', $override);
+        }
+
         $input = new OfflineReturnInput(
             deviceId: $device->id,
             clientUuid: $uuid,
             deviceSequence: (int) $payload['device_sequence'],
             receiptNumber: $number,
             deviceCompletedAt: $this->storable($at),
-            returnedAt: $this->effectiveTime($device, $at),
+            returnedAt: $returnedAt,
             flags: $flags,
         );
         $refundMethod = isset($payload['refund_method']) ? PaymentMethod::tryFrom((string) $payload['refund_method']) : null;
@@ -403,7 +419,7 @@ final readonly class OfflineSynchronizer
         return $at->greaterThan(CarbonImmutable::now()) || $this->windowProblem($device, $at) === ConflictReason::ClockInPast;
     }
 
-    private function effectiveTime(Device $device, CarbonImmutable $at): CarbonImmutable
+    private function effectiveTime(Device $device, CarbonImmutable $at): ?CarbonImmutable
     {
         if ($this->implausible($device, $at) || $this->closedDays->isClosed($device->location_id, $at)) {
             return $this->closedDays->firstOpenInstant($device->location_id, CarbonImmutable::now());
