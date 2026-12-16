@@ -256,6 +256,6 @@ final class ReportCorrectnessTest extends TestCase
             ->assertOk()
             ->streamedContent();
 
-        return array_map(static fn (string $line): array => str_getcsv($line, ';', '"', ''), array_values(array_filter(explode("\n", trim($csv)))));
+        return array_map(static fn (string $line): array => str_getcsv($line, ';', '"', ''), array_values(array_filter(explode("\n", trim(ltrim($csv, "\xEF\xBB\xBF"))))));
     }
 }
