@@ -174,6 +174,7 @@
     --sidebar-accent-foreground: oklch(0.99 0 0);
     --sidebar-border: oklch(0.28 0.012 270);
     --sidebar-ring: oklch(0.65 0.19 273);
+    --sidebar-scrollbar: oklch(0.72 0.012 270 / 0.4);
 
     --page-padding: 1.5rem;
     --card-padding: 1.25rem;
@@ -330,6 +331,16 @@
 
 @utility tabular {
     font-variant-numeric: tabular-nums;
+}
+
+@utility scrollbar-overlay {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+
+    &:hover,
+    &:focus-within {
+        scrollbar-color: var(--sidebar-scrollbar) transparent;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

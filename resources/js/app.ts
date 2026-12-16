@@ -5,17 +5,17 @@ import { initializeI18nFromDocument, listenForI18nUpdates } from '@/i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
+import { formatDocumentTitle } from '@/lib/documentTitle';
 import { initializeFlashToast } from '@/lib/flashToast';
 import { initializeTenantSelection } from '@/lib/tenantSelection';
-
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 async function bootstrap(): Promise<void> {
     await initializeI18nFromDocument();
     listenForI18nUpdates();
 
     await createInertiaApp({
-        title: (title) => (title ? `${title} - ${appName}` : appName),
+        title: (title) =>
+            formatDocumentTitle(title, import.meta.env.VITE_APP_NAME),
         layout: (name) => {
             switch (true) {
                 case name === 'Welcome':

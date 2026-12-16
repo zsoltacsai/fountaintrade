@@ -33,7 +33,7 @@ const { isMobile, state } = useSidebar();
                     >
                         <UserInfo :user="user" :show-email="true" />
                         <ChevronsUpDown
-                            class="ml-auto size-4!"
+                            class="ml-auto size-4! group-data-[collapsible=icon]:hidden"
                             aria-hidden="true"
                         />
                     </SidebarMenuButton>
