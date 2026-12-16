@@ -313,7 +313,7 @@ final readonly class OrderApprovals
         $shortages = [];
 
         foreach ($requested as $productId => $quantity) {
-            $available = BigDecimal::of($this->ledger->level($locationId, $productId)?->quantity ?? '0');
+            $available = BigDecimal::of($this->ledger->level($locationId, $productId)->quantity ?? '0');
 
             if ($available->isLessThan($quantity)) {
                 $shortages[] = new OrderShortage($productId, $this->plain($quantity), $this->plain($available));

@@ -11,6 +11,7 @@ use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Events\ChannelOrderApproved;
 use FountainTrade\Channels\Events\ChannelOrderRejected;
 use FountainTrade\Channels\Models\Order;
+use FountainTrade\Channels\Services\OrderApprovalResult;
 use FountainTrade\Channels\Services\OrderApprovals;
 use FountainTrade\Channels\Services\OrderDeductions;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithCatalogProducts;
@@ -253,6 +254,8 @@ final class OrderApprovalTest extends TestCase
 
         $results = $this->approvals->approveMany([$good, $short, $blocked, 99999], 'batch-key-0001');
 
+        $this->assertInstanceOf(OrderApprovalResult::class, $results[$good]);
+        $this->assertInstanceOf(OrderApprovalResult::class, $results[$short]);
         $this->assertTrue($results[$good]->succeeded());
         $this->assertFalse($results[$short]->succeeded());
         $this->assertSame('order_not_approvable', $results[$blocked]);
@@ -274,14 +277,9 @@ final class OrderApprovalTest extends TestCase
         foreach ([SystemRole::Cashier, SystemRole::Accountant] as $role) {
             $this->actingAs($this->addMember($this->tenantId, $role));
 
-            try {
-                $this->approvals->approve($id, self::KEY);
-                $this->fail('A '.$role->value.' approved an order.');
-            } catch (AuthorizationException) {
-                $this->assertSame(Order::RECEIVED, Order::query()->findOrFail($id)->status);
-            }
-
+            $this->expectedDenied(fn () => $this->approvals->approve($id, self::KEY));
             $this->expectedDenied(fn () => $this->approvals->reject($id, 'no', self::KEY));
+            $this->assertSame(Order::RECEIVED, Order::query()->findOrFail($id)->status);
         }
 
         $this->assertSame(10.0, $this->stock($this->productId));
