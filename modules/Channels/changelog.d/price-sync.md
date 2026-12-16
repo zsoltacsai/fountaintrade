@@ -1,0 +1,1 @@
+- Ár-szinkron: `price` tételek a `ProductPriceChanged` eseményre, bruttó vagy nettó ár a bolt adóbeállítása szerint, pénznem-kapu, igazságforrás-beállítás, árnyék mód és ár az eltéréslistán.

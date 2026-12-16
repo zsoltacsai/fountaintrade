@@ -16,6 +16,7 @@ use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\FieldGroup;
 use FountainTrade\Channels\Contracts\InboundNotice;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
+use FountainTrade\Channels\Contracts\OutboundPrice;
 use FountainTrade\Channels\Contracts\PriceBasis;
 use FountainTrade\Channels\Contracts\PushItemResult;
 use FountainTrade\Channels\Contracts\PushResult;
@@ -25,7 +26,9 @@ use FountainTrade\Channels\Contracts\RemoteProduct;
 use FountainTrade\Channels\Contracts\RemoteProductPage;
 use FountainTrade\Channels\Contracts\StoreProfile;
 use FountainTrade\ChannelsWooCommerce\Http\WooCommerceClient;
+use FountainTrade\Core\Contracts\Money\Currency;
 use SensitiveParameter;
+use Throwable;
 
 final readonly class WooCommerceConnector implements ChannelConnector
 {
@@ -247,7 +250,71 @@ final readonly class WooCommerceConnector implements ChannelConnector
 
     public function pushPrices(ConnectionAccess $access, array $items): PushResult
     {
-        throw $this->notAvailable();
+        if (count($items) > self::BATCH_SIZE) {
+            throw InvalidChannelOperation::because('batch_too_large');
+        }
+
+        $results = [];
+        $groups = [];
+
+        foreach ($items as $item) {
+            $price = $this->priceText($item);
+
+            if ($price === null || preg_match('/^\d+$/', $item->externalId) !== 1) {
+                $results[] = PushItemResult::rejected($item->externalId, 'invalid_price');
+
+                continue;
+            }
+
+            $groups[$item->externalParentId ?? ''][] = ['id' => (int) $item->externalId, 'regular_price' => $price];
+        }
+
+        foreach ($groups as $parent => $updates) {
+            $path = $parent === '' ? 'products/batch' : 'products/'.rawurlencode((string) $parent).'/variations/batch';
+            $body = $this->client->post($access, $path, ['update' => $updates])->body;
+            $rows = is_array($body['update'] ?? null) ? $body['update'] : [];
+            $answered = [];
+
+            foreach ($rows as $row) {
+                if (! is_array($row) || ! is_scalar($row['id'] ?? null)) {
+                    continue;
+                }
+
+                $id = (string) $row['id'];
+                $answered[(int) $id] = true;
+                $error = $row['error'] ?? null;
+
+                if (is_array($error)) {
+                    $code = is_string($error['code'] ?? null) ? $error['code'] : '';
+                    $results[] = PushItemResult::rejected($id, str_ends_with($code, '_invalid_id') ? 'remote_missing' : 'rejected');
+
+                    continue;
+                }
+
+                $results[] = PushItemResult::ok($id);
+            }
+
+            foreach ($updates as $update) {
+                if (! isset($answered[$update['id']])) {
+                    $results[] = PushItemResult::retryable((string) $update['id'], 'no_result');
+                }
+            }
+        }
+
+        return new PushResult($results);
+    }
+
+    private function priceText(OutboundPrice $item): ?string
+    {
+        if ($item->amountMinor < 0 || $item->amountMinor > 999_999_999_999_999 || preg_match('/^[A-Z]{3}$/', $item->currencyCode) !== 1) {
+            return null;
+        }
+
+        try {
+            return (string) BigDecimal::ofUnscaledValue($item->amountMinor, Currency::of($item->currencyCode)->fractionDigits);
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     public function upsertProducts(ConnectionAccess $access, array $items): PushResult

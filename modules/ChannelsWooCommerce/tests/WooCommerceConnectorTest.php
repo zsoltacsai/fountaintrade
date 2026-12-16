@@ -346,7 +346,6 @@ final class WooCommerceConnectorTest extends TestCase
     {
         $connector = $this->connector($this->factory([]));
         $calls = [
-            fn () => $connector->pushPrices($this->access(), []),
             fn () => $connector->upsertProducts($this->access(), []),
             fn () => $connector->registerWebhooks($this->access(), 'https://app.example/h', 'secret'),
             fn () => $connector->removeWebhooks($this->access(), []),

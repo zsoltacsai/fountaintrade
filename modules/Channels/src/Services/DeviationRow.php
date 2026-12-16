@@ -10,6 +10,7 @@ final readonly class DeviationRow
 {
     public function __construct(
         public int $itemId,
+        public string $kind,
         public int $productId,
         public ?string $productSku,
         public ?string $externalId,

@@ -241,6 +241,7 @@ return [
         'invalid_selection' => 'Legfeljebb 1000 találatot jelölhetsz ki egyszerre.',
         'sku_too_long' => 'A cikkszám 190 karakternél hosszabb, ezért nem rendelhető össze.',
         'invalid_filter' => 'A keresés vagy a szűrő értéke érvénytelen.',
+        'currency_mismatch' => 'A webshop pénzneme eltér a munkaterület pénznemétől, ezért az árak nem szinkronizálhatók ide.',
         'invalid_settings' => 'A szinkronbeállítások tartományon kívül esnek. Ellenőrizd a tartalékot, a késleltetést és a kérés-korlátot.',
         'invalid_location' => 'Olyan raktárhelyet válassz, amely létezik a munkaterületen.',
         'locations_required' => 'Élesítés előtt válassz legalább egy raktárhelyet.',
@@ -259,6 +260,10 @@ return [
             'reserve' => 'Tartalék',
             'delay' => 'Küldés előtti késleltetés (másodperc)',
             'rate_limit' => 'Kérés percenként',
+            'price_sync' => 'Árak küldése a webshopba',
+            'price_source' => 'Az árak igazságforrása',
+            'source_vendolum' => 'Vendolum',
+            'source_store' => 'A webshop',
             'save' => 'Beállítások mentése',
         ],
         'live' => [
@@ -274,6 +279,7 @@ return [
         'deviations' => [
             'title' => 'Küldésre váró értékek',
             'empty' => 'Nincs küldésre váró érték.',
+            'kinds' => ['stock' => 'Készlet', 'price' => 'Ár'],
             'columns' => ['product' => 'Webshop-termék', 'quantity' => 'Küldendő mennyiség'],
         ],
         'counts' => ['pending' => 'Várakozik', 'failed' => 'Sikertelen'],

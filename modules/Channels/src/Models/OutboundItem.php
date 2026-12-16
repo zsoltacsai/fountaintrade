@@ -29,6 +29,8 @@ final class OutboundItem extends Model
 
     public const string KIND_STOCK = 'stock';
 
+    public const string KIND_PRICE = 'price';
+
     public const string DIRTY = 'dirty';
 
     public const string SENDING = 'sending';

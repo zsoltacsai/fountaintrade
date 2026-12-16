@@ -26,6 +26,10 @@ final readonly class OutboundSettingsData
 
     public const string MAX_FIXED_RESERVE = '1000000';
 
+    public const string SOURCE_VENDOLUM = 'vendolum';
+
+    public const string SOURCE_STORE = 'store';
+
     /**
      * @param  list<int>  $locationIds
      */
@@ -35,6 +39,8 @@ final readonly class OutboundSettingsData
         public string $reserve,
         public int $delaySeconds,
         public int $rateLimitPerMinute,
+        public bool $priceSync = false,
+        public string $priceSource = self::SOURCE_VENDOLUM,
     ) {}
 
     /**
@@ -56,6 +62,8 @@ final readonly class OutboundSettingsData
             is_string($reserve) && is_numeric($reserve) ? $reserve : '0',
             is_int($delay) ? max(0, min(self::MAX_DELAY, $delay)) : self::DEFAULT_DELAY,
             is_int($rate) ? max(self::MIN_RATE_LIMIT, min(self::MAX_RATE_LIMIT, $rate)) : self::DEFAULT_RATE_LIMIT,
+            ($stored['price_sync'] ?? false) === true,
+            ($stored['price_source'] ?? null) === self::SOURCE_STORE ? self::SOURCE_STORE : self::SOURCE_VENDOLUM,
         );
     }
 }

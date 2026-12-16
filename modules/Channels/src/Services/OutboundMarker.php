@@ -25,6 +25,22 @@ final readonly class OutboundMarker
      */
     public function markStock(int $tenantId, int $productId, ?int $locationId): array
     {
+        return $this->markProduct($tenantId, $productId, $locationId, OutboundItem::KIND_STOCK);
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function markPrice(int $tenantId, int $productId): array
+    {
+        return $this->markProduct($tenantId, $productId, null, OutboundItem::KIND_PRICE);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function markProduct(int $tenantId, int $productId, ?int $locationId, string $kind): array
+    {
         $links = ProductLink::query()->withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
             ->where('product_id', $productId)
@@ -58,13 +74,21 @@ final readonly class OutboundMarker
                 continue;
             }
 
-            $connected = $locations->get($connection->id);
+            if ($kind === OutboundItem::KIND_PRICE) {
+                $settings = OutboundSettingsData::of($connection, []);
 
-            if ($connected === null || ($locationId !== null && ! $connected->contains('location_id', $locationId))) {
-                continue;
+                if (! $settings->priceSync || $settings->priceSource !== OutboundSettingsData::SOURCE_VENDOLUM) {
+                    continue;
+                }
+            } else {
+                $connected = $locations->get($connection->id);
+
+                if ($connected === null || ($locationId !== null && ! $connected->contains('location_id', $locationId))) {
+                    continue;
+                }
             }
 
-            $this->upsert($tenantId, $connection, $link->id);
+            $this->upsert($tenantId, $connection, $link->id, $kind);
             $touched[$connection->id] = $connection->id;
         }
 
@@ -74,7 +98,7 @@ final readonly class OutboundMarker
     /**
      * @param  list<int>  $linkIds
      */
-    public function markLinks(int $tenantId, array $linkIds): void
+    public function markLinks(int $tenantId, array $linkIds, string $kind = OutboundItem::KIND_STOCK): void
     {
         if ($linkIds === []) {
             return;
@@ -95,12 +119,12 @@ final readonly class OutboundMarker
             $connection = $connections->get($link->connection_id);
 
             if ($connection !== null) {
-                $this->upsert($tenantId, $connection, $link->id);
+                $this->upsert($tenantId, $connection, $link->id, $kind);
             }
         }
     }
 
-    private function upsert(int $tenantId, Connection $connection, int $linkId): void
+    private function upsert(int $tenantId, Connection $connection, int $linkId, string $kind): void
     {
         $settings = OutboundSettingsData::of($connection, []);
         $now = now();
@@ -113,7 +137,7 @@ final readonly class OutboundMarker
             .'status = VALUES(status), dirty_at = VALUES(dirty_at), attempts = 0, last_error_code = NULL, '
             .'claimed_by = NULL, claimed_until = NULL, computed_quantity = NULL, computed_at = NULL, updated_at = VALUES(updated_at)',
             [
-                $tenantId, $connection->id, $linkId, OutboundItem::KIND_STOCK, OutboundItem::DIRTY,
+                $tenantId, $connection->id, $linkId, $kind, OutboundItem::DIRTY,
                 $now, $now->copy()->addSeconds($settings->delaySeconds), $now, $now,
                 OutboundItem::DIRTY,
             ],

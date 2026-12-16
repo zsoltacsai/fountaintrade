@@ -57,6 +57,7 @@ final readonly class OutboundControl
 
             $rows[] = new DeviationRow(
                 $item->id,
+                $item->kind,
                 $link->product_id,
                 $link->external_sku,
                 $link->external_id,
@@ -77,9 +78,13 @@ final readonly class OutboundControl
     /**
      * @param  list<int>  $locationIds
      */
-    public function configure(int $connectionId, array $locationIds, string $reserveMode, string $reserve, int $delaySeconds, int $rateLimit): OutboundSettingsData
+    public function configure(int $connectionId, array $locationIds, string $reserveMode, string $reserve, int $delaySeconds, int $rateLimit, bool $priceSync = false, string $priceSource = OutboundSettingsData::SOURCE_VENDOLUM): OutboundSettingsData
     {
         $this->gate->authorize(OutboundDispatcher::FLAG, Connections::SETTINGS);
+
+        if ($priceSync) {
+            $this->gate->assert(OutboundDispatcher::PRICE_FLAG);
+        }
 
         $locationIds = array_values(array_unique(array_map('intval', $locationIds)));
 
@@ -87,6 +92,7 @@ final readonly class OutboundControl
             || ! in_array($reserveMode, [OutboundSettingsData::FIXED, OutboundSettingsData::PERCENT], true)
             || $delaySeconds < 0 || $delaySeconds > OutboundSettingsData::MAX_DELAY
             || $rateLimit < OutboundSettingsData::MIN_RATE_LIMIT || $rateLimit > OutboundSettingsData::MAX_RATE_LIMIT
+            || ! in_array($priceSource, [OutboundSettingsData::SOURCE_VENDOLUM, OutboundSettingsData::SOURCE_STORE], true)
             || ! $this->validReserve($reserveMode, $reserve)) {
             throw InvalidChannelOperation::because('invalid_settings');
         }
@@ -99,9 +105,13 @@ final readonly class OutboundControl
 
         $tenantId = 0;
 
-        DB::transaction(function () use ($connectionId, $locationIds, $reserveMode, $reserve, $delaySeconds, $rateLimit, &$tenantId): void {
+        DB::transaction(function () use ($connectionId, $locationIds, $reserveMode, $reserve, $delaySeconds, $rateLimit, $priceSync, $priceSource, &$tenantId): void {
             $locked = Connection::query()->lockForUpdate()->find($connectionId) ?? throw InvalidChannelOperation::because('connection_not_found');
             $tenantId = $locked->tenant_id;
+
+            if ($priceSync && ! $this->currencyMatches($locked)) {
+                throw InvalidChannelOperation::because('currency_mismatch');
+            }
 
             DB::table('channels_connection_locations')->where('tenant_id', $locked->tenant_id)->where('connection_id', $locked->id)->delete();
 
@@ -120,7 +130,13 @@ final readonly class OutboundControl
                 'reserve' => $reserve,
                 'delay' => $delaySeconds,
                 'rate_limit' => $rateLimit,
+                'price_sync' => $priceSync,
+                'price_source' => $priceSource,
             ]]])->save();
+
+            if (! $priceSync) {
+                OutboundItem::query()->where('connection_id', $locked->id)->where('kind', OutboundItem::KIND_PRICE)->delete();
+            }
         });
 
         $connection = $this->find($connectionId);
@@ -129,7 +145,14 @@ final readonly class OutboundControl
             ->orderBy('id')
             ->pluck('id')
             ->chunk(self::MARK_CHUNK)
-            ->each(fn ($ids) => $this->marker->markLinks($tenantId, array_values($ids->map(static fn (mixed $id): int => (int) $id)->all())));
+            ->each(function ($ids) use ($tenantId, $priceSync, $priceSource): void {
+                $linkIds = array_values($ids->map(static fn (mixed $id): int => (int) $id)->all());
+                $this->marker->markLinks($tenantId, $linkIds);
+
+                if ($priceSync && $priceSource === OutboundSettingsData::SOURCE_VENDOLUM) {
+                    $this->marker->markLinks($tenantId, $linkIds, OutboundItem::KIND_PRICE);
+                }
+            });
 
         return OutboundSettingsData::of($connection, $this->quantity->locationIds($connection));
     }
@@ -178,6 +201,13 @@ final readonly class OutboundControl
                 occurredAt: now()->toImmutable(),
             ));
         });
+    }
+
+    private function currencyMatches(Connection $connection): bool
+    {
+        $tenantCurrency = DB::table('tenants')->where('id', $connection->tenant_id)->value('currency_code');
+
+        return is_string($tenantCurrency) && $connection->store_currency !== null && strtoupper($connection->store_currency) === strtoupper($tenantCurrency);
     }
 
     private function validReserve(string $mode, string $reserve): bool

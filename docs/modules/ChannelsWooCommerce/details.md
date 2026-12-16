@@ -12,6 +12,8 @@ A rövid, kötelező rész: [`modules/ChannelsWooCommerce/AGENTS.md`](../../../m
 
 - **C6 (készül):** `pushStock()` megvalósítva. A termékek egy `POST products/batch` hívással mennek (`update` tömb: `id`, `stock_quantity` egészként), a változatok szülőnként egy `POST products/{szülő}/variations/batch` hívással; a köteg legfeljebb 100 elem (felette `batch_too_large`). A mennyiség 1–9 számjegyű nemnegatív egész lehet, más érték `invalid_quantity` elutasítás, hívás nélkül. Az eredmény tételenként: `error` mező `…_invalid_id` kóddal `remote_missing`, más hiba `rejected`, `manage_stock: false` vagy üres `stock_quantity` `stock_not_managed` (a bolt a nem kezelt készletű terméken az írást csendben figyelmen kívül hagyja, 200-zal, ezért a válaszból derül ki), a nem válaszolt tétel `retryable`. A 401/403/429/5xx a közös `ConnectorFailure`-ként megy tovább.
 
+- **C7 (készül):** `pushPrices()` megvalósítva: `regular_price` decimális szövegként (a pénznem tizedeshelyeivel, pl. `1300`, `12.50`), termékek a `products/batch`, változatok a `products/{szülő}/variations/batch` végponton, legfeljebb 100 elem; negatív, 15 számjegynél nagyobb vagy hibás pénznemkódú ár `invalid_price` elutasítás hívás nélkül. A `sale_price` nem része a kérésnek (a C2 mérése szerint a normál ár frissítése az akciós árat megtartja).
+
 ## Tesztek
 
 - `WooCommerceConnectorContractTest`: a `Channels\Contracts\Testing\AbstractChannelReadContract` olvasó szerződéses készlet (képességek, `verify`, az összes hibaok a két olvasó műveletre, lapozás), memóriabeli hamis WooCommerce-bolttal (`Illuminate\Http\Client\Factory::fake`). A teljes, író és webhook műveleteket is lefedő `AbstractChannelConnectorContract` a C6–C9 szelettel kerül ide.
