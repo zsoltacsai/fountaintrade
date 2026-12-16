@@ -985,6 +985,31 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertSame(2, $this->requestsTo('/receipt/create'));
     }
 
+    public function test_a_rejection_after_an_unreconciled_create_is_reconciled_again_instead_of_becoming_final(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(
+            create: [Http::response('', 503), Http::response($this->error('EPGX0042'), 400)],
+            list: [Http::response($this->emptyList()), Http::response($this->listWith('12345678_20261201_9', 'FT-000001', 1, 0, 127))],
+        ));
+
+        $queued = $this->system()->submitAsSystem($this->day());
+        $this->travelTo(now()->addMinutes(2));
+        $this->runner()->run($queued->id);
+
+        $afterRejection = ReceiptSubmission::query()->findOrFail($queued->id);
+        $this->assertSame(ReceiptSubmissionStatus::RetryScheduled, $afterRejection->status);
+        $this->assertSame('EPGX0042', $afterRejection->error_code);
+        $this->assertTrue($afterRejection->outcome_uncertain);
+
+        $this->travelTo(now()->addDay());
+        $this->runner()->run($queued->id);
+
+        $this->assertSame(ReceiptSubmissionStatus::Submitted, $this->submissions()->find($queued->id)?->status);
+        $this->assertSame(2, $this->requestsTo('/receipt/create'));
+    }
+
     public function test_a_different_report_at_nav_for_the_same_day_and_serial_stops_the_submission_as_a_conflict(): void
     {
         $this->sellOn(self::DAY, [['100', 'standard']]);
