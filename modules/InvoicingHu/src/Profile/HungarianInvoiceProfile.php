@@ -93,14 +93,12 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile
 
     public function validate(DocumentDraft $draft): array
     {
-        $violations = [
+        return [
             ...$this->documentViolations($draft),
             ...$this->sellerViolations($draft),
             ...$this->buyerViolations($draft),
             ...$this->lineViolations($draft),
         ];
-
-        return array_values($violations);
     }
 
     public function legalTexts(DocumentDraft $draft): array
@@ -139,7 +137,7 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile
         return $issues;
     }
 
-    public function reporter(): ?TaxAuthorityReporter
+    public function reporter(): TaxAuthorityReporter
     {
         return new UnavailableTaxAuthorityReporter;
     }
@@ -292,7 +290,7 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile
         $exemptSeller = $draft->seller->vatStatus === self::EXEMPT_SELLER_STATUS;
         $violations = [];
 
-        foreach (array_values($draft->lines) as $index => $line) {
+        foreach ($draft->lines as $index => $line) {
             $prefix = 'lines.'.($index + 1);
 
             foreach ($this->lineProblems($line, $exemptSeller) as $field => $code) {
