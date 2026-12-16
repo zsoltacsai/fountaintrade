@@ -1,1 +1,0 @@
-- `StockMovementInput::allowNegativeProduction` (csak gyártási fogyasztás és visszavonás) és `resulted_negative` jelölés a mozgáson.

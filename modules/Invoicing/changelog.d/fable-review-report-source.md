@@ -1,2 +1,0 @@
-- `InvoiceReportSource::totalsBetween`: a határok félnyitott `[from, to)` pillanatok, csak a kiállított számlák (`issued_at` szerint) számítanak; a sztornó számlák külön mezőkben (`stornoCount`, `stornoNetTotal`, `stornoVatTotal`, `stornoGrossTotal`) jönnek. Új index: `invoicing_invoices (tenant_id, status, issued_at)` (bővítő migráció).
-- `totalsBetween` pénznemenként csoportosít: `list<InvoiceTotals>` a visszatérési érték, az `InvoiceTotals` első, kötelező mezője a `currencyCode`. Az index migrációja az `OnlineSchema` (Inplace) úton fut, továbbra is bővítő.

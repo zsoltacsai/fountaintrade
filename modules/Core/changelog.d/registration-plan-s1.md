@@ -1,4 +1,0 @@
-- Regisztráció: a csomagválasztás kötelező (`plan`, a `core_tenancy.registration.plans` engedőlista szerint); a csomag a regisztrációs tranzakcióban kerül a bérlőhöz, így csomag nélküli, önállóan regisztráló bérlő nem jön létre. A párhuzamos azonos e-mail 422 hiba, nem 500.
-- Ajánló kód csak URL-ből (`/register?ref=<kód>`, `billing.referrals` platform-flaghez kötve): „Ajánló kód aktiválva” sáv, a kód nem tárolódik és nem naplózódik.
-- `TenantCreated` új, opcionális mezői: `planSlug`, `referralCode`; `TenantRegistration::viewData()` opcionális `$referralCode` paramétere.
-- Új expand-lépés: `ft:tenants:backfill-plans` (az entitlement-sor nélküli bérlőknek `business` csomag, `backfill:no-plan` forrással; idempotens).

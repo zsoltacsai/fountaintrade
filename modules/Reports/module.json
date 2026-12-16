@@ -1,6 +1,6 @@
 {
     "name": "reports",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Read-only sales, purchasing, invoicing and stock reports with CSV export.",
     "requires": {
         "core": "^2.0",

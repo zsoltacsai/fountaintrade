@@ -1,2 +1,0 @@
-- A megerősítetlen regisztráció 12 óra után lejár (`users.registration_expires_at`, `core_tenancy.registration.unverified_ttl_hours`): az óránkénti `ft:registrations:prune-unverified` törli a fiókot és a csak hozzá tartozó munkaterületet; a megerősítő hivatkozás élettartama ugyanennyi, a levél és az oldal kiírja a határidőt.
-- Meghívás-elfogadás: az új meghívott az ÁSZF és az adatkezelési tájékoztató elfogadása után csatlakozik a meghívó munkaterületéhez; saját munkaterület és csomag nem jön létre.

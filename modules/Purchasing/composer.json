@@ -2,7 +2,7 @@
     "name": "fountaintrade/module-purchasing",
     "description": "FountainTrade Purchasing module.",
     "type": "library",
-    "version": "2.0.1",
+    "version": "2.1.0",
     "license": "proprietary",
     "require": {
         "php": "^8.5"

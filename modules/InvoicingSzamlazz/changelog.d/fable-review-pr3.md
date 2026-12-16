@@ -1,1 +1,0 @@
-- Javítva az ÁFA-kulcs megfeleltetés (`reduced_1` = 18%, `reduced_2` = 5%); a nem támogatott műveletek `InvoiceProviderRejected`-et dobnak; a hívások nem követnek átirányítást.

@@ -2,6 +2,21 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Core/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Core`.
 
+## 2.1.0
+
+- Új `core.default-country` feature flag (alapból be, a `features.platform_defaults` listában): `GET`/`PATCH /app/settings/default-country` oldal és menüpont az alapértelmezett országhoz, a `core.tenant-settings` flagtől függetlenül; a flag, a bérlő és a jogosultság a `Tenancy\DefaultCountrySettings` szolgáltatásban érvényesül, a módosítás auditált.
+- Új `Contracts\Tenancy\TenantDefaultCountry` szerződés és `tenant.settings` beállítás: a bérlő alapértelmezett országa (`settings.default_country`, hiányában a cég országa); `PATCH /app/settings/tenant` `default_country` mező auditálva; Inertia megosztott `defaultCountry` prop.
+- A `features.platform_defaults` listája kiegészült a `pos.customer-search` flaggel (Tulajdonosi döntés).
+- A `receipt-data` modul minden csomag alapmoduljai között van (`PlanSeeder::START_MODULES`), a meglévő csomagokat idempotens adat-migráció tölti fel (a migráció a katalógus-cache-t is érvényteleníti). Új `features.platform_defaults` konfiguráció: az itt felsorolt flag (alapból `cash-management.sessions`) platformszinten be van, ha nincs tárolt értéke; a tárolt érték felülírja.
+- A tagmeghívás létrehozása és elfogadása a `QuotaGate`-en át fut; csomag nélküli bérlőnél a `users` limit 0 (nem hívhat meg senkit), a `hasPlan()` megkerülés kikerült.
+- `Contracts\I18n\IntlFormatter::formatQuantity()`: a mennyiség megjelenítése a decimális szövegből, kerekítés és lebegőpontos átalakítás nélkül, felesleges záró nullák nélkül, a nyelv csoportosításával és tizedesjelével (`5.000` → `5`, `5.100` → `5,1`). Csak megjelenítésre; a tárolt és az exportált érték nem változik.
+- Regisztráció: a csomagválasztás kötelező (`plan`, a `core_tenancy.registration.plans` engedőlista szerint); a csomag a regisztrációs tranzakcióban kerül a bérlőhöz, így csomag nélküli, önállóan regisztráló bérlő nem jön létre. A párhuzamos azonos e-mail 422 hiba, nem 500.
+- Ajánló kód csak URL-ből (`/register?ref=<kód>`, `billing.referrals` platform-flaghez kötve): „Ajánló kód aktiválva” sáv, a kód nem tárolódik és nem naplózódik.
+- `TenantCreated` új, opcionális mezői: `planSlug`, `referralCode`; `TenantRegistration::viewData()` opcionális `$referralCode` paramétere.
+- Új expand-lépés: `ft:tenants:backfill-plans` (az entitlement-sor nélküli bérlőknek `business` csomag, `backfill:no-plan` forrással; idempotens).
+- A megerősítetlen regisztráció 12 óra után lejár (`users.registration_expires_at`, `core_tenancy.registration.unverified_ttl_hours`): az óránkénti `ft:registrations:prune-unverified` törli a fiókot és a csak hozzá tartozó munkaterületet; a megerősítő hivatkozás élettartama ugyanennyi, a levél és az oldal kiírja a határidőt.
+- Meghívás-elfogadás: az új meghívott az ÁSZF és az adatkezelési tájékoztató elfogadása után csatlakozik a meghívó munkaterületéhez; saját munkaterület és csomag nem jön létre.
+
 ## 2.0.1
 
 - Javítás (Fable-átvizsgálás M2): a tag 2FA-visszaállítása bérlői szinten csak akkor engedett, ha a tagnak ez az egyetlen aktív tagsága, nem Tulajdonos másik munkaterületen és nem platform admin; minden visszaállításról e-mail megy az érintettnek (`TwoFactorResetMail`).

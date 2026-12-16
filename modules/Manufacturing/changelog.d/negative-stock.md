@@ -1,1 +1,0 @@
-- Bérlői `allow_negative_stock` beállítás (alapból ki): a készrejelentés és a visszavonás negatívba vihet; négy új párhuzamos-folyamat teszt; az S1 első fele (öt párhuzamos teszt).

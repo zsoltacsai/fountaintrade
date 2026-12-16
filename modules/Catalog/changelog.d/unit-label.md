@@ -1,1 +1,0 @@
-- A termékek oldalán az ár melletti mértékegység fordított címkével jelenik meg (hu: „db”); az adat változatlan.

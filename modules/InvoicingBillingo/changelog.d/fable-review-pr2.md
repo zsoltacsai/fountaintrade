@@ -1,4 +1,0 @@
-- A kiállítás és az egyeztetés összeveti a Billingo-bizonylat összegeit és tételeit a helyi számlával; eltérésnél `Uncertain` hibakóddal.
-- Az ÁFA-leképezés mentéskor és leképezéskor ellenőrzi a Billingo-kódot a kulccsal szemben.
-- Bérlőnkénti `invoicing-billingo.provider` flag (a beállítási útvonalak is mögötte), a Billingo minden beállítása auditnaplózott, a partner egyeztetése a vevővel mentéskor és kiállítás előtt.
-- A `vendor_id` tartalmazza a telepítési azonosítót (`INVOICING_BILLINGO_INSTALLATION_ID`, kiállításhoz kötelező); az egyeztetés a régi azonosítóra is visszaesik.

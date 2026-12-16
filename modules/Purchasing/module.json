@@ -1,6 +1,6 @@
 {
     "name": "purchasing",
-    "version": "2.0.1",
+    "version": "2.1.0",
     "description": "Suppliers, purchase orders and goods receipts that increase stock.",
     "requires": {
         "core": "^2.0",

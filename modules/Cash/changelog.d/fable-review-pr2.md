@@ -1,4 +1,0 @@
-- Az összegek dokumentált felső korlátja (`CashLimits::MAX_MINOR_AMOUNT`, 2 000 000 000 a legkisebb egységben) a nyitóra, a megszámolt összegre, a mozgásra és a számított várt összegre is érvényes; túllépésnél 422 `amount_too_large` a 32 bites túlcsordulás (500) helyett.
-- A mozgásűrlap nyitott kasszái a pénztárak aktuális kasszáiból épülnek, így 20-nál több újabb kassza mellett sem tűnik el a nyitott kassza.
-- Idempotencia: új `operation_key` oszlop (bővítő migráció); a kézi mozgás űrlapja kulcsot küld, a `recordSale` és a `recordRefund` ugyanarra a hivatkozásra a meglévő mozgást adja.
-- A `operation_key` visszajátszása az összes műveleti adatot (kassza, típus, összeg, hivatkozás, megjegyzés) összeveti, és a kassza állapotának ellenőrzése előtt fut, így a lezárt kasszánál is az eredeti mozgást adja.

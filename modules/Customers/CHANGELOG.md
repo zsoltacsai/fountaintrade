@@ -2,6 +2,17 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Customers/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Customers`.
 
+## 2.1.0
+
+- A vevő űrlap közös címmezőkkel: magyar irányítószámból automatikus városkitöltés (több település esetén választással), az új vevő országa a bérlő alapértelmezett országa.
+- A `CustomerDirectory::search()` az adószámra is keres.
+- Javítás: a keresésben a `%`, `_` és `\` karakter szó szerinti (a lista és a `CustomerDirectory::search()` is); a `CustomerDirectory::find()` nem numerikus szöveges azonosítóra `null`-t ad.
+- Javítás: a `customers.customer.created` és `.updated` audit kontextus nem tartalmazza a vevő nevét.
+- Egyedi adószám bérlőn belül: új `tax_number_claim` oszlop és `(tenant_id, tax_number_claim)` egyedi index (bővítő migráció `2026_12_16_100000`; az előző kiadás kódja az új sémán is fut), a `CustomerWriter` ütközésnél `TaxNumberAlreadyUsed`-et dob (JSON 409 `duplicate_tax_number`, űrlapon mezőhiba, importnál `key_conflict`).
+- A meglévő duplikátumok kezelése: `BackfillCustomerTaxNumberClaim` sorfeladat (a kulcs-backfill végén indul, `ft:customers:backfill-tax-number-claim`; a legrégebbi vevő kapja a claimet) és jelentés: `ft:customers:report-tax-duplicates`.
+- A magyar törzsszám ellenőrző számjegye kötelező (űrlap, API, import és `CustomerWriter`); a nem módosított, régi adószám nem akadály a szerkesztésben.
+- Import (A8): az adószám nélküli, e-mail alapján létező vevőt az import az adószámmal frissíti, nem hoz létre mellé újat.
+
 ## 2.0.1
 
 - Javítás (Fable K2): a `CustomerDirectory` kötése `scoped`, így a bérlői környezetet tároló szolgáltatás nem marad meg a sorfeldolgozó kérései között.

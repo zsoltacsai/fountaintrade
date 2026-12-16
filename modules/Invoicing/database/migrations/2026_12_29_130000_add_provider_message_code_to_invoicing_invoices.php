@@ -16,10 +16,5 @@ return new class extends Migration
         }, OnlineAlgorithm::Instant);
     }
 
-    public function down(): void
-    {
-        OnlineSchema::table('invoicing_invoices', static function (Blueprint $table): void {
-            $table->dropColumn('provider_message_code');
-        }, OnlineAlgorithm::Instant);
-    }
+    public function down(): void {}
 };

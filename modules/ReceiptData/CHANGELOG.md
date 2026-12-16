@@ -2,6 +2,29 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/ReceiptData/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog ReceiptData`.
 
+## 2.1.0
+
+- A modul minden csomagban elérhető; az éles NAV-beküldés változatlanul ki van (új teszt igazolja).
+- Az ÁFA-megfeleltetés mentése az átfedő, másik NAV-kezdőnapú sort lecseréli (tranzakcióban, zárolva), így az elírás javítása nem blokkolja végleg a napot; a mentés és a csere auditált.
+- Új törlő útvonal és gomb a beállítások oldalon (`DELETE /app/receipt-data/settings/vat-mappings/{mapping}`), auditált, bérlőre szűrt.
+- A százalékos nevű NAV-kategória (pl. „5%”) nem menthető olyan ÁFA-kulcshoz, amelynek mértéke eltér.
+- A mentés és a törlés a bérlő sorát (`tenants`) zárolja elsőként, az ütközési hibákat (1020, 1062, 1205, 1213) legfeljebb háromszor újrapróbálja; párhuzamos mentésnél nincs 500-as hiba.
+- A törlés ugyanazt a bérlő-zárolást és ütközés-újrapróbálást használja, mint a mentés.
+- Futó (lejáratlan bérletű) beküldés mellett a nap környezetváltása blokkol (`submission_in_progress`); a futtató minden írása feltételes (`status = submitting`, egyező környezet és kísérletszám), így egy felülírt, elavult kísérlet eredménye eldobódik és naplózódik, nem írja át az időközben újrasorolt beküldést; a `create` előtti jelzőírás elmaradása esetén kérés nem megy.
+- A környezetváltás akkor sem törli a bizonytalan kimenetelű (`outcome_uncertain`) beküldés nyomát, ha a bérlet lejárt: `submission_outcome_unreconciled`-del blokkol, amíg az egyeztetés meg nem történt; a sor létrehozása/frissítése ütközésnél (kulcsütközés, holtpont, zárolási időtúllépés) újrapróbálkozik.
+- A beküldés és a beállítások útvonalai `entitlement:receipt-data` mögé kerültek; a `ReceiptDataSubmissions` szolgáltatás (`submit`, `retry`, `find`, `recent`), a futtató és a lejárt munkákat újraküldő parancs is ellenőriz (alapflag + `receipt-data` modul-jogosultság; kérő felhasználónál `invoicing.invoices.manage`): jogosultság nélkül `module_unavailable` blokkol, a lekérdezések üreset adnak, a futtató nem küld.
+- A nyilvános `ReceiptDataSubmissions::submit` és `retry` kérő felhasználó nélkül (`null`) elutasít (`AuthorizationException`); a CLI/rendszer hívások külön, névvel jelölt belső úton mennek (`ReceiptSubmissionService::submitAsSystem`, `retryAsSystem`; csak a flag és a modul-jogosultság számít), amelyet a szerződés nem tartalmaz, így a HTTP réteg nem éri el. Az `ft:receipt-data:submit` ezt használja.
+- A beküldés életútja auditált (`receipt_data.submission.*`), az újrasorolás megőrzi a korábbi kérésazonosítót és hibakódot az auditban; a végállapotú hibáról a tulajdonosok értesítést kapnak; 5xx válasz ismeretlen hibakóddal újrapróbálható (nem elutasítás).
+- Új auditált üzemeltetői parancs az ütközéses (`conflict`) nap feloldására: `ft:receipt-data:resolve-conflict <tenant> <nap> [--nav-id=]` (újraegyeztetés a NAV-val vagy lezárás ellenőrzött NAV-azonosítóval).
+- Az `--open-day` engedély éles környezetben nem érvényes: a mai nap éles beküldése mindig `day_not_closed` blokkolót kap (szolgáltatás szinten, a parancsra és a kézi újrapróbálásra is).
+- A riport a készítésekor érvényes NAV-környezetet hordozza (`ReceiptDataReport::$environment`), a mentés ezt tárolja és a zár alatt ellenőrzi: ha közben megváltozott (pl. élesre váltott a flag), `environment_changed` blokkol, nyitott napi payload nem kerülhet éles sorba.
+- A `SubmitReceiptData` sorfeladat `timeout`-ja 150 s; a lejárt bérletű `submitting` sor kimerített kísérletszámnál `failed` (`attempts_exhausted`) lesz, nem foglalódik újra.
+- Az értesítés, a magyar-bérlő kapu, a kerekítés-szétosztás, a NAV-lista oldalkorlát, az újraegyeztetés elutasítás után, az átirányítás tiltása, a keresések memoizálása és a határidő-riasztás újrapróbálása javítva (A1–A5, A7, A9).
+- Új `needs_correction` beküldési állapot és napi összevetés (`ft:receipt-data:verify-submitted-days`, ütemezve): ha a NAV által befogadott nap tárolt adata eltér a mostani POS-adattól, a nap `needs_correction` állapotba kerül, auditált és a tulajdonosok értesítést kapnak; az adat visszaállásakor a nap visszaáll `submitted`-re. Az új állapotú nap újrabeküldése blokkolt, a határidő-figyelő befogadottnak számítja.
+- A bérlő törlésekor az éles NAV technikai felhasználó, az ÁFA-megfeleltetések és a határidő-riasztások törlődnek (`ReceiptDataTenantData` eraser), a beküldések számviteli megőrzés alatt maradnak; a megőrzési idő végén a `ReceiptDataDataPurger` mindent töröl.
+- Új auditált parancs: `ft:receipt-data:revoke-production-credentials <tenant>`.
+- Új teszt: minden `receipt_data_*` `tenant_id`-s tábla törlési döntést követel.
+
 ## 2.0.0
 
 - A kerekítés forrása a POS `roundingTotal` mezője (a fizetési módból származtatott `CashRounding` megszűnt); az offline eszközsorozat (`FT-D01-000017`) sorszáma egy sorozatként befogadott.

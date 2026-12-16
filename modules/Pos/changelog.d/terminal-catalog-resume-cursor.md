@@ -1,2 +1,0 @@
-- Javítva (Fable záró átvizsgálás): a terminál katalógus-lekérés az utolsó oldalon `resume` kurzort ad, így az azonos másodpercben módosított termék nem marad ki a következő szinkronból.
-- Javítva (elő-QA): a terminál katalógus-lekérés 403 `catalog_not_entitled` választ ad `catalog` modul nélküli bérlőnél.

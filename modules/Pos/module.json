@@ -1,6 +1,6 @@
 {
     "name": "pos",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "description": "Point of sale: online sales with manual and catalogue lines, receipts, returns and daily closings.",
     "requires": {
         "core": "^2.0",

@@ -1,1 +1,0 @@
-- A NAV-token hívás nem követ átirányítást.

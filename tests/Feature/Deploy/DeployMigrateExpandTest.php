@@ -102,6 +102,54 @@ final class DeployMigrateExpandTest extends TestCase
         $this->assertFalse(DB::getSchemaBuilder()->hasColumn('users', 'nickname'));
     }
 
+    public function test_a_column_of_a_table_created_in_the_same_pending_batch_may_be_relaxed(): void
+    {
+        $this->addMigration('2099_01_01_000004_create_guard_probe', $this->migration(
+            "Schema::create('guard_probe', function (\$table) { \$table->id(); \$table->integer('amount'); });",
+        ));
+        $this->addMigration('2099_01_01_000005_relax_guard_probe', $this->migration(
+            "Schema::table('guard_probe', fn (\$table) => \$table->integer('amount')->nullable()->change());",
+        ));
+
+        try {
+            $this->artisan('ft:migrate')->assertSuccessful();
+
+            $column = collect(DB::getSchemaBuilder()->getColumns('guard_probe'))->firstWhere('name', 'amount');
+            $this->assertTrue($column['nullable']);
+        } finally {
+            DB::getSchemaBuilder()->dropIfExists('guard_probe');
+            DB::table('migrations')->where('migration', 'like', '2099_%')->delete();
+        }
+    }
+
+    public function test_altering_a_table_before_the_migration_that_creates_it_is_refused(): void
+    {
+        $this->addMigration('2099_01_01_000006_relax_late_probe', $this->migration(
+            "Schema::table('guard_late_probe', fn (\$table) => \$table->integer('amount')->nullable()->change());",
+        ));
+        $this->addMigration('2099_01_01_000007_create_late_probe', $this->migration(
+            "Schema::create('guard_late_probe', function (\$table) { \$table->id(); \$table->integer('amount'); });",
+        ));
+
+        $this->artisan('ft:migrate --check')
+            ->expectsOutputToContain('2099_01_01_000006_relax_late_probe')
+            ->assertExitCode(DeployMigrate::REFUSED);
+    }
+
+    public function test_a_table_created_in_the_batch_does_not_exempt_other_tables(): void
+    {
+        $this->addMigration('2099_01_01_000008_create_other_probe', $this->migration(
+            "Schema::create('guard_other_probe', function (\$table) { \$table->id(); });",
+        ));
+        $this->addMigration('2099_01_01_000009_shrink_users_name', $this->migration(
+            "Schema::table('users', fn (\$table) => \$table->string('name', 100)->change());",
+        ));
+
+        $this->artisan('ft:migrate --check')
+            ->expectsOutputToContain('2099_01_01_000009_shrink_users_name')
+            ->assertExitCode(DeployMigrate::REFUSED);
+    }
+
     public function test_a_migration_that_cannot_be_analysed_is_refused(): void
     {
         $this->addMigration('2099_01_01_000003_named_class', "<?php\n\nclass NamedClassMigrationForGuardTest {}\n");

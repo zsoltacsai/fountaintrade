@@ -1,3 +1,0 @@
-- Csomag-kapu: az összes Purchasing útvonal `entitlement:purchasing` mögött van, a rendelések útvonalai emellett `entitlement:purchasing,purchasing.orders` mögött is (csomag nélküli vagy Start csomagú bérlőnek 403, az Üzlet csomagtól elérhető).
-- Az önálló és a rendeléshez kötött bevételezés, valamint a rendelés létrehozása egyidejű írásnál (`1020 Record has changed since last read`, holtpont) legfeljebb háromszor próbálkozik újra, szerverhiba helyett.
-- A bevételezés készletmozgásai `source_type = purchasing.receipt` és `source_id = <bizonylat>` hivatkozást kapnak.

@@ -2,6 +2,29 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Pos/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Pos`.
 
+## 2.2.0
+
+- Vevőkereső az eladási oldalon (`pos.customer-search` flag, platformszinten alapból be): `GET /app/pos/customers/search` (név, e-mail, telefon, adószám; legfeljebb 8 találat) és billentyűzettel kezelhető, késleltetett keresőmező; kikapcsolt flagnél a korábbi `customer_q` keresés marad.
+- Javítva (Fable záró átvizsgálás, közepes/alacsony tételek): a bizonylatsorszám-foglalás előbb zároló olvasást végez, így a párhuzamos eladások nem akadnak holtpontra.
+- Javítva: az egységár, a mennyiség és az átvett készpénz tizedesvesszővel is érvényes (nem 500).
+- Új: `Sales\AmountLimit`: az eladás tételei, végösszegei, a fizetett és a visszajáró összeg nem haladhatják meg a 32 bites tárolási határt (`amount_out_of_range`, 422); a napi zárás sem tud meghaladni (`closing_amount_out_of_range`). Az oszlopok szélesítése külön, nyitott feladat.
+- Javítva: az eszköz-API-n érkező kézi tétel jogosultság (és a beállított jóváhagyási kötelezettség) nélkül `invalid_sale` / `manual_line_forbidden` ütközés lesz, nem eladás.
+- Új: az online visszáru és sztornó idempotens az `X-Return-Key` fejléccel (`pos_return_submissions`); azonos kulcs és azonos kérés 200 `Idempotent-Replayed`, eltérő kérés 422. A felület (`Show.vue`) kulcsot küld.
+- Javítva: a `/api/v1/pos` sebességkorlát címenként is számol, az ismeretlen tokenek váltogatása nem nullázza.
+- Javítva: a napi zárás előnézetének időszaka legfeljebb 93 nap; a POS webes útvonalai `entitlement:pos` mögött vannak.
+- Új: a `SaleTenantData` bérlői személyes adat forrás is (`TenantPersonalDataSource`), és a törléskor a visszáru-okot, valamint az ütközések személyes adatait (`receipt_email`, `note`, `customer_id`, `resolution_note`) is törli.
+- Javítva (Fable záró átvizsgálás): a napi zárás csak befejezett napra készíthető (`day_not_finished`), a lezárt ablakra az online eladás és visszáru 422, az offline `closed_day` elfogadás a következő nyitott pillanatra rögzít.
+- Javítva: a készpénzes online eladás nyitott kasszaműszak nélkül 422 (`cash_session_required`), ha a telephelyen van aktív pénztár.
+- Javítva: az offline eladás és visszáru elutasított készletmozgása ütközés-sorba kerül (202), nem 500.
+- Javítva: az eszköz-API ellenőrzi a bérlő felfüggesztését, a csak olvasható módot (írásnál), a POS modul jogosultságát és a párosító felhasználó tagságát.
+- Javítva (elő-QA): a napi zárás és az eladás/visszáru versenyhelyzete közös bérlősor-zárral kizárt; a zártság az eladás tranzakcióján belül zároló olvasással újraellenőrzött.
+- `SaleReportSource`: a határok félnyitott `[from, to)` pillanatok; a `dailyTotals` harmadik paramétere a helyi nap UTC-eltolása másodpercben (`$utcOffsetSeconds`), a napi bontás ezzel képzi a helyi dátumot.
+- `SaleDailyTotals` és `SaleProductTotals` új, kötelező utolsó mezője: `currencyCode`; a `dailyTotals` és a `productTotals` pénznemenként csoportosít (a különböző pénznemű eladások nem adódnak össze).
+- Új: `Contracts\SubmittedDayLookup` (`isSubmitted(locationId, at)`): az adóhatóságnak beküldött nap zártnak számít az online eladásnál és visszárunál, az offline szinkronnál és a `ClosedDayGuard::firstOpenInstant`-nál; alapértelmezés: soha nem beküldött (`NeverSubmittedDays`).
+- Javítva (Fable záró átvizsgálás): a terminál katalógus-lekérés az utolsó oldalon `resume` kurzort ad, így az azonos másodpercben módosított termék nem marad ki a következő szinkronból.
+- Javítva (elő-QA): a terminál katalógus-lekérés 403 `catalog_not_entitled` választ ad `catalog` modul nélküli bérlőnél.
+- A kosárban a mértékegység fordított címkéje látszik (hu: „db”), a mennyiségek záró nullák nélkül jelennek meg (a blokkon, a blokk e-mailben, a listákon és a terminálon), a magyar szövegekben a „nyugta” helyett „blokk” szerepel. A tárolt és az API-ban kiadott értékek változatlanok.
+
 ## 2.1.0
 
 - Vonalkódos kassza az eladási oldalon a `pos.barcode-sale` flag mögött: vonalkód-olvasó mező, termékkereső (`GET /app/pos/products/search`), vonalkód-feloldó (`GET /app/pos/products/barcode`), kosár és szerver által számolt összesítő (`POST /app/pos/quote`); a `POST /app/pos` az `X-Sale-Key` fejléccel tartós idempotenciát kap (`pos_sale_submissions`, az eladással egy tranzakcióban). Bekapcsolt flagnél az online eladás a katalógus árát és ÁFA-kulcsát használja (`LinePricing`); a `Checkout` additív paraméterekkel bővült, az offline szinkron nem érintett. A kereső és az összesítő szolgáltatás maga is ellenőrzi a flaget, az entitlementet és a jogot (`TillGate`).
