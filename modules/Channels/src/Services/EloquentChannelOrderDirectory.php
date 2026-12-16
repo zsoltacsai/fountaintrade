@@ -11,6 +11,7 @@ use FountainTrade\Channels\Contracts\OrderDetail;
 use FountainTrade\Channels\Contracts\OrderLineSummary;
 use FountainTrade\Channels\Contracts\OrderPage;
 use FountainTrade\Channels\Contracts\OrderSummary;
+use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Models\Order;
 use FountainTrade\Channels\Models\OrderLine;
 
@@ -27,6 +28,7 @@ final readonly class EloquentChannelOrderDirectory implements ChannelOrderDirect
         $page = max(1, $page);
         $perPage = max(1, min($perPage, self::MAX_PER_PAGE));
         $query = Order::query()
+            ->whereIn('connection_id', Connection::query()->select('id'))
             ->when($status !== null && $status !== '', static fn ($query) => $query->where('status', mb_substr((string) $status, 0, 16)))
             ->when($number !== null && $number !== '', static fn ($query) => $query->where('number', mb_substr((string) $number, 0, 64)))
             ->when($from !== null, static fn ($query) => $query->where('placed_at', '>=', $from))
@@ -38,11 +40,16 @@ final readonly class EloquentChannelOrderDirectory implements ChannelOrderDirect
         return new OrderPage(array_values($rows->map(fn (Order $order): OrderSummary => $this->summary($order))->all()), $total, $page, $perPage);
     }
 
-    public function find(int $id): OrderDetail
+    public function find(int $id, ?int $connectionId = null): OrderDetail
     {
         $this->gate->authorize(OrderIngest::FLAG, self::PERMISSION);
 
-        $order = Order::query()->with('lines')->find($id) ?? throw InvalidChannelOperation::because('order_not_found');
+        $order = Order::query()
+            ->whereKey($id)
+            ->whereIn('connection_id', Connection::query()->select('id'))
+            ->when($connectionId !== null, static fn ($query) => $query->where('connection_id', $connectionId))
+            ->first() ?? throw InvalidChannelOperation::because('order_not_found');
+        $lines = OrderLine::query()->where('tenant_id', $order->tenant_id)->where('order_id', $order->id)->orderBy('id')->get();
 
         return new OrderDetail(
             $this->summary($order),
@@ -50,7 +57,7 @@ final readonly class EloquentChannelOrderDirectory implements ChannelOrderDirect
             $order->tax_total,
             $order->shipping_gross,
             $order->version,
-            array_values($order->lines->map(static fn (OrderLine $line): OrderLineSummary => new OrderLineSummary($line->kind, $line->sku, $line->name, (string) $line->quantity, $line->line_gross, $line->vat_rate_basis_points, $line->product_id))->all()),
+            array_values($lines->map(static fn (OrderLine $line): OrderLineSummary => new OrderLineSummary($line->kind, $line->sku, $line->name, (string) $line->quantity, $line->line_gross, $line->vat_rate_basis_points, $line->product_id))->all()),
             array_map(static fn (mixed $value): string => (string) $value, $order->buyer ?? []),
             $order->buyer_note,
             $order->payment_method_title,

@@ -18,5 +18,5 @@ interface ChannelOrderDirectory
     /**
      * @throws InvalidChannelOperation
      */
-    public function find(int $id): OrderDetail;
+    public function find(int $id, ?int $connectionId = null): OrderDetail;
 }

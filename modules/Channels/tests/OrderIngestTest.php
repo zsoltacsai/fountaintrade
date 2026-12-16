@@ -31,6 +31,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class OrderIngestTest extends TestCase
@@ -241,6 +242,48 @@ final class OrderIngestTest extends TestCase
         $this->assertSame(['totals_mismatch'], Order::query()->firstOrFail()->attention);
     }
 
+    public function test_net_and_tax_that_do_not_add_up_with_the_shipping_need_attention(): void
+    {
+        $this->apply($this->order('501', netTotal: 5000));
+
+        $this->assertSame(['totals_mismatch'], Order::query()->firstOrFail()->attention);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function badQuantities(): iterable
+    {
+        yield 'negative' => ['-2'];
+        yield 'zero' => ['0'];
+        yield 'text' => ['abc'];
+        yield 'too large' => ['1000001'];
+        yield 'too many decimals' => ['1.00001'];
+        yield 'exponent' => ['1e3'];
+        yield 'empty' => [''];
+    }
+
+    #[DataProvider('badQuantities')]
+    public function test_an_invalid_quantity_never_reaches_the_deduction(string $quantity): void
+    {
+        $this->apply($this->order('501', quantity: $quantity));
+
+        $order = Order::query()->firstOrFail();
+        $this->assertSame(Order::NEEDS_ATTENTION, $order->status);
+        $this->assertContains('invalid_quantity', $order->attention ?? []);
+        $this->assertSame('0.0000', (string) OrderLine::query()->value('quantity'));
+        $this->assertNull(OrderLine::query()->value('product_id'));
+        $this->assertSame([], $this->deductions());
+    }
+
+    public function test_a_negative_quantity_line_in_a_received_row_is_ignored_by_the_deduction(): void
+    {
+        $this->apply($this->order('501', quantity: '2'));
+        DB::table('channels_order_lines')->update(['quantity' => '-5']);
+
+        $this->assertSame([], $this->deductions());
+    }
+
     public function test_an_order_that_was_fixed_leaves_attention_with_a_new_version(): void
     {
         $this->apply($this->order('501', productId: '999', modified: '2026-12-10 10:00:00'));
@@ -395,20 +438,23 @@ final class OrderIngestTest extends TestCase
         string $currency = 'HUF',
         ?int $vat = 2700,
         ?int $grossTotal = null,
+        ?int $netTotal = null,
         ?string $revision = null,
         ?array $lines = null,
         array $buyer = ['billing_email' => 'buyer@example.invalid'],
     ): RemoteOrder {
         $lines ??= [new RemoteOrderLine('line-1', 'product', $productId, 'SKU-'.$productId, 'Item', $quantity, 1000, 1270, $vat, 2000, 540, 2540)];
         $gross = array_sum(array_map(static fn (RemoteOrderLine $line): int => $line->lineGrossMinor, $lines)) + 1270;
+        $net = array_sum(array_map(static fn (RemoteOrderLine $line): int => $line->lineNetMinor, $lines)) + 1000;
+        $tax = array_sum(array_map(static fn (RemoteOrderLine $line): int => $line->lineTaxMinor, $lines)) + 270;
 
         return new RemoteOrder(
             externalId: $id,
             number: '#'.$id,
             externalStatus: $status,
             currencyCode: $currency,
-            netTotalMinor: $gross - 1270 - 540,
-            taxTotalMinor: 540,
+            netTotalMinor: $netTotal ?? $net,
+            taxTotalMinor: $tax,
             grossTotalMinor: $grossTotal ?? $gross,
             shippingGrossMinor: 1270,
             discountGrossMinor: 0,

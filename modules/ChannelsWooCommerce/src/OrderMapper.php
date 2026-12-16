@@ -94,11 +94,22 @@ final readonly class OrderMapper
     {
         $net = $this->minor($row['total'] ?? '0', $digits);
         $tax = $this->minor($row['total_tax'] ?? '0', $digits);
-        $qty = BigDecimal::of($quantity);
+        $qty = $this->quantity($quantity);
         $unitNet = $qty->isPositive() ? BigDecimal::of($net)->dividedBy($qty, 0, RoundingMode::HalfUp)->toInt() : 0;
         $unitGross = $qty->isPositive() ? BigDecimal::of($net + $tax)->dividedBy($qty, 0, RoundingMode::HalfUp)->toInt() : 0;
 
         return new RemoteOrderLine($lineId, $kind, $productId, $sku, $name, (string) $qty, $unitNet, $unitGross, $this->rate($row, $tax, $rates), $net, $tax, $net + $tax);
+    }
+
+    private function quantity(string $quantity): BigDecimal
+    {
+        if (preg_match('/^(?:0|[1-9]\d{0,6})(?:\.\d{1,4})?$/', $quantity) !== 1) {
+            return BigDecimal::zero();
+        }
+
+        $value = BigDecimal::of($quantity);
+
+        return $value->isPositive() && $value->isLessThanOrEqualTo(1000000) ? $value : BigDecimal::zero();
     }
 
     /**

@@ -79,6 +79,21 @@ final class OrderDirectoryTest extends TestCase
         $this->assertSame(0, $this->app->make(ChannelOrderDirectory::class)->list()->total);
     }
 
+    public function test_the_detail_can_be_pinned_to_its_connection(): void
+    {
+        $id = $this->order('1', 'received');
+        $other = $this->connectionIn(ConnectionStatus::Active, 'Second shop')->id;
+
+        try {
+            $this->app->make(ChannelOrderDirectory::class)->find($id, $other);
+            $this->fail('An order of another connection was returned.');
+        } catch (InvalidChannelOperation $exception) {
+            $this->assertSame('order_not_found', $exception->reason);
+        }
+
+        $this->assertSame($id, $this->app->make(ChannelOrderDirectory::class)->find($id, $this->connectionId)->summary->id);
+    }
+
     public function test_a_member_without_the_permission_is_refused(): void
     {
         $this->order('1', 'received');

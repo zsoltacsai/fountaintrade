@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\Channels\Services;
 
+use Brick\Math\BigDecimal;
+use Brick\Math\Exception\MathException;
 use Carbon\CarbonImmutable;
 use FountainTrade\Channels\Contracts\ConnectionStatus;
 use FountainTrade\Channels\Contracts\ConnectorFailure;
@@ -26,6 +28,8 @@ final readonly class OrderIngest
     public const string FLAG = 'channels.orders';
 
     public const int MAX_LINES = 500;
+
+    public const string MAX_QUANTITY = '1000000';
 
     private const int MAX_BUYER_FIELDS = 40;
 
@@ -87,6 +91,21 @@ final readonly class OrderIngest
         }
 
         return $outcome;
+    }
+
+    private function validQuantity(string $quantity): bool
+    {
+        if (preg_match('/^(?:0|[1-9]\d{0,6})(?:\.\d{1,4})?$/', $quantity) !== 1) {
+            return false;
+        }
+
+        try {
+            $value = BigDecimal::of($quantity);
+        } catch (MathException) {
+            return false;
+        }
+
+        return $value->isPositive() && $value->isLessThanOrEqualTo(self::MAX_QUANTITY);
     }
 
     private function gone(Connection $connection, string $externalId): OrderOutcome
@@ -313,11 +332,20 @@ final readonly class OrderIngest
 
         $lines = [];
         $gross = 0;
+        $net = 0;
+        $tax = 0;
 
         foreach ($remoteLines as $line) {
-            $link = $line->kind === 'product' ? $links->get($line->externalProductId) : null;
+            $quantity = $line->quantity;
 
-            if ($line->kind === 'product' && $link === null) {
+            if (! $this->validQuantity($quantity)) {
+                $reasons[] = 'invalid_quantity';
+                $quantity = '0';
+            }
+
+            $link = $line->kind === 'product' && $quantity !== '0' ? $links->get($line->externalProductId) : null;
+
+            if ($line->kind === 'product' && $link === null && $quantity !== '0') {
                 $reasons[] = 'unlinked_line';
             }
 
@@ -330,13 +358,15 @@ final readonly class OrderIngest
             }
 
             $gross += $line->lineGrossMinor;
+            $net += $line->lineNetMinor;
+            $tax += $line->lineTaxMinor;
             $lines[] = [
                 'external_line_id' => mb_substr($line->externalLineId, 0, 64),
                 'kind' => mb_substr($line->kind, 0, 12),
                 'external_product_id' => mb_substr($line->externalProductId, 0, 64),
                 'sku' => $line->sku === null ? null : mb_substr($line->sku, 0, 190),
                 'name' => mb_substr($line->name, 0, 255),
-                'quantity' => $line->quantity,
+                'quantity' => $quantity,
                 'unit_price_net' => $line->unitPriceNetMinor,
                 'unit_price_gross' => $line->unitPriceGrossMinor,
                 'vat_rate_basis_points' => $line->vatRateBasisPoints,
@@ -348,7 +378,10 @@ final readonly class OrderIngest
             ];
         }
 
-        if ($gross + $remote->shippingGrossMinor !== $remote->grossTotalMinor) {
+        $shippingNet = $remote->netTotalMinor - $net;
+        $shippingTax = $remote->taxTotalMinor - $tax;
+
+        if ($gross + $remote->shippingGrossMinor !== $remote->grossTotalMinor || $shippingNet < 0 || $shippingTax < 0 || $shippingNet + $shippingTax !== $remote->shippingGrossMinor) {
             $reasons[] = 'totals_mismatch';
         }
 

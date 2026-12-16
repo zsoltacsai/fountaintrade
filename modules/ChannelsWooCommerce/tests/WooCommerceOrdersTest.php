@@ -44,6 +44,18 @@ final class WooCommerceOrdersTest extends TestCase
         $this->assertSame('Sim note', $order->buyerNote);
     }
 
+    public function test_a_quantity_that_is_not_positive_or_not_a_number_is_mapped_to_zero(): void
+    {
+        foreach ([-3, 0, 'abc', 2000000, '1.00001'] as $quantity) {
+            $fixture = Fixtures::load('order_processing');
+            $fixture['body']['line_items'][0]['quantity'] = $quantity;
+            $order = $this->connector(static fn () => Factory::response($fixture['body'], 200))->fetchOrder($this->access(), '16');
+
+            $this->assertNotNull($order);
+            $this->assertSame('0', $order->lines[0]->quantity, 'Quantity '.var_export($quantity, true));
+        }
+    }
+
     public function test_the_buyer_snapshot_is_minimised(): void
     {
         $order = $this->connector(fn () => Fixtures::response('order_processing'))->fetchOrder($this->access(), '16');

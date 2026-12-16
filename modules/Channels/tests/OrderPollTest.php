@@ -6,11 +6,13 @@ namespace FountainTrade\Channels\Tests;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Channels\Contracts\ConnectionStatus;
+use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\RemoteOrder;
 use FountainTrade\Channels\Contracts\RemoteOrderLine;
 use FountainTrade\Channels\Contracts\Testing\StoreScenario;
 use FountainTrade\Channels\Jobs\PollOrders;
+use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Models\Order;
 use FountainTrade\Channels\Services\OrderPoller;
 use FountainTrade\Channels\Services\OrderScheduler;
@@ -101,6 +103,26 @@ final class OrderPollTest extends TestCase
 
         $this->travel(6)->minutes();
         $this->assertSame(1, $this->app->make(OrderScheduler::class)->dispatchDue());
+    }
+
+    public function test_a_rate_limited_shop_is_left_alone_until_the_retry_after_passes(): void
+    {
+        $connector = new FakeConnector(new StoreScenario(orders: [$this->order('1', '-1 hour')]));
+        $connector->failure = ConnectorFailureReason::RateLimited;
+        $connector->failureRetryAfter = 120;
+        $this->app->make(ConnectorRegistry::class)->register('fake', $connector);
+
+        $this->assertSame(0, $this->poller()->run($this->connectionId));
+        $this->assertSame(0, $this->poller()->run($this->connectionId));
+
+        $this->assertSame(1, $connector->calls('listOrdersModifiedSince'));
+        $this->assertSame(0, $this->app->make(OrderScheduler::class)->dispatchDue());
+        $this->assertEqualsWithDelta(120, now()->diffInSeconds(Connection::query()->findOrFail($this->connectionId)->throttled_until), 3);
+
+        $connector->failure = null;
+        $this->travel(121)->seconds();
+
+        $this->assertSame(1, $this->poller()->run($this->connectionId));
     }
 
     public function test_no_poll_is_queued_when_the_flag_is_off(): void

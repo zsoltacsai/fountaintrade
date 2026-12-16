@@ -23,6 +23,7 @@ final readonly class OrderDeductions implements OpenOrderDeductions
             })
             ->where('channels_orders.status', Order::RECEIVED)
             ->where('channels_order_lines.kind', 'product')
+            ->where('channels_order_lines.quantity', '>', 0)
             ->whereIn('channels_order_lines.product_id', $productIds)
             ->groupBy('channels_order_lines.product_id')
             ->select('channels_order_lines.product_id', DB::raw('SUM(channels_order_lines.quantity) as total'))

@@ -7,6 +7,7 @@ namespace FountainTrade\Channels\Services;
 use Carbon\CarbonImmutable;
 use FountainTrade\Channels\Contracts\ConnectionStatus;
 use FountainTrade\Channels\Contracts\ConnectorFailure;
+use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Models\Connection;
 use Illuminate\Contracts\Config\Repository;
@@ -38,6 +39,10 @@ final readonly class OrderPoller
         $this->gate->assert(OrderIngest::FLAG);
 
         $connection = Connection::query()->find($connectionId) ?? throw InvalidChannelOperation::because('connection_not_found');
+        if ($connection->throttled_until !== null && $connection->throttled_until->isAfter(now())) {
+            return 0;
+        }
+
         $session = $this->sessions->open($connection->id, [ConnectionStatus::Active, ConnectionStatus::Degraded]);
         $cursor = $this->cursor($connection);
         $since = $cursor->subSeconds(self::OVERLAP_SECONDS);
@@ -47,7 +52,19 @@ final readonly class OrderPoller
 
         for ($page = 0; $page < self::MAX_PAGES; $page++) {
             $startedAt = now()->toImmutable();
-            $result = $session->connector->listOrdersModifiedSince($session->access, $since, $pageCursor, self::PAGE_SIZE);
+            try {
+                $result = $session->connector->listOrdersModifiedSince($session->access, $since, $pageCursor, self::PAGE_SIZE);
+            } catch (ConnectorFailure $failure) {
+                if ($failure->reason !== ConnectorFailureReason::RateLimited) {
+                    throw $failure;
+                }
+
+                $delay = max(30, min($failure->retryAfterSeconds ?? 60, 3600));
+                Connection::query()->whereKey($connection->id)->update(['throttled_until' => now()->addSeconds($delay)]);
+                $this->touch($connection, $newest);
+
+                return $processed;
+            }
 
             foreach ($result->items as $remote) {
                 $outcome = $this->ingest->apply($connection, $remote, $startedAt, 'poll');
@@ -87,6 +104,10 @@ final readonly class OrderPoller
 
     public function isDue(Connection $connection): bool
     {
+        if ($connection->throttled_until !== null && $connection->throttled_until->isAfter(now())) {
+            return false;
+        }
+
         $updated = DB::table('channels_sync_cursors')
             ->where('tenant_id', $connection->tenant_id)->where('connection_id', $connection->id)->where('stream', self::STREAM)
             ->value('updated_at');
