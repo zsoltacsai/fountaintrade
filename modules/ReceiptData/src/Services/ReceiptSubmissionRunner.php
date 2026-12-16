@@ -101,6 +101,7 @@ final readonly class ReceiptSubmissionRunner
             }
         }
 
+        $reconciledBefore = $submission->outcome_uncertain;
         $requestId = (string) Str::uuid();
 
         if (! $this->write($submission, ['last_request_id' => $requestId, 'outcome_uncertain' => true])) {
@@ -117,7 +118,9 @@ final readonly class ReceiptSubmissionRunner
 
         return match ($outcome->kind) {
             NavOutcomeKind::Accepted => $this->accepted($submission, (string) $outcome->receiptId),
-            NavOutcomeKind::Rejected => $this->rejected($submission, (string) $outcome->code),
+            NavOutcomeKind::Rejected => $reconciledBefore
+                ? $this->retryLater($submission, (string) $outcome->code, true)
+                : $this->rejected($submission, (string) $outcome->code),
             NavOutcomeKind::Transient => $this->retryLater($submission, (string) $outcome->code, false),
             default => $this->retryLater($submission, (string) $outcome->code, true),
         };

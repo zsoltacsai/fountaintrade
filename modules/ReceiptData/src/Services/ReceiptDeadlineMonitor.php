@@ -75,7 +75,12 @@ final readonly class ReceiptDeadlineMonitor
                 continue;
             }
 
-            $this->notify($tenantId, $day, $deadline, $level);
+            if (! $this->notify($tenantId, $day, $deadline, $level)) {
+                $this->releaseAlert($day, $level);
+
+                continue;
+            }
+
             $raised[] = ['date' => $day->toDateString(), 'deadline' => $deadline->toDateString(), 'level' => $level];
         }
 
@@ -113,7 +118,15 @@ final readonly class ReceiptDeadlineMonitor
         return true;
     }
 
-    private function notify(int $tenantId, CarbonImmutable $day, CarbonImmutable $deadline, string $level): void
+    private function releaseAlert(CarbonImmutable $day, string $level): void
+    {
+        ReceiptDeadlineAlert::query()
+            ->where('applicable_date', $day->toDateString())
+            ->where('level', $level)
+            ->delete();
+    }
+
+    private function notify(int $tenantId, CarbonImmutable $day, CarbonImmutable $deadline, string $level): bool
     {
         $this->logger->warning('receipt_data.deadline_at_risk', [
             'tenant_id' => $tenantId,
@@ -137,7 +150,11 @@ final readonly class ReceiptDeadlineMonitor
             }
         } catch (Throwable $exception) {
             $this->logger->error('receipt_data.deadline_notice_failed', ['tenant_id' => $tenantId, 'error' => $exception::class]);
+
+            return false;
         }
+
+        return true;
     }
 
     private function notification(User $owner, int $tenantId, CarbonImmutable $day, CarbonImmutable $deadline, string $level): ReceiptDeadlineNotification

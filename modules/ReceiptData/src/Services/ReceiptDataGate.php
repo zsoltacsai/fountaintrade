@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionBlocked;
 use FountainTrade\ReceiptData\Models\ReceiptSubmission;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -20,6 +21,8 @@ final readonly class ReceiptDataGate
 
     public const string FLAG = 'receipt-data.enyugta';
 
+    public const string COUNTRY = 'HU';
+
     public const string PERMISSION = 'invoicing.invoices.manage';
 
     public function __construct(
@@ -28,6 +31,7 @@ final readonly class ReceiptDataGate
         private TenantContext $tenantContext,
         private TenantPermissions $permissions,
         private AuthManager $auth,
+        private TenantDirectory $tenants,
     ) {}
 
     /**
@@ -41,7 +45,9 @@ final readonly class ReceiptDataGate
             throw MissingTenantContext::forModel(ReceiptSubmission::class);
         }
 
-        return $this->features->active(self::FLAG) && $this->entitlements->hasModule(self::MODULE);
+        return $this->features->active(self::FLAG)
+            && $this->entitlements->hasModule(self::MODULE)
+            && $this->tenants->find((int) $tenantId)?->summary->countryCode === self::COUNTRY;
     }
 
     /**

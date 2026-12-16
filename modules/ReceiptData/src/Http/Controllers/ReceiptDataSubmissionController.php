@@ -7,9 +7,12 @@ namespace FountainTrade\ReceiptData\Http\Controllers;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
+use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataPreviewUnavailable;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionBlocked;
+use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionData;
+use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionStatus;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -48,7 +51,9 @@ final readonly class ReceiptDataSubmissionController
         return $this->respond(function () use ($submission, $userId) {
             $data = $this->submissions->retry($submission, $userId);
 
-            abort_if($data === null, 404);
+            if ($data === null) {
+                abort(404);
+            }
 
             return $data;
         });
@@ -61,10 +66,13 @@ final readonly class ReceiptDataSubmissionController
         return is_int($id) ? $id : null;
     }
 
+    /**
+     * @param  callable(): ReceiptSubmissionData  $action
+     */
     private function respond(callable $action): RedirectResponse
     {
         try {
-            $action();
+            $data = $action();
         } catch (ReceiptSubmissionBlocked $blocked) {
             Inertia::flash('toast', [
                 'type' => 'error',
@@ -85,9 +93,25 @@ final readonly class ReceiptDataSubmissionController
             return back();
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('receipt-data::receipt.submission_queued')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $this->successMessage($data)]);
 
         return back();
+    }
+
+    private function successMessage(ReceiptSubmissionData $data): string
+    {
+        return match ($data->status) {
+            ReceiptSubmissionStatus::Submitted => __('receipt-data::receipt.submission_already_submitted'),
+            ReceiptSubmissionStatus::Failed, ReceiptSubmissionStatus::Rejected => __('receipt-data::receipt.submission_unchanged_use_retry'),
+            ReceiptSubmissionStatus::Queued, ReceiptSubmissionStatus::RetryScheduled, ReceiptSubmissionStatus::Submitting => match (true) {
+                $data->requeued && $data->environment === NavEnvironment::Production => __('receipt-data::receipt.submission_queued_production'),
+                $data->requeued => __('receipt-data::receipt.submission_queued'),
+                $data->status === ReceiptSubmissionStatus::RetryScheduled => __('receipt-data::receipt.submission_already_retry_scheduled'),
+                $data->status === ReceiptSubmissionStatus::Submitting => __('receipt-data::receipt.submission_already_in_progress'),
+                default => __('receipt-data::receipt.submission_already_queued'),
+            },
+            default => __('receipt-data::receipt.submission_unchanged_use_retry'),
+        };
     }
 
     private function authorizeHungarianTenant(): void

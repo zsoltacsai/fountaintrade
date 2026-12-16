@@ -123,6 +123,7 @@ final readonly class NavReceiptReferenceData
 
         try {
             $response = Http::accept('application/xml')
+                ->withoutRedirecting()
                 ->withHeaders(['Authorization' => $token->authorizationHeader()])
                 ->withBody($this->requestXml($root, $fields), 'application/xml')
                 ->timeout(15)

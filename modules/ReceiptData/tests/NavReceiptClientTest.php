@@ -278,6 +278,24 @@ final class NavReceiptClientTest extends TestCase
         $this->assertSame(NavOutcomeKind::NotFound, $this->client()->findExisting($this->credentials(), $this->report())->kind);
     }
 
+    public function test_a_list_longer_than_the_page_limit_is_retryable_and_never_claims_the_report_is_missing(): void
+    {
+        $page = str_replace(
+            '<totalRowCount>1</totalRowCount>',
+            '<totalRowCount>999999</totalRowCount>',
+            $this->listResponse([['12345678_20261205_3', '2026-12-05', 'FT-000900', 1, 0, 100, 'RECORDED']]),
+        );
+        Http::fake([
+            '*/auth/token' => Http::response($this->authResponse()),
+            '*/receipt/list' => Http::response($page),
+        ]);
+
+        $outcome = $this->client()->findExisting($this->credentials(), $this->report());
+
+        $this->assertSame(NavOutcomeKind::Transient, $outcome->kind);
+        $this->assertSame('list_incomplete', $outcome->code);
+    }
+
     public function test_an_unavailable_list_is_retryable_and_never_claims_the_report_is_missing(): void
     {
         Http::fake([

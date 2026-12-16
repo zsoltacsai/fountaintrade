@@ -138,6 +138,20 @@ final class ReceiptSubmissionTest extends TestCase
         );
     }
 
+    public function test_a_tiny_two_rate_cash_sale_is_rounded_without_making_a_category_negative(): void
+    {
+        $this->mapRate($this->tenantId, 'reduced_2', 'C');
+        $this->sellOn(self::DAY, [['1', 'standard'], ['1', 'reduced_2']], 'cash', '10')->assertJsonPath('sale.gross_total', 2);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $report = $this->reports()->forDate($this->day());
+        $categories = array_column($report->categories, null, 'vat');
+
+        $this->assertSame(0, $categories['A']['sale_minor']);
+        $this->assertSame(0, $categories['C']['sale_minor']);
+        $this->assertSame(0, $report->totalMinor);
+    }
+
     public function test_a_cash_refund_of_a_cash_sale_nets_to_zero(): void
     {
         $this->refundCashSaleWith('cash');
@@ -671,6 +685,46 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertSame(['2026-12-01', '2026-12-01'], array_map(static fn (string $date): string => substr($date, 0, 10), DB::table('receipt_data_deadline_alerts')->orderBy('id')->pluck('applicable_date')->all()));
     }
 
+    public function test_a_deadline_alert_whose_notice_failed_is_raised_again_by_the_next_check(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 08:00:00', 'Europe/Budapest'));
+        $this->enableProduction();
+        $this->saveProductionCredentials();
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $this->app->extend(AuditLog::class, static fn (AuditLog $audit): AuditLog => new class($audit) implements AuditLog
+        {
+            private bool $failed = false;
+
+            public function __construct(private readonly AuditLog $inner) {}
+
+            public function record(AuditEntry $entry): void
+            {
+                if (! $this->failed && str_starts_with($entry->action, 'receipt_data.deadline.')) {
+                    $this->failed = true;
+
+                    throw new RuntimeException('Audit is unavailable.');
+                }
+
+                $this->inner->record($entry);
+            }
+
+            public function recent(?int $tenantId = null, int $limit = 50): array
+            {
+                return $this->inner->recent($tenantId, $limit);
+            }
+        });
+
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 0 deadline alert(s).')->assertSuccessful();
+        $this->assertSame(0, $this->deadlineAlertRows());
+        $this->assertSame(0, $this->deadlineNotifications());
+
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 1 deadline alert(s).')->assertSuccessful();
+        $this->assertSame(1, $this->deadlineAlertRows());
+        $this->assertSame(1, $this->deadlineNotifications('due_soon'));
+    }
+
     public function test_an_accepted_production_day_raises_no_deadline_alert_but_a_sandbox_acceptance_does_not_count(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-01 08:00:00', 'Europe/Budapest'));
@@ -979,6 +1033,31 @@ final class ReceiptSubmissionTest extends TestCase
 
         $queued = $this->system()->submitAsSystem($this->day());
         $this->travelTo(now()->addMinutes(2));
+        $this->runner()->run($queued->id);
+
+        $this->assertSame(ReceiptSubmissionStatus::Submitted, $this->submissions()->find($queued->id)?->status);
+        $this->assertSame(2, $this->requestsTo('/receipt/create'));
+    }
+
+    public function test_a_rejection_after_an_unreconciled_create_is_reconciled_again_instead_of_becoming_final(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(
+            create: [Http::response('', 503), Http::response($this->error('EPGX0042'), 400)],
+            list: [Http::response($this->emptyList()), Http::response($this->listWith('12345678_20261201_9', 'FT-000001', 1, 0, 127))],
+        ));
+
+        $queued = $this->system()->submitAsSystem($this->day());
+        $this->travelTo(now()->addMinutes(2));
+        $this->runner()->run($queued->id);
+
+        $afterRejection = ReceiptSubmission::query()->findOrFail($queued->id);
+        $this->assertSame(ReceiptSubmissionStatus::RetryScheduled, $afterRejection->status);
+        $this->assertSame('EPGX0042', $afterRejection->error_code);
+        $this->assertTrue($afterRejection->outcome_uncertain);
+
+        $this->travelTo(now()->addDay());
         $this->runner()->run($queued->id);
 
         $this->assertSame(ReceiptSubmissionStatus::Submitted, $this->submissions()->find($queued->id)?->status);
@@ -1476,6 +1555,61 @@ final class ReceiptSubmissionTest extends TestCase
         $this->actingAs($cashier)->post(route('receipt-data.submissions.store'), ['date' => self::DAY])->assertForbidden();
     }
 
+    public function test_the_submit_message_tells_what_actually_happened_instead_of_always_claiming_a_queue(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Queue::fake();
+
+        $this->actingAs($this->owner)
+            ->post(route('receipt-data.submissions.store'), ['date' => self::DAY])
+            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => __('receipt-data::receipt.submission_queued')]);
+
+        DB::table('receipt_data_submissions')->update(['status' => 'failed']);
+        $this->actingAs($this->owner)
+            ->post(route('receipt-data.submissions.store'), ['date' => self::DAY])
+            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => __('receipt-data::receipt.submission_unchanged_use_retry')]);
+        $this->assertSame('failed', DB::table('receipt_data_submissions')->value('status'));
+
+        DB::table('receipt_data_submissions')->update(['status' => 'submitted']);
+        $this->actingAs($this->owner)
+            ->post(route('receipt-data.submissions.store'), ['date' => self::DAY])
+            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => __('receipt-data::receipt.submission_already_submitted')]);
+    }
+
+    public function test_an_unchanged_pending_day_is_reported_as_not_requeued_for_each_pending_status(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Queue::fake();
+
+        $this->actingAs($this->owner)
+            ->post(route('receipt-data.submissions.store'), ['date' => self::DAY])
+            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => __('receipt-data::receipt.submission_queued')]);
+        Queue::assertPushed(SubmitReceiptData::class, 1);
+
+        $expected = [
+            'queued' => __('receipt-data::receipt.submission_already_queued'),
+            'retry_scheduled' => __('receipt-data::receipt.submission_already_retry_scheduled'),
+            'submitting' => __('receipt-data::receipt.submission_already_in_progress'),
+        ];
+
+        foreach ($expected as $status => $message) {
+            DB::table('receipt_data_submissions')->update(['status' => $status]);
+            $this->actingAs($this->owner)
+                ->post(route('receipt-data.submissions.store'), ['date' => self::DAY])
+                ->assertInertiaFlash('toast', ['type' => 'success', 'message' => $message]);
+            $this->assertSame($status, $this->storedSubmissionStatus());
+        }
+
+        Queue::assertPushed(SubmitReceiptData::class, 1);
+    }
+
+    private function storedSubmissionStatus(): string
+    {
+        return (string) DB::table('receipt_data_submissions')->value('status');
+    }
+
     public function test_a_tenant_without_the_module_entitlement_is_refused_by_the_routes_the_service_and_the_runner(): void
     {
         $this->sellOn(self::DAY, [['100', 'standard']]);
@@ -1497,6 +1631,23 @@ final class ReceiptSubmissionTest extends TestCase
         Http::assertNothingSent();
         $this->assertSame(1, DB::table('receipt_data_submissions')->count());
         $this->assertSame('queued', DB::table('receipt_data_submissions')->value('status'));
+    }
+
+    public function test_a_non_hungarian_tenant_is_refused_by_the_service_and_the_runner_not_only_by_the_routes(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_1'))]));
+        Queue::fake();
+        $queued = $this->system()->submitAsSystem($this->day());
+
+        DB::table('tenants')->where('id', $this->tenantId)->update(['country_code' => 'DE']);
+
+        $this->assertBlockedSubmit(['module_unavailable']);
+        $this->assertSame([], $this->submissions()->recent());
+        $this->assertNull($this->submissions()->find($queued->id));
+        $this->assertNull($this->runner()->run($queued->id));
+        $this->assertSame(0, $this->requestsTo('/receipt/create'));
     }
 
     public function test_the_public_entry_points_reject_a_missing_requesting_user_and_only_the_system_path_runs_without_one(): void
@@ -1828,6 +1979,11 @@ final class ReceiptSubmissionTest extends TestCase
         return (string) (is_array($data) ? ($data['title'] ?? '') : '');
     }
 
+    private function deadlineAlertRows(): int
+    {
+        return DB::table('receipt_data_deadline_alerts')->count();
+    }
+
     private function deadlineNotifications(?string $kind = null): int
     {
         return DB::table('core_notifications')
@@ -1971,6 +2127,35 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertSame(1, DB::table('receipt_data_submissions')->where('status', 'submitted')->count());
 
         $this->command(VerifySubmittedReceiptDaysCommand::NAME, ['--days' => 0])->assertExitCode(2);
+    }
+
+    public function test_the_vat_lookups_of_a_report_do_not_grow_with_the_number_of_sales(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $single = $this->vatLookupQueries();
+
+        foreach (range(1, 4) as $ignored) {
+            $this->sellOn(self::DAY, [['100', 'standard']]);
+        }
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $this->assertGreaterThan(0, $single);
+        $this->assertSame($single, $this->vatLookupQueries());
+    }
+
+    private function vatLookupQueries(): int
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->reports()->forDate($this->day());
+        DB::disableQueryLog();
+
+        return count(array_filter(
+            DB::getQueryLog(),
+            static fn (array $query): bool => str_contains($query['query'], 'core_vat_rates') || str_contains($query['query'], 'receipt_data_nav_vat_category_mappings'),
+        ));
     }
 
     public function test_the_submission_job_runs_on_the_invoicing_queue(): void

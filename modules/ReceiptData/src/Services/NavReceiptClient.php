@@ -71,6 +71,7 @@ final readonly class NavReceiptClient
         }
 
         $conflict = false;
+        $complete = false;
 
         for ($page = 1; $page <= self::LIST_MAX_PAGES; $page++) {
             $body = $this->listXml($report, $taxpayerId, $page);
@@ -105,8 +106,14 @@ final readonly class NavReceiptClient
             $total = (int) ($this->value($xml, 'totalRowCount') ?? 0);
 
             if ($total <= $page * self::LIST_PAGE_SIZE) {
+                $complete = true;
+
                 break;
             }
+        }
+
+        if (! $complete) {
+            return NavReceiptOutcome::transient('list_incomplete');
         }
 
         return $conflict ? NavReceiptOutcome::conflict() : NavReceiptOutcome::notFound();

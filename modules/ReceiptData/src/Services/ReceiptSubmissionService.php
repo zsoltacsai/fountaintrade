@@ -115,7 +115,7 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
             SubmitReceiptData::dispatch($tenantId, $submission->id)->afterCommit();
         }
 
-        return $submission->refresh()->toData();
+        return $submission->refresh()->toData()->withRequeued($dispatch);
     }
 
     /**
