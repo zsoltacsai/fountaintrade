@@ -141,6 +141,12 @@ const stopReverse = (): void => {
     reverseForm.clearErrors();
 };
 
+const reverseError = (key: string): string | undefined =>
+    (reverseForm.errors as unknown as Record<string, string | undefined>)[key];
+
+const reversedLabel = (receipt: Receipt): string =>
+    t('purchasing::purchasing.reversed') + ' · ' + receipt.reversed_at;
+
 const submitReverse = (): void => {
     const receipt = reversingReceipt.value;
 
@@ -740,16 +746,7 @@ const submitReceipt = (): void => {
                 }}</Label>
                 <Input id="reverse-reason" v-model="reverseForm.reason" />
                 <InputError :message="reverseForm.errors.reason" />
-                <InputError
-                    :message="
-                        (
-                            reverseForm.errors as unknown as Record<
-                                string,
-                                string | undefined
-                            >
-                        ).receipt
-                    "
-                />
+                <InputError :message="reverseError('receipt')" />
             </div>
             <div class="flex gap-2">
                 <Button type="submit" :disabled="reverseForm.processing">
@@ -830,8 +827,7 @@ const submitReceipt = (): void => {
                                         v-if="receipt.reversed_at"
                                         class="text-xs text-muted-foreground"
                                     >
-                                        {{ t('purchasing::purchasing.reversed') }}
-                                        · {{ receipt.reversed_at }}
+                                        {{ reversedLabel(receipt) }}
                                     </span>
                                     <Button
                                         v-else-if="canReverse"
@@ -840,7 +836,9 @@ const submitReceipt = (): void => {
                                         size="sm"
                                         @click="startReverse(receipt)"
                                     >
-                                        {{ t('purchasing::purchasing.reverse') }}
+                                        {{
+                                            t('purchasing::purchasing.reverse')
+                                        }}
                                     </Button>
                                 </div>
                             </TableCell>
