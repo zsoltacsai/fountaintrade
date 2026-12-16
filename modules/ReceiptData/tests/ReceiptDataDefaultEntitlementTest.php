@@ -52,12 +52,13 @@ final class ReceiptDataDefaultEntitlementTest extends TestCase
         }
 
         Cache::flush();
+        $this->app->forgetScopedInstances();
         $this->actingAs($owner)->get(route('receipt-data.settings'))->assertForbidden();
 
         $migration = require dirname(__DIR__, 2).'/Core/database/migrations/2026_12_31_130000_add_receipt_data_to_core_plan_modules.php';
         $migration->up();
         $migration->up();
-        Cache::flush();
+        $this->app->forgetScopedInstances();
 
         foreach (DB::table('core_plans')->pluck('default_modules') as $encoded) {
             $modules = json_decode((string) $encoded, true, flags: JSON_THROW_ON_ERROR);

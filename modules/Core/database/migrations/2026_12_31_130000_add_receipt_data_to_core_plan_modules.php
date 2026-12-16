@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use FountainTrade\Core\Entitlements\EntitlementCache;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +25,8 @@ return new class extends Migration
                 'default_modules' => json_encode(array_values($modules), JSON_THROW_ON_ERROR),
             ]);
         }
+
+        app(EntitlementCache::class)->forgetCatalog();
     }
 
     public function down(): void {}
