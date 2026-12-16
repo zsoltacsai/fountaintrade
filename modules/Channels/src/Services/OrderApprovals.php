@@ -21,6 +21,7 @@ use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -153,14 +154,14 @@ final readonly class OrderApprovals
 
         $now = CarbonImmutable::now();
 
-        $order->forceFill([
+        $this->save($order, [
             'status' => Order::APPROVED,
             'approved_by' => $actor,
             'approved_at' => $now,
             'operation_key' => $operationKey,
             'fulfilment_location_id' => $locationId,
             'changed_after_approval' => false,
-        ])->save();
+        ]);
 
         $productIds = array_values(array_unique(array_map(static fn (OrderLine $line): int => (int) $line->product_id, $lines)));
 
@@ -195,20 +196,32 @@ final readonly class OrderApprovals
         $actor = Auth::id() === null ? null : (int) Auth::id();
         $now = CarbonImmutable::now();
 
-        $order->forceFill([
+        $this->save($order, [
             'status' => Order::REJECTED,
             'attention' => null,
             'rejected_by' => $actor,
             'rejected_at' => $now,
             'reject_reason' => $reason,
             'operation_key' => $operationKey,
-        ])->save();
+        ]);
 
         return [
             new OrderApprovalResult($order->id, Order::REJECTED),
             new ChannelOrderRejected($order->tenant_id, $order->connection_id, $order->id, $actor, $now),
             $products,
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function save(Order $order, array $attributes): void
+    {
+        try {
+            $order->forceFill($attributes)->save();
+        } catch (UniqueConstraintViolationException) {
+            throw InvalidChannelOperation::because('operation_key_conflict');
+        }
     }
 
     private function lock(int $orderId, ?int $connectionId): Order

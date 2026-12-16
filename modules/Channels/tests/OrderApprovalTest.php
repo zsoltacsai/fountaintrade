@@ -132,6 +132,42 @@ final class OrderApprovalTest extends TestCase
         $this->assertSame(9.0, $this->stock($this->productId));
     }
 
+    public function test_a_concurrent_use_of_the_same_key_by_another_order_becomes_a_conflict_and_rolls_everything_back(): void
+    {
+        $first = $this->order('1', [[$this->productId, '2']]);
+        $rival = $this->order('2', [[$this->productId, '1']]);
+        $taken = false;
+        Order::saving(function (Order $order) use ($first, $rival, &$taken): void {
+            if (! $taken && $order->id === $first) {
+                $taken = true;
+                DB::table('channels_orders')->where('id', $rival)->update(['operation_key' => self::KEY]);
+            }
+        });
+
+        $this->assertReason('operation_key_conflict', fn () => $this->approvals->approve($first, self::KEY));
+
+        $this->assertSame(Order::RECEIVED, Order::query()->findOrFail($first)->status);
+        $this->assertSame(10.0, $this->stock($this->productId));
+        $this->assertSame(0, DB::table('channels_order_lines')->whereNotNull('stock_movement_id')->count());
+    }
+
+    public function test_a_concurrent_use_of_the_same_key_by_a_rejection_becomes_a_conflict(): void
+    {
+        $first = $this->order('1', [[$this->productId, '2']]);
+        $rival = $this->order('2', [[$this->productId, '1']]);
+        $taken = false;
+        Order::saving(function (Order $order) use ($first, $rival, &$taken): void {
+            if (! $taken && $order->id === $first) {
+                $taken = true;
+                DB::table('channels_orders')->where('id', $rival)->update(['operation_key' => self::KEY]);
+            }
+        });
+
+        $this->assertReason('operation_key_conflict', fn () => $this->approvals->reject($first, 'No', self::KEY));
+
+        $this->assertSame(Order::RECEIVED, Order::query()->findOrFail($first)->status);
+    }
+
     public function test_a_malformed_key_is_refused(): void
     {
         $id = $this->order('1', [[$this->productId, '1']]);
