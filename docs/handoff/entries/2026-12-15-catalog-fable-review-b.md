@@ -1,0 +1,2 @@
+### 2026-12-15, Catalog szál, Catalog és POS katalógus-szinkron: Fable záró átvizsgálás javítása (B)
+- Részletek: `docs/modules/Catalog/handoff/2026-12-15-fable-review-b.md`, `docs/modules/Pos/handoff/2026-12-15-fable-review-b.md`. A vonalkód-változás látszik a `changedSince`-ben, a kétértelmű ár hiba, a modul kikapcsolása hat a HTTP-n, a POS katalógus-lekérés `resume` kurzorral nem téveszti el az azonos másodperces módosítást.

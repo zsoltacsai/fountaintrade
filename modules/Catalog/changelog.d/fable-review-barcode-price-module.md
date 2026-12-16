@@ -1,0 +1,4 @@
+- Javítva (Fable záró átvizsgálás): a vonalkód-változás (hozzáadás, törlés, másik termékre áthelyezés) érinti a termék `updated_at` mezőjét, így a `changedSince` is látja.
+- Javítva: a kétértelmű ár (`12.990`, `12,990`, ezres tagolású vagy ezred-egységű érték a 3 tizedesnél kevesebb pénznemben) `invalid_price` hibát ad, nem lesz csendben ezredrésszé.
+- Javítva: a modul kikapcsolása a HTTP felületen is hat (`entitlement:catalog` a route-csoporton).
+- Javítva (elő-QA): a `ProductCatalog::changedSince` `CatalogUnavailable` kivételt ad, ha a bérlőnek nincs `catalog` modulja; a POS eszköz-API ezt 403 `catalog_not_entitled` válaszra fordítja.

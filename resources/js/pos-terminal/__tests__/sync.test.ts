@@ -347,6 +347,39 @@ describe('catalog sync', () => {
         expect((await storage.getMeta('settings'))?.sale_sound).toBe(true);
     });
 
+    it('stores the server resume cursor so a same-second change is read again', async () => {
+        const storage = memoryStorage();
+        const api: TerminalApi = {
+            pair: () => Promise.reject(new Error('unused')),
+            ping: () => Promise.reject(new Error('unused')),
+            postSale: () => Promise.reject(new Error('unused')),
+            postReturn: () => Promise.reject(new Error('unused')),
+            displayPairingCode: () => Promise.reject(new Error('unused')),
+            publishDisplay: () => Promise.resolve(),
+            stockTake: () => Promise.reject(new Error('unused')),
+            submitCounts: () => Promise.reject(new Error('unused')),
+            catalog: () =>
+                Promise.resolve(
+                    page({
+                        products: [
+                            product(8, true, '2026-12-08T09:59:59+00:00'),
+                        ],
+                        resume: {
+                            updated_after: '2026-12-08T09:58:00+00:00',
+                            after_id: null,
+                        },
+                    }),
+                ),
+        };
+
+        await syncCatalog({ storage, api, touch: () => Promise.resolve() });
+
+        expect(await storage.getMeta('cursor')).toEqual({
+            updated_after: '2026-12-08T09:58:00+00:00',
+            after_id: null,
+        });
+    });
+
     it('reports an API failure and keeps what was already stored', async () => {
         const storage = memoryStorage();
         let call = 0;

@@ -149,7 +149,10 @@ export async function syncCatalog({
             if (page.next === null) {
                 const last = page.products[page.products.length - 1];
 
-                if (last?.updated_at) {
+                if (page.resume) {
+                    cursor = page.resume;
+                    await storage.setMeta('cursor', cursor);
+                } else if (last?.updated_at) {
                     cursor = {
                         updated_after: last.updated_at,
                         after_id: last.id,

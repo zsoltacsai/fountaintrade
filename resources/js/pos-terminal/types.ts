@@ -54,6 +54,7 @@ export type CatalogCursor = {
 export type CatalogPage = {
     products: CatalogProduct[];
     next: CatalogCursor | null;
+    resume?: CatalogCursor | null;
     complete: boolean;
     currency: { code: string; fraction_digits: number };
     vat_rates: VatRate[];
