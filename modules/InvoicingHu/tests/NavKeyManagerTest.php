@@ -145,7 +145,7 @@ final class NavKeyManagerTest extends TestCase
 
     public function test_production_credentials_are_verified_against_the_production_host_when_the_switch_is_on(): void
     {
-        config(['invoicing-hu.nav.production_enabled' => true]);
+        config(['invoicing-hu.nav.production_enabled' => true, 'invoicing.nav.software.id' => 'VENDOLUM-INV-00001']);
         [, $owner] = $this->navTenant();
         $fake = $this->fakeNav();
 
@@ -307,7 +307,7 @@ final class NavKeyManagerTest extends TestCase
 
     public function test_revoking_one_environment_leaves_the_other_and_other_tenants_alone(): void
     {
-        config(['invoicing-hu.nav.production_enabled' => true]);
+        config(['invoicing-hu.nav.production_enabled' => true, 'invoicing.nav.software.id' => 'VENDOLUM-INV-00001']);
         [, $owner] = $this->navTenant();
         $this->fakeNav();
         $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null);

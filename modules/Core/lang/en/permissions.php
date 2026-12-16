@@ -96,6 +96,9 @@ return [
             'own' => [
                 'manage' => 'Activate and configure the own invoicer',
             ],
+            'nav-credentials' => [
+                'manage' => 'Manage the tax authority technical user credentials',
+            ],
         ],
         'purchasing' => [
             'view' => 'View suppliers and goods receipts',
