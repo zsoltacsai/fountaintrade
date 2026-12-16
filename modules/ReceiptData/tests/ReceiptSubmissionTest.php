@@ -717,11 +717,11 @@ final class ReceiptSubmissionTest extends TestCase
         });
 
         $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 0 deadline alert(s).')->assertSuccessful();
-        $this->assertSame(0, DB::table('receipt_data_deadline_alerts')->count());
+        $this->assertSame(0, $this->deadlineAlertRows());
         $this->assertSame(0, $this->deadlineNotifications());
 
         $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 1 deadline alert(s).')->assertSuccessful();
-        $this->assertSame(1, DB::table('receipt_data_deadline_alerts')->count());
+        $this->assertSame(1, $this->deadlineAlertRows());
         $this->assertSame(1, $this->deadlineNotifications('due_soon'));
     }
 
@@ -1944,6 +1944,11 @@ final class ReceiptSubmissionTest extends TestCase
         $data = json_decode((string) DB::table('core_notifications')->where('notifiable_id', $this->owner->id)->value('data'), true, 512, JSON_THROW_ON_ERROR);
 
         return (string) (is_array($data) ? ($data['title'] ?? '') : '');
+    }
+
+    private function deadlineAlertRows(): int
+    {
+        return DB::table('receipt_data_deadline_alerts')->count();
     }
 
     private function deadlineNotifications(?string $kind = null): int

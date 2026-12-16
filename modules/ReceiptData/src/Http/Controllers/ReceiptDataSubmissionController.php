@@ -51,7 +51,9 @@ final readonly class ReceiptDataSubmissionController
         return $this->respond(function () use ($submission, $userId) {
             $data = $this->submissions->retry($submission, $userId);
 
-            abort_if($data === null, 404);
+            if ($data === null) {
+                abort(404);
+            }
 
             return $data;
         });
