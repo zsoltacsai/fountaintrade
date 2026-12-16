@@ -6,6 +6,7 @@ namespace FountainTrade\Pos\Tests\Offline;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Pos\Settings\PosSettings;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithOfflineDevices;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
@@ -155,6 +156,21 @@ final class TerminalCatalogApiTest extends TestCase
 
         $this->assertSame($last, $page->json('resume.after_id'));
         $this->assertSame(CarbonImmutable::parse('2026-12-01 09:30:00')->toIso8601String(), CarbonImmutable::parse($page->json('resume.updated_after'))->toIso8601String());
+    }
+
+    public function test_a_tenant_without_the_catalog_module_gets_no_catalog_on_the_device_api(): void
+    {
+        [$tenantId, , $token] = $this->terminal();
+        $this->createProduct($tenantId, ['sku' => 'P-1', 'name' => 'Alpha']);
+
+        $this->fetchCatalog($token)->assertOk();
+
+        $this->actAsTenant($tenantId);
+        $this->app->make(Entitlements::class)->disableModuleForTenant($tenantId, 'catalog');
+
+        $this->fetchCatalog($token)
+            ->assertForbidden()
+            ->assertJsonPath('code', 'catalog_not_entitled');
     }
 
     public function test_the_sale_sound_follows_the_flag_and_the_setting(): void

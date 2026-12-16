@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Http\Controllers;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Catalog\Contracts\CatalogUnavailable;
 use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Pos\Http\Middleware\AuthenticatePosDevice;
@@ -74,12 +75,18 @@ final readonly class DeviceApiController
         $afterId = $request->validated('after_id');
         $limit = $request->validated('limit');
 
-        return response()->json($this->catalog->page(
-            $this->currentDevice($request),
-            is_string($updatedAfter) ? CarbonImmutable::parse($updatedAfter) : null,
-            is_numeric($afterId) ? (int) $afterId : null,
-            is_numeric($limit) ? (int) $limit : TerminalCatalog::PAGE_SIZE,
-        ));
+        try {
+            $page = $this->catalog->page(
+                $this->currentDevice($request),
+                is_string($updatedAfter) ? CarbonImmutable::parse($updatedAfter) : null,
+                is_numeric($afterId) ? (int) $afterId : null,
+                is_numeric($limit) ? (int) $limit : TerminalCatalog::PAGE_SIZE,
+            );
+        } catch (CatalogUnavailable) {
+            return response()->json(['code' => 'catalog_not_entitled', 'message' => 'The catalog module is not available for this workspace.'], 403)->header('Cache-Control', 'no-store');
+        }
+
+        return response()->json($page);
     }
 
     public function storeSale(StoreOfflineSaleRequest $request): JsonResponse

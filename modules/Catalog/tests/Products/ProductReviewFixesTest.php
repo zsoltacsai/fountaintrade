@@ -6,6 +6,7 @@ namespace FountainTrade\Catalog\Tests\Products;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use FountainTrade\Catalog\Contracts\CatalogUnavailable;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Catalog\Contracts\ProductType;
@@ -156,5 +157,16 @@ final class ProductReviewFixesTest extends TestCase
             ->postJson(route('catalog.products.store'), $this->input())
             ->assertForbidden();
         $this->assertSame(0, DB::table('catalog_products')->count());
+    }
+
+    public function test_the_change_feed_of_the_catalog_contract_needs_the_catalog_module(): void
+    {
+        $this->assertSame([], $this->changedIds('2026-01-01 00:00:00'));
+
+        $this->app->make(Entitlements::class)->disableModuleForTenant($this->tenantId, 'catalog');
+
+        $this->expectException(CatalogUnavailable::class);
+
+        $this->app->make(ProductCatalog::class)->changedSince(CarbonImmutable::parse('2026-01-01 00:00:00'));
     }
 }

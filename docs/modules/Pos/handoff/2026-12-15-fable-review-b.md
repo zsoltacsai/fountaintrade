@@ -1,3 +1,4 @@
 ### 2026-12-15, POS szál, POS: katalógus-szinkron `resume` kurzor (M3)
 - A terminál katalógus-lap az utolsó oldalon `resume` kurzort ad: ha az utolsó termék módosítása legalább 120 másodperccel régebbi, `(updated_at, id)`; különben `(most − 120 s, nincs id)`. A kliens (`sync.ts`) ezt tárolja, így az azonos másodpercben, de nagyobb azonosítóval érkező módosítás sem marad ki (a régi kurzor `updated_at > X OR (= X AND id > Y)` feltétele ezt kihagyta). Az ismételten olvasott termékeket a kliens azonosító szerint felülírja (idempotens).
 - A Catalog `changedSince` szerződése változatlan; a hatás csak a POS kurzorán van.
+- Elő-QA javítás: a `GET /api/v1/pos/catalog` 403 `catalog_not_entitled` választ ad, ha a bérlőnek nincs `catalog` modulja (`DeviceApiController::catalog` fordítja a `CatalogUnavailable` kivételt). Teszt: `TerminalCatalogApiTest`.

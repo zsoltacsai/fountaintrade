@@ -5,17 +5,19 @@ declare(strict_types=1);
 namespace FountainTrade\Catalog\Catalog;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Catalog\Contracts\CatalogUnavailable;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Models\ProductBarcode;
 use FountainTrade\Catalog\Services\BarcodeNormalizer;
 use FountainTrade\Catalog\Services\ProductPricing;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use Illuminate\Database\Eloquent\Builder;
 
 final readonly class EloquentProductCatalog implements ProductCatalog
 {
-    public function __construct(private ProductPricing $pricing) {}
+    public function __construct(private ProductPricing $pricing, private Entitlements $entitlements) {}
 
     public function find(int|string $id): ?ProductData
     {
@@ -77,6 +79,10 @@ final readonly class EloquentProductCatalog implements ProductCatalog
 
     public function changedSince(?CarbonImmutable $since, ?int $afterId = null, int $limit = 500): array
     {
+        if (! $this->entitlements->hasModule('catalog')) {
+            throw CatalogUnavailable::notEntitled();
+        }
+
         $query = Product::query()->with('barcodes');
 
         if ($since !== null) {
