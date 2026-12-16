@@ -75,7 +75,7 @@ return [
         'amount_out_of_range' => 'Egy kategória összege meghaladja a NAV által elfogadott határt.',
         'total_mismatch' => 'Az adatszolgáltatás végösszege eltér a kategóriák összegétől.',
         'already_submitted_with_different_data' => 'Ez a nap már be lett küldve, azóta az adatai megváltoztak; beküldött adatszolgáltatás módosítása még nem támogatott.',
-        'conflicting_nav_receipt' => 'A NAV-nál ehhez a naphoz és sorszámhoz eltérő adatú adatszolgáltatás van; kézi egyeztetés kell.',
+        'conflicting_nav_receipt' => 'A NAV-nál ehhez a naphoz és sorszámhoz eltérő adatú adatszolgáltatás van; kézi egyeztetés kell (ft:receipt-data:resolve-conflict).',
         'submission_in_progress' => 'Ennek a napnak a beküldése folyamatban van.',
         'submission_outcome_unreconciled' => 'A korábbi beküldés kimenetele bizonytalan; előbb egyeztetni kell a NAV-val, csak utána váltható a környezet.',
         'not_retryable' => 'Csak elutasított vagy sikertelen beküldés próbálható újra.',
