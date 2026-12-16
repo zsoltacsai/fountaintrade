@@ -1211,6 +1211,15 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertSame('conflict', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
     }
 
+    public function test_the_resolve_command_rejects_a_malformed_tenant_id(): void
+    {
+        $id = $this->conflictingSubmission();
+
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId.'abc', 'date' => self::DAY, '--nav-id' => '12345678_20261201_9'])->assertExitCode(2);
+
+        $this->assertSame('conflict', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
+    }
+
     public function test_only_a_conflicting_day_can_be_resolved(): void
     {
         $this->sellOn(self::DAY, [['100', 'standard']]);

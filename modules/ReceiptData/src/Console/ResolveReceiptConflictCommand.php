@@ -23,14 +23,16 @@ final class ResolveReceiptConflictCommand extends Command
 
     public function handle(ManagesTenantContext $tenants, ReceiptConflictResolver $resolver): int
     {
-        $tenantId = (int) $this->argument('tenant');
+        $argument = $this->argument('tenant');
         $date = CarbonImmutable::createFromFormat('!Y-m-d', (string) $this->argument('date'), 'Europe/Budapest');
 
-        if ($tenantId <= 0 || ! $date instanceof CarbonImmutable) {
-            $this->error('The tenant must be a positive id and the date must be formatted as Y-m-d.');
+        if (! is_string($argument) || preg_match('/\A[1-9][0-9]{0,17}\z/', $argument) !== 1 || ! $date instanceof CarbonImmutable) {
+            $this->error('The tenant must be a positive whole id and the date must be formatted as Y-m-d.');
 
             return self::INVALID;
         }
+
+        $tenantId = (int) $argument;
 
         $navId = $this->option('nav-id');
 
