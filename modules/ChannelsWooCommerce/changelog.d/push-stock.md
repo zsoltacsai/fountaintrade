@@ -1,0 +1,1 @@
+- `pushStock()`: kötegelt írás a `products/batch` és a `products/{id}/variations/batch` végponton; egész mennyiség, tételenkénti eredmény, `manage_stock: false` esetén `stock_not_managed`.

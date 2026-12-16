@@ -30,6 +30,10 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $last_verified_at
  * @property CarbonImmutable|null $last_success_at
  * @property int $failure_count
+ * @property int $outbound_failures
+ * @property CarbonImmutable|null $throttled_until
+ * @property CarbonImmutable|null $degraded_since
+ * @property CarbonImmutable|null $probe_at
  * @property string|null $paused_reason
  * @property int|null $created_by
  * @property int|null $revoked_by
@@ -64,6 +68,8 @@ final class Connection extends Model
             'last_verified_at' => 'immutable_datetime',
             'last_success_at' => 'immutable_datetime',
             'throttled_until' => 'immutable_datetime',
+            'degraded_since' => 'immutable_datetime',
+            'probe_at' => 'immutable_datetime',
             'revoked_at' => 'immutable_datetime',
             'failure_count' => 'integer',
         ];

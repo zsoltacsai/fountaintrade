@@ -1,0 +1,1 @@
+- Kimenő készletszinkron: `channels_outbound_items`, jelölés a `StockChanged` eseményre, mennyiség-számítás (raktárhelyek, tartalék, nyitott rendelés kapcsolódási pont), `DispatchOutbound` (claim, köteg, újrapróbálás, holtlevél-sor, 429, szaggatott kör), árnyék és éles mód, beállítások és eltéréslista, `ft:channels:pause|resume|dispatch`.

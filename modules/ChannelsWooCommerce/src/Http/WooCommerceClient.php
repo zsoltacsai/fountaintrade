@@ -47,6 +47,31 @@ final readonly class WooCommerceClient
         return $this->read($response);
     }
 
+    /**
+     * @param  array<string, mixed>  $body
+     *
+     * @throws ConnectorFailure
+     */
+    public function post(ConnectionAccess $access, string $path, array $body): WooCommerceResponse
+    {
+        $key = $access->credential('consumer_key');
+        $secret = $access->credential('consumer_secret');
+
+        try {
+            $response = $access->http($this->http)
+                ->withBasicAuth($key, $secret)
+                ->acceptJson()
+                ->asJson()
+                ->post(self::API_BASE.ltrim($path, '/'), $body);
+        } catch (ConnectionException $exception) {
+            throw ConnectorFailure::of(TransportFailure::reasonOf($exception));
+        } catch (Throwable) {
+            throw ConnectorFailure::of(ConnectorFailureReason::Unavailable);
+        }
+
+        return $this->read($response);
+    }
+
     private function read(Response $response): WooCommerceResponse
     {
         $status = $response->status();

@@ -51,6 +51,22 @@ final class FakeConnector implements ChannelConnector
 
     public ?\Closure $onVerify = null;
 
+    public ?\Closure $onPushStock = null;
+
+    public ?ConnectorFailureReason $failure = null;
+
+    public ?int $failureRetryAfter = null;
+
+    /**
+     * @var array<int|string, string>
+     */
+    public array $rejectionCodes = [];
+
+    /**
+     * @var list<list<string>>
+     */
+    public array $pushedBatches = [];
+
     private int $created = 0;
 
     private bool $createResponseLost;
@@ -58,6 +74,8 @@ final class FakeConnector implements ChannelConnector
     public function __construct(private readonly StoreScenario $scenario = new StoreScenario)
     {
         $this->createResponseLost = $scenario->loseCreateResponse;
+        $this->failure = $scenario->failure;
+        $this->failureRetryAfter = $scenario->failureRetryAfter;
 
         foreach ($scenario->products as $product) {
             $this->products[$product->externalId] = $product;
@@ -109,6 +127,11 @@ final class FakeConnector implements ChannelConnector
     {
         $this->enter('pushStock');
         $results = [];
+        $this->pushedBatches[] = array_map(static fn ($item): string => $item->externalId.'='.$item->quantity, $items);
+
+        if ($this->onPushStock !== null) {
+            ($this->onPushStock)($items);
+        }
 
         foreach ($items as $item) {
             $rejection = $this->rejection($item->externalId);
@@ -308,8 +331,8 @@ final class FakeConnector implements ChannelConnector
     {
         $this->bump($operation);
 
-        if ($this->scenario->failure !== null) {
-            throw ConnectorFailure::of($this->scenario->failure, $this->scenario->failureRetryAfter);
+        if ($this->failure !== null) {
+            throw ConnectorFailure::of($this->failure, $this->failureRetryAfter);
         }
     }
 
@@ -320,6 +343,10 @@ final class FakeConnector implements ChannelConnector
 
     private function rejection(string $externalId): ?PushItemResult
     {
+        if (isset($this->rejectionCodes[$externalId])) {
+            return PushItemResult::rejected($externalId, $this->rejectionCodes[$externalId]);
+        }
+
         if (in_array($externalId, $this->scenario->missingExternalIds, true) || ! isset($this->products[$externalId])) {
             return PushItemResult::rejected($externalId, 'remote_missing');
         }
