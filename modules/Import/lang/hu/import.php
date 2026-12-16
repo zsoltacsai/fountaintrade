@@ -9,14 +9,10 @@ return [
     'no_targets' => 'Most nincs olyan adat, amit importálhatnál.',
     'back' => 'Vissza az importokhoz',
     'upload' => [
-        'title' => 'Új import',
         'privacy' => 'A fájl a munkaterületed tárhelyén van, néhány nap után automatikusan törlődik. Korábban is bármikor törölheted.',
         'target' => 'Mit szeretnél importálni?',
-        'file' => 'CSV, XLSX vagy XLS fájl',
         'limits' => 'Legfeljebb :size MB és :rows sor. CSV esetén pontosvesszővel, vesszővel vagy tabulátorral tagolt, UTF-8 vagy Windows-1250; munkafüzetnél egyszerre egy lap, a rejtett lapok nem választhatók.',
         'submit' => 'Feltöltés és tovább',
-        'sample' => 'Mintafájl letöltése',
-        'fields' => 'Importálható mezők (a * kötelező):',
         'key' => 'azonosítja a rekordot',
         'profile' => 'Forrásprogram profilja',
         'profile_auto' => 'Felismerés a fájlból (a következő lépésben megerősíted)',
@@ -59,7 +55,6 @@ return [
     'file_deleted' => 'A feltöltött fájl törölve lett.',
     'stalled' => 'Az import megakadtnak tűnik. Folytathatod.',
     'progress' => ':total sorból :current feldolgozva',
-    'start_confirm' => 'Elindítod az importot? :created új, :updated frissített és :skipped kihagyott vagy változatlan sor.',
     'delete_file_confirm' => 'Törlöd a feltöltött fájlt? Az eredmények megmaradnak, de a hibajelentés már nem tartalmazhatja az eredeti sorokat.',
     'profile' => [
         'title' => 'Forrásprogram profilja',
@@ -71,7 +66,6 @@ return [
         'applied' => 'Profil: :name',
     ],
     'mapping' => [
-        'title' => 'Fájl és mezők hozzárendelése',
         'sheet' => 'Munkalap',
         'encoding' => 'Kódolás',
         'delimiter' => 'Elválasztó',
@@ -83,7 +77,6 @@ return [
         'header_row' => 'Fejlécsor',
         'preview' => 'A fájl első sorai',
         'skip' => 'Nem importálom',
-        'save' => 'Hozzárendelés mentése',
     ],
     'options' => [
         'on_existing' => [
@@ -106,9 +99,7 @@ return [
         ],
     ],
     'actions' => [
-        'validate' => 'Fájl ellenőrzése',
         'dry_run' => 'Kipróbálás mentés nélkül',
-        'start' => 'Import indítása',
         'cancel' => 'Megszakítás',
         'resume' => 'Folytatás',
         'report' => 'Hibajelentés letöltése',
@@ -134,10 +125,6 @@ return [
         'errors' => 'Hibák',
         'warnings' => 'Figyelmeztetések',
         'empty' => 'Nincs mit mutatni.',
-        'row' => 'Sor',
-        'field' => 'Mező',
-        'severity' => 'Típus',
-        'message' => 'Üzenet',
         'severities' => [
             'error' => 'Hiba',
             'warning' => 'Figyelmeztetés',

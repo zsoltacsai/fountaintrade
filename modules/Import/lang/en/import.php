@@ -9,14 +9,10 @@ return [
     'no_targets' => 'There is nothing you can import right now.',
     'back' => 'Back to imports',
     'upload' => [
-        'title' => 'New import',
         'privacy' => 'The file is kept in your workspace storage and deleted automatically after a few days. You can delete it earlier at any time.',
         'target' => 'What do you want to import?',
-        'file' => 'CSV, XLSX or XLS file',
         'limits' => 'Up to :size MB and :rows rows. CSV files can be separated by semicolon, comma or tab and encoded as UTF-8 or Windows-1250; a workbook is read one sheet at a time and hidden sheets cannot be chosen.',
         'submit' => 'Upload and continue',
-        'sample' => 'Download a sample file',
-        'fields' => 'Fields you can import (* is required):',
         'key' => 'identifies the record',
         'profile' => 'Source program profile',
         'profile_auto' => 'Detect from the file (you confirm it next)',
@@ -59,7 +55,6 @@ return [
     'file_deleted' => 'The uploaded file has been deleted.',
     'stalled' => 'The import seems to be stalled. You can resume it.',
     'progress' => ':current of :total rows processed',
-    'start_confirm' => 'Start the import? :created new, :updated updated and :skipped skipped or unchanged rows.',
     'delete_file_confirm' => 'Delete the uploaded file? The results stay, but the error report can no longer include the original rows.',
     'profile' => [
         'title' => 'Source program profile',
@@ -71,7 +66,6 @@ return [
         'applied' => 'Profile: :name',
     ],
     'mapping' => [
-        'title' => 'File and field mapping',
         'sheet' => 'Sheet',
         'encoding' => 'Encoding',
         'delimiter' => 'Separator',
@@ -83,7 +77,6 @@ return [
         'header_row' => 'Header row',
         'preview' => 'First rows of the file',
         'skip' => 'Do not import',
-        'save' => 'Save mapping',
     ],
     'options' => [
         'on_existing' => [
@@ -106,9 +99,7 @@ return [
         ],
     ],
     'actions' => [
-        'validate' => 'Check the file',
         'dry_run' => 'Try out without saving',
-        'start' => 'Start import',
         'cancel' => 'Cancel',
         'resume' => 'Resume',
         'report' => 'Download error report',
@@ -134,10 +125,6 @@ return [
         'errors' => 'Errors',
         'warnings' => 'Warnings',
         'empty' => 'Nothing to show.',
-        'row' => 'Row',
-        'field' => 'Field',
-        'severity' => 'Type',
-        'message' => 'Message',
         'severities' => [
             'error' => 'Error',
             'warning' => 'Warning',
