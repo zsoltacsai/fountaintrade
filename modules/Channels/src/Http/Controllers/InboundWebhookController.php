@@ -25,10 +25,12 @@ final readonly class InboundWebhookController
             $headers[strtolower((string) $name)] = (string) ($values[0] ?? '');
         }
 
-        return match ($this->receiver->receive($webhookKey, $request->getContent(), $headers)) {
-            WebhookOutcome::NotFound => new JsonResponse(['message' => 'Not found.'], 404),
+        $stream = $request->getContent(true);
+        $body = is_resource($stream) ? (string) stream_get_contents($stream, WebhookReceiver::MAX_BODY_BYTES + 1) : '';
+
+        return match ($this->receiver->receive($webhookKey, $body, $headers)) {
+            WebhookOutcome::NotFound, WebhookOutcome::InvalidSignature => new JsonResponse(['message' => 'Not found.'], 404),
             WebhookOutcome::TooLarge => new JsonResponse(['message' => 'Payload too large.'], 413),
-            WebhookOutcome::InvalidSignature => new JsonResponse(['message' => 'Invalid signature.'], 401),
             WebhookOutcome::Ping, WebhookOutcome::Ignored, WebhookOutcome::Accepted, WebhookOutcome::Duplicate => new JsonResponse(['received' => true]),
         };
     }

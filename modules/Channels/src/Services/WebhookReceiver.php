@@ -18,6 +18,8 @@ use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Psr\Log\LoggerInterface;
+use Throwable;
 
 final readonly class WebhookReceiver
 {
@@ -37,6 +39,7 @@ final readonly class WebhookReceiver
         private Entitlements $entitlements,
         private ConnectorRegistry $registry,
         private NoticeSender $notices,
+        private LoggerInterface $logger,
     ) {}
 
     /**
@@ -48,8 +51,12 @@ final readonly class WebhookReceiver
             return WebhookOutcome::TooLarge;
         }
 
+        if ($this->isCreationPing($rawBody, $headers)) {
+            return WebhookOutcome::Ping;
+        }
+
         if (preg_match('/^[a-f0-9]{32}$/', $key) !== 1) {
-            return WebhookOutcome::NotFound;
+            return $this->unknown($rawBody);
         }
 
         $hash = hash('sha256', $key);
@@ -58,7 +65,7 @@ final readonly class WebhookReceiver
             ->first();
 
         if ($connection === null) {
-            return WebhookOutcome::NotFound;
+            return $this->unknown($rawBody);
         }
 
         return $this->tenants->runAs($connection->tenant_id, fn (): WebhookOutcome => $this->handle($connection, $rawBody, $headers));
@@ -70,11 +77,7 @@ final readonly class WebhookReceiver
     private function handle(Connection $connection, string $rawBody, array $headers): WebhookOutcome
     {
         if (! $this->features->active(Webhooks::FLAG) || ! $this->entitlements->hasModule(ChannelsGate::MODULE)) {
-            return WebhookOutcome::NotFound;
-        }
-
-        if (preg_match('/^webhook_id=\d{1,12}$/', $rawBody) === 1) {
-            return WebhookOutcome::Ping;
+            return $this->unknown($rawBody);
         }
 
         try {
@@ -91,6 +94,22 @@ final readonly class WebhookReceiver
         }
 
         return $this->record($connection, $notice);
+    }
+
+    /**
+     * @param  array<string, string>  $headers
+     */
+    private function isCreationPing(string $rawBody, array $headers): bool
+    {
+        return preg_match('/^webhook_id=\d{1,12}$/', $rawBody) === 1
+            && str_starts_with(strtolower($headers['content-type'] ?? ''), 'application/x-www-form-urlencoded');
+    }
+
+    private function unknown(string $rawBody): WebhookOutcome
+    {
+        hash_equals(base64_encode(hash_hmac('sha256', $rawBody, 'decoy-secret-never-issued', true)), 'x');
+
+        return WebhookOutcome::NotFound;
     }
 
     private function fresh(Connection $connection, InboundNotice $notice, bool $timestamped, bool $nonced): bool
@@ -130,21 +149,31 @@ final readonly class WebhookReceiver
             'updated_at' => $now,
         ]);
 
-        if ($inserted === 0) {
+        $row = DB::table('channels_inbound_events')
+            ->where('connection_id', $connection->id)
+            ->where('delivery_id', $deliveryId)
+            ->first(['id', 'status']);
+
+        if ($row === null) {
             return WebhookOutcome::Duplicate;
         }
 
-        $eventId = DB::table('channels_inbound_events')
-            ->where('connection_id', $connection->id)
-            ->where('delivery_id', $deliveryId)
-            ->where('body_hash', $notice->payloadHash)
-            ->value('id');
-
-        if ($eventId !== null) {
-            ProcessInboundEvent::dispatch($connection->tenant_id, (int) $eventId);
+        if ($inserted === 0 && $row->status !== InboundEvent::RECEIVED) {
+            return WebhookOutcome::Duplicate;
         }
 
-        return WebhookOutcome::Accepted;
+        $this->enqueue($connection->tenant_id, (int) $row->id);
+
+        return $inserted === 0 ? WebhookOutcome::Duplicate : WebhookOutcome::Accepted;
+    }
+
+    private function enqueue(int $tenantId, int $eventId): void
+    {
+        try {
+            ProcessInboundEvent::dispatch($tenantId, $eventId);
+        } catch (Throwable $exception) {
+            $this->logger->error('channels.inbound_enqueue_failed', ['tenant_id' => $tenantId, 'error' => $exception::class]);
+        }
     }
 
     private function signatureFailed(Connection $connection): void

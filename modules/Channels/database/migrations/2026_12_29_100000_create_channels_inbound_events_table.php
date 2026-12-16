@@ -26,7 +26,8 @@ return new class extends Migration
             $table->timestamp('processed_at')->nullable();
             $table->timestamps();
 
-            $table->unique(['connection_id', 'delivery_id', 'body_hash'], 'channels_inbound_events_delivery');
+            $table->unique(['connection_id', 'delivery_id'], 'channels_inbound_events_delivery');
+            $table->index(['status', 'received_at'], 'channels_inbound_events_sweep');
             $table->index(['tenant_id', 'connection_id', 'received_at'], 'channels_inbound_events_recent');
             $table->foreign(['tenant_id', 'connection_id'])
                 ->references(['tenant_id', 'id'])

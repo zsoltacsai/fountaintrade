@@ -22,6 +22,7 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
@@ -181,7 +182,32 @@ final class WebhookReceiverTest extends TestCase
         Queue::assertPushed(ProcessInboundEvent::class, 1);
     }
 
-    public function test_the_same_delivery_twice_leaves_one_row_and_one_job(): void
+    public function test_a_processed_delivery_sent_again_leaves_one_row_and_one_job(): void
+    {
+        $this->world();
+
+        $this->deliver($this->key(), $this->body(), $this->secret())->assertOk();
+        (new ProcessInboundEvent($this->tenantId, (int) DB::table('channels_inbound_events')->value('id')))->handle();
+        $this->deliver($this->key(), $this->body(), $this->secret())->assertOk();
+
+        $this->assertSame(1, $this->events());
+        Queue::assertPushed(ProcessInboundEvent::class, 1);
+    }
+
+    public function test_a_delivery_id_seen_before_with_another_body_adds_no_row(): void
+    {
+        $this->world();
+
+        $this->deliver($this->key(), $this->body('d-1', '501'), $this->secret())->assertOk();
+        (new ProcessInboundEvent($this->tenantId, (int) DB::table('channels_inbound_events')->value('id')))->handle();
+        $this->deliver($this->key(), $this->body('d-1', '999'), $this->secret())->assertOk();
+
+        $this->assertSame(1, $this->events());
+        $this->assertSame('501', DB::table('channels_inbound_events')->value('external_id'));
+        Queue::assertPushed(ProcessInboundEvent::class, 1);
+    }
+
+    public function test_a_redelivery_of_an_event_that_never_left_the_received_state_queues_it_again(): void
     {
         $this->world();
 
@@ -189,26 +215,46 @@ final class WebhookReceiverTest extends TestCase
         $this->deliver($this->key(), $this->body(), $this->secret())->assertOk();
 
         $this->assertSame(1, $this->events());
-        Queue::assertPushed(ProcessInboundEvent::class, 1);
+        Queue::assertPushed(ProcessInboundEvent::class, 2);
     }
 
-    public function test_a_wrong_signature_is_a_401_that_leaves_no_row_and_no_secret(): void
+    public function test_the_maintenance_requeues_stale_received_events_and_prunes_old_ones(): void
+    {
+        $this->world();
+        $this->deliver($this->key(), $this->body('fresh'), $this->secret())->assertOk();
+        $this->deliver($this->key(), $this->body('stale'), $this->secret())->assertOk();
+        $this->deliver($this->key(), $this->body('old', '700'), $this->secret())->assertOk();
+        DB::table('channels_inbound_events')->where('delivery_id', 'stale')->update(['received_at' => now()->subMinutes(10)]);
+        DB::table('channels_inbound_events')->where('delivery_id', 'old')->update(['received_at' => now()->subDays(31), 'status' => 'ignored']);
+        Queue::fake();
+
+        $this->command('ft:channels:inbound:maintain')->assertSuccessful();
+
+        Queue::assertPushed(ProcessInboundEvent::class, 1);
+        $this->assertSame(0, DB::table('channels_inbound_events')->where('delivery_id', 'old')->count());
+        $this->assertSame(2, $this->events());
+    }
+
+    public function test_a_wrong_signature_is_answered_exactly_like_an_unknown_key(): void
     {
         $this->world();
 
         $response = $this->deliver($this->key(), $this->body(), 'not-the-secret');
+        $unknown = $this->deliver(str_repeat('b', 32), $this->body(), 'not-the-secret');
 
-        $response->assertStatus(401);
+        $response->assertNotFound();
+        $this->assertSame($unknown->getStatusCode(), $response->getStatusCode());
+        $this->assertSame((string) $unknown->getContent(), (string) $response->getContent());
         $this->assertStringNotContainsString($this->secret(), (string) $response->getContent());
         $this->assertSame(0, $this->events());
         Queue::assertNothingPushed();
     }
 
-    public function test_a_missing_signature_is_a_401(): void
+    public function test_a_missing_signature_is_answered_exactly_like_an_unknown_key(): void
     {
         $this->world();
 
-        $this->deliver($this->key(), $this->body(), null)->assertStatus(401);
+        $this->deliver($this->key(), $this->body(), null)->assertNotFound();
         $this->assertSame(0, $this->events());
     }
 
@@ -217,7 +263,7 @@ final class WebhookReceiverTest extends TestCase
         $this->world();
         $key = $this->key();
         $unknown = $this->deliver(str_repeat('a', 32), $this->body(), $this->secret());
-        $responses = [$unknown, $this->deliver('short', $this->body(), $this->secret())];
+        $responses = [$unknown, $this->deliver('short', $this->body(), $this->secret()), $this->deliver($key, $this->body(), 'wrong')];
 
         $this->disableFeature('channels.orders');
         $responses[] = $this->deliver($key, $this->body(), $this->secret());
@@ -282,7 +328,7 @@ final class WebhookReceiverTest extends TestCase
             'base_url' => 'https://other.example.com', 'webhook_key_hash' => hash('sha256', $otherKey), 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $this->deliver($this->key(), $this->body(), $otherSecret)->assertStatus(401);
+        $this->deliver($this->key(), $this->body(), $otherSecret)->assertNotFound();
         $this->deliver($this->key(), $this->body('d-9'), $this->secret())->assertOk();
 
         $this->assertSame(0, DB::table('channels_inbound_events')->where('connection_id', $otherConnection)->count());
@@ -301,7 +347,7 @@ final class WebhookReceiverTest extends TestCase
         });
 
         for ($attempt = 0; $attempt < 8; $attempt++) {
-            $this->deliver($this->key(), $this->body('d-'.$attempt), 'wrong')->assertStatus(401);
+            $this->deliver($this->key(), $this->body('d-'.$attempt), 'wrong')->assertNotFound();
         }
 
         $this->assertCount(1, $raised);
@@ -331,7 +377,7 @@ final class WebhookReceiverTest extends TestCase
         $this->assertSame(1, $service->pruneExpired());
 
         $this->deliver($oldKey, $this->body('r-4'), $oldSecret)->assertNotFound();
-        $this->deliver($newKey, $this->body('r-5'), $oldSecret)->assertStatus(401);
+        $this->deliver($newKey, $this->body('r-5'), $oldSecret)->assertNotFound();
         $this->deliver($newKey, $this->body('r-6'), $newSecret)->assertOk();
         $this->assertNull(Connection::query()->findOrFail($this->connectionId)->webhook_secrets['previous'] ?? null);
     }
@@ -430,11 +476,11 @@ final class WebhookReceiverTest extends TestCase
         $key = $this->key();
         $secret = $this->secret();
 
-        $this->deliver($key, $this->body('t-1', signedAt: now()->getTimestamp() - 1000, nonce: 'n-1'), $secret)->assertStatus(401);
-        $this->deliver($key, $this->body('t-2', signedAt: now()->getTimestamp() + 1000, nonce: 'n-2'), $secret)->assertStatus(401);
-        $this->deliver($key, $this->body('t-3', signedAt: now()->getTimestamp()), $secret)->assertStatus(401);
+        $this->deliver($key, $this->body('t-1', signedAt: now()->getTimestamp() - 1000, nonce: 'n-1'), $secret)->assertNotFound();
+        $this->deliver($key, $this->body('t-2', signedAt: now()->getTimestamp() + 1000, nonce: 'n-2'), $secret)->assertNotFound();
+        $this->deliver($key, $this->body('t-3', signedAt: now()->getTimestamp()), $secret)->assertNotFound();
         $this->deliver($key, $this->body('t-4', signedAt: now()->getTimestamp(), nonce: 'n-4'), $secret)->assertOk();
-        $this->deliver($key, $this->body('t-5', signedAt: now()->getTimestamp(), nonce: 'n-4'), $secret)->assertStatus(401);
+        $this->deliver($key, $this->body('t-5', signedAt: now()->getTimestamp(), nonce: 'n-4'), $secret)->assertNotFound();
         $this->assertSame(1, $this->events());
     }
 
@@ -493,6 +539,54 @@ final class WebhookReceiverTest extends TestCase
         $this->command('ft:channels:doctor')
             ->expectsOutputToContain('webhooks_missing')
             ->assertFailed();
+    }
+
+    public function test_a_body_past_the_limit_is_refused_whatever_the_content_length_header_claims(): void
+    {
+        $this->world();
+        $body = str_repeat('x', 1_048_577);
+
+        $this->call('POST', '/api/channels/v1/hooks/'.$this->key(), [], [], [], ['CONTENT_TYPE' => 'application/json', 'CONTENT_LENGTH' => '10'], $body)->assertStatus(413);
+        $this->call('POST', '/api/channels/v1/hooks/'.$this->key(), [], [], [], ['CONTENT_TYPE' => 'application/json', 'CONTENT_LENGTH' => '2000000'], 'small')->assertNotFound();
+        $this->assertSame(0, $this->events());
+    }
+
+    public function test_the_creation_ping_gets_the_same_answer_for_any_key_and_nothing_else_does(): void
+    {
+        $this->world();
+
+        $known = $this->deliver($this->key(), 'webhook_id=1', null, 'application/x-www-form-urlencoded');
+        $unknown = $this->deliver(str_repeat('c', 32), 'webhook_id=1', null, 'application/x-www-form-urlencoded');
+
+        $known->assertOk();
+        $this->assertSame((string) $known->getContent(), (string) $unknown->getContent());
+        $this->assertSame($known->getStatusCode(), $unknown->getStatusCode());
+        $this->deliver($this->key(), 'webhook_id=1', null, 'application/json')->assertNotFound();
+        $this->assertSame(0, $this->events());
+    }
+
+    public function test_the_webhook_secrets_are_stored_encrypted_and_never_logged(): void
+    {
+        $logged = [];
+        Event::listen(MessageLogged::class, static function (MessageLogged $event) use (&$logged): void {
+            $logged[] = json_encode([$event->message, $event->context]);
+        });
+        $this->world();
+        $oldSecret = $this->secret();
+        $this->app->make(Webhooks::class)->rotate($this->connectionId);
+        $this->deliver($this->key(1), $this->body(), 'wrong');
+        $this->deliver($this->key(1), $this->body('d-2'), $this->secret(1))->assertOk();
+
+        $raw = (string) DB::table('channels_connections')->where('id', $this->connectionId)->value('webhook_secrets');
+        $this->assertNotSame('', $raw);
+
+        foreach ([$oldSecret, $this->secret(1), $this->key(), $this->key(1)] as $plain) {
+            $this->assertStringNotContainsString($plain, $raw);
+            $this->assertStringNotContainsString($plain, (string) DB::table('channels_connections')->where('id', $this->connectionId)->value('webhook_key_hash'));
+            $this->assertStringNotContainsString($plain, implode("\n", $logged));
+        }
+
+        $this->assertSame($this->secret(1), Connection::query()->findOrFail($this->connectionId)->webhook_secrets['current'] ?? null);
     }
 
     public function test_the_purger_clears_the_inbound_log(): void
