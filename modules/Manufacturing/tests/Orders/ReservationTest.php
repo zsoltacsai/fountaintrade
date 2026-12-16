@@ -12,6 +12,7 @@ use FountainTrade\Manufacturing\Contracts\ProductionOrderStatus;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
 use FountainTrade\Manufacturing\Orders\OrderReservations;
+use FountainTrade\Manufacturing\Support\Quantity;
 use FountainTrade\Manufacturing\Tests\Concerns\InteractsWithManufacturingTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
@@ -124,10 +125,10 @@ final class ReservationTest extends TestCase
             }
 
             foreach (ProductionOrderComponent::query()->where('order_id', $order->id)->get() as $component) {
-                $remaining = bcsub($component->required_quantity, $component->consumed_quantity, 3);
+                $remaining = Quantity::toMillis($component->required_quantity) - Quantity::toMillis($component->consumed_quantity);
 
-                if (bccomp($remaining, '0', 3) > 0) {
-                    $expected[$order->id.':'.$component->component_product_id] = $remaining;
+                if ($remaining > 0) {
+                    $expected[$order->id.':'.$component->component_product_id] = Quantity::fromMillis($remaining);
                 }
             }
         }

@@ -51,7 +51,7 @@ final readonly class OrderReservations
         $reserved = [];
 
         foreach ($query->selectRaw('product_id, sum(quantity) as total')->groupBy('product_id')->get() as $row) {
-            $reserved[(int) $row->getAttribute('product_id')] = Quantity::toMillis(bcadd((string) $row->getAttribute('total'), '0', 3));
+            $reserved[(int) $row->getAttribute('product_id')] = Quantity::toMillis((string) $row->getAttribute('total'));
         }
 
         return $reserved;
