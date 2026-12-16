@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router, useForm } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import { Minus, Plus, ShoppingCart, Trash2 } from '@lucide/vue';
 import {
     computed,
@@ -11,6 +11,7 @@ import {
     watch,
 } from 'vue';
 import InputError from '@/components/InputError.vue';
+import CustomerPicker from '@/components/pos/CustomerPicker.vue';
 import SegmentedControl from '@/components/SegmentedControl.vue';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -37,7 +38,7 @@ import {
 } from '@/lib/posTill';
 import type { Quote, ScanOutcome } from '@/lib/posTill';
 import { playErrorSound, playSaleSound } from '@/lib/saleSound';
-import { index as posIndex, store as storeSale } from '@/routes/pos';
+import { store as storeSale } from '@/routes/pos';
 import {
     barcode as barcodeLookup,
     search as productSearch,
@@ -45,14 +46,11 @@ import {
 import { quote as quoteSale } from '@/routes/pos';
 
 type LocationOption = { id: number; name: string; code: string };
-type CustomerOption = { id: number; name: string; email: string | null };
 type PaymentMethodOption = { value: string; label: string };
 type VatRateOption = { value: string; label: string };
 
 const props = defineProps<{
     locations: LocationOption[];
-    customers: CustomerOption[];
-    customerQuery: string;
     paymentMethods: PaymentMethodOption[];
     vatRates: VatRateOption[];
     currency: string;
@@ -71,7 +69,6 @@ const form = useForm({
 
 const cart = ref<Cart>([]);
 const cartKey = ref(newCartKey());
-const customerQuery = ref(props.customerQuery);
 const scanInput = ref('');
 const searchInput = ref('');
 const searchResults = ref<TillProduct[]>([]);
@@ -434,19 +431,6 @@ const submit = (): void => {
             void focusScan();
         },
     });
-};
-
-const submitCustomerSearch = (): void => {
-    router.get(
-        posIndex.url({
-            query:
-                customerQuery.value === ''
-                    ? {}
-                    : { customer_q: customerQuery.value },
-        }),
-        {},
-        { preserveState: true, preserveScroll: true },
-    );
 };
 
 const isStrayPrintableKey = (event: KeyboardEvent): boolean => {
@@ -1112,40 +1096,10 @@ const lineTotal = (index: number): string =>
                     <Label :for="`${uid}-customer-search`">{{
                         t('pos::pos.form.customer')
                     }}</Label>
-                    <div class="flex gap-2">
-                        <Input
-                            :id="`${uid}-customer-search`"
-                            v-model="customerQuery"
-                            class="h-11"
-                            :placeholder="t('pos::pos.form.customer_search')"
-                            @keydown.enter.prevent="submitCustomerSearch"
-                        />
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="lg"
-                            @click="submitCustomerSearch"
-                        >
-                            {{ t('pos::pos.form.search') }}
-                        </Button>
-                    </div>
-                    <select
+                    <CustomerPicker
                         v-model="form.customer_id"
-                        :aria-label="t('pos::pos.form.customer')"
-                        class="h-11 rounded-md border border-input bg-background px-3 text-sm"
-                    >
-                        <option :value="null">
-                            {{ t('pos::pos.form.customer_none') }}
-                        </option>
-                        <option
-                            v-for="customer in customers"
-                            :key="customer.id"
-                            :value="customer.id"
-                        >
-                            {{ customer.name
-                            }}{{ customer.email ? ' — ' + customer.email : '' }}
-                        </option>
-                    </select>
+                        input-class="h-11"
+                    />
                     <InputError :message="form.errors.customer_id" />
                 </div>
 

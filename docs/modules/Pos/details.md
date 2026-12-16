@@ -136,6 +136,12 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - Hibajelzés: ismeretlen vagy inaktív vonalkódnál vizuális (piros sáv, `role="alert"`) és, ha a `pos.sale-sound` flag és beállítás él, hangos jelzés (`playErrorSound`); a fókusz a vonalkód mezőben marad.
 - Nem része: offline mód (`pos.offline`), vonalkód-nyomtatás, kedvezmény, vegyes fizetés.
 
+## Vevőkereső az eladási oldalon (Fix-pakk A, 2026-12-16)
+
+- `GET /app/pos/customers/search?q=` (`pos.customers.search`, `entitlement:pos`, `throttle:pos-lookup`, jogosultság: `pos.sales.sell`): JSON `{customers: [{id, name, email, tax_number}]}`, legfeljebb 8 találat (`CustomerLookupController::LIMIT`), `q` kötelező, 2–100 karakter (422 egyébként). A keresés a `Customers\Contracts\CustomerDirectory::search()` hívása: név, e-mail, telefon és adószám szerint, csak a bérlő nem anonimizált vevői; kikapcsolt `customers` modulnál üres lista. A kereső nem áll a `pos.barcode-sale` flag mögött: mindkét eladási felület használja.
+- Felület: `components/pos/CustomerPicker.vue` (combobox: 250 ms debounce, a régi kérés megszakítása, nyíl fel/le, Enter, Esc, a kiválasztott vevő kártyája törlés gombbal). Offline vagy hálózati hiba esetén tájékoztató szöveg jelenik meg, az eladás vevő nélkül folytatható; helyi vevő-gyorsítótár nincs (az offline terminál `/pos-terminal` vevőt nem is választ), ezért nincs mire visszaesni.
+- A korábbi `customer_q` lekérdezési paraméter és az Inertia `customers` / `customer_query` prop megszűnt (a keresés mindig a fenti végponton megy).
+
 ## Napi zárás időzónája és átállás
 
 **Szabály.** A zárás napja a bérlő Core `TenantTimezone` szerinti naptári napja; az ablak `[nap 00:00, következő nap 00:00)` helyi időben, UTC-re váltva és félig nyitva (`>=` kezdet, `<` vég) kérdezve, így a DST-átállási nap 23 (tavasz) vagy 25 (ősz) órás (magyar és román bérlő: 2026-10-25 25 óra, 2027-03-28 23 óra). A `closing_date` a helyi naptári nap. A „mai nap” (a záráslista alapértéke, a zárás dátum-alapértéke) szintén a bérlői időzóna szerinti. A bérlőt a `TenantContext` adja (`TenantTimezone::forTenant`), így sorfeladatban és kérésen kívül is ugyanaz; érvénytelen vagy hiányzó profilnál `Europe/Budapest`.

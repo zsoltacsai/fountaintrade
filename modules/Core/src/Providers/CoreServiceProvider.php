@@ -76,6 +76,7 @@ use FountainTrade\Core\Contracts\Tenancy\TaxpayerLookup;
 use FountainTrade\Core\Contracts\Tenancy\TenantAccess;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurge;
+use FountainTrade\Core\Contracts\Tenancy\TenantDefaultCountry;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
 use FountainTrade\Core\Contracts\Tenancy\TenantOwners;
@@ -161,6 +162,7 @@ use FountainTrade\Core\Tenancy\EloquentTenantDirectory;
 use FountainTrade\Core\Tenancy\EloquentTenantInvoiceProfileDirectory;
 use FountainTrade\Core\Tenancy\ProfileTenantTimezone;
 use FountainTrade\Core\Tenancy\RoleBasedTenantOwners;
+use FountainTrade\Core\Tenancy\SettingsTenantDefaultCountry;
 use FountainTrade\Core\Tenancy\TaggedTenantDataPurge;
 use FountainTrade\Core\Tenancy\TenantAccessManager;
 use FountainTrade\Core\Tenancy\TenantQueuePayloadHook;
@@ -274,6 +276,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->scoped(TenantOwners::class, RoleBasedTenantOwners::class);
         $this->app->scoped(TenantInvoiceProfileDirectory::class, EloquentTenantInvoiceProfileDirectory::class);
         $this->app->scoped(TenantTimezone::class, ProfileTenantTimezone::class);
+        $this->app->scoped(TenantDefaultCountry::class, SettingsTenantDefaultCountry::class);
         $this->app->scoped(NotificationCenter::class, NotificationService::class);
         $this->app->scoped(NotificationInbox::class, DatabaseNotificationInbox::class);
 

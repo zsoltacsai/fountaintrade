@@ -58,6 +58,28 @@ final class CustomerDirectoryContractTest extends TestCase
         $this->assertSame('Gamma Kft.', $results[0]->name);
     }
 
+    public function test_search_matches_the_tax_number_with_or_without_separators(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $this->createCustomer($tenantId, ['name' => 'Tax customer', 'tax_number' => '12345678-2-42', 'tax_number_key' => '12345678242']);
+        $this->createCustomer($tenantId, ['name' => 'Other customer', 'tax_number' => '87654321-1-13', 'tax_number_key' => '87654321113']);
+        $this->actAsTenant($tenantId);
+        $directory = $this->app->make(CustomerDirectory::class);
+
+        $this->assertSame(['Tax customer'], array_map(static fn ($customer): string => $customer->name, $directory->search('12345678-2-42')));
+        $this->assertSame(['Tax customer'], array_map(static fn ($customer): string => $customer->name, $directory->search('12345678242')));
+        $this->assertSame(['Tax customer'], array_map(static fn ($customer): string => $customer->name, $directory->search('1234 5678')));
+    }
+
+    public function test_search_does_not_match_the_tax_number_with_a_very_short_term(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $this->createCustomer($tenantId, ['name' => 'Tax customer', 'tax_number' => '12345678-2-42', 'tax_number_key' => '12345678242']);
+        $this->actAsTenant($tenantId);
+
+        $this->assertSame([], $this->app->make(CustomerDirectory::class)->search('12'));
+    }
+
     public function test_search_with_a_blank_term_returns_no_results(): void
     {
         [$tenantId] = $this->tenantWithMember(SystemRole::Manager);

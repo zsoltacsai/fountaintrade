@@ -8,13 +8,15 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import AddressFields from '@/components/AddressFields.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useDefaultCountry } from '@/composables/useDefaultCountry';
 import { useFeatures } from '@/composables/useFeatures';
 import { useI18n } from '@/composables/useI18n';
 
@@ -76,6 +78,7 @@ const props = defineProps<{
 
 const { t } = useI18n();
 const { isActive } = useFeatures();
+const defaultCountry = useDefaultCountry();
 
 const editingSupplierId = ref<number | null>(null);
 
@@ -84,7 +87,7 @@ const supplierForm = useForm({
     tax_number: '',
     email: '',
     phone: '',
-    country_code: '',
+    country_code: defaultCountry.value ?? '',
     postal_code: '',
     city: '',
     address_line: '',
@@ -103,6 +106,31 @@ const editSupplierForm = useForm({
     address_line: '',
     notes: '',
     active: true,
+});
+
+const addressLabels = computed(() => ({
+    country: t('purchasing::purchasing.form.country'),
+    postalCode: t('purchasing::purchasing.form.postal_code'),
+    city: t('purchasing::purchasing.form.city'),
+    addressLine: t('purchasing::purchasing.form.address_line'),
+}));
+
+const supplierCountry = computed({
+    get: (): string | null =>
+        supplierForm.country_code === '' ? null : supplierForm.country_code,
+    set: (value: string | null) => {
+        supplierForm.country_code = value ?? '';
+    },
+});
+
+const editSupplierCountry = computed({
+    get: (): string | null =>
+        editSupplierForm.country_code === ''
+            ? null
+            : editSupplierForm.country_code,
+    set: (value: string | null) => {
+        editSupplierForm.country_code = value ?? '';
+    },
 });
 
 const newReceiptKey = (): string =>
@@ -331,44 +359,20 @@ const submitReceipt = (): void => {
                 <Input id="supplier-phone" v-model="supplierForm.phone" />
                 <InputError :message="supplierForm.errors.phone" />
             </div>
-            <div class="grid gap-2">
-                <Label for="supplier-country">{{
-                    t('purchasing::purchasing.form.country')
-                }}</Label>
-                <Input
-                    id="supplier-country"
-                    v-model="supplierForm.country_code"
-                    maxlength="2"
-                />
-                <InputError :message="supplierForm.errors.country_code" />
-            </div>
-            <div class="grid gap-2">
-                <Label for="supplier-postal">{{
-                    t('purchasing::purchasing.form.postal_code')
-                }}</Label>
-                <Input
-                    id="supplier-postal"
-                    v-model="supplierForm.postal_code"
-                />
-                <InputError :message="supplierForm.errors.postal_code" />
-            </div>
-            <div class="grid gap-2">
-                <Label for="supplier-city">{{
-                    t('purchasing::purchasing.form.city')
-                }}</Label>
-                <Input id="supplier-city" v-model="supplierForm.city" />
-                <InputError :message="supplierForm.errors.city" />
-            </div>
-            <div class="grid gap-2 sm:col-span-2">
-                <Label for="supplier-address">{{
-                    t('purchasing::purchasing.form.address_line')
-                }}</Label>
-                <Input
-                    id="supplier-address"
-                    v-model="supplierForm.address_line"
-                />
-                <InputError :message="supplierForm.errors.address_line" />
-            </div>
+            <AddressFields
+                id-prefix="supplier"
+                v-model:country="supplierCountry"
+                v-model:postal-code="supplierForm.postal_code"
+                v-model:city="supplierForm.city"
+                v-model:address-line="supplierForm.address_line"
+                :labels="addressLabels"
+                :errors="{
+                    country: supplierForm.errors.country_code,
+                    postalCode: supplierForm.errors.postal_code,
+                    city: supplierForm.errors.city,
+                    addressLine: supplierForm.errors.address_line,
+                }"
+            />
             <label class="flex items-center gap-2 text-sm">
                 <input
                     v-model="supplierForm.active"
@@ -422,16 +426,20 @@ const submitReceipt = (): void => {
                 />
                 <InputError :message="editSupplierForm.errors.email" />
             </div>
-            <div class="grid gap-2">
-                <Label for="edit-supplier-city">{{
-                    t('purchasing::purchasing.form.city')
-                }}</Label>
-                <Input
-                    id="edit-supplier-city"
-                    v-model="editSupplierForm.city"
-                />
-                <InputError :message="editSupplierForm.errors.city" />
-            </div>
+            <AddressFields
+                id-prefix="edit-supplier"
+                v-model:country="editSupplierCountry"
+                v-model:postal-code="editSupplierForm.postal_code"
+                v-model:city="editSupplierForm.city"
+                v-model:address-line="editSupplierForm.address_line"
+                :labels="addressLabels"
+                :errors="{
+                    country: editSupplierForm.errors.country_code,
+                    postalCode: editSupplierForm.errors.postal_code,
+                    city: editSupplierForm.errors.city,
+                    addressLine: editSupplierForm.errors.address_line,
+                }"
+            />
             <label class="flex items-center gap-2 text-sm">
                 <input
                     v-model="editSupplierForm.active"

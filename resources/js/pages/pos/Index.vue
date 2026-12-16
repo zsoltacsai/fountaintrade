@@ -1,21 +1,18 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { Printer, ShoppingCart } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import BarcodeTill from '@/components/pos/BarcodeTill.vue';
+import CustomerPicker from '@/components/pos/CustomerPicker.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
 import { playSaleSound } from '@/lib/saleSound';
-import {
-    help as posHelp,
-    index as posIndex,
-    store as storeSale,
-} from '@/routes/pos';
+import { help as posHelp, store as storeSale } from '@/routes/pos';
 import { index as closingsIndex } from '@/routes/pos/closings';
 import { edit as posSettings } from '@/routes/pos/settings';
 import { receipt as saleReceipt, show as saleShow } from '@/routes/pos/sales';
@@ -24,12 +21,6 @@ type LocationOption = {
     id: number;
     name: string;
     code: string;
-};
-
-type CustomerOption = {
-    id: number;
-    name: string;
-    email: string | null;
 };
 
 type PaymentMethodOption = {
@@ -77,8 +68,6 @@ const props = defineProps<{
     currency: string;
     locations: LocationOption[];
     sales: Sale[];
-    customers: CustomerOption[];
-    customer_query: string;
     payment_methods: PaymentMethodOption[];
     vat_rates: VatRateOption[];
     canSell: boolean;
@@ -93,7 +82,6 @@ const props = defineProps<{
 
 const { t } = useI18n();
 
-const customerQuery = ref(props.customer_query);
 const manualSaleOpen = ref(false);
 
 const createForm = useForm({
@@ -116,19 +104,6 @@ const createForm = useForm({
 
 const fieldError = (key: string): string | undefined =>
     (createForm.errors as unknown as Record<string, string | undefined>)[key];
-
-const submitCustomerSearch = (): void => {
-    router.get(
-        posIndex.url({
-            query:
-                customerQuery.value === ''
-                    ? {}
-                    : { customer_q: customerQuery.value },
-        }),
-        {},
-        { preserveState: true, preserveScroll: true },
-    );
-};
 
 const addLine = (): void => {
     createForm.lines.push({
@@ -219,8 +194,6 @@ const submit = (): void => {
         <BarcodeTill
             v-if="barcodeSaleEnabled && canSell && locations.length > 0"
             :locations="locations"
-            :customers="customers"
-            :customer-query="customer_query"
             :payment-methods="payment_methods"
             :vat-rates="vat_rates"
             :currency="currency"
@@ -314,47 +287,11 @@ const submit = (): void => {
             </div>
 
             <div class="grid gap-4 sm:grid-cols-3">
-                <div class="grid gap-2 sm:col-span-2">
+                <div class="grid gap-2 sm:col-span-3">
                     <Label for="sale-customer-search">{{
                         t('pos::pos.form.customer')
                     }}</Label>
-                    <div class="flex gap-2">
-                        <Input
-                            id="sale-customer-search"
-                            v-model="customerQuery"
-                            :placeholder="t('pos::pos.form.customer_search')"
-                        />
-                        <Button
-                            type="button"
-                            variant="outline"
-                            @click="submitCustomerSearch"
-                        >
-                            {{ t('pos::pos.form.search') }}
-                        </Button>
-                    </div>
-                </div>
-
-                <div class="grid gap-2">
-                    <Label for="sale-customer">{{
-                        t('pos::pos.form.customer')
-                    }}</Label>
-                    <select
-                        id="sale-customer"
-                        v-model="createForm.customer_id"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                    >
-                        <option :value="null">
-                            {{ t('pos::pos.form.customer_none') }}
-                        </option>
-                        <option
-                            v-for="customer in customers"
-                            :key="customer.id"
-                            :value="customer.id"
-                        >
-                            {{ customer.name
-                            }}{{ customer.email ? ' — ' + customer.email : '' }}
-                        </option>
-                    </select>
+                    <CustomerPicker v-model="createForm.customer_id" />
                     <InputError :message="createForm.errors.customer_id" />
                 </div>
             </div>

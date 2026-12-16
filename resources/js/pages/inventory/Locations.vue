@@ -11,11 +11,14 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import PostalCityChoices from '@/components/PostalCityChoices.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useDefaultCountry } from '@/composables/useDefaultCountry';
 import { useI18n } from '@/composables/useI18n';
+import { usePostalCityAutofill } from '@/composables/usePostalCityAutofill';
 import { help as helpRoute } from '@/routes/inventory';
 import {
     destroy as destroyLocation,
@@ -62,6 +65,26 @@ const editForm = useForm({
     city: '',
     postal_code: '',
     active: true,
+});
+
+const defaultCountry = useDefaultCountry();
+
+const createAutofill = usePostalCityAutofill({
+    country: () => defaultCountry.value,
+    postalCode: () => createForm.postal_code,
+    city: () => createForm.city,
+    setCity: (value) => {
+        createForm.city = value;
+    },
+});
+
+const editAutofill = usePostalCityAutofill({
+    country: () => defaultCountry.value,
+    postalCode: () => editForm.postal_code,
+    city: () => editForm.city,
+    setCity: (value) => {
+        editForm.city = value;
+    },
 });
 
 const submitCreate = (): void => {
@@ -215,6 +238,10 @@ const removeLocation = (location: LocationItem): void => {
                     t('inventory::inventory.locations.form.city')
                 }}</Label>
                 <Input id="location-city" v-model="createForm.city" />
+                <PostalCityChoices
+                    :candidates="createAutofill.candidates.value"
+                    @choose="createAutofill.choose"
+                />
                 <InputError :message="createForm.errors.city" />
             </div>
 
@@ -311,6 +338,10 @@ const removeLocation = (location: LocationItem): void => {
                     t('inventory::inventory.locations.form.city')
                 }}</Label>
                 <Input id="edit-location-city" v-model="editForm.city" />
+                <PostalCityChoices
+                    :candidates="editAutofill.candidates.value"
+                    @choose="editAutofill.choose"
+                />
                 <InputError :message="editForm.errors.city" />
             </div>
 

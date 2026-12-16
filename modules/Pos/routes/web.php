@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use FountainTrade\Pos\Http\Controllers\ConflictController;
+use FountainTrade\Pos\Http\Controllers\CustomerLookupController;
 use FountainTrade\Pos\Http\Controllers\DailyClosingController;
 use FountainTrade\Pos\Http\Controllers\DeviceController;
 use FountainTrade\Pos\Http\Controllers\HelpController;
@@ -31,6 +32,9 @@ Route::middleware(['web', 'auth', 'verified', 'tenant', 'entitlement:pos'])
             Route::post('quote', [SaleLookupController::class, 'quote'])
                 ->name('quote');
         });
+        Route::get('customers/search', [CustomerLookupController::class, 'search'])
+            ->middleware('throttle:pos-lookup')
+            ->name('customers.search');
         Route::get('sales/{sale}', [SaleController::class, 'show'])
             ->whereNumber('sale')
             ->name('sales.show');

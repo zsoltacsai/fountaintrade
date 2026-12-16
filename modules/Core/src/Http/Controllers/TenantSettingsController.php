@@ -9,6 +9,8 @@ use DateTimeZone;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Countries\CountryData;
+use FountainTrade\Core\Contracts\Countries\CountryRepository;
 use FountainTrade\Core\Contracts\I18n\LocaleData;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
@@ -17,6 +19,7 @@ use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\PaymentMethod;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantDefaultCountry;
 use FountainTrade\Core\Http\Concerns\ChoosesResponseFormat;
 use FountainTrade\Core\Http\Requests\UpdateTenantProfileRequest;
 use FountainTrade\Core\Http\Requests\UpdateTenantSettingsRequest;
@@ -41,6 +44,8 @@ final readonly class TenantSettingsController
         private TenantPermissions $permissions,
         private LocaleRegistry $locales,
         private PersonalDataAccessLog $accessLog,
+        private CountryRepository $countries,
+        private TenantDefaultCountry $defaultCountry,
     ) {}
 
     public function show(Request $request): InertiaResponse|JsonResponse
@@ -50,7 +55,7 @@ final readonly class TenantSettingsController
         $tenant = $this->tenant();
 
         if ($this->wantsJson($request)) {
-            return response()->json(['tenant' => self::serialize($tenant)]);
+            return response()->json(['tenant' => $this->serializeTenant($tenant)]);
         }
 
         $actor = $request->user();
@@ -68,7 +73,8 @@ final readonly class TenantSettingsController
         }
 
         return Inertia::render('core/TenantSettings', [
-            'tenant' => self::serialize($tenant),
+            'tenant' => $this->serializeTenant($tenant),
+            'countries' => $this->countryOptions(),
             'profile' => $profile instanceof TenantProfile ? self::serializeProfile($profile) : null,
             'locales' => array_values(array_map(
                 static fn (LocaleData $locale): array => ['code' => $locale->code, 'name' => $locale->nativeName],
@@ -84,18 +90,27 @@ final readonly class TenantSettingsController
     {
         Gate::authorize('core.settings.manage');
 
-        /** @var array{name: string, locale?: string|null} $validated */
+        /** @var array{name: string, locale?: string|null, default_country?: string|null} $validated */
         $validated = $request->validated();
 
         $tenant = $this->tenant();
         $settings = $tenant->settings ?? [];
         $previousName = $tenant->name;
         $previousLocale = $settings['locale'] ?? null;
+        $previousDefaultCountry = $settings[TenantDefaultCountry::SETTING] ?? null;
 
         if (($validated['locale'] ?? null) === null) {
             unset($settings['locale']);
         } else {
             $settings['locale'] = $validated['locale'];
+        }
+
+        if (array_key_exists('default_country', $validated)) {
+            if ($validated['default_country'] === null) {
+                unset($settings[TenantDefaultCountry::SETTING]);
+            } else {
+                $settings[TenantDefaultCountry::SETTING] = $validated['default_country'];
+            }
         }
 
         $tenant->forceFill(['name' => $validated['name'], 'settings' => $settings])->save();
@@ -113,11 +128,13 @@ final readonly class TenantSettingsController
                 'name' => $tenant->name,
                 'previous_locale' => $previousLocale,
                 'locale' => $settings['locale'] ?? null,
+                'previous_default_country' => $previousDefaultCountry,
+                'default_country' => $settings[TenantDefaultCountry::SETTING] ?? null,
             ],
         ));
 
         if ($this->wantsJson($request)) {
-            return response()->json(['tenant' => self::serialize($tenant)]);
+            return response()->json(['tenant' => $this->serializeTenant($tenant)]);
         }
 
         $this->toast('success', __('core::tenant-settings.saved'));
@@ -160,11 +177,12 @@ final readonly class TenantSettingsController
     }
 
     /**
-     * @return array{id: int, name: string, slug: string, country_code: string, currency_code: string, locale: string|null}
+     * @return array{id: int, name: string, slug: string, country_code: string, currency_code: string, locale: string|null, default_country: string|null, effective_default_country: string}
      */
-    private static function serialize(Tenant $tenant): array
+    private function serializeTenant(Tenant $tenant): array
     {
         $locale = $tenant->settings['locale'] ?? null;
+        $defaultCountry = $tenant->settings[TenantDefaultCountry::SETTING] ?? null;
 
         return [
             'id' => $tenant->id,
@@ -173,7 +191,25 @@ final readonly class TenantSettingsController
             'country_code' => $tenant->country_code,
             'currency_code' => $tenant->currency_code,
             'locale' => is_string($locale) ? $locale : null,
+            'default_country' => is_string($defaultCountry) ? $defaultCountry : null,
+            'effective_default_country' => $this->defaultCountry->forTenant($tenant->id),
         ];
+    }
+
+    /**
+     * @return list<array{value: string, label: string}>
+     */
+    private function countryOptions(): array
+    {
+        $hungarian = app()->getLocale() === 'hu';
+
+        return array_map(
+            static fn (CountryData $country): array => [
+                'value' => $country->code,
+                'label' => $hungarian ? $country->nameHu : $country->nameEn,
+            ],
+            $this->countries->all(),
+        );
     }
 
     /**

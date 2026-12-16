@@ -1,0 +1,1 @@
+- Vevőkereső az eladási oldalon: `GET /app/pos/customers/search` (név, e-mail, telefon, adószám; legfeljebb 8 találat) és billentyűzettel kezelhető, késleltetett keresőmező; a korábbi `customer_q` paraméter és az Inertia `customers` prop megszűnt.

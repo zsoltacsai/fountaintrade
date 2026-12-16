@@ -24,6 +24,7 @@ declare module '@inertiajs/core' {
             sidebarOpen: boolean;
             features: string[];
             unreadNotifications: number;
+            defaultCountry: string | null;
             i18n: I18nSharedProps;
             tenancy: TenancySharedProps;
             [key: string]: unknown;

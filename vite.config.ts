@@ -80,6 +80,7 @@ export default defineConfig({
         htmlWhitespaceSensitivity: 'css',
         ignorePatterns: [
             '**/*.md',
+            'resources/js/data/**',
             '.github/**',
             'compose*.yaml',
             'composer.json',

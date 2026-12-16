@@ -14,8 +14,6 @@ use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatRateNotFound;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
-use FountainTrade\Customers\Contracts\CustomerData;
-use FountainTrade\Customers\Contracts\CustomerDirectory;
 use FountainTrade\Inventory\Contracts\InactiveLocation;
 use FountainTrade\Inventory\Contracts\InsufficientStock;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
@@ -54,7 +52,6 @@ final readonly class SaleController
         private SaleDirectory $sales,
         private ReturnDirectory $returns,
         private LocationDirectory $locations,
-        private CustomerDirectory $customers,
         private TenantDirectory $tenants,
         private TenantContext $tenantContext,
         private Checkout $checkout,
@@ -75,7 +72,6 @@ final readonly class SaleController
         $locale = app()->getLocale();
         $timezone = $this->timezones->current();
         $currency = $this->currencyCode();
-        $customerQuery = mb_substr(trim((string) $request->query('customer_q', '')), 0, 100);
 
         $locations = array_values(array_filter(
             $this->locations->all(),
@@ -101,15 +97,6 @@ final readonly class SaleController
                 ),
                 $recentSales,
             ),
-            'customers' => $customerQuery === '' ? [] : array_map(
-                static fn (CustomerData $customer): array => [
-                    'id' => $customer->id,
-                    'name' => $customer->name,
-                    'email' => $customer->email,
-                ],
-                $this->customers->search($customerQuery, 20),
-            ),
-            'customer_query' => $customerQuery,
             'payment_methods' => self::paymentMethodOptions(),
             'vat_rates' => $this->vatRateOptions(),
         ];

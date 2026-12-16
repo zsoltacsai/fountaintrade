@@ -18,6 +18,7 @@ use FountainTrade\Core\Contracts\Notifications\NotificationInbox;
 use FountainTrade\Core\Contracts\Privacy\ConsentCategory;
 use FountainTrade\Core\Contracts\Privacy\ConsentState;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantDefaultCountry;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -95,6 +96,13 @@ class HandleInertiaRequests extends Middleware
                 }
 
                 return app(NotificationInbox::class)->unreadCount($user);
+            },
+            'defaultCountry' => static function () use ($request): ?string {
+                if (! $request->user() instanceof User || app(TenantContext::class)->currentTenantId() === null) {
+                    return null;
+                }
+
+                return app(TenantDefaultCountry::class)->current();
             },
             'dpaBanner' => static function () use ($request): ?array {
                 $user = $request->user();

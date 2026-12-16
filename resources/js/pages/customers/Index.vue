@@ -9,12 +9,14 @@ import {
 } from '@/components/ui/table';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
+import AddressFields from '@/components/AddressFields.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useDefaultCountry } from '@/composables/useDefaultCountry';
 import { useFeatures } from '@/composables/useFeatures';
 import { useI18n } from '@/composables/useI18n';
 import { usePermissions } from '@/composables/usePermissions';
@@ -74,6 +76,15 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const defaultCountry = useDefaultCountry();
+
+const addressLabels = computed(() => ({
+    country: t('customers::customers.form.country'),
+    countryNone: t('customers::customers.form.country_none'),
+    postalCode: t('customers::customers.form.postal_code'),
+    city: t('customers::customers.form.city'),
+    addressLine: t('customers::customers.form.address_line'),
+}));
 const { can } = usePermissions();
 const { isActive } = useFeatures();
 
@@ -129,7 +140,7 @@ const createForm = useForm({
     email: '',
     phone: '',
     tax_number: '',
-    country_code: null as string | null,
+    country_code: defaultCountry.value as string | null,
     postal_code: '',
     city: '',
     address_line: '',
@@ -200,7 +211,7 @@ const submitCreate = (): void => {
                 'address_line',
                 'notes',
             );
-            createForm.country_code = null;
+            createForm.country_code = defaultCountry.value;
         },
     });
 };
@@ -383,70 +394,30 @@ const removeCustomer = (customer: CustomerItem): void => {
                 <InputError :message="createForm.errors.tax_number" />
             </div>
 
-            <div class="grid gap-2">
-                <Label for="customer-country">{{
-                    t('customers::customers.form.country')
-                }}</Label>
-                <select
-                    id="customer-country"
-                    v-model="createForm.country_code"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                >
-                    <option :value="null">
-                        {{ t('customers::customers.form.country_none') }}
-                    </option>
-                    <option
-                        v-for="country in countries"
-                        :key="country.value"
-                        :value="country.value"
-                    >
-                        {{ country.label }}
-                    </option>
-                </select>
-                <InputError :message="createForm.errors.country_code" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="customer-postal-code">{{
-                    t('customers::customers.form.postal_code')
-                }}</Label>
-                <Input
-                    id="customer-postal-code"
-                    v-model="createForm.postal_code"
-                    :placeholder="
-                        t('customers::customers.form.postal_code_placeholder')
-                    "
-                />
-                <InputError :message="createForm.errors.postal_code" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="customer-city">{{
-                    t('customers::customers.form.city')
-                }}</Label>
-                <Input
-                    id="customer-city"
-                    v-model="createForm.city"
-                    :placeholder="
-                        t('customers::customers.form.city_placeholder')
-                    "
-                />
-                <InputError :message="createForm.errors.city" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="customer-address-line">{{
-                    t('customers::customers.form.address_line')
-                }}</Label>
-                <Input
-                    id="customer-address-line"
-                    v-model="createForm.address_line"
-                    :placeholder="
-                        t('customers::customers.form.address_line_placeholder')
-                    "
-                />
-                <InputError :message="createForm.errors.address_line" />
-            </div>
+            <AddressFields
+                id-prefix="customer"
+                v-model:country="createForm.country_code"
+                v-model:postal-code="createForm.postal_code"
+                v-model:city="createForm.city"
+                v-model:address-line="createForm.address_line"
+                :countries="countries"
+                :labels="addressLabels"
+                :postal-code-placeholder="
+                    t('customers::customers.form.postal_code_placeholder')
+                "
+                :city-placeholder="
+                    t('customers::customers.form.city_placeholder')
+                "
+                :address-line-placeholder="
+                    t('customers::customers.form.address_line_placeholder')
+                "
+                :errors="{
+                    country: createForm.errors.country_code,
+                    postalCode: createForm.errors.postal_code,
+                    city: createForm.errors.city,
+                    addressLine: createForm.errors.address_line,
+                }"
+            />
 
             <div class="grid gap-2">
                 <Label for="customer-notes">{{
@@ -553,58 +524,21 @@ const removeCustomer = (customer: CustomerItem): void => {
                 <InputError :message="editForm.errors.tax_number" />
             </div>
 
-            <div class="grid gap-2">
-                <Label for="edit-customer-country">{{
-                    t('customers::customers.form.country')
-                }}</Label>
-                <select
-                    id="edit-customer-country"
-                    v-model="editForm.country_code"
-                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                >
-                    <option :value="null">
-                        {{ t('customers::customers.form.country_none') }}
-                    </option>
-                    <option
-                        v-for="country in countries"
-                        :key="country.value"
-                        :value="country.value"
-                    >
-                        {{ country.label }}
-                    </option>
-                </select>
-                <InputError :message="editForm.errors.country_code" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="edit-customer-postal-code">{{
-                    t('customers::customers.form.postal_code')
-                }}</Label>
-                <Input
-                    id="edit-customer-postal-code"
-                    v-model="editForm.postal_code"
-                />
-                <InputError :message="editForm.errors.postal_code" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="edit-customer-city">{{
-                    t('customers::customers.form.city')
-                }}</Label>
-                <Input id="edit-customer-city" v-model="editForm.city" />
-                <InputError :message="editForm.errors.city" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="edit-customer-address-line">{{
-                    t('customers::customers.form.address_line')
-                }}</Label>
-                <Input
-                    id="edit-customer-address-line"
-                    v-model="editForm.address_line"
-                />
-                <InputError :message="editForm.errors.address_line" />
-            </div>
+            <AddressFields
+                id-prefix="edit-customer"
+                v-model:country="editForm.country_code"
+                v-model:postal-code="editForm.postal_code"
+                v-model:city="editForm.city"
+                v-model:address-line="editForm.address_line"
+                :countries="countries"
+                :labels="addressLabels"
+                :errors="{
+                    country: editForm.errors.country_code,
+                    postalCode: editForm.errors.postal_code,
+                    city: editForm.errors.city,
+                    addressLine: editForm.errors.address_line,
+                }"
+            />
 
             <div class="grid gap-2">
                 <Label for="edit-customer-notes">{{

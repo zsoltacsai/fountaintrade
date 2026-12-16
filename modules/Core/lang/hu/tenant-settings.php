@@ -18,6 +18,9 @@ return [
         'country' => 'Ország',
         'currency' => 'Pénznem',
         'country_help' => 'Az országot és a pénznemet a regisztráció állítja be, itt nem módosítható.',
+        'default_country' => 'Címek alapértelmezett országa',
+        'default_country_inherit' => 'A cég országát követi',
+        'default_country_help' => 'Az új vevők, szállítók és telephelyek ezzel az országgal indulnak. Az egyes rekordokon továbbra is átírhatod.',
         'save' => 'Mentés',
     ],
     'profile' => [

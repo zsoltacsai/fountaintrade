@@ -18,6 +18,9 @@ return [
         'country' => 'Country',
         'currency' => 'Currency',
         'country_help' => 'The country and currency are set at registration and cannot be changed here.',
+        'default_country' => 'Default country for addresses',
+        'default_country_inherit' => 'Follow the company country',
+        'default_country_help' => 'New customers, suppliers and locations start with this country. You can still change it on each record.',
         'save' => 'Save',
     ],
     'profile' => [
