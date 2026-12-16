@@ -1,0 +1,1 @@
+- A modul minden csomagban elérhető; az éles NAV-beküldés változatlanul ki van (új teszt igazolja).

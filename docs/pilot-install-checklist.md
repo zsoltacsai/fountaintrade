@@ -67,6 +67,7 @@ A flag alapból **ki** van, az értéke futásidejű és környezetenkénti (az 
 Parancs (az aktív szín `app` konténerében; a `<szín>` a `ft-deploy status` szerint): `docker compose -p fountaintrade -f compose.prod.yaml exec -T app-<szín> php artisan ft:flag:enable <flag> <hatókör> --by=<név> --reason="<ok>" --no-interaction`. A compose-hívás pontos alakja (profil, `--env-file`) **ellenőrizendő** a valódi VPS-en.
 
 - A hatókör **kötelező**, pontosan egy: `--platform`, `--tenant=<id>` vagy `--user=<id>`; hatókör nélkül a parancs hibával áll le. A legszűkebb tárolt érték dönt: felhasználó → bérlő → platform → ki.
+- **Kassza-munkamenetek (`cash-management.sessions`):** a Tulajdonos döntése szerint platformszinten be van kapcsolva; a kód nem ad alapértéket, ezért a telepítés után egyszer: `ft:flag:enable cash-management.sessions --platform --by=<név> --reason="Tulajdonosi döntés: alapból bekapcsolva"`, majd `ft:flag:list` ellenőrzés. A flag a bérlői szerepkörön és a csomagon túl is kell; a Cash modul (`cash-management`) csak az Üzlet és annál magasabb csomagban van (Kezdő, Start: nincs).
 - Lista: `php artisan ft:flag:list`. Kikapcsolás: `ft:flag:disable <flag> <hatókör>`. Minden változás `feature_flag.changed` naplóbejegyzést és audit eseményt ad.
 
 ### 4.1. `core.invitations` (a bekapcsolás a böngészős végigkattintás **után**)

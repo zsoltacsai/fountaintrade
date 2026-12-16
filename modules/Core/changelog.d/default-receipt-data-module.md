@@ -1,0 +1,1 @@
+- A `receipt-data` modul minden csomag alapmoduljai között van (`PlanSeeder::START_MODULES`), a meglévő csomagokat idempotens adat-migráció tölti fel.
