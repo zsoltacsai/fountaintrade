@@ -56,7 +56,7 @@ final readonly class WebhookReceiver
         }
 
         if (preg_match('/^[a-f0-9]{32}$/', $key) !== 1) {
-            return $this->unknown($rawBody);
+            return $this->unknown($rawBody, $headers);
         }
 
         $hash = hash('sha256', $key);
@@ -65,7 +65,7 @@ final readonly class WebhookReceiver
             ->first();
 
         if ($connection === null) {
-            return $this->unknown($rawBody);
+            return $this->unknown($rawBody, $headers);
         }
 
         return $this->tenants->runAs($connection->tenant_id, fn (): WebhookOutcome => $this->handle($connection, $rawBody, $headers));
@@ -77,12 +77,12 @@ final readonly class WebhookReceiver
     private function handle(Connection $connection, string $rawBody, array $headers): WebhookOutcome
     {
         if (! $this->features->active(Webhooks::FLAG) || ! $this->entitlements->hasModule(ChannelsGate::MODULE)) {
-            return $this->unknown($rawBody);
+            return $this->unknown($rawBody, $headers);
         }
 
         try {
             $connector = $this->registry->get($connection->connector);
-            $notice = $connector->verifyWebhook($rawBody, $headers, Webhooks::secretsOf($connection));
+            $notice = $this->verify($connection->connector, $rawBody, $headers, Webhooks::secretsOf($connection));
         } catch (ConnectorFailure|InvalidChannelOperation) {
             return WebhookOutcome::Ignored;
         }
@@ -105,11 +105,35 @@ final readonly class WebhookReceiver
             && str_starts_with(strtolower($headers['content-type'] ?? ''), 'application/x-www-form-urlencoded');
     }
 
-    private function unknown(string $rawBody): WebhookOutcome
+    /**
+     * @param  array<string, string>  $headers
+     */
+    private function unknown(string $rawBody, array $headers): WebhookOutcome
     {
-        hash_equals(base64_encode(hash_hmac('sha256', $rawBody, 'decoy-secret-never-issued', true)), 'x');
+        $keys = $this->registry->keys();
+        sort($keys);
+
+        if ($keys !== []) {
+            try {
+                $this->verify($keys[0], $rawBody, $headers, [bin2hex(random_bytes(32))]);
+            } catch (ConnectorFailure|InvalidChannelOperation) {
+                return WebhookOutcome::NotFound;
+            }
+        }
 
         return WebhookOutcome::NotFound;
+    }
+
+    /**
+     * @param  array<string, string>  $headers
+     * @param  list<string>  $secrets
+     *
+     * @throws ConnectorFailure
+     * @throws InvalidChannelOperation
+     */
+    private function verify(string $connectorKey, string $rawBody, array $headers, array $secrets): ?InboundNotice
+    {
+        return $this->registry->get($connectorKey)->verifyWebhook($rawBody, $headers, $secrets);
     }
 
     private function fresh(Connection $connection, InboundNotice $notice, bool $timestamped, bool $nonced): bool

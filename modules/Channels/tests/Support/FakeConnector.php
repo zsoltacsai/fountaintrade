@@ -257,6 +257,8 @@ final class FakeConnector implements ChannelConnector
 
     public function verifyWebhook(string $rawBody, array $headers, #[SensitiveParameter] array $secrets): ?InboundNotice
     {
+        $this->calls['verifyWebhook'] = ($this->calls['verifyWebhook'] ?? 0) + 1;
+
         $signature = null;
 
         foreach ($headers as $name => $value) {

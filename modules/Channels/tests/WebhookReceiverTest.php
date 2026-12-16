@@ -280,6 +280,25 @@ final class WebhookReceiverTest extends TestCase
         $this->assertSame(0, $this->events());
     }
 
+    public function test_an_unknown_key_runs_the_same_connector_verification_path(): void
+    {
+        $this->world();
+
+        $this->deliver(str_repeat('d', 32), $this->body(), $this->secret())->assertNotFound();
+        $this->assertSame(1, $this->connector->calls('verifyWebhook'));
+
+        $this->deliver('short', $this->body(), $this->secret())->assertNotFound();
+        $this->assertSame(2, $this->connector->calls('verifyWebhook'));
+
+        $this->disableFeature('channels.orders');
+        $this->deliver($this->key(), $this->body(), $this->secret())->assertNotFound();
+        $this->assertSame(3, $this->connector->calls('verifyWebhook'));
+        $this->enableFeature('channels.orders');
+
+        $this->deliver($this->key(), $this->body(), $this->secret())->assertOk();
+        $this->assertSame(4, $this->connector->calls('verifyWebhook'));
+    }
+
     public function test_a_body_over_one_megabyte_is_a_413(): void
     {
         $this->world();
