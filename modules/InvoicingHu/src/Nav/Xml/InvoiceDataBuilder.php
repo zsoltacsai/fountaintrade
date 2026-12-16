@@ -290,7 +290,7 @@ final readonly class InvoiceDataBuilder
         $writer->startElement('invoiceLines');
         $writer->writeElement('mergedItemIndicator', 'false');
 
-        foreach (array_values($draft->lines) as $index => $line) {
+        foreach ($draft->lines as $index => $line) {
             $this->line($writer, $line, $index + 1, $problems);
         }
 

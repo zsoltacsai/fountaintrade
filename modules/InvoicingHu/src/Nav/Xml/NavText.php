@@ -9,8 +9,7 @@ final class NavText
     public static function clean(string $value): string
     {
         if (! mb_check_encoding($value, 'UTF-8')) {
-            $converted = mb_convert_encoding($value, 'UTF-8', 'UTF-8');
-            $value = is_string($converted) ? $converted : '';
+            $value = mb_convert_encoding($value, 'UTF-8', 'UTF-8');
         }
 
         $stripped = preg_replace('/[^\P{Cc}\t\r\n]|[\p{Cs}\x{FFFE}\x{FFFF}]/u', '', $value) ?? '';
