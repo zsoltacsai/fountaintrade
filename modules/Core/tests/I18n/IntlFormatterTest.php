@@ -9,6 +9,8 @@ use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\I18n\UnsupportedLocale;
 use FountainTrade\Core\Contracts\Money\Money;
 use Illuminate\Support\Facades\App;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class IntlFormatterTest extends TestCase
@@ -24,19 +26,50 @@ final class IntlFormatterTest extends TestCase
         $this->assertSame("1\u{00A0}234,56", $hu);
     }
 
-    public function test_quantity_drops_trailing_zeros_and_keeps_meaningful_fractions(): void
+    /**
+     * @return array<string, array{0: string, 1: string, 2: string}>
+     */
+    public static function quantityCases(): array
+    {
+        return [
+            'whole with zero fraction' => ['5.000', '5', '5'],
+            'plain integer' => ['5', '5', '5'],
+            'trailing zero fraction' => ['5.100', '5,1', '5.1'],
+            'three decimals' => ['2.125', '2,125', '2.125'],
+            'thousand with fraction' => ['1000.5', "1\u{00A0}000,5", '1,000.5'],
+            'large grouped' => ['12345.000', "12\u{00A0}345", '12,345'],
+            'large with fraction beyond float precision' => ['123456789012.345', "123\u{00A0}456\u{00A0}789\u{00A0}012,345", '123,456,789,012.345'],
+            'many significant digits are not rounded' => ['9007199254740993.1234567', "9\u{00A0}007\u{00A0}199\u{00A0}254\u{00A0}740\u{00A0}993,1234567", '9,007,199,254,740,993.1234567'],
+            'negative' => ['-3.500', '-3,5', '-3.5'],
+            'negative large' => ['-1234567.250', "-1\u{00A0}234\u{00A0}567,25", '-1,234,567.25'],
+            'zero' => ['0', '0', '0'],
+            'zero with fraction' => ['0.000', '0', '0'],
+            'negative zero' => ['-0.000', '0', '0'],
+            'smallest step' => ['0.001', '0,001', '0.001'],
+            'tiny value keeps its digits' => ['0.0004', '0,0004', '0.0004'],
+            'leading zeros' => ['007.50', '7,5', '7.5'],
+            'explicit plus' => ['+4.0', '4', '4'],
+        ];
+    }
+
+    #[DataProvider('quantityCases')]
+    public function test_quantity_is_formatted_from_the_decimal_text_without_rounding(string $input, string $hu, string $en): void
     {
         $formatter = $this->app->make(IntlFormatter::class);
 
-        $this->assertSame('5', $formatter->formatQuantity('5.000', 'hu'));
-        $this->assertSame('5', $formatter->formatQuantity('5', 'en'));
-        $this->assertSame('0', $formatter->formatQuantity('0.000', 'hu'));
-        $this->assertSame('5,1', $formatter->formatQuantity('5.100', 'hu'));
-        $this->assertSame('5.1', $formatter->formatQuantity('5.100', 'en'));
-        $this->assertSame('2,125', $formatter->formatQuantity('2.125', 'hu'));
-        $this->assertSame('-3,5', $formatter->formatQuantity('-3.500', 'hu'));
-        $this->assertSame("12\u{00A0}345", $formatter->formatQuantity('12345.000', 'hu'));
-        $this->assertSame('12,345', $formatter->formatQuantity('12345.000', 'en'));
+        $this->assertSame($hu, $formatter->formatQuantity($input, 'hu'));
+        $this->assertSame($en, $formatter->formatQuantity($input, 'en'));
+    }
+
+    public function test_quantity_accepts_integers_and_rejects_non_decimal_text(): void
+    {
+        $formatter = $this->app->make(IntlFormatter::class);
+
+        $this->assertSame('7', $formatter->formatQuantity(7, 'en'));
+        $this->assertSame('1,5', $formatter->formatQuantity(1.5, 'hu'));
+
+        $this->expectException(InvalidArgumentException::class);
+        $formatter->formatQuantity('abc', 'en');
     }
 
     public function test_currency_formatting_for_huf_and_eur_in_hu_and_en(): void

@@ -252,7 +252,7 @@ final readonly class DocumentHtml
             return '';
         }
 
-        if (is_string($value) && ! is_numeric(trim($value))) {
+        if (is_string($value) && preg_match('/^[+-]?\d+(\.\d+)?$/', trim($value)) !== 1) {
             return $value;
         }
 

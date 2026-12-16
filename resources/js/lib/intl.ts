@@ -14,14 +14,29 @@ export function formatNumber(
     return new Intl.NumberFormat(intlLocale, options).format(numeric);
 }
 
-export function quantityFractionDigits(value: string): number {
-    const match = /^\s*[+-]?\d*\.(\d+)\s*$/.exec(value);
+type QuantitySymbols = { group: string; decimal: string; minus: string };
 
-    if (!match) {
-        return 0;
+const quantitySymbolCache = new Map<string, QuantitySymbols>();
+
+function quantitySymbols(intlLocale: string): QuantitySymbols {
+    const cached = quantitySymbolCache.get(intlLocale);
+
+    if (cached) {
+        return cached;
     }
 
-    return match[1].replace(/0+$/, '').length;
+    const parts = new Intl.NumberFormat(intlLocale).formatToParts(-1234567.5);
+    const find = (type: string, fallback: string): string =>
+        parts.find((part) => part.type === type)?.value ?? fallback;
+    const symbols = {
+        group: find('group', ','),
+        decimal: find('decimal', '.'),
+        minus: find('minusSign', '-'),
+    };
+
+    quantitySymbolCache.set(intlLocale, symbols);
+
+    return symbols;
 }
 
 export function formatQuantity(
@@ -32,19 +47,24 @@ export function formatQuantity(
         return '';
     }
 
-    const text = typeof value === 'string' ? value : String(value);
-    const numeric = Number(text);
+    const text = typeof value === 'string' ? value.trim() : String(value);
+    const match = /^([+-])?(\d+)(?:\.(\d+))?$/.exec(text);
 
-    if (!Number.isFinite(numeric)) {
-        return text;
+    if (!match) {
+        return typeof value === 'string' ? value : text;
     }
 
-    const digits = Math.min(quantityFractionDigits(text), 6);
+    const whole = match[2].replace(/^0+(?=\d)/, '');
+    const fraction = (match[3] ?? '').replace(/0+$/, '');
+    const negative = match[1] === '-' && (whole !== '0' || fraction !== '');
+    const { group, decimal, minus } = quantitySymbols(intlLocale);
+    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, group);
 
-    return new Intl.NumberFormat(intlLocale, {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: digits,
-    }).format(numeric);
+    return (
+        (negative ? minus : '') +
+        grouped +
+        (fraction === '' ? '' : decimal + fraction)
+    );
 }
 
 export function minorToDecimalString(

@@ -52,14 +52,29 @@ final readonly class PhpIntlFormatter implements IntlFormatter
 
     public function formatQuantity(int|float|string $value, ?string $locale = null): string
     {
-        $text = is_string($value) ? trim($value) : (string) $value;
-        $digits = 0;
+        $text = match (true) {
+            is_int($value) => (string) $value,
+            is_float($value) => number_format($value, 12, '.', ''),
+            default => trim($value),
+        };
 
-        if (preg_match('/^[+-]?\d*\.(\d+)$/', $text, $matches) === 1) {
-            $digits = min(strlen(rtrim($matches[1], '0')), 6);
+        if (preg_match('/^([+-])?(\d+)(?:\.(\d+))?$/', $text, $matches) !== 1) {
+            throw new InvalidArgumentException(sprintf('Value [%s] is not a decimal quantity.', $text));
         }
 
-        return $this->formatNumber($value, $locale, 0, $digits);
+        $whole = ltrim($matches[2], '0');
+        $whole = $whole === '' ? '0' : $whole;
+        $fraction = rtrim($matches[3] ?? '', '0');
+        $negative = ($matches[1] ?? '') === '-' && ($whole !== '0' || $fraction !== '');
+
+        $formatter = new NumberFormatter($this->resolveIntlLocale($locale), NumberFormatter::DECIMAL);
+        $group = $formatter->getSymbol(NumberFormatter::GROUPING_SEPARATOR_SYMBOL);
+        $decimal = $formatter->getSymbol(NumberFormatter::DECIMAL_SEPARATOR_SYMBOL);
+        $minus = $formatter->getSymbol(NumberFormatter::MINUS_SIGN_SYMBOL);
+
+        $grouped = implode($group, array_reverse(array_map('strrev', str_split(strrev($whole), 3))));
+
+        return ($negative ? $minus : '').$grouped.($fraction === '' ? '' : $decimal.$fraction);
     }
 
     public function formatCurrency(Money $money, ?string $locale = null): string
