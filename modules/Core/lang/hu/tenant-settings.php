@@ -36,7 +36,7 @@ return [
         'payment_method' => 'Alapértelmezett fizetési mód',
         'payment_terms' => 'Fizetési határidő (nap)',
         'timezone' => 'Időzóna',
-        'timezone_help' => 'Az időpontok ebben az időzónában jelennek meg, például a nyugtákon. A napi zárást ez nem érinti.',
+        'timezone_help' => 'Az időpontok ebben az időzónában jelennek meg, például a blokkokon. A napi zárást ez nem érinti.',
         'save' => 'Profil mentése',
         'missing' => [
             'title' => 'Nincs vállalkozási profil',

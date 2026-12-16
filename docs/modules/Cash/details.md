@@ -84,7 +84,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 ## Nyitott feladatok
 
-- Napi zárás riport, ÁFA-bontás, pénztárgép-fiskalizáció, nyugta; banki letét és átadás.
+- Napi zárás riport, ÁFA-bontás, pénztárgép-fiskalizáció, blokk; banki letét és átadás.
 - Több pénztár egy telephelyen (most egy), pénztár inaktiválása és a kassza átadása.
 - A POS-eladás és a készpénzmozgás egy tranzakcióban; most a POS commitja után külön tranzakció (hiba esetén naplózott és auditált kihagyás, kézi pótlással).
 - Készpénzes visszárú/utalvány mozgástípus; most sale/in/out van.

@@ -9,7 +9,7 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 
 ## Cél
 
-Pénztárak, kasszanyitás és -zárás, pénzmozgások: a készpénz nyomon követése telephelyenként, a napi zárás várt és megszámolt készpénzének összevetése. A pénztárgép-fiskalizáció, a nyugta és a banki letét külön szeletek.
+Pénztárak, kasszanyitás és -zárás, pénzmozgások: a készpénz nyomon követése telephelyenként, a napi zárás várt és megszámolt készpénzének összevetése. A pénztárgép-fiskalizáció, a blokk és a banki letét külön szeletek.
 
 ## Szerződés-igények
 

@@ -42,7 +42,7 @@ A terv 25. G pontja négy hibakategóriát nevez meg. A súlyosság és a válas
 |---|---|---|---|---|
 | adatvesztés | eltűnt termék, vevő vagy készletmozgás; az import hibásan írt | S1 | az érintett művelet leállítása, az üzemeltető értesítése; a mentésből visszaállítás döntése ([`../operations/backup-restore-runbook.md`](../operations/backup-restore-runbook.md)) | 4 óra |
 | számlázási hiba | rossz számla vagy előfizetés-díj, elmaradt kiállítás | S1 | a kiállítás/fizetés leállítása (flag), egyeztetés | 4 óra |
-| eladási hiba | a kassza nem tud eladni, nyugta-hiba, offline szinkron-ütközés | S2 | a lehető leghamarabb | 1 munkanap |
+| eladási hiba | a kassza nem tud eladni, blokk-hiba, offline szinkron-ütközés | S2 | a lehető leghamarabb | 1 munkanap |
 | kozmetikai | elírás, elcsúszott felület, fordítási hiba | S3 | a következő kiadási ciklusban javítjuk | 2 munkanap |
 | kérés | új funkció, módosítási igény | – | gyűjtjük, a pilot után rangsoroljuk | 2 munkanap |
 

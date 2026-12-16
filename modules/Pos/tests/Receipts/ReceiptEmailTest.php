@@ -169,6 +169,36 @@ final class ReceiptEmailTest extends TestCase
         Mail::assertQueued(ReceiptMail::class, fn (ReceiptMail $mail): bool => $mail->locale === 'hu' && $mail->afterCommit === true);
     }
 
+    public function test_the_mail_shows_quantities_without_trailing_zeros_and_calls_the_receipt_a_blokk_in_hungarian(): void
+    {
+        $this->enableFeature('pos.receipt-email');
+        $saleId = (int) $this->actingAs($this->cashier)
+            ->postJson(route('pos.store'), $this->salePayload($this->locationId, ['lines' => [[
+                'product_sku' => null,
+                'description' => 'Kávé',
+                'quantity' => '2.500',
+                'unit_price' => '1000',
+                'vat_rate_code' => 'standard',
+            ]]]))
+            ->assertCreated()
+            ->json('sale.id');
+        app()->setLocale('hu');
+
+        $this->actingAs($this->cashier)
+            ->postJson(route('pos.sales.receipt-email', ['sale' => $saleId]), ['email' => 'buyer@example.com'])
+            ->assertStatus(202);
+
+        Mail::assertQueued(ReceiptMail::class, function (ReceiptMail $mail): bool {
+            $html = $mail->render();
+
+            return $mail->lines[0]['quantity'] === '2,5'
+                && str_contains($html, 'Kávé × 2,5')
+                && str_contains((string) $mail->envelope()->subject, 'számú blokk')
+                && str_contains($html, 'Blokk megnyitása')
+                && ! str_contains(mb_strtolower($html), 'nyugta');
+        });
+    }
+
     public function test_the_subject_is_one_line_whatever_the_merchant_name_contains(): void
     {
         $mail = new ReceiptMail(

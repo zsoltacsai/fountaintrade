@@ -1,6 +1,6 @@
 # Levélküldés Resend API-val (telepítés és hibakezelés)
 
-Állapot: 2026-12-10. A rendszerlevelek (e-mail-megerősítés, jelszó-visszaállítás, meghívó, értesítések, nyugta) a **Resend** tranzakciós API-ján át mennek ki, ha `MAIL_MAILER=resend`. A döntés: [`owner-decisions.md`](owner-decisions.md) D3 (SMTP vagy Resend; a kulcsot a Tulajdonos adja át telepítéskor). **Valódi Resend-fiókkal, valódi domainnel és élesben a küldés nincs kipróbálva**: a tesztek `Http::fake`-kel futnak, külső szolgáltatót a CI nem hív.
+Állapot: 2026-12-10. A rendszerlevelek (e-mail-megerősítés, jelszó-visszaállítás, meghívó, értesítések, blokk) a **Resend** tranzakciós API-ján át mennek ki, ha `MAIL_MAILER=resend`. A döntés: [`owner-decisions.md`](owner-decisions.md) D3 (SMTP vagy Resend; a kulcsot a Tulajdonos adja át telepítéskor). **Valódi Resend-fiókkal, valódi domainnel és élesben a küldés nincs kipróbálva**: a tesztek `Http::fake`-kel futnak, külső szolgáltatót a CI nem hív.
 
 ## Hogyan működik
 
