@@ -66,7 +66,7 @@ final readonly class LocationController
         ]);
 
         try {
-            $location = ($validated['active'] ?? true) ? $quota->guard($create) : $create();
+            $location = ($validated['active'] ?? true) ? $quota->guard($create) : $quota->guardInactive($create);
         } catch (QueryException $exception) {
             self::assertLocationCodeIsFree($exception);
         }

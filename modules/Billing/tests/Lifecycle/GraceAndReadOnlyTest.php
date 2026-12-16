@@ -100,6 +100,7 @@ final class GraceAndReadOnlyTest extends TestCase
     {
         $this->enableFeature('core.invitations');
         [$tenantId, $owner] = $this->tenantWithMember();
+        $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, 'premium', actor: 'test');
         $this->createSubscription($tenantId, SubscriptionStatus::PastDue, BillingMode::Paid, 'starter')
             ->forceFill(['grace_ends_at' => now()->subDay()])->save();
 

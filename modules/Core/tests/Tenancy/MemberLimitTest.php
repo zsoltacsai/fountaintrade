@@ -64,15 +64,47 @@ final class MemberLimitTest extends TestCase
         $this->actingAs($owner)->postJson(route('core.invitations.store'), ['email' => 'c@example.test', 'role' => 'cashier'])->assertUnprocessable();
     }
 
-    public function test_a_workspace_without_a_plan_and_an_unlimited_plan_are_not_limited(): void
+    public function test_a_workspace_without_a_plan_cannot_invite_anyone(): void
     {
         Mail::fake();
         $planless = Tenant::create(['name' => 'No Plan']);
         $owner = $this->memberWithRole($planless, SystemRole::Owner);
         $this->app->make(ManagesTenantContext::class)->set($planless->id);
 
-        $this->actingAs($owner)->postJson(route('core.invitations.store'), ['email' => 'x@example.test', 'role' => 'cashier'])->assertCreated();
+        $this->actingAs($owner)->postJson(route('core.invitations.store'), ['email' => 'x@example.test', 'role' => 'cashier'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['email']);
 
+        Mail::assertNotSent(TenantInvitationMail::class);
+        $this->assertSame(0, TenantInvitation::query()->count());
+    }
+
+    public function test_accepting_an_invitation_is_refused_for_a_workspace_without_a_plan(): void
+    {
+        $tenant = Tenant::create(['name' => 'Planless Shop']);
+        $owner = $this->memberWithRole($tenant, SystemRole::Owner);
+
+        $this->app->make(ManagesTenantContext::class)->runAs($tenant->id, static fn () => TenantInvitation::create([
+            'email' => 'late@example.test',
+            'role' => 'cashier',
+            'token_hash' => TenantInvitation::hashToken('planless-token'),
+            'invited_by' => $owner->id,
+            'expires_at' => now()->addDay(),
+        ]));
+
+        try {
+            $this->app->make(TenantInvitationService::class)->accept('planless-token', null, 'Late User', 'a-long-password-123', legalAccepted: true);
+            $this->fail('The invitation must not be accepted by a workspace without a plan.');
+        } catch (InvitationException $exception) {
+            $this->assertSame(409, $exception->statusCode());
+        }
+
+        $this->assertNull(TenantInvitation::withoutTenantScope()->where('email', 'late@example.test')->value('accepted_at'));
+    }
+
+    public function test_an_unlimited_plan_is_not_limited(): void
+    {
+        Mail::fake();
         $enterprise = Tenant::create(['name' => 'Big Shop']);
         $bigOwner = $this->memberWithRole($enterprise, SystemRole::Owner);
         $this->app->make(Entitlements::class)->assignPlanForTenant($enterprise->id, PlanSlug::Enterprise);

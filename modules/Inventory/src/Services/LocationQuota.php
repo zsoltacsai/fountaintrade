@@ -13,10 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class LocationQuota
 {
-    public function __construct(
-        private QuotaGate $gate,
-        private Entitlements $entitlements,
-    ) {}
+    public function __construct(private QuotaGate $gate, private Entitlements $entitlements) {}
 
     /**
      * @template TResult
@@ -26,12 +23,28 @@ final readonly class LocationQuota
      */
     public function guard(Closure $write, string $field = 'code'): mixed
     {
-        if (! $this->entitlements->hasPlan()) {
-            return $write();
-        }
-
         try {
             return $this->gate->within('locations', static fn (): int => Location::query()->where('active', true)->count(), $write);
+        } catch (LimitExceeded) {
+            throw ValidationException::withMessages([$field => __('inventory::inventory.locations.errors.limit_exceeded')]);
+        }
+    }
+
+    /**
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $write
+     * @return TResult
+     */
+    public function guardInactive(Closure $write, string $field = 'code'): mixed
+    {
+        try {
+            return $this->gate->within(
+                'locations',
+                static fn (): int => 0,
+                fn (): mixed => $this->entitlements->hasPlan() ? $write() : throw LimitExceeded::forLimit('locations', 0, 0),
+                0,
+            );
         } catch (LimitExceeded) {
             throw ValidationException::withMessages([$field => __('inventory::inventory.locations.errors.limit_exceeded')]);
         }

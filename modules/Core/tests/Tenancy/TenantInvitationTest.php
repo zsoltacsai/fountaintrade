@@ -63,6 +63,8 @@ final class TenantInvitationTest extends TestCase
         Event::fake([TenantInvitationCreated::class]);
 
         $tenant = Tenant::create(['name' => 'Acme Bolt']);
+
+        $this->grantPlan($tenant);
         $owner = $this->createMember($tenant);
 
         $this->app->make(ManagesTenantContext::class)->set($tenant->id);
@@ -100,6 +102,8 @@ final class TenantInvitationTest extends TestCase
         Event::fake([TenantInvitationAccepted::class]);
 
         $tenant = Tenant::create(['name' => 'Invited Store']);
+
+        $this->grantPlan($tenant);
         $owner = $this->createMember($tenant);
 
         $this->app->make(ManagesTenantContext::class)->set($tenant->id);
@@ -171,7 +175,10 @@ final class TenantInvitationTest extends TestCase
         Mail::fake();
 
         $tenantA = Tenant::create(['name' => 'Tenant A']);
+
+        $this->grantPlan($tenantA);
         $tenantB = Tenant::create(['name' => 'Tenant B']);
+        $this->grantPlan($tenantB);
         $accountant = $this->createMember($tenantA, 'accountant@example.test', SystemRole::Accountant);
         $ownerB = $this->createMember($tenantB, 'ownerb@example.test');
 
@@ -214,6 +221,8 @@ final class TenantInvitationTest extends TestCase
         Mail::fake();
 
         $tenant = Tenant::create(['name' => 'Store']);
+
+        $this->grantPlan($tenant);
         $owner = $this->createMember($tenant, 'owner@example.test');
 
         $this->app->make(ManagesTenantContext::class)->set($tenant->id);
@@ -258,7 +267,10 @@ final class TenantInvitationTest extends TestCase
         Event::fake([TenantInvitationRevoked::class]);
 
         $tenantA = Tenant::create(['name' => 'Tenant A']);
+
+        $this->grantPlan($tenantA);
         $tenantB = Tenant::create(['name' => 'Tenant B']);
+        $this->grantPlan($tenantB);
         $userA = $this->createMember($tenantA, 'usera@example.test');
         $userB = $this->createMember($tenantB, 'userb@example.test');
         $outsider = User::factory()->create();
@@ -320,6 +332,8 @@ final class TenantInvitationTest extends TestCase
         Mail::fake();
 
         $tenant = Tenant::create(['name' => 'Rate Limited Store']);
+
+        $this->grantPlan($tenant);
         $owner = $this->createMember($tenant);
 
         $this->app->make(ManagesTenantContext::class)->set($tenant->id);
@@ -349,6 +363,8 @@ final class TenantInvitationTest extends TestCase
         Mail::fake();
 
         $tenant = Tenant::create(['name' => 'Demotion Store']);
+
+        $this->grantPlan($tenant);
         $owner = $this->createMember($tenant);
         $manager = $this->createMember($tenant, 'manager@example.test', SystemRole::Manager);
         $context = $this->app->make(ManagesTenantContext::class);
@@ -381,6 +397,8 @@ final class TenantInvitationTest extends TestCase
         Mail::fake();
 
         $tenant = Tenant::create(['name' => 'Leaver Store']);
+
+        $this->grantPlan($tenant);
         $owner = $this->createMember($tenant);
         $manager = $this->createMember($tenant, 'leaver@example.test', SystemRole::Manager);
         $invitee = User::factory()->create(['email' => 'cashier@example.test']);
@@ -407,6 +425,8 @@ final class TenantInvitationTest extends TestCase
         Mail::fake();
 
         $tenant = Tenant::create(['name' => 'Escalation Store']);
+
+        $this->grantPlan($tenant);
         $owner = $this->createMember($tenant);
 
         $this->app->make(ManagesTenantContext::class)->set($tenant->id);
@@ -435,6 +455,8 @@ final class TenantInvitationTest extends TestCase
         Mail::fake();
 
         $tenant = Tenant::create(['name' => 'Flagged Store']);
+
+        $this->grantPlan($tenant);
         $owner = $this->createMember($tenant);
 
         $this->app->make(ManagesTenantContext::class)->set($tenant->id);
@@ -457,6 +479,7 @@ final class TenantInvitationTest extends TestCase
     public function test_the_invitation_list_reports_pending_expired_and_accepted_status(): void
     {
         $tenant = Tenant::create(['name' => 'Status Store']);
+        $this->grantPlan($tenant);
         $owner = $this->createMember($tenant);
         $this->app->make(ManagesTenantContext::class)->set($tenant->id);
 
@@ -502,6 +525,7 @@ final class TenantInvitationTest extends TestCase
     public function test_the_invitation_list_is_empty_for_a_workspace_without_invitations(): void
     {
         $tenant = Tenant::create(['name' => 'Empty Store']);
+        $this->grantPlan($tenant);
         $owner = $this->createMember($tenant);
         $this->app->make(ManagesTenantContext::class)->set($tenant->id);
 
@@ -528,6 +552,8 @@ final class TenantInvitationTest extends TestCase
         config(['app.debug' => true]);
 
         $tenant = Tenant::create(['name' => 'Gone Store']);
+
+        $this->grantPlan($tenant);
         $owner = $this->createMember($tenant);
         $this->app->make(ManagesTenantContext::class)->set($tenant->id);
 
@@ -560,6 +586,8 @@ final class TenantInvitationTest extends TestCase
         Mail::fake();
 
         $tenant = Tenant::create(['name' => 'Mismatch Store']);
+
+        $this->grantPlan($tenant);
         $owner = $this->createMember($tenant);
         $this->app->make(ManagesTenantContext::class)->set($tenant->id);
 

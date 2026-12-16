@@ -7,6 +7,7 @@ namespace FountainTrade\Inventory\Tests\Concerns;
 use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Inventory\Models\Location;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,7 @@ trait InteractsWithInventoryTenants
     /**
      * @return array{0: int, 1: User}
      */
-    protected function tenantWithMember(SystemRole $role = SystemRole::Owner): array
+    protected function tenantWithMember(SystemRole $role = SystemRole::Owner, bool $withPlan = true): array
     {
         $tenantId = (int) DB::table('tenants')->insertGetId([
             'name' => 'Inventory Store',
@@ -33,6 +34,10 @@ trait InteractsWithInventoryTenants
             : User::factory()->create();
 
         $this->joinInventoryTenant($tenantId, $user, $role);
+
+        if ($withPlan) {
+            $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, 'premium', actor: 'test');
+        }
 
         return [$tenantId, $user];
     }

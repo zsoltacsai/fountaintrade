@@ -51,7 +51,6 @@ final class LocationQuotaLockTest extends TestCase
         ]);
 
         $entitlements = $this->createStub(Entitlements::class);
-        $entitlements->method('hasPlan')->willReturn(true);
         $entitlements->method('limit')->willReturn(1);
         $this->app->instance(Entitlements::class, $entitlements);
 
@@ -113,19 +112,5 @@ final class LocationQuotaLockTest extends TestCase
             $manager->purge('location_quota_main');
             $manager->purge('location_quota_probe');
         }
-    }
-
-    public function test_a_workspace_without_a_plan_skips_the_gate_and_the_tenant_lock(): void
-    {
-        $entitlements = $this->createStub(Entitlements::class);
-        $entitlements->method('hasPlan')->willReturn(false);
-        $this->app->instance(Entitlements::class, $entitlements);
-
-        $written = false;
-        $this->app->make(LocationQuota::class)->guard(static function () use (&$written): void {
-            $written = true;
-        });
-
-        $this->assertTrue($written);
     }
 }

@@ -50,6 +50,7 @@ final class AuditTenantActivityTest extends TestCase
         $this->enableFeature('core.invitations');
         $this->enableFeature('core.tenant-settings');
         $this->tenant = Tenant::create(['name' => 'Alpha Store', 'settings' => ['locale' => 'hu']]);
+        $this->grantPlan($this->tenant);
     }
 
     public function test_a_role_change_is_recorded_with_the_actor_and_the_subject(): void
@@ -78,6 +79,7 @@ final class AuditTenantActivityTest extends TestCase
     public function test_a_tenant_switch_is_recorded(): void
     {
         $other = Tenant::create(['name' => 'Beta Store']);
+        $this->grantPlan($other);
         $user = $this->memberWithRole($this->tenant, SystemRole::Manager);
         $this->joinTenant($other, $user, SystemRole::Manager);
 
@@ -255,6 +257,8 @@ final class AuditTenantActivityTest extends TestCase
         Mail::fake();
 
         $other = Tenant::create(['name' => 'Beta Store']);
+
+        $this->grantPlan($other);
         $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
         $audit = $this->app->make(AuditLog::class);
 
@@ -359,6 +363,7 @@ final class AuditTenantActivityTest extends TestCase
     {
         $owner = User::factory()->create(['locale' => 'hu']);
         $tenant = Tenant::create(['name' => 'Gamma Store']);
+        $this->grantPlan($tenant);
 
         Event::dispatch(new TenantCreated(
             tenantId: $tenant->id,

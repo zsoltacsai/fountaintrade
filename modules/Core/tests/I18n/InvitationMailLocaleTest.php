@@ -34,6 +34,7 @@ final class InvitationMailLocaleTest extends TestCase
     public function test_new_invitee_gets_the_tenant_locale_even_from_an_english_inviter(): void
     {
         $tenant = Tenant::query()->create(['name' => 'Acme Bolt', 'country_code' => 'HU', 'currency_code' => 'HUF']);
+        $this->grantPlan($tenant);
         $inviter = $this->createMember($tenant, 'en');
 
         $this->invite($tenant, $inviter, 'new.colleague@example.test');
@@ -49,6 +50,7 @@ final class InvitationMailLocaleTest extends TestCase
     public function test_tenant_language_setting_overrides_the_country_default(): void
     {
         $tenant = Tenant::query()->create(['name' => 'Acme Bolt', 'country_code' => 'HU', 'currency_code' => 'HUF', 'settings' => ['locale' => 'en']]);
+        $this->grantPlan($tenant);
         $inviter = $this->createMember($tenant, 'hu');
 
         $this->invite($tenant, $inviter, 'new.colleague@example.test');
@@ -61,6 +63,7 @@ final class InvitationMailLocaleTest extends TestCase
     public function test_existing_account_gets_its_own_locale(): void
     {
         $tenant = Tenant::query()->create(['name' => 'Acme Bolt', 'country_code' => 'HU', 'currency_code' => 'HUF', 'settings' => ['locale' => 'en']]);
+        $this->grantPlan($tenant);
         $inviter = $this->createMember($tenant, 'en');
         User::factory()->create(['email' => 'existing@example.test', 'locale' => 'hu']);
 
@@ -72,6 +75,7 @@ final class InvitationMailLocaleTest extends TestCase
     public function test_inviter_locale_is_used_when_the_tenant_locale_is_not_supported(): void
     {
         $tenant = Tenant::query()->create(['name' => 'Bucharest Shop', 'country_code' => 'RO', 'currency_code' => 'RON']);
+        $this->grantPlan($tenant);
         $inviter = $this->createMember($tenant, 'hu');
 
         $this->invite($tenant, $inviter, 'new.colleague@example.test');

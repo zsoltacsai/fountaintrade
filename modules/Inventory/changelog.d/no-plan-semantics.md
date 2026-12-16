@@ -1,0 +1,1 @@
+- A telephely-kvóta csomag nélküli bérlőnél is a `QuotaGate`-en át fut (a `locations` limit 0), a `hasPlan()` megkerülés kikerült.
