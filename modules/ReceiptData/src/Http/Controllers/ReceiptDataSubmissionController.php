@@ -8,8 +8,11 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataPreviewUnavailable;
+use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionBlocked;
+use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionData;
+use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionStatus;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -61,10 +64,13 @@ final readonly class ReceiptDataSubmissionController
         return is_int($id) ? $id : null;
     }
 
+    /**
+     * @param  callable(): ReceiptSubmissionData  $action
+     */
     private function respond(callable $action): RedirectResponse
     {
         try {
-            $action();
+            $data = $action();
         } catch (ReceiptSubmissionBlocked $blocked) {
             Inertia::flash('toast', [
                 'type' => 'error',
@@ -85,9 +91,20 @@ final readonly class ReceiptDataSubmissionController
             return back();
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('receipt-data::receipt.submission_queued')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $this->successMessage($data)]);
 
         return back();
+    }
+
+    private function successMessage(ReceiptSubmissionData $data): string
+    {
+        return match ($data->status) {
+            ReceiptSubmissionStatus::Submitted => __('receipt-data::receipt.submission_already_submitted'),
+            ReceiptSubmissionStatus::Failed, ReceiptSubmissionStatus::Rejected => __('receipt-data::receipt.submission_unchanged_use_retry'),
+            default => $data->environment === NavEnvironment::Production
+                ? __('receipt-data::receipt.submission_queued_production')
+                : __('receipt-data::receipt.submission_queued'),
+        };
     }
 
     private function authorizeHungarianTenant(): void
