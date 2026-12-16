@@ -1,0 +1,6 @@
+### 2026-12-16, Design szál (sürgős chore), Symfony 8.2.2 biztonsági javítások
+- Készült: a `composer audit` 34 új Symfony advisoryt jelzett 7 csomagra (`<8.2.2`, a 8.1-es ágon `<8.1.15`), ezért a CI `lint` lépése minden PR-on piros volt. Csak a `composer.lock` változott, a `composer.json` és a `content-hash` nem: `symfony/error-handler`, `http-foundation`, `http-kernel`, `mailer`, `mime`, `routing` v8.2.1 → v8.2.2, `symfony/serializer` v8.1.13 → v8.1.15 (a 8.1-es ágon maradt, mert a függőségei azt kötik; a javítás ott 8.1.15). Más csomag nem mozdult.
+- Módszer: a `composer update <a 7 csomag> --with-dependencies --no-install --no-scripts --no-plugins --ignore-platform-reqs` (Composer 2.11.4, a lock `plugin-api-version` 2.11.0-val egyező; a `config.platform.php` 8.5.0 marad), Docker nélkül; a lock-művelet pontosan 7 frissítés, 0 telepítés, 0 törlés. A 7 csomag `source.reference` és `dist.reference` értéke a GitHub tag-ek commitjával egyezik (`gh api repos/symfony/<csomag>/git/ref/tags/<verzió>`).
+- Kipróbálva: `composer audit --locked`: „No security vulnerability advisories found.”; `composer validate`: érvényes.
+- Nincs kipróbálva: a `docker compose run --rm ci` és a `CI Gate` (a CI dönt); a tesztkészlet az új verziókon (csak patch-szintű emelés).
+- Következő: a design PR rebase-e erre a mainre.
