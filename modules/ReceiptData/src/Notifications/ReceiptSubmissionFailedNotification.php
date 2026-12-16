@@ -32,7 +32,7 @@ final class ReceiptSubmissionFailedNotification extends Notification
             'title' => __('receipt-data::receipt.notifications.submission_failed.title'),
             'body' => __('receipt-data::receipt.notifications.submission_failed.body', [
                 'date' => $this->date,
-                'status' => __('receipt-data::receipt.notifications.submission_failed.status.'.$this->status),
+                'status' => $this->statusLabel(),
                 'code' => $this->code,
                 'environment' => $this->environment,
             ]),
@@ -40,5 +40,14 @@ final class ReceiptSubmissionFailedNotification extends Notification
             'url' => '/app/receipt-data/settings',
             'applicable_date' => $this->date,
         ];
+    }
+
+    private function statusLabel(): string
+    {
+        return match ($this->status) {
+            'rejected' => __('receipt-data::receipt.notifications.submission_failed.status.rejected'),
+            'conflict' => __('receipt-data::receipt.notifications.submission_failed.status.conflict'),
+            default => __('receipt-data::receipt.notifications.submission_failed.status.failed'),
+        };
     }
 }

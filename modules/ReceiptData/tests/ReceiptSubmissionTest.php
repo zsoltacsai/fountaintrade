@@ -416,7 +416,7 @@ final class ReceiptSubmissionTest extends TestCase
         $submission = $this->system()->submitAsSystem($this->day());
 
         $this->assertSame(ReceiptSubmissionStatus::RetryScheduled, $submission->status);
-        $this->assertNotNull($this->auditContext('receipt_data.submission.retry_scheduled'));
+        $this->assertSame('http_503', $this->auditContext('receipt_data.submission.retry_scheduled')['error_code']);
         $this->assertSame(0, DB::table('core_notifications')->where('notifiable_id', $this->owner->id)->where('data', 'like', '%receipt_data.submission.%')->count());
     }
 
