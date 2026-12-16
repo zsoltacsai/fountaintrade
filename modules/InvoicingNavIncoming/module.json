@@ -1,6 +1,6 @@
 {
     "name": "invoicing-nav-incoming",
-    "version": "2.0.0",
+    "version": "2.0.1",
     "description": "NAV Online Invoice incoming integration setup and sandbox connectivity.",
     "requires": {
         "core": "^2.0",

@@ -1,5 +1,0 @@
-- Javítva (Fable záró átvizsgálás): a napi zárás csak befejezett napra készíthető (`day_not_finished`), a lezárt ablakra az online eladás és visszáru 422, az offline `closed_day` elfogadás a következő nyitott pillanatra rögzít.
-- Javítva: a készpénzes online eladás nyitott kasszaműszak nélkül 422 (`cash_session_required`), ha a telephelyen van aktív pénztár.
-- Javítva: az offline eladás és visszáru elutasított készletmozgása ütközés-sorba kerül (202), nem 500.
-- Javítva: az eszköz-API ellenőrzi a bérlő felfüggesztését, a csak olvasható módot (írásnál), a POS modul jogosultságát és a párosító felhasználó tagságát.
-- Javítva (elő-QA): a napi zárás és az eladás/visszáru versenyhelyzete közös bérlősor-zárral kizárt; a zártság az eladás tranzakcióján belül zároló olvasással újraellenőrzött.

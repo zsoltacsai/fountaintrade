@@ -1,1 +1,0 @@
-- Valódi párhuzamos-folyamat tesztek: azonos kulcs, készletkonfliktus, túlteljesítés, kettős visszavonás és körkört záró aktiválás külön PHP-folyamatokkal (`innodb_snapshot_isolation=ON`); éles kód nem változott.

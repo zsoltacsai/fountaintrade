@@ -2,6 +2,19 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Invoicing/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Invoicing`.
 
+## 2.2.0
+
+- Záró átvizsgálás (PR1): a bérlő törlése az éles NAV technikai felhasználót is törli, és minden bérlői `invoicing_*` táblára döntést követel a teszt.
+- Összegkorlát (tétel nettó: 99 999 999 999, számla bruttó: 999 999 999 999 fő egységben) a webes és a privát API úton azonosan, 422-vel; a pénzoszlopok bővítő migrációval `bigint`-re bővültek (`*_minor`, `ft:invoicing:backfill-money-columns`).
+- A sikertelen PDF-írás nem rögzül tároltként (`InvoicePdfWriteFailed`); egyedi, hibanaplózó `ArchiveInvoicePdf` és ütemezett `ft:invoicing:archive-missing-pdfs`.
+- A záró írást a `RecordInvoiceProviderResult` végzi: a késő `Uncertain` eredmény nem írja felül az igazolt `Issued` számlát; a nem elérhető szolgáltató kiállítása elutasított.
+- Új `provider_message_code` oszlop (bővítő migráció), `invoicing.provider_result_uncertain` naplóbejegyzés és a felületen megjelenő ok az `Uncertain` számláknál; az `InvoiceData` új, opcionális `providerMessageCode` mezője.
+- `ft:invoicing:resolve-uncertain`: naplózott operátori feloldás (visszaállítás piszkozatra vagy kézzel ellenőrzött bizonylat megerősítése).
+- Sztornózott vagy nyitott/kiállított módosítóval rendelkező eredetire nem készül új módosító vagy sztornó (`original_cancelled`, `original_modified`, `correction_in_progress`).
+- A piszkozat-módosítás a mentett állapotot adja vissza; a sztornó piszkozat dátuma helyi (`Europe/Budapest`) nap; a privát API napi kiállítási kvótája zár alatt számolódik; a szolgáltatóhívó útvonalakon ráta-korlát van.
+- `InvoiceReportSource::totalsBetween`: a határok félnyitott `[from, to)` pillanatok, csak a kiállított számlák (`issued_at` szerint) számítanak; a sztornó számlák külön mezőkben (`stornoCount`, `stornoNetTotal`, `stornoVatTotal`, `stornoGrossTotal`) jönnek. Új index: `invoicing_invoices (tenant_id, status, issued_at)` (bővítő migráció).
+- `totalsBetween` pénznemenként csoportosít: `list<InvoiceTotals>` a visszatérési érték, az `InvoiceTotals` első, kötelező mezője a `currencyCode`. Az index migrációja az `OnlineSchema` (Inplace) úton fut, továbbra is bővítő.
+
 ## 2.1.0
 
 - Javítás (Fable-átvizsgálás K4): az `InvoicePdfArchive::store` és a `TenantInvoiceExport` hibát dob, ha az objektumtár írása sikertelen; a számla `pdf_path` mezője nem jelöl nem létező fájlt, az export nem naplóz sikert.

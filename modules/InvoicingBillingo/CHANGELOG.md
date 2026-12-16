@@ -2,6 +2,15 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/InvoicingBillingo/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog InvoicingBillingo`.
 
+## 2.1.0
+
+- `BillingoTenantData`: a bérlő törlésekor a Billingo-beállítás, a partner- és az ÁFA-megfeleltetés törlődik.
+- A kiállítás és az egyeztetés összeveti a Billingo-bizonylat összegeit és tételeit a helyi számlával; eltérésnél `Uncertain` hibakóddal.
+- Az ÁFA-leképezés mentéskor és leképezéskor ellenőrzi a Billingo-kódot a kulccsal szemben.
+- Bérlőnkénti `invoicing-billingo.provider` flag (a beállítási útvonalak is mögötte), a Billingo minden beállítása auditnaplózott, a partner egyeztetése a vevővel mentéskor és kiállítás előtt.
+- A `vendor_id` tartalmazza a telepítési azonosítót (`INVOICING_BILLINGO_INSTALLATION_ID`, kiállításhoz kötelező); az egyeztetés a régi azonosítóra is visszaesik.
+- A kimenő Billingo-hívások nem követnek átirányítást; a `catalog` és a `verify-seller` ráta-korlátos.
+
 ## 2.0.1
 
 - Javítás (Fable K2): a `BillingoBuyerFingerprint` és a `BillingoSellerProfileVerifier` `scoped` kötésű (nem singleton), mert bérlői környezetet használnak.

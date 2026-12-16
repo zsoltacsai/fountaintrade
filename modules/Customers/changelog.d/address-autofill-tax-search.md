@@ -1,2 +1,0 @@
-- A vevő űrlap közös címmezőkkel: magyar irányítószámból automatikus városkitöltés (több település esetén választással), az új vevő országa a bérlő alapértelmezett országa.
-- A `CustomerDirectory::search()` az adószámra is keres.

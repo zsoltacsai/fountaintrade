@@ -2,6 +2,21 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Purchasing/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Purchasing`.
 
+## 2.1.0
+
+- A rendelés tételét lezáró részátvétel a korábbi részátvételek összegeit levonja a tétel összegéből, így a bevételezések összege egyezik a rendelés összegével (kerekítés).
+- A Purchasing kéréseinek jogosultság-ellenőrzése a `FormRequest::authorize()`-ban van: jogosulatlan szerepkör hibás törzzsel is 403-at kap.
+- Az önálló bevételezés elutasítja az inaktív (így az anonimizált) beszállítót; a 0 egységköltségű sor nem lesz az utolsó beszerzési ár.
+- Csomag-kapu: az összes Purchasing útvonal `entitlement:purchasing` mögött van, a rendelések útvonalai emellett `entitlement:purchasing,purchasing.orders` mögött is (csomag nélküli vagy Start csomagú bérlőnek 403, az Üzlet csomagtól elérhető).
+- Az önálló és a rendeléshez kötött bevételezés, valamint a rendelés létrehozása egyidejű írásnál (`1020 Record has changed since last read`, holtpont) legfeljebb háromszor próbálkozik újra, szerverhiba helyett.
+- A bevételezés készletmozgásai `source_type = purchasing.receipt` és `source_id = <bizonylat>` hivatkozást kapnak.
+- Bevételezés-sztornó: `POST /app/purchasing/receipts/{receipt}/reverse` a `purchasing.receipts.reverse` jogosultsággal (Tulajdonos, Vezető) és kötelező indokkal; ellenbizonylat a `purchasing_receipt_reversals` táblában (bővítő migráció `2026_12_15_100000`), a készletet negatív `adjustment` mozgás veszi vissza (`source_type = purchasing.receipt_reversal`), a rendelés átvett mennyisége és állapota újraszámolódik, új `PurchaseReceiptReversed` esemény és `purchasing.receipt.reversed` audit; a sztornózott bizonylat nem számít a riportban, az utolsó árban és a szállítólevélszám-ellenőrzésben. A `PurchaseReceiptData` új, opcionális `reversedAt` mezőt kap (additív).
+- A beszállító törlése 409-et ad (`supplier_has_open_orders`), ha van piszkozat, megrendelt vagy részben beérkezett rendelése.
+- Adatvédelem: a hiánnyal lezárás indoka (`close_reason`), a szállítólevél-felülbírálás indoka és a sztornó indoka bekerül a beszállítói és a munkaterület-exportba, a törlők üresítik, a megőrzési anonimizáló a sztornó indokát és szerzőjét is üríti.
+- A rendelés létrehozása, módosítása és megrendelése, valamint a beszállító törlése előbb a beszállító sorát zárolja, az ellenőrzés a zár után fut; a módosítás és a megrendelés is háromszor próbálkozik.
+- `PurchaseReportSource::receiptsBetween`: a határok félnyitott `[from, to)` pillanatok (korábban a nap kezdete és vége UTC-ben).
+- `PurchaseReceiptSummary` új, kötelező mezője: `currencyCode`.
+
 ## 2.0.1
 
 - Új `Contracts\OpenPurchaseOrders` (`count()`) a vezérlőpult nyitott beszerzés kártyájához.

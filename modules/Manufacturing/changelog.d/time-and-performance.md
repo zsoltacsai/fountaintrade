@@ -1,1 +1,0 @@
-- A „ma” és a riport napi határai a bérlő időzónájában számolódnak; a készletlekérdezések termékenként futnak, a hiánylista JSON-nézete 1000 sorra korlátozott, új index a `manufacturing_completions` táblán.

@@ -1,1 +1,0 @@
-- Playwright fő folyamat (`e2e/specs/manufacturing.spec.ts`, kézi futtatás, nem része a CI-nek); még nem futott le.

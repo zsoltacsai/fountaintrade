@@ -1,2 +1,0 @@
-- `SaleReportSource`: a határok félnyitott `[from, to)` pillanatok; a `dailyTotals` harmadik paramétere a helyi nap UTC-eltolása másodpercben (`$utcOffsetSeconds`), a napi bontás ezzel képzi a helyi dátumot.
-- `SaleDailyTotals` és `SaleProductTotals` új, kötelező utolsó mezője: `currencyCode`; a `dailyTotals` és a `productTotals` pénznemenként csoportosít (a különböző pénznemű eladások nem adódnak össze).

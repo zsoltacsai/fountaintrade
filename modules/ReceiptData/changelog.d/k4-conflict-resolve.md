@@ -1,1 +1,0 @@
-- Új auditált üzemeltetői parancs az ütközéses (`conflict`) nap feloldására: `ft:receipt-data:resolve-conflict <tenant> <nap> [--nav-id=]` (újraegyeztetés a NAV-val vagy lezárás ellenőrzött NAV-azonosítóval).

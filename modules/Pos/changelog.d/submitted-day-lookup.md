@@ -1,1 +1,0 @@
-- Új: `Contracts\SubmittedDayLookup` (`isSubmitted(locationId, at)`): az adóhatóságnak beküldött nap zártnak számít az online eladásnál és visszárunál, az offline szinkronnál és a `ClosedDayGuard::firstOpenInstant`-nál; alapértelmezés: soha nem beküldött (`NeverSubmittedDays`).

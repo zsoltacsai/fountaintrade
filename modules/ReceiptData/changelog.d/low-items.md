@@ -1,1 +1,0 @@
-- Az értesítés, a magyar-bérlő kapu, a kerekítés-szétosztás, a NAV-lista oldalkorlát, az újraegyeztetés elutasítás után, az átirányítás tiltása, a keresések memoizálása és a határidő-riasztás újrapróbálása javítva (A1–A5, A7, A9).

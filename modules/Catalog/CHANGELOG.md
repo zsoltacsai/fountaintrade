@@ -2,6 +2,19 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Catalog/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Catalog`.
 
+## 2.1.0
+
+- Javítva (Fable záró átvizsgálás, közepes/alacsony tételek): a törölt (véglegesen eltávolított, pl. import-visszavonással) termék tombstone-ként (`catalog_product_tombstones`) megjelenik a `changedSince` deltában `archived`, nem aktív állapottal, így a terminál nem tartja meg.
+- Javítva: a számolt bruttó (nettó + ÁFA) is a 12 számjegyes ár-határon belül marad; különben `invalid_price`.
+- Javítva: nem szöveges ár (tömb, logikai) `invalid_price`, nem néma törlés.
+- Javítva: a nettó ár törlése ÁFA-kulccsal a teljes eladási árat törli (a bruttóból nem számolódik vissza).
+- Javítva: a termék-, márka-, kategória- és változat-kérések a validáció előtt ellenőriznek jogosultságot (403 az érvénytelen adatra adott 422 helyett).
+- Javítva (Fable záró átvizsgálás): a vonalkód-változás (hozzáadás, törlés, másik termékre áthelyezés) érinti a termék `updated_at` mezőjét, így a `changedSince` is látja.
+- Javítva: a kétértelmű ár (`12.990`, `12,990`, ezres tagolású vagy ezred-egységű érték a 3 tizedesnél kevesebb pénznemben) `invalid_price` hibát ad, nem lesz csendben ezredrésszé.
+- Javítva: a modul kikapcsolása a HTTP felületen is hat (`entitlement:catalog` a route-csoporton).
+- Javítva (elő-QA): a `ProductCatalog::changedSince` `CatalogUnavailable` kivételt ad, ha a bérlőnek nincs `catalog` modulja; a POS eszköz-API ezt 403 `catalog_not_entitled` válaszra fordítja.
+- A termékek oldalán az ár melletti mértékegység fordított címkével jelenik meg (hu: „db”); az adat változatlan.
+
 ## 2.0.1
 
 - Javítás (Fable K7): a termék létrehozása és visszaállítása a Core `QuotaGate`-jén át fut, így párhuzamos kérések sem lépik túl a `products` limitet; a csomag nélküli bérlő (0 limit) továbbra sem hozhat létre terméket.

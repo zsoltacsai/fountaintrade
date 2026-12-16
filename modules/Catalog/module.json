@@ -1,6 +1,6 @@
 {
     "name": "catalog",
-    "version": "2.0.1",
+    "version": "2.1.0",
     "description": "Products, product types, variants, categories and the product catalogue.",
     "requires": {
         "core": "^2.0"

@@ -2,6 +2,11 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Inventory/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Inventory`.
 
+## 2.2.0
+
+- `StockMovementInput::allowNegativeProduction` (csak gyártási fogyasztás és visszavonás) és `resulted_negative` jelölés a mozgáson.
+- A telephely-kvóta csomag nélküli bérlőnél is a `QuotaGate`-en át fut (a `locations` limit 0), a `hasPlan()` megkerülés kikerült.
+
 ## 2.1.0
 
 - Új `Contracts\LowStockMonitor::mostUrgent()` és `LowStockSummary` a vezérlőpulthoz: a legsürgősebb tételek adatbázis-oldali rendezéssel és korláttal, az összes alacsony készletű tétel számával.

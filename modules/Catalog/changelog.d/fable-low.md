@@ -1,5 +1,0 @@
-- Javítva (Fable záró átvizsgálás, közepes/alacsony tételek): a törölt (véglegesen eltávolított, pl. import-visszavonással) termék tombstone-ként (`catalog_product_tombstones`) megjelenik a `changedSince` deltában `archived`, nem aktív állapottal, így a terminál nem tartja meg.
-- Javítva: a számolt bruttó (nettó + ÁFA) is a 12 számjegyes ár-határon belül marad; különben `invalid_price`.
-- Javítva: nem szöveges ár (tömb, logikai) `invalid_price`, nem néma törlés.
-- Javítva: a nettó ár törlése ÁFA-kulccsal a teljes eladási árat törli (a bruttóból nem számolódik vissza).
-- Javítva: a termék-, márka-, kategória- és változat-kérések a validáció előtt ellenőriznek jogosultságot (403 az érvénytelen adatra adott 422 helyett).

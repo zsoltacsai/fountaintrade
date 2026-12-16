@@ -2,6 +2,14 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Manufacturing/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Manufacturing`.
 
+## 2.2.0
+
+- Bérlői `allow_negative_stock` beállítás (alapból ki): a készrejelentés és a visszavonás negatívba vihet; négy új párhuzamos-folyamat teszt; az S1 első fele (öt párhuzamos teszt).
+- Valódi párhuzamos-folyamat tesztek: azonos kulcs, készletkonfliktus, túlteljesítés, kettős visszavonás és körkört záró aktiválás külön PHP-folyamatokkal (`innodb_snapshot_isolation=ON`); éles kód nem változott.
+- Playwright fő folyamat (`e2e/specs/manufacturing.spec.ts`, kézi futtatás, nem része a CI-nek); még nem futott le.
+- Vezetett foglalás: `manufacturing_order_reservations` tábla, amelyet a rendelés életciklusa és a készrejelentés/visszavonás tranzakción belül frissít; az elérhetőség ebből számol.
+- A „ma” és a riport napi határai a bérlő időzónájában számolódnak; a készletlekérdezések termékenként futnak, a hiánylista JSON-nézete 1000 sorra korlátozott, új index a `manufacturing_completions` táblán.
+
 ## 2.1.0
 
 - Javítás (Fable K2): a `MaterialRequirements` és a `ManufacturingReportSource` `scoped` kötésű (nem singleton), mert bérlői környezetet használnak.

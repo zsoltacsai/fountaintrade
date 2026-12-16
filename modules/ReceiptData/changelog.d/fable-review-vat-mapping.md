@@ -1,5 +1,0 @@
-- Az ÁFA-megfeleltetés mentése az átfedő, másik NAV-kezdőnapú sort lecseréli (tranzakcióban, zárolva), így az elírás javítása nem blokkolja végleg a napot; a mentés és a csere auditált.
-- Új törlő útvonal és gomb a beállítások oldalon (`DELETE /app/receipt-data/settings/vat-mappings/{mapping}`), auditált, bérlőre szűrt.
-- A százalékos nevű NAV-kategória (pl. „5%”) nem menthető olyan ÁFA-kulcshoz, amelynek mértéke eltér.
-- A mentés és a törlés a bérlő sorát (`tenants`) zárolja elsőként, az ütközési hibákat (1020, 1062, 1205, 1213) legfeljebb háromszor újrapróbálja; párhuzamos mentésnél nincs 500-as hiba.
-- A törlés ugyanazt a bérlő-zárolást és ütközés-újrapróbálást használja, mint a mentés.

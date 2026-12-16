@@ -1,1 +1,0 @@
-- A `SubmitReceiptData` sorfeladat `timeout`-ja 150 s; a lejárt bérletű `submitting` sor kimerített kísérletszámnál `failed` (`attempts_exhausted`) lesz, nem foglalódik újra.

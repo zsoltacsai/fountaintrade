@@ -2,6 +2,10 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/InvoicingOwn/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog InvoicingOwn`.
 
+## 2.1.1
+
+- A számla PDF tételeinek mennyisége záró nullák nélkül, a nyelv tizedesjelével jelenik meg (megjelenítés; az adat nem változik).
+
 ## 2.1.0
 
 - OI4: `PdfRenderer` interfész és `DompdfRenderer` (dompdf 3.1, távoli erőforrás, PHP és JavaScript tiltva, szűk chroot, beágyazott DejaVu Sans), közös Blade-sablonváz kimenet-kódolt szöveggel, `invoicing_own_document_files` tábla (SHA-256 és SHA3-512 lenyomat, trigger a módosítás és törlés ellen), a bizonylat sorában a kiállításkor rögzített `template_version`, `renderer`, `renderer_version`, `appearance`.

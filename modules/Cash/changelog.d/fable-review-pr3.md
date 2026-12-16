@@ -1,4 +1,0 @@
-- Az összegek tizedesvesszővel is megadhatók; a pénznem pontosságát meghaladó összeg (például forintnál `100.5`) elutasított a néma kerekítés helyett.
-- Kassza csak aktív telephelyű pénztáron nyitható.
-- Az audit-írás hibájának naplója tartalmazza az akciót, a bérlőt és az esemény kontextusát, így a kimaradt auditsor pótolható.
-- Listázó indexek a `cash_movements` táblán (bővítő migráció).
