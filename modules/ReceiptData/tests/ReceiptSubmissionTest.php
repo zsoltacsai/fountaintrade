@@ -18,9 +18,11 @@ use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
 use FountainTrade\Pos\Contracts\SaleData;
 use FountainTrade\Pos\Contracts\SaleDirectory;
+use FountainTrade\Pos\Contracts\SubmittedDayLookup;
 use FountainTrade\ReceiptData\Console\CheckReceiptDeadlinesCommand;
 use FountainTrade\ReceiptData\Console\ProcessDueReceiptSubmissionsCommand;
 use FountainTrade\ReceiptData\Console\ProductionReadinessCommand;
+use FountainTrade\ReceiptData\Console\VerifySubmittedReceiptDaysCommand;
 use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionBlocked;
@@ -35,6 +37,7 @@ use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
 use FountainTrade\ReceiptData\Services\ReceiptDataCredentials;
 use FountainTrade\ReceiptData\Services\ReceiptSubmissionRunner;
 use FountainTrade\ReceiptData\Services\ReceiptSubmissionService;
+use FountainTrade\ReceiptData\Services\ReceiptSubmittedDays;
 use FountainTrade\ReceiptData\Tests\Concerns\InteractsWithReceiptDataTenants;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -405,6 +408,75 @@ final class ReceiptSubmissionTest extends TestCase
         $firstRead = collect($reads)->first(static fn (string $sql): bool => str_contains($sql, 'applicable_date'));
         $this->assertNotNull($firstRead);
         $this->assertStringContainsString('for update', strtolower($firstRead));
+    }
+
+    public function test_a_production_accepted_day_counts_as_submitted_for_the_pos_and_nothing_else_does(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $lookup = $this->app->make(SubmittedDayLookup::class);
+        $noon = CarbonImmutable::parse(self::DAY.' 12:00:00', 'Europe/Budapest');
+
+        $this->assertInstanceOf(ReceiptSubmittedDays::class, $lookup);
+        $this->assertFalse($lookup->isSubmitted($this->locationId, $noon));
+
+        Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
+        $this->system()->submitAsSystem($this->day());
+        $this->assertSame('sandbox', DB::table('receipt_data_submissions')->value('environment'));
+        $this->assertFalse($lookup->isSubmitted($this->locationId, $noon));
+
+        DB::table('receipt_data_submissions')->update(['environment' => 'production', 'status' => 'submitted']);
+        $this->assertTrue($lookup->isSubmitted($this->locationId, $noon));
+        $this->assertTrue($lookup->isSubmitted($this->locationId, CarbonImmutable::parse(self::DAY.' 00:00:00', 'Europe/Budapest')));
+        $this->assertTrue($lookup->isSubmitted($this->locationId, CarbonImmutable::parse(self::DAY.' 23:59:59', 'Europe/Budapest')->setTimezone('UTC')));
+        $this->assertFalse($lookup->isSubmitted($this->locationId, $noon->subDay()));
+        $this->assertFalse($lookup->isSubmitted($this->locationId, $noon->addDay()));
+
+        DB::table('receipt_data_submissions')->update(['status' => 'needs_correction']);
+        $this->assertTrue($lookup->isSubmitted($this->locationId, $noon));
+
+        foreach (['queued', 'submitting', 'retry_scheduled', 'rejected', 'failed', 'conflict'] as $status) {
+            DB::table('receipt_data_submissions')->update(['status' => $status]);
+            $this->assertFalse($lookup->isSubmitted($this->locationId, $noon), $status);
+        }
+    }
+
+    public function test_the_pos_refuses_a_sale_on_a_day_accepted_by_nav_in_production(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
+        $this->system()->submitAsSystem($this->day());
+
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+
+        DB::table('receipt_data_submissions')->update(['environment' => 'production', 'status' => 'submitted']);
+        $this->postJsonOn(self::DAY, route('pos.store'), [
+            'location_id' => $this->locationId,
+            'customer_id' => null,
+            'payment_method' => 'card',
+            'cash_received' => null,
+            'note' => null,
+            'lines' => [['product_sku' => null, 'description' => 'Manual line', 'quantity' => '1', 'unit_price' => '100', 'vat_rate_code' => 'standard']],
+        ])->assertUnprocessable()->assertJsonValidationErrors('sale');
+
+        $this->assertSame(2, $this->posSaleCount());
+    }
+
+    public function test_the_submitted_day_lookup_is_tenant_scoped(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
+        $this->system()->submitAsSystem($this->day());
+        DB::table('receipt_data_submissions')->update(['environment' => 'production', 'status' => 'submitted']);
+        $noon = CarbonImmutable::parse(self::DAY.' 12:00:00', 'Europe/Budapest');
+        $lookup = $this->app->make(SubmittedDayLookup::class);
+
+        [$otherTenantId] = $this->tenantWithMember();
+        $this->actAsTenant($otherTenantId);
+
+        $this->assertFalse($lookup->isSubmitted($this->locationId, $noon));
     }
 
     public function test_a_server_error_with_an_unlisted_code_is_retried_not_rejected(): void
@@ -1546,6 +1618,21 @@ final class ReceiptSubmissionTest extends TestCase
         });
     }
 
+    private function posSaleCount(): int
+    {
+        return DB::table('pos_sales')->count();
+    }
+
+    private function needsCorrectionNotices(): int
+    {
+        return DB::table('core_notifications')->where('notifiable_id', $this->owner->id)->where('data', 'like', '%receipt_data.submission.needs_correction%')->count();
+    }
+
+    private function storedStatus(): string
+    {
+        return (string) DB::table('receipt_data_submissions')->value('status');
+    }
+
     private function failureNotices(int $userId): int
     {
         return DB::table('core_notifications')->where('notifiable_id', $userId)->where('data', 'like', '%receipt_data.submission.rejected%')->count();
@@ -1635,6 +1722,83 @@ final class ReceiptSubmissionTest extends TestCase
         ];
 
         return $this->postJsonOn($day, route('pos.store'), $payload)->assertCreated();
+    }
+
+    public function test_pos_data_that_changes_after_nav_accepted_the_day_is_flagged_audited_and_notified_once(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
+        $submitted = $this->system()->submitAsSystem($this->day());
+        $this->assertSame(ReceiptSubmissionStatus::Submitted, $submitted->status);
+
+        $this->command(VerifySubmittedReceiptDaysCommand::NAME)->expectsOutputToContain('Flagged 0 day(s)')->assertSuccessful();
+        $this->assertSame('submitted', DB::table('receipt_data_submissions')->value('status'));
+
+        $this->sellOn(self::DAY, [['200', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $this->command(VerifySubmittedReceiptDaysCommand::NAME)->expectsOutputToContain('Flagged 1 day(s)')->assertSuccessful();
+
+        $row = DB::table('receipt_data_submissions')->first();
+        $this->assertNotNull($row);
+        $this->assertSame('needs_correction', $row->status);
+        $this->assertSame('12345678_20261201_5', $row->nav_receipt_id);
+        $context = $this->auditContext('receipt_data.submission.needs_correction');
+        $this->assertSame(127, $context['stored_total_minor']);
+        $this->assertSame(381, $context['current_total_minor']);
+        $this->assertSame(1, $context['stored_sale_documents']);
+        $this->assertSame(2, $context['current_sale_documents']);
+        $this->assertNotSame($context['stored_hash'], $context['current_hash']);
+        $this->assertSame(1, DB::table('core_notifications')->where('notifiable_id', $this->owner->id)->where('data', 'like', '%receipt_data.submission.needs_correction%')->count());
+
+        $this->command(VerifySubmittedReceiptDaysCommand::NAME)->expectsOutputToContain('Flagged 0 day(s)')->assertSuccessful();
+        $this->assertSame(1, $this->needsCorrectionNotices());
+        $this->assertBlocked(['already_submitted_with_different_data'], fn () => $this->system()->submitAsSystem($this->day()));
+        $this->assertSame(1, DB::table('receipt_data_submissions')->count());
+    }
+
+    public function test_a_flagged_day_returns_to_submitted_when_the_data_matches_the_accepted_report_again(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
+        $this->system()->submitAsSystem($this->day());
+        $acceptedHash = (string) DB::table('receipt_data_submissions')->value('payload_hash');
+        $this->sellOn(self::DAY, [['200', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $this->command(VerifySubmittedReceiptDaysCommand::NAME)->assertSuccessful();
+        $this->assertSame('needs_correction', DB::table('receipt_data_submissions')->value('status'));
+
+        DB::table('receipt_data_submissions')->update(['payload_hash' => $this->reports()->forDate($this->day())->hash()]);
+        $this->command(VerifySubmittedReceiptDaysCommand::NAME)->expectsOutputToContain('1 recovered')->assertSuccessful();
+
+        $this->assertSame('submitted', DB::table('receipt_data_submissions')->value('status'));
+        $this->assertNotSame($acceptedHash, (string) DB::table('receipt_data_submissions')->value('payload_hash'));
+        $this->assertArrayHasKey('applicable_date', $this->auditContext('receipt_data.submission.correction_resolved'));
+    }
+
+    public function test_the_verification_ignores_open_days_other_statuses_and_tenants_without_the_module_and_validates_its_option(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(create: [Http::response($this->error('EPGP0002'), 200)]));
+        $this->system()->submitAsSystem($this->day());
+        $this->sellOn(self::DAY, [['200', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $this->command(VerifySubmittedReceiptDaysCommand::NAME)->expectsOutputToContain('Flagged 0 day(s)')->assertSuccessful();
+        $this->assertSame('rejected', DB::table('receipt_data_submissions')->value('status'));
+
+        DB::table('receipt_data_submissions')->update(['status' => 'submitted']);
+        $this->command(VerifySubmittedReceiptDaysCommand::NAME, ['--days' => 1])->expectsOutputToContain('Flagged 0 day(s)')->assertSuccessful();
+        $this->assertSame('submitted', $this->storedStatus());
+
+        $this->app->make(Entitlements::class)->disableModuleForTenant($this->tenantId, 'receipt-data');
+        $this->command(VerifySubmittedReceiptDaysCommand::NAME)->expectsOutputToContain('Flagged 0 day(s)')->assertSuccessful();
+        $this->assertSame(1, DB::table('receipt_data_submissions')->where('status', 'submitted')->count());
+
+        $this->command(VerifySubmittedReceiptDaysCommand::NAME, ['--days' => 0])->assertExitCode(2);
     }
 
     public function test_the_submission_job_runs_on_the_invoicing_queue(): void

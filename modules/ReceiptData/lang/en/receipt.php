@@ -100,6 +100,7 @@ return [
         'rejected' => 'Rejected by NAV',
         'failed' => 'Failed',
         'conflict' => 'Conflicts with a NAV report',
+        'needs_correction' => 'Correction needed: the accepted data differs from the current data',
     ],
     'error_codes' => [
         'EPGP0002' => 'The issuing software is not registered with NAV.',
@@ -143,6 +144,10 @@ return [
                 'failed' => 'failed',
                 'conflict' => 'conflicting',
             ],
+        ],
+        'correction_needed' => [
+            'title' => 'NAV eNyugta correction needed',
+            'body' => 'The NAV eNyugta report of :date (:environment) was accepted by NAV, but the POS data recorded or changed since then differs from it. The day must be corrected towards NAV; consult your accountant and review it on the receipt data page.',
         ],
     ],
 ];

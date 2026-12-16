@@ -73,6 +73,7 @@ final class SubmittedDayTest extends TestCase
 
     public function test_without_an_implementation_no_day_is_submitted(): void
     {
+        $this->app->bind(SubmittedDayLookup::class, NeverSubmittedDays::class);
         $this->travelTo('2026-12-10 12:00:00');
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $locationId = $this->createLocation($tenantId);

@@ -229,7 +229,7 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
         $sameData = hash_equals($existing->payload_hash, $report->hash());
 
         return match ($existing->status) {
-            ReceiptSubmissionStatus::Submitted => $sameData
+            ReceiptSubmissionStatus::Submitted, ReceiptSubmissionStatus::NeedsCorrection => $sameData
                 ? [$existing, false]
                 : throw ReceiptSubmissionBlocked::because(['already_submitted_with_different_data']),
             ReceiptSubmissionStatus::Conflict => throw ReceiptSubmissionBlocked::because(['conflicting_nav_receipt']),

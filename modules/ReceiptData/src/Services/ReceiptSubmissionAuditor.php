@@ -13,6 +13,7 @@ use FountainTrade\Core\Contracts\Notifications\NotificationCenter;
 use FountainTrade\Core\Contracts\Tenancy\TenantOwners;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionStatus;
 use FountainTrade\ReceiptData\Models\ReceiptSubmission;
+use FountainTrade\ReceiptData\Notifications\ReceiptCorrectionNeededNotification;
 use FountainTrade\ReceiptData\Notifications\ReceiptSubmissionFailedNotification;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -25,6 +26,7 @@ final readonly class ReceiptSubmissionAuditor
         ReceiptSubmissionStatus::Rejected,
         ReceiptSubmissionStatus::Failed,
         ReceiptSubmissionStatus::Conflict,
+        ReceiptSubmissionStatus::NeedsCorrection,
     ];
 
     public function __construct(
@@ -98,12 +100,14 @@ final readonly class ReceiptSubmissionAuditor
     {
         for ($attempt = 1; $attempt <= self::DELIVERY_ATTEMPTS; $attempt++) {
             try {
-                $notification = new ReceiptSubmissionFailedNotification(
-                    $submission->applicable_date->format('Y-m-d'),
-                    $submission->status->value,
-                    (string) $submission->error_code,
-                    $submission->environment->value,
-                );
+                $notification = $submission->status === ReceiptSubmissionStatus::NeedsCorrection
+                    ? new ReceiptCorrectionNeededNotification($submission->applicable_date->format('Y-m-d'), $submission->environment->value)
+                    : new ReceiptSubmissionFailedNotification(
+                        $submission->applicable_date->format('Y-m-d'),
+                        $submission->status->value,
+                        (string) $submission->error_code,
+                        $submission->environment->value,
+                    );
                 $locale = $owner->preferredLocale() ?? $this->locales->forTenant((string) $submission->tenant_id);
                 $this->notifications->send($owner, $locale === null ? $notification : $notification->locale($locale), $submission->tenant_id);
 

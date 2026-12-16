@@ -100,6 +100,7 @@ return [
         'rejected' => 'A NAV elutasította',
         'failed' => 'Sikertelen',
         'conflict' => 'Ütközik egy NAV adatszolgáltatással',
+        'needs_correction' => 'Javítás szükséges: a befogadott adat eltér a mostanitól',
     ],
     'error_codes' => [
         'EPGP0002' => 'A nyugtakiállító szoftver nincs regisztrálva a NAV-nál.',
@@ -143,6 +144,10 @@ return [
                 'failed' => 'sikertelen',
                 'conflict' => 'ütköző',
             ],
+        ],
+        'correction_needed' => [
+            'title' => 'NAV eNyugta javítás szükséges',
+            'body' => 'A(z) :date napi NAV eNyugta adatszolgáltatást (:environment) a NAV befogadta, de az azóta rögzített vagy módosított POS-adatok eltérnek tőle. A napot a NAV felé javítani kell; egyeztess a könyvelőddel, és nézd át a nyugtaadat oldalon.',
         ],
     ],
 ];
