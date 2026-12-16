@@ -3,8 +3,21 @@ import type { APIResponse, Page } from '@playwright/test';
 
 const email = process.env.E2E_EMAIL ?? 'demo@fountaintrade.test';
 const password = process.env.E2E_PASSWORD ?? 'Demo12345!';
-const finishedSku = process.env.E2E_FINISHED_SKU ?? 'COF-250';
-const componentSku = process.env.E2E_COMPONENT_SKU ?? 'COF-500';
+
+const requiredEnv = (name: string): string => {
+    const value = process.env[name];
+
+    if (value === undefined || value.trim() === '') {
+        throw new Error(
+            `${name} is required: the SKU of an existing catalog product (the demo data is not seeded by the repository).`,
+        );
+    }
+
+    return value.trim();
+};
+
+const quantity = (value: number): RegExp =>
+    new RegExp(`^${value}([.,]0+)?$`);
 
 const api = async (
     page: Page,
@@ -28,6 +41,9 @@ const api = async (
 test('a manager runs a production order from BOM to completion and sees the consumption', async ({
     page,
 }) => {
+    const finishedSku = requiredEnv('E2E_FINISHED_SKU');
+    const componentSku = requiredEnv('E2E_COMPONENT_SKU');
+
     await page.goto('/login');
     await page.locator('#email').fill(email);
     await page.locator('#password').fill(password);
@@ -81,10 +97,12 @@ test('a manager runs a production order from BOM to completion and sees the cons
     await expect(page.locator('[data-test="order-bom"]')).toBeVisible({
         timeout: 120_000,
     });
-    await expect(page.locator('[data-test="order-components"]')).toContainText(
-        '20.000',
-        { timeout: 60_000 },
-    );
+    await expect(
+        page
+            .locator('[data-test="order-components"]')
+            .getByRole('cell', { name: quantity(20) })
+            .first(),
+    ).toBeVisible({ timeout: 60_000 });
 
     await page.locator('[data-test="complete-good"]').fill('4');
     await page
@@ -93,10 +111,16 @@ test('a manager runs a production order from BOM to completion and sees the cons
         .getByRole('button', { name: 'Record completion' })
         .click();
 
-    const completions = page.locator('[data-test="order-completions"]');
-    await expect(completions).toContainText('4.000', { timeout: 120_000 });
-    await expect(page.locator('[data-test="order-components"]')).toContainText(
-        '8.000',
-        { timeout: 60_000 },
-    );
+    await expect(
+        page
+            .locator('[data-test="order-completions"]')
+            .getByRole('cell', { name: quantity(4) })
+            .first(),
+    ).toBeVisible({ timeout: 120_000 });
+    await expect(
+        page
+            .locator('[data-test="order-components"]')
+            .getByRole('cell', { name: quantity(8) })
+            .first(),
+    ).toBeVisible({ timeout: 60_000 });
 });
