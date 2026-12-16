@@ -30,7 +30,9 @@ const showAvatar = computed(
         </AvatarFallback>
     </Avatar>
 
-    <div class="grid min-w-0 flex-1 text-left text-sm leading-tight">
+    <div
+        class="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:sr-only"
+    >
         <span class="truncate font-medium">{{ user.name }}</span>
         <span v-if="showEmail" class="truncate text-xs opacity-70">{{
             user.email

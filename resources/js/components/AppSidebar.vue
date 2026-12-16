@@ -39,7 +39,9 @@ onBeforeUnmount(stopListening);
         variant="floating"
         class="[&_[data-sidebar=sidebar]]:bg-sidebar"
     >
-        <SidebarHeader class="gap-3 px-3 pt-3">
+        <SidebarHeader
+            class="gap-3 px-3 pt-3 group-data-[collapsible=icon]:px-1.5"
+        >
             <TenantSwitcher />
             <Button
                 v-if="newSale"
@@ -61,7 +63,7 @@ onBeforeUnmount(stopListening);
             <NavMain :sections="sections" />
         </SidebarContent>
 
-        <SidebarFooter class="px-3 pb-3">
+        <SidebarFooter class="px-3 pb-3 group-data-[collapsible=icon]:px-1.5">
             <NavUser />
         </SidebarFooter>
         <SidebarRail />

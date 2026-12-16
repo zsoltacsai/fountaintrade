@@ -60,7 +60,7 @@ function onGroupClick(): void {
     <SidebarGroup
         v-for="section in sections"
         :key="section.key"
-        class="px-3 py-1"
+        class="px-3 py-1 group-data-[collapsible=icon]:px-1.5"
     >
         <SidebarGroupLabel>{{ t(section.label) }}</SidebarGroupLabel>
         <SidebarMenu>
@@ -79,9 +79,12 @@ function onGroupClick(): void {
                                 @click="onGroupClick"
                             >
                                 <component :is="item.icon" aria-hidden="true" />
-                                <span>{{ t(item.title) }}</span>
+                                <span
+                                    class="group-data-[collapsible=icon]:sr-only"
+                                    >{{ t(item.title) }}</span
+                                >
                                 <ChevronRight
-                                    class="ml-auto size-4! transition-transform group-data-[state=open]/collapsible:rotate-90"
+                                    class="ml-auto size-4! transition-transform group-data-[collapsible=icon]:hidden group-data-[state=open]/collapsible:rotate-90"
                                     aria-hidden="true"
                                 />
                             </SidebarMenuButton>
@@ -113,7 +116,10 @@ function onGroupClick(): void {
                     >
                         <Link :href="item.href">
                             <component :is="item.icon" aria-hidden="true" />
-                            <span>{{ t(item.title) }}</span>
+                            <span
+                                class="group-data-[collapsible=icon]:sr-only"
+                                >{{ t(item.title) }}</span
+                            >
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>

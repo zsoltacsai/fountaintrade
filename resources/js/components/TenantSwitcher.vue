@@ -60,7 +60,7 @@ const switchTo = (tenant: TenantOption): void => {
                             <AppLogoIcon class="w-6" />
                         </span>
                         <span
-                            class="grid min-w-0 flex-1 text-left leading-tight"
+                            class="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:sr-only"
                         >
                             <span
                                 class="truncate text-xs text-sidebar-muted-foreground"
@@ -73,7 +73,7 @@ const switchTo = (tenant: TenantOption): void => {
                             >
                         </span>
                         <ChevronsUpDown
-                            class="ml-auto size-4!"
+                            class="ml-auto size-4! group-data-[collapsible=icon]:hidden"
                             aria-hidden="true"
                         />
                     </SidebarMenuButton>
@@ -135,7 +135,9 @@ const switchTo = (tenant: TenantOption): void => {
                     >
                         <AppLogoIcon class="w-6" />
                     </span>
-                    <span class="grid min-w-0 flex-1 text-left leading-tight">
+                    <span
+                        class="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:sr-only"
+                    >
                         <span
                             class="truncate text-xs text-sidebar-muted-foreground"
                             >{{ appName }}</span
