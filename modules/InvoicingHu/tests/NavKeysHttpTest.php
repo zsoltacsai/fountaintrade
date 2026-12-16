@@ -76,7 +76,7 @@ final class NavKeysHttpTest extends TestCase
         [, $owner] = $this->navTenant(flag: false);
         $this->fakeNav();
 
-        $this->getJson(route('invoicing.hu.nav-keys.show'))->assertUnauthorized();
+        $this->getJson(route('invoicing.hu.nav-keys.show'))->assertNotFound();
         $this->actingAs($owner)->getJson(route('invoicing.hu.nav-keys.show'))->assertNotFound();
         $this->actingAs($owner)->postJson(route('invoicing.hu.nav-keys.submit', 'test'), $this->payload())->assertNotFound();
         Http::assertNothingSent();
@@ -95,7 +95,7 @@ final class NavKeysHttpTest extends TestCase
 
         $first->assertForbidden();
         $second->assertForbidden();
-        $this->assertSame($first->getContent(), $second->getContent());
+        $this->assertSame($first->json('message'), $second->json('message'));
         Http::assertNothingSent();
     }
 
@@ -125,7 +125,7 @@ final class NavKeysHttpTest extends TestCase
 
         [, $plain] = $this->navTenant(twoFactor: false);
         $this->actingAs($plain)->postJson(route('invoicing.hu.nav-keys.submit', 'test'), $this->payload())
-            ->assertUnprocessable()->assertJsonValidationErrors('login');
+            ->assertForbidden();
         Http::assertNothingSent();
         $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());
     }

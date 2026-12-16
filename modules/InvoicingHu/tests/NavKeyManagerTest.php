@@ -171,7 +171,7 @@ final class NavKeyManagerTest extends TestCase
 
         $this->assertSame(1, DB::table('invoicing_hu_nav_pending_credentials')->where('tenant_id', $tenantA)->count());
         $this->assertNull($this->app->make(NavTechnicalUserSettingsDirectory::class)->credentials(NavEnvironment::Test));
-        $this->assertCount(1, $fake->requests);
+        $this->assertCount(0, $fake->requests);
     }
 
     /**

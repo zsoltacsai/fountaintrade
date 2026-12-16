@@ -10,7 +10,7 @@ Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:invoicing-hu.na
     ->name('invoicing.hu.nav-keys.')
     ->group(function (): void {
         Route::get('/', [NavKeysController::class, 'show'])->name('show');
-        Route::post('{environment}', [NavKeysController::class, 'submit'])->whereIn('environment', ['test', 'production'])->name('submit');
-        Route::post('{environment}/verify', [NavKeysController::class, 'verify'])->whereIn('environment', ['test', 'production'])->name('verify');
-        Route::post('{environment}/discard', [NavKeysController::class, 'discard'])->whereIn('environment', ['test', 'production'])->name('discard');
+        Route::post('{environment}', [NavKeysController::class, 'submit'])->name('submit');
+        Route::post('{environment}/verify', [NavKeysController::class, 'verify'])->name('verify');
+        Route::post('{environment}/discard', [NavKeysController::class, 'discard'])->name('discard');
     });
