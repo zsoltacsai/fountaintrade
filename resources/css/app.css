@@ -343,6 +343,28 @@
     }
 }
 
+@supports not (scrollbar-color: auto) {
+    .scrollbar-overlay::-webkit-scrollbar {
+        width: 8px;
+    }
+
+    .scrollbar-overlay::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .scrollbar-overlay::-webkit-scrollbar-thumb {
+        border: 2px solid transparent;
+        border-radius: 9999px;
+        background-color: transparent;
+        background-clip: padding-box;
+    }
+
+    .scrollbar-overlay:hover::-webkit-scrollbar-thumb,
+    .scrollbar-overlay:focus-within::-webkit-scrollbar-thumb {
+        background-color: var(--sidebar-scrollbar);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
