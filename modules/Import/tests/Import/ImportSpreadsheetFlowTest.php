@@ -53,8 +53,8 @@ final class ImportSpreadsheetFlowTest extends TestCase
     {
         return [
             ['name', 'email', 'tax', 'phone'],
-            ['Anna Kovács', 'anna@example.com', 12345678123.0, 36301234567.0],
-            ['Béla Nagy', 'bela@example.com', '98765432-1-02', '+36 30 555 1234'],
+            ['Anna Kovács', 'anna@example.com', 12345676123.0, 36301234567.0],
+            ['Béla Nagy', 'bela@example.com', '98765434-1-02', '+36 30 555 1234'],
             ['Cili Szabó', 'cili@example.com', null, 3612345.0],
         ];
     }
@@ -105,7 +105,7 @@ final class ImportSpreadsheetFlowTest extends TestCase
         $this->assertSame('Munka2', $show->json('preview.sheet'));
         $this->assertSame($format, $show->json('run.format'));
         $this->assertSame(0, $show->json('suggested_mapping.name'));
-        $this->assertSame('12345678123', $show->json('preview.rows.0.2'));
+        $this->assertSame('12345676123', $show->json('preview.rows.0.2'));
 
         $run->refresh();
         $this->assertTrue(Cache::has(SourceFiles::verdictKey($run)));
@@ -142,7 +142,7 @@ final class ImportSpreadsheetFlowTest extends TestCase
 
         $anna = DB::table('customers_customers')->where('name', 'Anna Kovács')->first();
         $this->assertNotNull($anna);
-        $this->assertSame('12345678123', $anna->tax_number_key);
+        $this->assertSame('12345676123', $anna->tax_number_key);
         $this->assertSame('36301234567', $anna->phone);
         $this->assertSame('+36 30 555 1234', DB::table('customers_customers')->where('name', 'Béla Nagy')->value('phone'));
     }

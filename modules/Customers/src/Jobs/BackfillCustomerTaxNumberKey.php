@@ -20,6 +20,11 @@ final class BackfillCustomerTaxNumberKey extends Backfill
         $query->whereNull('tax_number_key')->whereNotNull('tax_number');
     }
 
+    protected function completed(): void
+    {
+        BackfillCustomerTaxNumberClaim::dispatch($this->tenant);
+    }
+
     protected function copy(Builder $batch): int
     {
         $copied = 0;

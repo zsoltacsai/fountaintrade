@@ -21,6 +21,7 @@ use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Core\Contracts\Import\RevertResult;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Customers\Contracts\CustomerType;
+use FountainTrade\Customers\Exceptions\TaxNumberAlreadyUsed;
 use FountainTrade\Customers\Models\Customer;
 use FountainTrade\Customers\Services\CustomerDeletion;
 use FountainTrade\Customers\Services\CustomerInputNormalizer;
@@ -30,6 +31,7 @@ use FountainTrade\Customers\Services\CustomerWriter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 final readonly class CustomerImportTarget implements ImportTarget
 {
@@ -141,16 +143,22 @@ final readonly class CustomerImportTarget implements ImportTarget
 
             $attributes = $this->attributesForWriter($resolution->merged);
 
-            if ($resolution->existing === null) {
-                $customer = $this->writer->create($attributes, $context->actorId, $context->runId);
+            try {
+                if ($resolution->existing === null) {
+                    $customer = $this->writer->create($attributes, $context->actorId, $context->runId);
 
-                return new ImportResult(ImportOutcome::Created, $customer->id, $resolution->issues, $resolution->key, $this->change(ImportOutcome::Created, $customer, []));
+                    return new ImportResult(ImportOutcome::Created, $customer->id, $resolution->issues, $resolution->key, $this->change(ImportOutcome::Created, $customer, []));
+                }
+
+                $previous = $this->state($resolution->existing);
+                $customer = $this->writer->update($resolution->existing, $attributes, $context->actorId, $context->runId);
+
+                return new ImportResult(ImportOutcome::Updated, $customer->id, $resolution->issues, $resolution->key, $this->change(ImportOutcome::Updated, $customer, array_intersect_key($previous, array_flip($resolution->changed))));
+            } catch (TaxNumberAlreadyUsed) {
+                return new ImportResult(ImportOutcome::Failed, $resolution->existing?->id, [new ImportIssue('key_conflict', 'tax_number')], $resolution->key);
+            } catch (ValidationException) {
+                return new ImportResult(ImportOutcome::Failed, $resolution->existing?->id, [new ImportIssue('invalid_value', 'tax_number')], $resolution->key);
             }
-
-            $previous = $this->state($resolution->existing);
-            $customer = $this->writer->update($resolution->existing, $attributes, $context->actorId, $context->runId);
-
-            return new ImportResult(ImportOutcome::Updated, $customer->id, $resolution->issues, $resolution->key, $this->change(ImportOutcome::Updated, $customer, array_intersect_key($previous, array_flip($resolution->changed))));
         });
     }
 
@@ -187,7 +195,13 @@ final readonly class CustomerImportTarget implements ImportTarget
                 return RevertResult::skipped('previous_value_invalid');
             }
 
-            $this->writer->update($customer, $this->attributesForWriter($restored), $context->actorId, $context->runId);
+            try {
+                $this->writer->update($customer, $this->attributesForWriter($restored), $context->actorId, $context->runId);
+            } catch (TaxNumberAlreadyUsed) {
+                return RevertResult::skipped('key_conflict');
+            } catch (ValidationException) {
+                return RevertResult::skipped('previous_value_invalid');
+            }
 
             return RevertResult::reverted();
         });
@@ -250,10 +264,20 @@ final readonly class CustomerImportTarget implements ImportTarget
 
         $issues = [];
 
+        $adopted = false;
+
         if ($taxKey !== null) {
             $matches = $this->lookup(fn ($query) => $this->exactKey($query, 'tax_number_key', $taxKey), $lock);
             $key = 'tax:'.$taxKey;
             $ambiguousField = 'tax_number';
+
+            if ($matches === [] && $emailKey !== null) {
+                $matches = $this->lookup(fn ($query) => $this->exactKey($query, 'email', $emailKey)->where(static function ($untaxed): void {
+                    $untaxed->whereNull('tax_number_key')->orWhere('tax_number_key', '');
+                }), $lock);
+                $adopted = $matches !== [];
+                $ambiguousField = 'email';
+            }
         } elseif ($emailKey !== null) {
             $matches = $this->lookup(fn ($query) => $this->exactKey($query, 'email', $emailKey), $lock);
             $key = 'email:'.$emailKey;
@@ -279,7 +303,7 @@ final readonly class CustomerImportTarget implements ImportTarget
 
         $existing = $matches[0] ?? null;
 
-        if ($existing !== null && $taxKey !== null && $emailKey !== null) {
+        if ($existing !== null && ! $adopted && $taxKey !== null && $emailKey !== null) {
             $sameEmail = $this->lookup(fn ($query) => $this->exactKey($query, 'email', $emailKey), false);
 
             if (count($sameEmail) === 1 && $sameEmail[0]->id !== $existing->id) {

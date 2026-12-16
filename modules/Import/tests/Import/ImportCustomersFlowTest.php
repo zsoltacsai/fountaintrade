@@ -80,7 +80,7 @@ final class ImportCustomersFlowTest extends TestCase
         Storage::fake('files');
         config(['import.disk' => 'files']);
 
-        $run = $this->uploadedRun($this->user, $this->csv('Anna Kovács;anna@example.com;12345678-1-23;Győr'));
+        $run = $this->uploadedRun($this->user, $this->csv('Anna Kovács;anna@example.com;12345676-1-23;Győr'));
 
         Storage::disk('files')->assertExists("tenants/{$this->tenantId}/imports/{$run->id}/source.csv");
         Storage::disk('s3')->assertMissing("tenants/{$this->tenantId}/imports/{$run->id}/source.csv");
@@ -88,7 +88,7 @@ final class ImportCustomersFlowTest extends TestCase
 
     public function test_an_upload_is_stored_audited_and_offers_a_mapping(): void
     {
-        $run = $this->uploadedRun($this->user, $this->csv('Anna Kovács;anna@example.com;12345678-1-23;Győr'));
+        $run = $this->uploadedRun($this->user, $this->csv('Anna Kovács;anna@example.com;12345676-1-23;Győr'));
 
         $this->assertSame('uploaded', $run->status->value);
         Storage::disk((string) config('import.disk'))->assertExists("tenants/{$this->tenantId}/imports/{$run->id}/source.csv");
@@ -134,7 +134,7 @@ final class ImportCustomersFlowTest extends TestCase
             $runIds[] = $event->importRunId;
         });
 
-        $run = $this->validated($this->csv('Anna;anna@example.com;12345678-1-23;Győr', 'Béla;;;Pécs'));
+        $run = $this->validated($this->csv('Anna;anna@example.com;12345676-1-23;Győr', 'Béla;;;Pécs'));
         $this->start($run);
 
         $run->refresh();
@@ -144,7 +144,7 @@ final class ImportCustomersFlowTest extends TestCase
 
         $customer = DB::table('customers_customers')->where('name', 'Anna')->first();
         $this->assertNotNull($customer);
-        $this->assertSame('12345678123', $customer->tax_number_key);
+        $this->assertSame('12345676123', $customer->tax_number_key);
         $this->assertSame([$run->id], $runIds);
 
         $audit = $this->auditRows('customers.customer.created');
@@ -159,7 +159,7 @@ final class ImportCustomersFlowTest extends TestCase
 
     public function test_re_importing_the_same_file_changes_nothing_and_flags_the_previous_run(): void
     {
-        $csv = $this->csv('Anna;anna@example.com;12345678-1-23;Győr', 'Béla;bela@example.com;;Pécs');
+        $csv = $this->csv('Anna;anna@example.com;12345676-1-23;Győr', 'Béla;bela@example.com;;Pécs');
         $first = $this->validated($csv);
         $this->start($first);
         $this->assertSame(2, $this->customerCount());
@@ -182,16 +182,16 @@ final class ImportCustomersFlowTest extends TestCase
 
     public function test_an_existing_customer_is_matched_by_the_normalized_tax_number(): void
     {
-        $existing = $this->customer(['name' => 'Régi név', 'tax_number' => '12345678-1-23', 'tax_number_key' => '12345678123']);
+        $existing = $this->customer(['name' => 'Régi név', 'tax_number' => '12345676-1-23', 'tax_number_key' => '12345676123']);
 
-        $run = $this->validated($this->csv('Új név;;12345678123;Győr'));
+        $run = $this->validated($this->csv('Új név;;12345676123;Győr'));
         $this->start($run);
 
         $run->refresh();
         $this->assertSame(1, $run->rows_updated);
         $this->assertSame(1, $this->customerCount());
         $this->assertSame('Új név', $this->customerValue($existing, 'name'));
-        $this->assertSame('12345678-1-23', $this->customerValue($existing, 'tax_number'));
+        $this->assertSame('12345676-1-23', $this->customerValue($existing, 'tax_number'));
         $this->assertCount(1, $this->auditRows('customers.customer.updated'));
     }
 
@@ -358,7 +358,7 @@ final class ImportCustomersFlowTest extends TestCase
 
     public function test_no_cell_values_reach_the_ledger_or_the_import_audit(): void
     {
-        $run = $this->validated($this->csv('Titkos Személy;titkos@example.com;98765432-1-11;Győr', 'Hibás Személy;nem-email;;Győr'));
+        $run = $this->validated($this->csv('Titkos Személy;titkos@example.com;98765434-1-11;Győr', 'Hibás Személy;nem-email;;Győr'));
         $this->start($run);
 
         $haystack = json_encode([
@@ -366,7 +366,7 @@ final class ImportCustomersFlowTest extends TestCase
             DB::table('core_audit_logs')->where('action', 'like', 'import.%')->get()->all(),
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
-        foreach (['Titkos Személy', 'titkos@example.com', '98765432', 'Hibás Személy', 'nem-email'] as $value) {
+        foreach (['Titkos Személy', 'titkos@example.com', '98765434', 'Hibás Személy', 'nem-email'] as $value) {
             $this->assertStringNotContainsString($value, $haystack);
         }
     }

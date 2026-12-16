@@ -37,6 +37,7 @@ final readonly class CustomerPersonalDataEraser implements PersonalDataEraser
             'phone' => null,
             'tax_number' => null,
             'tax_number_key' => null,
+            'tax_number_claim' => null,
             'country_code' => null,
             'postal_code' => null,
             'city' => null,

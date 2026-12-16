@@ -14,6 +14,7 @@ use FountainTrade\Customers\Contracts\CustomerType;
 use FountainTrade\Customers\Exceptions\CustomerAnonymized;
 use FountainTrade\Customers\Exceptions\CustomerChangedMeanwhile;
 use FountainTrade\Customers\Exceptions\CustomerReferenced;
+use FountainTrade\Customers\Exceptions\TaxNumberAlreadyUsed;
 use FountainTrade\Customers\Http\Requests\StoreCustomerRequest;
 use FountainTrade\Customers\Http\Requests\UpdateCustomerRequest;
 use FountainTrade\Customers\Models\Customer;
@@ -111,7 +112,12 @@ final readonly class CustomerController
     {
         Gate::authorize('customers.manage');
 
-        $customer = $writer->create($this->attributes($request), $this->actorId($request));
+        try {
+            $customer = $writer->create($this->attributes($request), $this->actorId($request));
+        } catch (TaxNumberAlreadyUsed) {
+            return $this->taxNumberTaken($request);
+        }
+
         $duplicateTaxNumber = $this->hasDuplicateTaxNumber($customer);
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -141,6 +147,8 @@ final readonly class CustomerController
             return $this->conflict($request, 'anonymized');
         } catch (CustomerChangedMeanwhile) {
             return $this->conflict($request, 'changed_meanwhile');
+        } catch (TaxNumberAlreadyUsed) {
+            return $this->taxNumberTaken($request);
         }
 
         $duplicateTaxNumber = $this->hasDuplicateTaxNumber($customer);
@@ -252,6 +260,21 @@ final readonly class CustomerController
         Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
 
         return $this->indexRedirect($request);
+    }
+
+    private function taxNumberTaken(Request $request): RedirectResponse|JsonResponse
+    {
+        $message = __('customers::customers.validation.tax_number_taken');
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json([
+                'message' => $message,
+                'reason' => 'duplicate_tax_number',
+                'errors' => ['tax_number' => [$message]],
+            ], 409);
+        }
+
+        return back()->withErrors(['tax_number' => $message]);
     }
 
     private function expectedUpdatedAt(Request $request): ?Carbon
