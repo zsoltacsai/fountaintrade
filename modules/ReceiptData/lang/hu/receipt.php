@@ -78,6 +78,7 @@ return [
         'submission_in_progress' => 'Ennek a napnak a beküldése folyamatban van.',
         'not_retryable' => 'Csak elutasított vagy sikertelen beküldés próbálható újra.',
         'pos_cash_rounding_missing' => 'Éles beküldés csak akkor engedett, ha a POS ténylegesen kerekít készpénznél (RECEIPT_DATA_POS_CASH_ROUNDING_READY); addig a beküldött összeg eltérhet a ténylegesen fizetettől.',
+        'environment_changed' => 'A NAV-környezet megváltozott a beküldés előkészítése közben; indítsd újra a beküldést.',
         'production_submission_exists' => 'Ehhez a naphoz már van éles beküldés; sandbox-próbával nem írható felül.',
     ],
     'submission_title' => 'Napi adatszolgáltatás beküldése (sandbox)',

@@ -38,6 +38,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\PendingCommand;
 use Illuminate\Testing\TestResponse;
 use InvalidArgumentException;
+use ReflectionMethod;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Concerns\InteractsWithTenants;
@@ -730,6 +731,47 @@ final class ReceiptSubmissionTest extends TestCase
 
         $this->assertSame(ReceiptSubmissionStatus::Submitted, $retried?->status);
         $this->assertSame(2, $this->requestsTo('/receipt/create'));
+    }
+
+    public function test_the_open_day_permission_never_applies_to_the_production_environment(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $this->sellOn('2026-12-03', [['100', 'standard']]);
+        $this->enableProduction();
+        $this->saveProductionCredentials();
+        Http::fake();
+        $today = CarbonImmutable::parse('2026-12-03', 'Europe/Budapest');
+
+        $this->assertBlocked(['day_not_closed'], fn () => $this->reports()->forDate($today, true));
+        $this->assertBlocked(['day_not_closed'], fn () => $this->submissions()->submit($today, null, true));
+        $this->command('ft:receipt-data:submit', ['tenant' => $this->tenantId, 'date' => '2026-12-03', '--open-day' => true])->assertFailed();
+        $this->assertSame(0, DB::table('receipt_data_submissions')->count());
+        Http::assertNothingSent();
+    }
+
+    public function test_a_report_carries_the_environment_it_was_built_for_and_a_switch_before_saving_is_blocked(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $this->sellOn('2026-12-03', [['100', 'standard']]);
+        $today = CarbonImmutable::parse('2026-12-03', 'Europe/Budapest');
+        Queue::fake();
+
+        $report = $this->reports()->forDate($today, true);
+
+        $this->assertSame(NavEnvironment::Sandbox, $report->environment);
+
+        $this->enableProduction();
+        $this->saveProductionCredentials();
+        $enqueue = new ReflectionMethod($this->submissions(), 'enqueue');
+
+        try {
+            $enqueue->invoke($this->submissions(), $report, null, false, true);
+            $this->fail('The report built for the sandbox must not be saved after the environment changed.');
+        } catch (ReceiptSubmissionBlocked $blocked) {
+            $this->assertSame(['environment_changed'], $blocked->requirements);
+        }
+
+        $this->assertSame(0, DB::table('receipt_data_submissions')->count());
     }
 
     public function test_a_manual_retry_of_a_regular_submission_does_not_gain_the_open_day_permission(): void

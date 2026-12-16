@@ -1,0 +1,2 @@
+- Az `--open-day` engedély éles környezetben nem érvényes: a mai nap éles beküldése mindig `day_not_closed` blokkolót kap (szolgáltatás szinten, a parancsra és a kézi újrapróbálásra is).
+- A riport a készítésekor érvényes NAV-környezetet hordozza (`ReceiptDataReport::$environment`), a mentés ezt tárolja és a zár alatt ellenőrzi: ha közben megváltozott (pl. élesre váltott a flag), `environment_changed` blokkol, nyitott napi payload nem kerülhet éles sorba.

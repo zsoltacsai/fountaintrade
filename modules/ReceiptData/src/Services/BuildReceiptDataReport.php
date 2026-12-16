@@ -23,6 +23,8 @@ final readonly class BuildReceiptDataReport
      */
     public function forDate(CarbonImmutable $date, bool $allowOpenDay = false): ReceiptDataReport
     {
+        $environment = NavReceiptEndpoint::environment();
+        $allowOpenDay = $allowOpenDay && $environment === NavEnvironment::Sandbox;
         $preview = $this->preview->forDate($date);
         $requirements = $preview->blockingRequirements;
         $today = CarbonImmutable::now('Europe/Budapest')->startOfDay();
@@ -33,7 +35,7 @@ final readonly class BuildReceiptDataReport
             $requirements[] = 'day_not_closed';
         }
 
-        if (NavReceiptEndpoint::environment() === NavEnvironment::Production && ! PosCashRounding::confirmed()) {
+        if ($environment === NavEnvironment::Production && ! PosCashRounding::confirmed()) {
             $requirements[] = 'pos_cash_rounding_missing';
         }
 
@@ -102,6 +104,7 @@ final readonly class BuildReceiptDataReport
             $total,
             $preview->saleDocumentCount,
             $preview->modifyingDocumentCount,
+            $environment,
         );
     }
 }

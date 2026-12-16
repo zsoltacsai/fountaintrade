@@ -78,6 +78,7 @@ return [
         'submission_in_progress' => 'A submission for this day is in progress.',
         'not_retryable' => 'Only a rejected or failed submission can be retried.',
         'pos_cash_rounding_missing' => 'Production submission is allowed only when the POS really rounds cash payments (RECEIPT_DATA_POS_CASH_ROUNDING_READY); until then the reported amount may differ from what was paid.',
+        'environment_changed' => 'The NAV environment changed while the submission was being prepared; start the submission again.',
         'production_submission_exists' => 'This day already has a production submission; it cannot be overwritten by a sandbox trial.',
     ],
     'submission_title' => 'Daily report submission (sandbox)',
