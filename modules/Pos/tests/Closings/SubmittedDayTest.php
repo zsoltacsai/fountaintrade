@@ -27,11 +27,14 @@ final class SubmittedDayTest extends TestCase
         $locationId = $this->createLocation($tenantId);
         $this->actAsTenant($tenantId);
 
+        $lookup = new SubmittedDaysFake([]);
+        $this->app->instance(SubmittedDayLookup::class, $lookup);
+
         $sale = $this->actingAs($manager)->postJson(route('pos.store'), $this->cardSale($locationId))->assertCreated();
         $saleId = (int) $sale->json('sale.id');
         $lineId = (int) $sale->json('sale.lines.0.id');
 
-        $this->app->instance(SubmittedDayLookup::class, new SubmittedDaysFake(['2026-12-10']));
+        $lookup->localDates = ['2026-12-10'];
 
         $this->actingAs($manager)
             ->postJson(route('pos.store'), $this->cardSale($locationId))

@@ -14,7 +14,7 @@ final class SubmittedDaysFake implements SubmittedDayLookup
     /**
      * @param  list<string>  $localDates
      */
-    public function __construct(private readonly array $localDates, private readonly string $timezone = 'Europe/Budapest', private readonly bool $everyDay = false) {}
+    public function __construct(public array $localDates, private readonly string $timezone = 'Europe/Budapest', private readonly bool $everyDay = false) {}
 
     public function isSubmitted(int $locationId, CarbonImmutable $at): bool
     {
