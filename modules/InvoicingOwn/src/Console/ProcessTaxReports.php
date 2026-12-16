@@ -21,7 +21,7 @@ final class ProcessTaxReports extends Command
         $limit = $this->option('limit');
         $tenant = $this->option('tenant');
 
-        if (! is_string($limit) || ! ctype_digit($limit) || (int) $limit < 1 || (int) $limit > 1000 || ($tenant !== null && (! is_string($tenant) || ! ctype_digit($tenant)))) {
+        if (! is_string($limit) || ! ctype_digit($limit) || (int) $limit < 1 || (int) $limit > 1000 || ($tenant !== null && ! ctype_digit($tenant))) {
             $this->components->error('The limit must be an integer from 1 to 1000 and the tenant a positive integer.');
 
             return self::INVALID;

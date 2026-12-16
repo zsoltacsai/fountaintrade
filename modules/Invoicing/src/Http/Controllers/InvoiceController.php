@@ -511,8 +511,8 @@ final readonly class InvoiceController
     }
 
     /**
-     * @param  list<array<string, mixed>>  $invoices
-     * @return list<array<string, mixed>>
+     * @param  array<int, array<string, mixed>>  $invoices
+     * @return array<int, array<string, mixed>>
      */
     private function withTaxReporting(array $invoices): array
     {
@@ -535,7 +535,7 @@ final readonly class InvoiceController
     }
 
     /**
-     * @param  list<array<string, mixed>>  $invoices
+     * @param  array<int, array<string, mixed>>  $invoices
      * @return array<int, TaxReportingStatus>
      */
     private function taxReportingStatuses(array $invoices): array
