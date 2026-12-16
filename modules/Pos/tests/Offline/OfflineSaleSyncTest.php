@@ -8,11 +8,13 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Pos\Contracts\SubmittedDayLookup;
 use FountainTrade\Pos\Models\DailyClosing;
 use FountainTrade\Pos\Models\Device;
 use FountainTrade\Pos\Models\OfflineConflict;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithOfflineDevices;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
+use FountainTrade\Pos\Tests\Concerns\SubmittedDaysFake;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -326,6 +328,49 @@ final class OfflineSaleSyncTest extends TestCase
         $this->assertSame('2026-12-08 22:30:00', $sale->device_completed_at);
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'pos.offline.conflict_accepted')->count());
         $this->assertSame((int) $sale->id, (int) DB::table('pos_offline_conflicts')->value('sale_id'));
+    }
+
+    public function test_a_sale_from_a_submitted_day_is_a_closed_day_conflict_that_lands_after_the_submitted_days(): void
+    {
+        $this->travelTo('2026-12-09 01:00:00');
+        $this->app->instance(SubmittedDayLookup::class, new SubmittedDaysFake(['2026-12-08', '2026-12-09']));
+
+        $conflictId = (int) $this->apiPost('pos.api.sales.store', $this->token, $this->offlineSale(1, ['device_completed_at' => '2026-12-08 22:30:00']))
+            ->assertAccepted()
+            ->assertJsonPath('conflict.reason', 'closed_day')
+            ->json('conflict.id');
+
+        $this->assertSame(0, DB::table('pos_sales')->count());
+
+        $this->actAsTenant($this->tenantId);
+        $this->enableFeature('pos.offline');
+        $this->actingAs($this->manager)
+            ->postJson(route('pos.conflicts.accept', ['conflict' => $conflictId]))
+            ->assertOk()
+            ->assertJsonPath('conflict.status', 'accepted');
+
+        $this->assertSame('2026-12-09 23:00:00', DB::table('pos_sales')->value('completed_at'));
+    }
+
+    public function test_a_conflict_stays_pending_when_no_open_day_can_be_found(): void
+    {
+        $this->travelTo('2026-12-09 01:00:00');
+        $this->app->instance(SubmittedDayLookup::class, new SubmittedDaysFake([], everyDay: true));
+
+        $conflictId = (int) $this->apiPost('pos.api.sales.store', $this->token, $this->offlineSale(1, ['device_completed_at' => '2026-12-08 22:30:00']))
+            ->assertAccepted()
+            ->assertJsonPath('conflict.reason', 'closed_day')
+            ->json('conflict.id');
+
+        $this->actAsTenant($this->tenantId);
+        $this->enableFeature('pos.offline');
+        $this->actingAs($this->manager)
+            ->postJson(route('pos.conflicts.accept', ['conflict' => $conflictId]))
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'still_in_conflict');
+
+        $this->assertSame(0, DB::table('pos_sales')->count());
+        $this->assertSame('pending', DB::table('pos_offline_conflicts')->where('id', $conflictId)->value('status'));
     }
 
     public function test_accepting_a_closed_day_conflict_lands_on_the_next_open_instant(): void
