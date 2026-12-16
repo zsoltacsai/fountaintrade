@@ -174,6 +174,7 @@ return [
         'purchasing_supplier_updated' => 'Supplier changed',
         'purchasing_supplier_deleted' => 'Supplier deleted',
         'purchasing_receipt_received' => 'Purchase received',
+        'purchasing_receipt_reversed' => 'Purchase receipt reversed',
         'manufacturing_bom_created' => 'Bill of materials created',
         'manufacturing_bom_updated' => 'Bill of materials changed',
         'manufacturing_bom_activated' => 'Bill of materials activated',

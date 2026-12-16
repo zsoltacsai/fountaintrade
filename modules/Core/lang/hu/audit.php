@@ -174,6 +174,7 @@ return [
         'purchasing_supplier_updated' => 'Beszállító módosítva',
         'purchasing_supplier_deleted' => 'Beszállító törölve',
         'purchasing_receipt_received' => 'Beszerzés átvéve',
+        'purchasing_receipt_reversed' => 'Beszerzés sztornózva',
         'manufacturing_bom_created' => 'Anyagjegyzék létrehozva',
         'manufacturing_bom_updated' => 'Anyagjegyzék módosítva',
         'manufacturing_bom_activated' => 'Anyagjegyzék aktiválva',
