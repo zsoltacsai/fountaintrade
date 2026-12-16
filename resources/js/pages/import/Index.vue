@@ -8,18 +8,20 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Download } from '@lucide/vue';
 import { computed, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
-import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
 import { sample } from '@/routes/import';
 import { index as migrationIndex } from '@/routes/import/migration';
 import { show as showRun, store as storeRun } from '@/routes/import/runs';
 import PageSection from '@/components/PageSection.vue';
+import FormField from '@/components/FormField.vue';
+import FormGrid from '@/components/FormGrid.vue';
+import StepIndicator from '@/components/StepIndicator.vue';
 import PageContainer from '@/components/PageContainer.vue';
 import ActionLink from '@/components/ActionLink.vue';
 import ActionLinkBar from '@/components/ActionLinkBar.vue';
@@ -97,6 +99,14 @@ watch(profileOptions, (options) => {
     }
 });
 
+const wizardSteps = computed(() => [
+    { key: 'upload', label: t('import::import.wizard.steps.upload') },
+    { key: 'columns', label: t('import::import.wizard.steps.columns') },
+    { key: 'check', label: t('import::import.wizard.steps.check') },
+    { key: 'start', label: t('import::import.wizard.steps.start') },
+    { key: 'result', label: t('import::import.wizard.steps.result') },
+]);
+
 const onFile = (event: Event): void => {
     const input = event.target as HTMLInputElement;
     form.file = input.files?.[0] ?? null;
@@ -130,108 +140,187 @@ const submit = (): void => {
             {{ t('import::import.no_targets') }}
         </PageSection>
 
-        <PageSection
-            as="form"
-            v-else-if="canRun"
-            id="import-upload-form"
-            class="grid gap-4"
-            @submit.prevent="submit"
-        >
-            <h2 class="text-base font-semibold">
-                {{ t('import::import.upload.title') }}
-            </h2>
-            <p class="text-sm text-muted-foreground">
-                {{ t('import::import.upload.privacy') }}
-            </p>
+        <template v-else-if="canRun">
+            <StepIndicator
+                :label="t('import::import.wizard.label')"
+                :steps="wizardSteps"
+                :current="1"
+            />
 
-            <div class="grid gap-2">
-                <Label for="import-target">{{
-                    t('import::import.upload.target')
-                }}</Label>
-                <NativeSelect id="import-target" v-model="form.target">
-                    <option
-                        v-for="target in targets"
-                        :key="target.key"
-                        :value="target.key"
+            <PageSection
+                as="form"
+                id="import-upload-form"
+                :title="t('import::import.wizard.upload.title')"
+                :description="t('import::import.wizard.upload.intro')"
+                @submit.prevent="submit"
+            >
+                <FormGrid :columns="2">
+                    <FormField
+                        :label="t('import::import.upload.target')"
+                        :error="form.errors.target"
                     >
-                        {{ target.label }}
-                    </option>
-                </NativeSelect>
-                <InputError :message="form.errors.target" />
-            </div>
+                        <template #default="{ id }">
+                            <NativeSelect :id="id" v-model="form.target">
+                                <option
+                                    v-for="target in targets"
+                                    :key="target.key"
+                                    :value="target.key"
+                                >
+                                    {{ target.label }}
+                                </option>
+                            </NativeSelect>
+                        </template>
+                    </FormField>
 
-            <div v-if="profileOptions.length > 0" class="grid gap-2">
-                <Label for="import-profile">{{
-                    t('import::import.upload.profile')
-                }}</Label>
-                <NativeSelect id="import-profile" v-model="form.profile">
-                    <option value="">
-                        {{ t('import::import.upload.profile_auto') }}
-                    </option>
-                    <option
-                        v-for="item in profileOptions"
-                        :key="item.key"
-                        :value="item.key"
+                    <FormField
+                        v-if="profileOptions.length > 0"
+                        :label="t('import::import.upload.profile')"
+                        :error="form.errors.profile"
                     >
-                        {{ item.name }}
-                    </option>
-                </NativeSelect>
-                <InputError :message="form.errors.profile" />
-            </div>
+                        <template #default="{ id }">
+                            <NativeSelect :id="id" v-model="form.profile">
+                                <option value="">
+                                    {{
+                                        t('import::import.upload.profile_auto')
+                                    }}
+                                </option>
+                                <option
+                                    v-for="item in profileOptions"
+                                    :key="item.key"
+                                    :value="item.key"
+                                >
+                                    {{ item.name }}
+                                </option>
+                            </NativeSelect>
+                        </template>
+                    </FormField>
+                </FormGrid>
 
-            <div class="grid gap-2">
-                <Label for="import-file">{{
-                    t('import::import.upload.file')
-                }}</Label>
-                <input
-                    id="import-file"
-                    type="file"
-                    accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
-                    class="text-sm"
-                    @change="onFile"
-                />
-                <p class="text-xs text-muted-foreground">
-                    {{
+                <PageSection v-if="selectedTarget" tone="muted">
+                    <div class="grid gap-3">
+                        <div class="space-y-1">
+                            <h3 class="text-sm font-semibold">
+                                {{
+                                    t(
+                                        'import::import.wizard.upload.sample_title',
+                                    )
+                                }}
+                            </h3>
+                            <p class="text-sm text-muted-foreground">
+                                {{
+                                    t(
+                                        'import::import.wizard.upload.sample_help',
+                                    )
+                                }}
+                            </p>
+                        </div>
+                        <ActionLinkBar>
+                            <ActionLink
+                                :href="sample.url(selectedTarget.key)"
+                                native
+                                :icon="Download"
+                                data-test="import-sample"
+                            >
+                                {{
+                                    t(
+                                        'import::import.wizard.upload.sample_button',
+                                    )
+                                }}
+                            </ActionLink>
+                        </ActionLinkBar>
+                        <div class="space-y-2">
+                            <h3 class="text-sm font-semibold">
+                                {{
+                                    t(
+                                        'import::import.wizard.upload.fields_title',
+                                    )
+                                }}
+                            </h3>
+                            <ul class="flex flex-wrap gap-2">
+                                <li
+                                    v-for="field in selectedTarget.fields"
+                                    :key="field.key"
+                                >
+                                    <Badge
+                                        :variant="
+                                            field.required
+                                                ? 'default'
+                                                : 'outline'
+                                        "
+                                    >
+                                        {{ field.label }}
+                                        <span v-if="field.required">
+                                            ·
+                                            {{
+                                                t(
+                                                    'import::import.wizard.upload.required',
+                                                )
+                                            }}</span
+                                        >
+                                    </Badge>
+                                </li>
+                            </ul>
+                            <p class="text-xs text-muted-foreground">
+                                {{
+                                    t(
+                                        'import::import.wizard.upload.fields_help',
+                                    )
+                                }}
+                            </p>
+                        </div>
+                    </div>
+                </PageSection>
+
+                <FormField
+                    :label="t('import::import.wizard.upload.file_title')"
+                    :hint="
                         t('import::import.upload.limits', {
                             size: formatNumber(limits.max_file_mb),
                             rows: formatNumber(limits.max_rows),
                         })
-                    }}
-                </p>
-                <InputError :message="form.errors.file" />
-            </div>
-
-            <div class="flex flex-wrap items-center gap-3">
-                <Button type="submit" :disabled="form.processing || !form.file">
-                    <Spinner v-if="form.processing" />
-                    {{ t('import::import.upload.submit') }}
-                </Button>
-                <a
-                    v-if="selectedTarget"
-                    :href="sample.url(selectedTarget.key)"
-                    class="text-sm underline"
+                    "
+                    :error="form.errors.file"
+                    required
                 >
-                    {{ t('import::import.upload.sample') }}
-                </a>
-            </div>
+                    <template #default="{ id, describedBy }">
+                        <input
+                            :id="id"
+                            type="file"
+                            accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                            class="text-sm"
+                            :aria-describedby="describedBy"
+                            @change="onFile"
+                        />
+                    </template>
+                </FormField>
 
-            <div v-if="selectedTarget" class="text-sm">
-                <p class="font-medium">
-                    {{ t('import::import.upload.fields') }}
+                <p class="text-sm text-muted-foreground">
+                    {{ t('import::import.upload.privacy') }}
                 </p>
-                <ul class="mt-1 flex flex-wrap gap-2">
-                    <li v-for="field in selectedTarget.fields" :key="field.key">
-                        <Badge variant="outline">
-                            {{ field.label }}
-                            <span v-if="field.required"> *</span>
-                            <span v-if="field.is_key">
-                                ({{ t('import::import.upload.key') }})</span
-                            >
-                        </Badge>
-                    </li>
-                </ul>
-            </div>
-        </PageSection>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <Button
+                        type="submit"
+                        :disabled="form.processing || !form.file"
+                    >
+                        <Spinner v-if="form.processing" />
+                        {{ t('import::import.upload.submit') }}
+                    </Button>
+                    <span class="text-sm text-muted-foreground">
+                        {{
+                            form.file
+                                ? t(
+                                      'import::import.wizard.upload.file_selected',
+                                      {
+                                          name: form.file.name,
+                                      },
+                                  )
+                                : t('import::import.wizard.upload.next_hint')
+                        }}
+                    </span>
+                </div>
+            </PageSection>
+        </template>
 
         <section class="grid gap-3">
             <h2 class="text-base font-semibold">
