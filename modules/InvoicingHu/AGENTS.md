@@ -6,7 +6,7 @@
 
 ## Cél
 
-A magyar országprofil (`invoice-country-profile`) a saját számlázóhoz: kötelező adattartalom (Áfa tv. 169. §), az első kiadás hatóköre (TD8), kötelező szövegek, sablon-címkék és a kiállítás előtti ellenőrzés. A NAV-kliens alapja (OI7: aláírás, hoszt-őr, `tokenExchange`, `queryTaxpayer`, kulcskezelés) megvan, a beküldés nem (OI8–OI11): a profil `reporter()`-e olyan megvalósítás, amely minden műveletre `ReportingUnavailable`-t dob, a `readiness()` pedig mindig jelzi, hogy az adatszolgáltatás nem elérhető, ezért magyar számla nem állítható ki (fail-closed) az OI7–OI11 szeletekig.
+A magyar országprofil (`invoice-country-profile`) a saját számlázóhoz: kötelező adattartalom (Áfa tv. 169. §), az első kiadás hatóköre (TD8), kötelező szövegek, sablon-címkék és a kiállítás előtti ellenőrzés. A NAV-kliens alapja (OI7: aláírás, hoszt-őr, `tokenExchange`, `queryTaxpayer`, kulcskezelés) és a számla-XML építése (OI8: `InvoiceDataBuilder`, a rögzített hivatalos XSD-vel ellenőrizve) megvan, a beküldés nem (OI9–OI11): a profil `reporter()`-e olyan megvalósítás, amely minden műveletre `ReportingUnavailable`-t dob, a `readiness()` pedig mindig jelzi, hogy az adatszolgáltatás nem elérhető, ezért magyar számla nem állítható ki (fail-closed) az OI11-ig.
 
 ## Szabályok
 
@@ -15,6 +15,7 @@ A magyar országprofil (`invoice-country-profile`) a saját számlázóhoz: köt
 - A kötelező szövegek fordítási kulcsként a profilban vannak (hu és en); a jogszabályi hivatkozás tartalmát a könyvelő hagyja jóvá (TD21).
 - Ez a modul nem hivatkozhat az `invoicing-own` és az `invoicing-nav-incoming` névterére (phpat). Titkot csak a függő NAV-kulcsok táblájában tárol (titkosítva, bérlő-hatókörű modellel, 24 óra után törlődik); az aktív kulcsokat az `NavTechnicalUserSettingsDirectory` kezeli.
 - NAV-hívás kizárólag a `NavEndpoint` hoszt-őrön át, a bérlő címet nem adhat meg; az éles környezet az `INVOICING_HU_NAV_PRODUCTION_ENABLED` kapcsoló nélkül kivétel, hálózati kérés előtt. A kulcskezelés minden belépési pontja a `NavKeyManager`: `invoicing-hu.nav-reporting` flag, csomag, `invoicing.nav-credentials.manage` (nem az `invoicing.own.manage`), magyar eladó, kétfaktoros belépés és jelszó (TD11); az aktív kulcs visszavonható (`revoke`, auditált); a szoftveradat (`NavSoftware::assertUsable`: 18 karakteres `softwareId`, helyőrző csak a teszt-környezetben) minden kérés előtt ellenőrzött; a titkok nem kerülnek válaszba, naplóba, kivételüzenetbe, munkamenet-flashbe.
+- A számla-XML (`Nav\Xml\InvoiceDataBuilder`) csak az `InvoiceData` új, `Normal` típusú bizonylatát építi; a hatókörön kívüli bizonylatra `InvoiceDataUnbuildable`-t dob (a hibakódok mezőnevek és kódok, szöveget és személyes adatot nem tartalmaznak), nem állít elő részleges XML-t. Magánszemély vevő neve és címe nem kerül az XML-be; a felhasználói szöveg kimenet-kódolt és vezérlőkarakter-mentes (`NavText`). A tesztekben a rögzített NAV-sémák (`tests/Nav/Xml/schema/`) tartalma lenyomattal védett: csere csak a `SOURCES.md` és a lenyomat együttes, tudatos módosításával.
 
 ## Szerződés-igény
 
