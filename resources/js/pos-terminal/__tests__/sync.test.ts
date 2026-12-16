@@ -361,7 +361,9 @@ describe('catalog sync', () => {
             catalog: () =>
                 Promise.resolve(
                     page({
-                        products: [product(8, true, '2026-12-08T09:59:59+00:00')],
+                        products: [
+                            product(8, true, '2026-12-08T09:59:59+00:00'),
+                        ],
                         resume: {
                             updated_after: '2026-12-08T09:58:00+00:00',
                             after_id: null,
