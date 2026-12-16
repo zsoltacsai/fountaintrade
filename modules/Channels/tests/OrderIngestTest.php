@@ -6,12 +6,10 @@ namespace FountainTrade\Channels\Tests;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Channels\Contracts\ConnectionStatus;
-use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Contracts\LinkStatus;
 use FountainTrade\Channels\Contracts\RemoteOrder;
 use FountainTrade\Channels\Contracts\RemoteOrderLine;
-use FountainTrade\Channels\Contracts\Testing\StoreScenario;
 use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Models\Order;
 use FountainTrade\Channels\Models\OrderLine;
@@ -23,7 +21,6 @@ use FountainTrade\Channels\Services\OrderOutcome;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithCatalogProducts;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithChannelsTenants;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithConnections;
-use FountainTrade\Channels\Tests\Support\FakeConnector;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Entitlements\PlanSlug;
@@ -160,7 +157,7 @@ final class OrderIngestTest extends TestCase
 
     public function test_external_ingest_rereads_until_the_content_settles(): void
     {
-        $this->swapConnector(new StoreScenario(orders: [$this->order('501', quantity: '2')]));
+        $this->connector->useOrders([$this->order('501', quantity: '2')]);
 
         $this->assertSame(OrderOutcome::Created, $this->ingest->ingestExternal($this->connectionId, '501', 'webhook'));
         $this->assertSame(OrderOutcome::Unchanged, $this->ingest->ingestExternal($this->connectionId, '501', 'webhook'));
@@ -410,14 +407,6 @@ final class OrderIngestTest extends TestCase
     private function deductions(): array
     {
         return $this->app->make(OrderDeductions::class)->quantitiesFor([$this->productId]);
-    }
-
-    private function swapConnector(StoreScenario $scenario): FakeConnector
-    {
-        $connector = new FakeConnector($scenario);
-        $this->app->make(ConnectorRegistry::class)->register('fake', $connector);
-
-        return $connector;
     }
 
     private function line(string $id, string $productId, string $quantity, ?int $vat = 2700): RemoteOrderLine

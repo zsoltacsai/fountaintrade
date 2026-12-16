@@ -7,10 +7,8 @@ namespace FountainTrade\Channels\Tests;
 use Carbon\CarbonImmutable;
 use FountainTrade\Channels\Contracts\ConnectionStatus;
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
-use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\RemoteOrder;
 use FountainTrade\Channels\Contracts\RemoteOrderLine;
-use FountainTrade\Channels\Contracts\Testing\StoreScenario;
 use FountainTrade\Channels\Jobs\PollOrders;
 use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Models\Order;
@@ -18,7 +16,6 @@ use FountainTrade\Channels\Services\OrderPoller;
 use FountainTrade\Channels\Services\OrderScheduler;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithChannelsTenants;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithConnections;
-use FountainTrade\Channels\Tests\Support\FakeConnector;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -107,10 +104,10 @@ final class OrderPollTest extends TestCase
 
     public function test_a_rate_limited_shop_is_left_alone_until_the_retry_after_passes(): void
     {
-        $connector = new FakeConnector(new StoreScenario(orders: [$this->order('1', '-1 hour')]));
+        $connector = $this->connector;
+        $connector->useOrders([$this->order('1', '-1 hour')]);
         $connector->failure = ConnectorFailureReason::RateLimited;
         $connector->failureRetryAfter = 120;
-        $this->app->make(ConnectorRegistry::class)->register('fake', $connector);
 
         $this->assertSame(0, $this->poller()->run($this->connectionId));
         $this->assertSame(0, $this->poller()->run($this->connectionId));
@@ -138,7 +135,7 @@ final class OrderPollTest extends TestCase
      */
     private function shop(array $orders): void
     {
-        $this->app->make(ConnectorRegistry::class)->register('fake', new FakeConnector(new StoreScenario(orders: $orders)));
+        $this->connector->useOrders($orders);
     }
 
     private function poller(): OrderPoller
