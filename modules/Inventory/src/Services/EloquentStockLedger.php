@@ -69,6 +69,7 @@ final readonly class EloquentStockLedger implements StockLedger
         $delta = Quantity::toMillis($movement->quantity);
         $this->assertReasonMatchesQuantity($movement->reason, $delta, $movement->quantity);
         $this->assertProductionKeepsStockNonNegative($movement);
+        $this->assertNegativeProductionAllowed($movement);
         $sourceType = $this->normalizedSourceType($movement->sourceType, $movement->sourceId);
 
         $product = $this->products->find($movement->productId);
@@ -114,7 +115,9 @@ final readonly class EloquentStockLedger implements StockLedger
             $before = Quantity::toMillis($level->quantity);
             $after = $before + $delta;
 
-            if ($after < 0 && ! $movement->allowNegative) {
+            $mayGoNegative = $movement->allowNegative || $movement->allowNegativeProduction;
+
+            if ($after < 0 && ! $mayGoNegative) {
                 throw InsufficientStock::forLevel(
                     locationId: $location->id,
                     productId: $movement->productId,
@@ -144,9 +147,10 @@ final readonly class EloquentStockLedger implements StockLedger
                 'actor_id' => $movement->actorId,
                 'source_type' => $sourceType,
                 'source_id' => $movement->sourceId,
+                'resulted_negative' => $after < 0,
             ]);
 
-            $allocations = $this->lots->apply($entry, $before, $delta, $movement->reason, $movement->lots, $movement->allowNegative);
+            $allocations = $this->lots->apply($entry, $before, $delta, $movement->reason, $movement->lots, $mayGoNegative);
             $occurredAt = ($entry->created_at ?? $recordedAt)->toImmutable();
             $minimum = StockThreshold::query()
                 ->where('location_id', $location->id)
@@ -198,6 +202,16 @@ final readonly class EloquentStockLedger implements StockLedger
             StockMovementReason::ProductionReversal,
             StockMovementReason::ChannelSale,
             StockMovementReason::ChannelReturn,
+        ], true)) {
+            throw InvalidStockMovement::negativeStockNotAllowed($movement->reason);
+        }
+    }
+
+    private function assertNegativeProductionAllowed(StockMovementInput $movement): void
+    {
+        if ($movement->allowNegativeProduction && ! in_array($movement->reason, [
+            StockMovementReason::ProductionConsumption,
+            StockMovementReason::ProductionReversal,
         ], true)) {
             throw InvalidStockMovement::negativeStockNotAllowed($movement->reason);
         }

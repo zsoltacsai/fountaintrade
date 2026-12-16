@@ -28,6 +28,8 @@ return [
         'overhead_rate' => 'Rezsidíj óránként (a pénznem legkisebb egysége)',
         'rate_hint' => 'Egész szám a pénznem legkisebb egységében, például forintban. A készrejelentés becsült költségéhez kell.',
         'over_completion_hint' => 'Mennyivel haladhatja meg a készrejelentés a tervezett mennyiséget. 100 bázispont 1%. Az alapérték, a 0, nem enged túlgyártást.',
+        'allow_negative_stock' => 'A készrejelentés az alkatrészkészletet nulla alá viheti',
+        'allow_negative_stock_hint' => 'Alapból kikapcsolt. Bekapcsolva a hiányos alkatrészű készrejelentés negatívba könyveli a készletet az elutasítás helyett.',
         'save' => 'Beállítások mentése',
         'errors' => [
             'location' => 'Válassz aktív telephelyet.',

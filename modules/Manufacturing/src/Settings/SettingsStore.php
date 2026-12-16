@@ -35,6 +35,7 @@ final class SettingsStore
             overCompletionBasisPoints: $data->overCompletionBasisPoints,
             laborRatePerHour: $data->laborRatePerHour,
             overheadRatePerHour: $data->overheadRatePerHour,
+            allowNegativeStock: $data->allowNegativeStock,
             actorId: $actorId,
             occurredAt: now()->toImmutable(),
         ));
@@ -52,6 +53,7 @@ final class SettingsStore
                 'over_completion_basis_points' => $data->overCompletionBasisPoints,
                 'labor_rate_per_hour' => $data->laborRatePerHour,
                 'overhead_rate_per_hour' => $data->overheadRatePerHour,
+                'allow_negative_stock' => $data->allowNegativeStock,
                 'actor_id' => $actorId,
             ]);
             $setting->save();

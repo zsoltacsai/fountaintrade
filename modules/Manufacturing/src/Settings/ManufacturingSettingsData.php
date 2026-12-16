@@ -12,6 +12,7 @@ final readonly class ManufacturingSettingsData
         public int $overCompletionBasisPoints,
         public int $laborRatePerHour = 0,
         public int $overheadRatePerHour = 0,
+        public bool $allowNegativeStock = false,
     ) {}
 
     public static function defaults(): self

@@ -28,6 +28,8 @@ return [
         'overhead_rate' => 'Overhead rate per hour (minor currency units)',
         'rate_hint' => 'Whole minor currency units, for example forints. Used for the estimated cost on completions.',
         'over_completion_hint' => 'How far above the planned quantity a completion may go. 100 basis points are 1%. The default 0 allows no over-completion.',
+        'allow_negative_stock' => 'Allow completions to take component stock below zero',
+        'allow_negative_stock_hint' => 'Off by default. When on, a completion with missing components books the stock negative instead of refusing it.',
         'save' => 'Save settings',
         'errors' => [
             'location' => 'Choose an active location.',

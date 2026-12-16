@@ -24,5 +24,6 @@ final readonly class StockMovementData
         public array $lots = [],
         public ?string $sourceType = null,
         public ?int $sourceId = null,
+        public bool $resultedNegative = false,
     ) {}
 }
