@@ -17,5 +17,7 @@ final class SensitiveInput
         'token',
         'secret',
         'api_key',
+        'signing_key',
+        'exchange_key',
     ];
 }

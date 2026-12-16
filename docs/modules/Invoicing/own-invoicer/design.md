@@ -482,7 +482,8 @@ Szabályok: a PDF a bizonylat `payload`-jából készül, nem a piszkozatból; *
 | `invoicing.invoices.issue` (új) | ✓ | ✓ | – | – | kiállítás, módosító, sztornó; ma a `manage` része, a szétválasztás migrációt kér |
 | `invoicing.invoices.send` (új) | ✓ | ✓ | – | – | e-mail-küldés, újraküldés |
 | `invoicing.tax-reporting.view` (új) | ✓ | ✓ | – | ✓ | beküldési állapot, NAV-üzenetek, ellenőrzési export |
-| `invoicing.own.manage` (új) | ✓ | – | – | – | aktiválás, számlatömb, arculat, NAV-kulcsok; megerősített jelszóval |
+| `invoicing.own.manage` (új) | ✓ | – | – | – | aktiválás, számlatömb, arculat; megerősített jelszóval |
+| `invoicing.nav-credentials.manage` (új) | ✓ | – | – | – | NAV-kulcsok mentése, igazolása, cseréje, visszavonása; megerősített jelszóval és kétfaktoros belépéssel |
 
 A jogosultság minden kérésen ellenőrzött (`ft-security`); a mátrix a [`permissions.md`](../../../permissions.md) `## invoicing` szakaszával együtt változik.
 

@@ -96,6 +96,9 @@ return [
             'own' => [
                 'manage' => 'A saját számlázó aktiválása és beállítása',
             ],
+            'nav-credentials' => [
+                'manage' => 'Az adóhatósági műszaki felhasználó kulcsainak kezelése',
+            ],
         ],
         'purchasing' => [
             'view' => 'Beszállítók és áruátvételek megtekintése',
