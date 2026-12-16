@@ -266,6 +266,65 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertBlockedSubmit(['submission_outcome_unreconciled']);
     }
 
+    public function test_the_submission_lifecycle_is_audited_without_secrets(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
+
+        $this->submissions()->submit($this->day(), $this->owner->id);
+
+        $queued = $this->auditContext('receipt_data.submission.queued');
+        $submitted = $this->auditContext('receipt_data.submission.submitted');
+        $this->assertSame('2026-12-01', $queued['applicable_date']);
+        $this->assertSame('sandbox', $queued['environment']);
+        $this->assertSame($this->owner->id, $queued['requested_by']);
+        $this->assertNull($queued['replaced']);
+        $this->assertSame('12345678_20261201_5', $submitted['nav_receipt_id']);
+        $this->assertNotNull($submitted['request_id']);
+        $this->assertStringNotContainsString('sandbox-password', (string) DB::table('core_audit_logs')->where('action', 'like', 'receipt_data.submission.%')->get()->toJson());
+    }
+
+    public function test_a_rejection_is_audited_notified_and_the_manual_retry_keeps_the_previous_request_id(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(create: [
+            Http::response($this->error('EPGP0002'), 200),
+            Http::response($this->success('12345678_20261201_5')),
+        ]));
+
+        $rejected = $this->submissions()->submit($this->day());
+
+        $failure = $this->auditContext('receipt_data.submission.rejected');
+        $this->assertSame('EPGP0002', $failure['error_code']);
+        $firstRequestId = $failure['request_id'];
+        $this->assertNotNull($firstRequestId);
+        $this->assertSame(1, DB::table('core_notifications')->where('notifiable_id', $this->owner->id)->where('data', 'like', '%receipt_data.submission.rejected%')->count());
+
+        $this->submissions()->retry($rejected->id, $this->owner->id);
+
+        $replaced = DB::table('core_audit_logs')->where('action', 'receipt_data.submission.queued')->orderByDesc('id')->first();
+        $this->assertNotNull($replaced);
+        $context = json_decode((string) $replaced->context, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertTrue($context['manual_retry']);
+        $this->assertSame($firstRequestId, $context['replaced']['previous_request_id']);
+        $this->assertSame('EPGP0002', $context['replaced']['previous_error_code']);
+    }
+
+    public function test_a_server_error_with_an_unlisted_code_is_retried_not_rejected(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(create: [Http::response($this->error('EPGP9999'), 503)]));
+
+        $submission = $this->submissions()->submit($this->day());
+
+        $this->assertSame(ReceiptSubmissionStatus::RetryScheduled, $submission->status);
+        $this->assertNotNull($this->auditContext('receipt_data.submission.retry_scheduled'));
+        $this->assertSame(0, DB::table('core_notifications')->where('notifiable_id', $this->owner->id)->where('data', 'like', '%receipt_data.submission.%')->count());
+    }
+
     public function test_a_running_sandbox_attempt_blocks_the_production_submission_of_the_same_day(): void
     {
         $this->sellOn(self::DAY, [['100', 'standard']]);
@@ -1341,6 +1400,17 @@ final class ReceiptSubmissionTest extends TestCase
             'signing_key' => 'production-signing-key',
             'exchange_key' => 'abcdefghijklmnop',
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function auditContext(string $action): array
+    {
+        $context = DB::table('core_audit_logs')->where('action', $action)->orderByDesc('id')->value('context');
+        $this->assertNotNull($context, 'The audit entry '.$action.' is missing.');
+
+        return json_decode((string) $context, true, 512, JSON_THROW_ON_ERROR);
     }
 
     private function deadlineNoticeTitle(): string

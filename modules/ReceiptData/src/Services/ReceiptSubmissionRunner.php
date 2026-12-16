@@ -30,6 +30,7 @@ final readonly class ReceiptSubmissionRunner
         private NavReceiptClient $client,
         private FeatureFlags $features,
         private ReceiptDataGate $gate,
+        private ReceiptSubmissionAuditor $auditor,
     ) {}
 
     public function run(int $submissionId): ?int
@@ -158,7 +159,7 @@ final readonly class ReceiptSubmissionRunner
 
     private function markSubmitted(ReceiptSubmission $submission, string $receiptId): void
     {
-        $this->write($submission, [
+        $written = $this->write($submission, [
             'status' => ReceiptSubmissionStatus::Submitted->value,
             'nav_receipt_id' => $receiptId,
             'error_code' => null,
@@ -167,6 +168,10 @@ final readonly class ReceiptSubmissionRunner
             'next_attempt_at' => null,
             'submitted_at' => now(),
         ]);
+
+        if ($written) {
+            $this->auditor->record($submission, 'submitted', ['nav_receipt_id' => $receiptId]);
+        }
     }
 
     /**
@@ -174,12 +179,16 @@ final readonly class ReceiptSubmissionRunner
      */
     private function finish(ReceiptSubmission $submission, ReceiptSubmissionStatus $status, string $code, array $extra = []): void
     {
-        $this->write($submission, $extra + [
+        $written = $this->write($submission, $extra + [
             'status' => $status->value,
             'error_code' => substr($code, 0, 32),
             'locked_until' => null,
             'next_attempt_at' => null,
         ]);
+
+        if ($written) {
+            $this->auditor->record($submission, $status->value);
+        }
     }
 
     /**
@@ -227,6 +236,12 @@ final readonly class ReceiptSubmissionRunner
             'next_attempt_at' => now()->addSeconds($delay),
         ]);
 
-        return $written ? $delay : null;
+        if (! $written) {
+            return null;
+        }
+
+        $this->auditor->record($submission, 'retry_scheduled', ['delay_seconds' => $delay]);
+
+        return $delay;
     }
 }

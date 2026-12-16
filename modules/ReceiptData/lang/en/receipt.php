@@ -135,5 +135,14 @@ return [
                 'body' => 'The deadline (:deadline) for the receipt data report of :date has passed and NAV has not accepted it. Submit it immediately and consult your accountant.',
             ],
         ],
+        'submission_failed' => [
+            'title' => 'Receipt data submission failed',
+            'body' => 'The NAV eNyugta submission of :date (:environment) ended as :status (code: :code). Review it on the receipt data page.',
+            'status' => [
+                'rejected' => 'rejected',
+                'failed' => 'failed',
+                'conflict' => 'conflicting',
+            ],
+        ],
     ],
 ];
