@@ -1225,7 +1225,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->sellOn(self::DAY, [['100', 'standard']]);
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
-        $this->submissions()->submit($this->day());
+        $this->system()->submitAsSystem($this->day());
 
         $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY, '--nav-id' => '12345678_20261201_9'])->assertFailed();
 
@@ -1759,7 +1759,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->sellOn(self::DAY, [['100', 'standard']]);
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Queue::fake();
-        $this->submissions()->submit($this->day());
+        $this->system()->submitAsSystem($this->day());
         $id = (int) ReceiptSubmission::query()->value('id');
         DB::table('receipt_data_submissions')->where('id', $id)->update([
             'status' => ReceiptSubmissionStatus::Conflict->value,
