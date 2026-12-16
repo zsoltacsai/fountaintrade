@@ -8,7 +8,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import type { RequestPayload } from '@inertiajs/core';
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import {
     computed,
     onBeforeUnmount,
@@ -41,6 +41,9 @@ import {
 } from '@/routes/import/templates';
 import { update as updateMapping } from '@/routes/import/runs/mapping';
 import PageSection from '@/components/PageSection.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
+import StepIndicator from '@/components/StepIndicator.vue';
 import PageContainer from '@/components/PageContainer.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 
@@ -228,6 +231,8 @@ const template = ref('');
 const templateName = ref('');
 const busy = ref(false);
 const pollFailed = ref(false);
+const editingColumns = ref(false);
+const autoMapped = reactive<Record<string, string>>({});
 
 const applyState = (): void => {
     const source = props.suggested_mapping ?? props.run.mapping ?? {};
@@ -246,6 +251,13 @@ const applyState = (): void => {
             props.suggested_options?.[option.key] ??
             props.run.options?.[option.key] ??
             option.default;
+    }
+
+    for (const field of props.fields) {
+        const suggested = props.suggested_mapping?.[field.key];
+
+        autoMapped[field.key] =
+            suggested === undefined ? '' : String(suggested);
     }
 
     profile.value = props.profiles?.selected ?? '';
@@ -326,6 +338,112 @@ const showRevert = computed(
         (props.revert.available || revertAttempted.value),
 );
 
+type Step = 'columns' | 'check' | 'start' | 'result';
+
+const step = computed<Step>(() => {
+    if (editingColumns.value && editable.value) {
+        return 'columns';
+    }
+
+    switch (status.value) {
+        case 'uploaded':
+            return 'columns';
+        case 'mapped':
+        case 'validating':
+        case 'validation_failed':
+            return 'check';
+        case 'validated':
+        case 'dry_running':
+        case 'dry_run_done':
+            return 'start';
+        default:
+            return 'result';
+    }
+});
+
+const stepNumber = computed(
+    () => ({ columns: 2, check: 3, start: 4, result: 5 })[step.value],
+);
+
+const wizardSteps = computed(() => [
+    { key: 'upload', label: t('import::import.wizard.steps.upload') },
+    { key: 'columns', label: t('import::import.wizard.steps.columns') },
+    { key: 'check', label: t('import::import.wizard.steps.check') },
+    { key: 'start', label: t('import::import.wizard.steps.start') },
+    { key: 'result', label: t('import::import.wizard.steps.result') },
+]);
+
+const fieldLabels = computed(
+    () =>
+        Object.fromEntries(
+            props.fields.map((field) => [field.key, field.label]),
+        ) as Record<string, string>,
+);
+
+const missingRequired = computed(() =>
+    props.fields.filter(
+        (field) => field.required && (mapping[field.key] ?? '') === '',
+    ),
+);
+
+const isAutoMapped = (field: Field): boolean =>
+    mapping[field.key] !== '' && autoMapped[field.key] === mapping[field.key];
+
+const sampleValues = (field: Field): string => {
+    const column = mapping[field.key];
+
+    if (column === undefined || column === '' || !props.preview) {
+        return '';
+    }
+
+    return props.preview.rows
+        .map((row) => row[Number(column)] ?? '')
+        .filter((cell) => cell.trim() !== '')
+        .slice(0, 3)
+        .join(' · ');
+};
+
+const delimiterLabels = computed<Record<string, string>>(() => ({
+    semicolon: t('import::import.mapping.delimiters.semicolon'),
+    comma: t('import::import.mapping.delimiters.comma'),
+    tab: t('import::import.mapping.delimiters.tab'),
+}));
+
+const detectedSummary = computed(() => {
+    if (!props.preview) {
+        return '';
+    }
+
+    if (isSpreadsheet.value) {
+        return t('import::import.wizard.columns.detected_sheet', {
+            sheet: sheet.value,
+            row: headerRow.value,
+        });
+    }
+
+    return t('import::import.wizard.columns.detected_csv', {
+        encoding: encoding.value,
+        delimiter: delimiterLabels.value[delimiter.value] ?? delimiter.value,
+        row: headerRow.value,
+    });
+});
+
+const advancedOpen = computed(
+    () => Boolean(props.preview?.error) || Boolean(props.profiles?.mismatch),
+);
+
+const problemSentence = (problem: Problem, issue: Problem['issues'][number]) =>
+    issue.field && fieldLabels.value[issue.field] !== undefined
+        ? t('import::import.wizard.problems.sentence', {
+              row: problem.row_number,
+              field: fieldLabels.value[issue.field],
+              message: issue.message,
+          })
+        : t('import::import.wizard.problems.sentence_plain', {
+              row: problem.row_number,
+              message: issue.message,
+          });
+
 const hasProfiles = computed(() => (props.profiles?.available.length ?? 0) > 0);
 
 const reloadPreview = (profileChanged = false): void => {
@@ -363,11 +481,13 @@ const post = (
     url: string,
     method: 'post' | 'put' | 'delete' = 'post',
     data: RequestPayload = {},
+    onSuccess?: () => void,
 ): void => {
     busy.value = true;
 
     const options = {
         preserveScroll: true,
+        onSuccess,
         onFinish: () => {
             busy.value = false;
         },
@@ -382,7 +502,7 @@ const post = (
     router[method](url, data, options);
 };
 
-const saveMapping = (): void => {
+const saveMappingAndCheck = (): void => {
     const payload: Record<string, number | null> = {};
 
     for (const field of props.fields) {
@@ -390,15 +510,23 @@ const saveMapping = (): void => {
             mapping[field.key] === '' ? null : Number(mapping[field.key]);
     }
 
-    post(updateMapping.url(props.run.id), 'put', {
-        mapping: payload,
-        options: { ...options },
-        encoding: encoding.value,
-        delimiter: delimiter.value,
-        header_row: headerRow.value,
-        ...(isSpreadsheet.value ? { sheet: sheet.value } : {}),
-        ...(hasProfiles.value ? { profile: profile.value } : {}),
-    });
+    post(
+        updateMapping.url(props.run.id),
+        'put',
+        {
+            mapping: payload,
+            options: { ...options },
+            encoding: encoding.value,
+            delimiter: delimiter.value,
+            header_row: headerRow.value,
+            ...(isSpreadsheet.value ? { sheet: sheet.value } : {}),
+            ...(hasProfiles.value ? { profile: profile.value } : {}),
+        },
+        () => {
+            editingColumns.value = false;
+            post(validate.url(props.run.id));
+        },
+    );
 };
 
 const chooseProfile = (key: string): void => {
@@ -479,22 +607,16 @@ const summaryKeys = computed(
         ] as const,
 );
 
-const confirmStart = (): void => {
-    const message = t('import::import.start_confirm', {
-        created: formatNumber(props.run.rows.created),
-        updated: formatNumber(props.run.rows.updated),
-        skipped: formatNumber(
-            props.run.rows.unchanged +
-                props.run.rows.skipped +
-                props.run.rows.profile_skipped +
-                props.run.rows.failed,
-        ),
-    });
-
-    if (window.confirm(message)) {
-        post(start.url(props.run.id));
-    }
+const startImport = (): void => {
+    post(start.url(props.run.id));
 };
+
+const skippedRows = computed(
+    () =>
+        props.run.rows.unchanged +
+        props.run.rows.skipped +
+        props.run.rows.profile_skipped,
+);
 
 const confirmRevert = (): void => {
     if (window.confirm(t('import::import.revert.confirm'))) {
@@ -572,12 +694,18 @@ const sizeKb = computed(() =>
             "
         />
 
-        <div class="flex flex-wrap items-center gap-3">
-            <Badge variant="secondary">{{ statusLabel }}</Badge>
-            <Link :href="importIndex.url()" class="text-sm underline">
+        <ActionLinkBar>
+            <ActionLink :href="importIndex.url()">
                 {{ t('import::import.back') }}
-            </Link>
-        </div>
+            </ActionLink>
+            <Badge variant="secondary">{{ statusLabel }}</Badge>
+        </ActionLinkBar>
+
+        <StepIndicator
+            :label="t('import::import.wizard.label')"
+            :steps="wizardSteps"
+            :current="stepNumber"
+        />
 
         <p v-if="run.profile_name" class="text-sm text-muted-foreground">
             {{
@@ -672,17 +800,21 @@ const sizeKb = computed(() =>
             </div>
         </section>
 
-        <PageSection v-if="editable && preview" class="grid gap-4">
-            <h2 class="text-base font-semibold">
-                {{ t('import::import.mapping.title') }}
-            </h2>
-
+        <PageSection
+            v-if="step === 'columns' && editable && preview"
+            :title="t('import::import.wizard.columns.title')"
+            :description="t('import::import.wizard.columns.help')"
+        >
             <p
                 v-if="preview.error"
                 role="alert"
                 class="text-sm text-destructive"
             >
                 {{ t(`import::issues.${preview.error}`) }}
+            </p>
+
+            <p v-else class="text-sm text-muted-foreground">
+                {{ detectedSummary }}
             </p>
 
             <div v-if="hasProfiles && profiles" class="grid gap-2">
@@ -744,314 +876,551 @@ const sizeKb = computed(() =>
                 </p>
             </div>
 
-            <div class="grid gap-2">
-                <Label for="import-template">{{
-                    t('import::import.templates.title')
-                }}</Label>
-                <div class="flex flex-wrap items-center gap-2">
-                    <NativeSelect
-                        id="import-template"
-                        :value="template"
-                        :disabled="(templates?.length ?? 0) === 0"
-                        @change="
-                            chooseTemplate(
-                                ($event.target as HTMLSelectElement).value,
-                            )
-                        "
-                    >
-                        <option value="">
-                            {{ t('import::import.templates.none') }}
-                        </option>
-                        <option
-                            v-for="item in templates ?? []"
-                            :key="item.id"
-                            :value="String(item.id)"
-                        >
-                            {{ item.name }}
-                        </option>
-                    </NativeSelect>
-                    <Button
-                        v-if="template !== ''"
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        :disabled="busy"
-                        @click="removeTemplate"
-                    >
-                        {{ t('import::import.templates.delete') }}
-                    </Button>
-                </div>
-                <p class="text-xs text-muted-foreground">
-                    {{ t('import::import.templates.help') }}
-                </p>
-                <div
-                    v-if="hasMapping"
-                    class="flex flex-wrap items-center gap-2"
-                >
-                    <input
-                        id="import-template-name"
-                        v-model="templateName"
-                        type="text"
-                        maxlength="80"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                        :aria-label="t('import::import.templates.name')"
-                        :placeholder="t('import::import.templates.name')"
-                    />
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        :disabled="busy || templateName.trim() === ''"
-                        @click="saveTemplate"
-                    >
-                        {{ t('import::import.templates.save') }}
-                    </Button>
-                </div>
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-3">
-                <div v-if="isSpreadsheet" class="grid gap-2">
-                    <Label for="import-sheet">{{
-                        t('import::import.mapping.sheet')
-                    }}</Label>
-                    <NativeSelect
-                        id="import-sheet"
-                        v-model="sheet"
-                        @change="reloadPreview()"
-                    >
-                        <option
-                            v-for="item in run.sheets ?? []"
-                            :key="item.name"
-                            :value="item.name"
-                        >
-                            {{ item.name }}
-                        </option>
-                    </NativeSelect>
-                </div>
-                <div v-if="!isSpreadsheet" class="grid gap-2">
-                    <Label for="import-encoding">{{
-                        t('import::import.mapping.encoding')
-                    }}</Label>
-                    <NativeSelect
-                        id="import-encoding"
-                        v-model="encoding"
-                        @change="reloadPreview()"
-                    >
-                        <option
-                            v-for="item in encodings"
-                            :key="item"
-                            :value="item"
-                        >
-                            {{ item }}
-                        </option>
-                    </NativeSelect>
-                </div>
-                <div v-if="!isSpreadsheet" class="grid gap-2">
-                    <Label for="import-delimiter">{{
-                        t('import::import.mapping.delimiter')
-                    }}</Label>
-                    <NativeSelect
-                        id="import-delimiter"
-                        v-model="delimiter"
-                        @change="reloadPreview()"
-                    >
-                        <option value="semicolon">
-                            {{
-                                t('import::import.mapping.delimiters.semicolon')
-                            }}
-                        </option>
-                        <option value="comma">
-                            {{ t('import::import.mapping.delimiters.comma') }}
-                        </option>
-                        <option value="tab">
-                            {{ t('import::import.mapping.delimiters.tab') }}
-                        </option>
-                    </NativeSelect>
-                </div>
-                <div class="grid gap-2">
-                    <Label for="import-header-row">{{
-                        t('import::import.mapping.header_row')
-                    }}</Label>
-                    <select
-                        id="import-header-row"
-                        v-model.number="headerRow"
-                        class="h-10 rounded-lg border border-input bg-card px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
-                        @change="reloadPreview()"
-                    >
-                        <option v-for="n in 20" :key="n" :value="n">
-                            {{ n }}
-                        </option>
-                    </select>
-                </div>
-            </div>
-
             <PageSection as="div" flush>
                 <Table>
                     <caption class="sr-only">
-                        {{ t('import::import.mapping.preview') }}
+                        {{ t('import::import.wizard.steps.columns') }}
                     </caption>
                     <TableHeader>
                         <TableRow>
-                            <TableHead
-                                v-for="(header, index) in preview.headers"
-                                :key="index"
-                                scope="col"
-                                class="p-2"
-                            >
-                                {{ header }}
+                            <TableHead scope="col">
+                                {{ t('import::import.wizard.columns.field') }}
+                            </TableHead>
+                            <TableHead scope="col">
+                                {{ t('import::import.wizard.columns.column') }}
+                            </TableHead>
+                            <TableHead scope="col">
+                                {{ t('import::import.wizard.columns.sample') }}
                             </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        <TableRow
-                            v-for="(row, rowIndex) in preview.rows"
-                            :key="rowIndex"
-                        >
+                        <TableRow v-for="field in fields" :key="field.key">
+                            <TableCell class="align-top">
+                                <Label
+                                    :for="'map-' + field.key"
+                                    class="font-medium"
+                                    >{{ field.label }}</Label
+                                >
+                                <Badge
+                                    v-if="field.required"
+                                    variant="outline"
+                                    class="ml-2"
+                                >
+                                    {{
+                                        t(
+                                            'import::import.wizard.columns.required',
+                                        )
+                                    }}
+                                </Badge>
+                                <span
+                                    v-if="field.is_key"
+                                    class="ml-1 text-xs text-muted-foreground"
+                                >
+                                    ({{ t('import::import.upload.key') }})
+                                </span>
+                            </TableCell>
+                            <TableCell class="min-w-52 align-top">
+                                <NativeSelect
+                                    :id="'map-' + field.key"
+                                    v-model="mapping[field.key]"
+                                >
+                                    <option value="">
+                                        {{ t('import::import.mapping.skip') }}
+                                    </option>
+                                    <option
+                                        v-for="(
+                                            header, index
+                                        ) in preview.headers"
+                                        :key="index"
+                                        :value="String(index)"
+                                    >
+                                        {{ header }}
+                                    </option>
+                                </NativeSelect>
+                                <p
+                                    v-if="isAutoMapped(field)"
+                                    class="mt-1 text-xs text-primary"
+                                >
+                                    {{
+                                        t('import::import.wizard.columns.auto')
+                                    }}
+                                </p>
+                                <p
+                                    v-else-if="
+                                        field.required &&
+                                        mapping[field.key] === ''
+                                    "
+                                    role="alert"
+                                    class="mt-1 text-xs text-destructive"
+                                >
+                                    {{
+                                        t(
+                                            'import::import.wizard.columns.unmapped',
+                                        )
+                                    }}
+                                </p>
+                            </TableCell>
                             <TableCell
-                                v-for="(cell, cellIndex) in row"
-                                :key="cellIndex"
-                                class="p-2"
+                                class="align-top text-sm text-muted-foreground"
                             >
-                                {{ cell }}
+                                {{
+                                    sampleValues(field) ||
+                                    t('import::import.wizard.columns.no_sample')
+                                }}
                             </TableCell>
                         </TableRow>
                     </TableBody>
                 </Table>
             </PageSection>
 
-            <div class="grid gap-3 sm:grid-cols-2">
-                <div
-                    v-for="field in fields"
-                    :key="field.key"
-                    class="grid gap-1"
-                >
-                    <Label :for="'map-' + field.key">
-                        {{ field.label }}
-                        <span v-if="field.required" aria-hidden="true"> *</span>
-                        <span
-                            v-if="field.is_key"
-                            class="text-xs text-muted-foreground"
-                        >
-                            ({{ t('import::import.upload.key') }})</span
-                        >
-                    </Label>
-                    <NativeSelect
-                        :id="'map-' + field.key"
-                        v-model="mapping[field.key]"
-                    >
-                        <option value="">
-                            {{ t('import::import.mapping.skip') }}
-                        </option>
-                        <option
-                            v-for="(header, index) in preview.headers"
-                            :key="index"
-                            :value="String(index)"
-                        >
-                            {{ header }}
-                        </option>
-                    </NativeSelect>
-                </div>
+            <div class="grid gap-2">
+                <h3 class="text-sm font-semibold">
+                    {{ t('import::import.mapping.preview') }}
+                </h3>
+                <PageSection as="div" flush>
+                    <Table>
+                        <caption class="sr-only">
+                            {{ t('import::import.mapping.preview') }}
+                        </caption>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead
+                                    v-for="(header, index) in preview.headers"
+                                    :key="index"
+                                    scope="col"
+                                    class="p-2"
+                                >
+                                    {{ header }}
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow
+                                v-for="(row, rowIndex) in preview.rows"
+                                :key="rowIndex"
+                            >
+                                <TableCell
+                                    v-for="(cell, cellIndex) in row"
+                                    :key="cellIndex"
+                                    class="p-2"
+                                >
+                                    {{ cell }}
+                                </TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
+                </PageSection>
             </div>
 
-            <div class="grid gap-3 sm:grid-cols-2">
-                <div
-                    v-for="option in engineOptions"
-                    :key="option.key"
-                    class="grid gap-1"
-                >
-                    <Label :for="'opt-' + option.key">{{
-                        t(`import::import.options.${option.key}.label`)
-                    }}</Label>
-                    <NativeSelect
-                        :id="'opt-' + option.key"
-                        v-model="options[option.key]"
-                    >
-                        <option
-                            v-for="value in option.values"
-                            :key="value"
-                            :value="value"
-                        >
-                            {{
-                                t(
-                                    `import::import.options.${option.key}.${value}`,
-                                )
-                            }}
-                        </option>
-                    </NativeSelect>
-                    <p class="text-xs text-muted-foreground">
-                        {{ t(`import::import.options.${option.key}.help`) }}
+            <details
+                class="rounded-lg border bg-muted/30 p-4"
+                :open="advancedOpen"
+                data-test="import-advanced"
+            >
+                <summary class="cursor-pointer text-sm font-semibold">
+                    {{ t('import::import.wizard.columns.advanced') }}
+                </summary>
+                <div class="mt-4 grid gap-4">
+                    <p class="text-sm text-muted-foreground">
+                        {{ t('import::import.wizard.columns.advanced_help') }}
                     </p>
-                </div>
-                <div
-                    v-for="option in target_options"
-                    :key="option.key"
-                    class="grid gap-1"
-                >
-                    <Label :for="'opt-' + option.key">{{ option.label }}</Label>
-                    <NativeSelect
-                        :id="'opt-' + option.key"
-                        v-model="options[option.key]"
-                    >
-                        <option
-                            v-for="value in option.values"
-                            :key="value.value"
-                            :value="value.value"
+                    <div class="grid gap-2">
+                        <Label for="import-template">{{
+                            t('import::import.templates.title')
+                        }}</Label>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <NativeSelect
+                                id="import-template"
+                                :value="template"
+                                :disabled="(templates?.length ?? 0) === 0"
+                                @change="
+                                    chooseTemplate(
+                                        ($event.target as HTMLSelectElement)
+                                            .value,
+                                    )
+                                "
+                            >
+                                <option value="">
+                                    {{ t('import::import.templates.none') }}
+                                </option>
+                                <option
+                                    v-for="item in templates ?? []"
+                                    :key="item.id"
+                                    :value="String(item.id)"
+                                >
+                                    {{ item.name }}
+                                </option>
+                            </NativeSelect>
+                            <Button
+                                v-if="template !== ''"
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                :disabled="busy"
+                                @click="removeTemplate"
+                            >
+                                {{ t('import::import.templates.delete') }}
+                            </Button>
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            {{ t('import::import.templates.help') }}
+                        </p>
+                        <div
+                            v-if="hasMapping"
+                            class="flex flex-wrap items-center gap-2"
                         >
-                            {{ value.label }}
-                        </option>
-                    </NativeSelect>
-                    <p v-if="option.help" class="text-xs text-muted-foreground">
-                        {{ option.help }}
-                    </p>
-                </div>
-            </div>
+                            <input
+                                id="import-template-name"
+                                v-model="templateName"
+                                type="text"
+                                maxlength="80"
+                                class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                                :aria-label="t('import::import.templates.name')"
+                                :placeholder="
+                                    t('import::import.templates.name')
+                                "
+                            />
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                :disabled="busy || templateName.trim() === ''"
+                                @click="saveTemplate"
+                            >
+                                {{ t('import::import.templates.save') }}
+                            </Button>
+                        </div>
+                    </div>
 
-            <div>
-                <Button type="button" :disabled="busy" @click="saveMapping">
-                    {{ t('import::import.mapping.save') }}
+                    <div class="grid gap-4 sm:grid-cols-3">
+                        <div v-if="isSpreadsheet" class="grid gap-2">
+                            <Label for="import-sheet">{{
+                                t('import::import.mapping.sheet')
+                            }}</Label>
+                            <NativeSelect
+                                id="import-sheet"
+                                v-model="sheet"
+                                @change="reloadPreview()"
+                            >
+                                <option
+                                    v-for="item in run.sheets ?? []"
+                                    :key="item.name"
+                                    :value="item.name"
+                                >
+                                    {{ item.name }}
+                                </option>
+                            </NativeSelect>
+                        </div>
+                        <div v-if="!isSpreadsheet" class="grid gap-2">
+                            <Label for="import-encoding">{{
+                                t('import::import.mapping.encoding')
+                            }}</Label>
+                            <NativeSelect
+                                id="import-encoding"
+                                v-model="encoding"
+                                @change="reloadPreview()"
+                            >
+                                <option
+                                    v-for="item in encodings"
+                                    :key="item"
+                                    :value="item"
+                                >
+                                    {{ item }}
+                                </option>
+                            </NativeSelect>
+                        </div>
+                        <div v-if="!isSpreadsheet" class="grid gap-2">
+                            <Label for="import-delimiter">{{
+                                t('import::import.mapping.delimiter')
+                            }}</Label>
+                            <NativeSelect
+                                id="import-delimiter"
+                                v-model="delimiter"
+                                @change="reloadPreview()"
+                            >
+                                <option value="semicolon">
+                                    {{
+                                        t(
+                                            'import::import.mapping.delimiters.semicolon',
+                                        )
+                                    }}
+                                </option>
+                                <option value="comma">
+                                    {{
+                                        t(
+                                            'import::import.mapping.delimiters.comma',
+                                        )
+                                    }}
+                                </option>
+                                <option value="tab">
+                                    {{
+                                        t(
+                                            'import::import.mapping.delimiters.tab',
+                                        )
+                                    }}
+                                </option>
+                            </NativeSelect>
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="import-header-row">{{
+                                t('import::import.mapping.header_row')
+                            }}</Label>
+                            <select
+                                id="import-header-row"
+                                v-model.number="headerRow"
+                                class="h-10 rounded-lg border border-input bg-card px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
+                                @change="reloadPreview()"
+                            >
+                                <option v-for="n in 20" :key="n" :value="n">
+                                    {{ n }}
+                                </option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <h3 class="text-sm font-semibold">
+                        {{ t('import::import.wizard.columns.advanced_rules') }}
+                    </h3>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <div
+                            v-for="option in engineOptions"
+                            :key="option.key"
+                            class="grid gap-1"
+                        >
+                            <Label :for="'opt-' + option.key">{{
+                                t(`import::import.options.${option.key}.label`)
+                            }}</Label>
+                            <NativeSelect
+                                :id="'opt-' + option.key"
+                                v-model="options[option.key]"
+                            >
+                                <option
+                                    v-for="value in option.values"
+                                    :key="value"
+                                    :value="value"
+                                >
+                                    {{
+                                        t(
+                                            `import::import.options.${option.key}.${value}`,
+                                        )
+                                    }}
+                                </option>
+                            </NativeSelect>
+                            <p class="text-xs text-muted-foreground">
+                                {{
+                                    t(
+                                        `import::import.options.${option.key}.help`,
+                                    )
+                                }}
+                            </p>
+                        </div>
+                        <div
+                            v-for="option in target_options"
+                            :key="option.key"
+                            class="grid gap-1"
+                        >
+                            <Label :for="'opt-' + option.key">{{
+                                option.label
+                            }}</Label>
+                            <NativeSelect
+                                :id="'opt-' + option.key"
+                                v-model="options[option.key]"
+                            >
+                                <option
+                                    v-for="value in option.values"
+                                    :key="value.value"
+                                    :value="value.value"
+                                >
+                                    {{ value.label }}
+                                </option>
+                            </NativeSelect>
+                            <p
+                                v-if="option.help"
+                                class="text-xs text-muted-foreground"
+                            >
+                                {{ option.help }}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </details>
+
+            <p
+                v-if="missingRequired.length > 0"
+                role="alert"
+                class="text-sm text-destructive"
+            >
+                {{
+                    t('import::import.wizard.columns.missing_title', {
+                        fields: missingRequired
+                            .map((field) => field.label)
+                            .join(', '),
+                    })
+                }}
+            </p>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <Button
+                    type="button"
+                    :disabled="busy || missingRequired.length > 0"
+                    data-test="import-save-and-check"
+                    @click="saveMappingAndCheck"
+                >
+                    {{ t('import::import.wizard.columns.save_and_check') }}
                 </Button>
             </div>
         </PageSection>
 
+        <PageSection
+            v-if="can.manage && step === 'check' && status !== 'validating'"
+            :title="t('import::import.wizard.check.title')"
+            :description="t('import::import.wizard.check.help')"
+        >
+            <p
+                v-if="status === 'validation_failed'"
+                role="alert"
+                class="text-sm text-destructive"
+            >
+                {{ t('import::import.wizard.check.failed') }}
+            </p>
+            <div class="flex flex-wrap items-center gap-3">
+                <Button
+                    v-if="hasMapping && run.file_available"
+                    type="button"
+                    :disabled="busy"
+                    data-test="import-validate"
+                    @click="post(validate.url(run.id))"
+                >
+                    {{ t('import::import.wizard.check.run') }}
+                </Button>
+                <Button
+                    v-if="editable"
+                    type="button"
+                    variant="outline"
+                    :disabled="busy"
+                    @click="editingColumns = true"
+                >
+                    {{ t('import::import.wizard.check.edit_columns') }}
+                </Button>
+            </div>
+        </PageSection>
+
+        <PageSection
+            v-if="can.manage && step === 'start' && status !== 'dry_running'"
+            :title="t('import::import.wizard.start.title')"
+            :description="t('import::import.wizard.start.help')"
+        >
+            <ul class="grid gap-1 text-sm" data-test="import-overview">
+                <li>
+                    <strong>{{ formatNumber(run.rows.created) }}</strong>
+                    {{ t('import::import.wizard.start.will_create') }}
+                </li>
+                <li>
+                    <strong>{{ formatNumber(run.rows.updated) }}</strong>
+                    {{ t('import::import.wizard.start.will_update') }}
+                </li>
+                <li>
+                    <strong>{{ formatNumber(skippedRows) }}</strong>
+                    {{ t('import::import.wizard.start.will_skip') }}
+                </li>
+                <li :class="run.rows.failed > 0 ? 'text-destructive' : ''">
+                    <strong>{{ formatNumber(run.rows.failed) }}</strong>
+                    {{ t('import::import.wizard.start.will_fail') }}
+                </li>
+            </ul>
+            <p v-if="run.rows.failed > 0" class="text-sm text-muted-foreground">
+                {{ t('import::import.wizard.start.failed_note') }}
+            </p>
+            <p v-if="revert.enabled" class="text-sm text-muted-foreground">
+                {{ t('import::import.wizard.start.revert_note') }}
+            </p>
+            <p v-if="!canStart" role="alert" class="text-sm text-destructive">
+                {{ t('import::import.wizard.start.blocked') }}
+            </p>
+            <div class="flex flex-wrap items-center gap-3">
+                <Button
+                    v-if="canStart"
+                    type="button"
+                    :disabled="busy"
+                    data-test="import-start"
+                    @click="startImport"
+                >
+                    {{ t('import::import.wizard.start.start') }}
+                </Button>
+                <Button
+                    v-if="!run.validated && hasMapping && run.file_available"
+                    type="button"
+                    :disabled="busy"
+                    @click="post(validate.url(run.id))"
+                >
+                    {{ t('import::import.wizard.check.run') }}
+                </Button>
+                <Button
+                    v-if="run.validated"
+                    type="button"
+                    variant="outline"
+                    :disabled="busy"
+                    @click="post(dryRun.url(run.id))"
+                >
+                    {{ t('import::import.actions.dry_run') }}
+                </Button>
+                <Button
+                    v-if="editable"
+                    type="button"
+                    variant="ghost"
+                    :disabled="busy"
+                    @click="editingColumns = true"
+                >
+                    {{ t('import::import.wizard.check.edit_columns') }}
+                </Button>
+            </div>
+            <p v-if="run.validated" class="text-xs text-muted-foreground">
+                {{ t('import::import.wizard.start.dry_run_help') }}
+            </p>
+        </PageSection>
+
+        <PageSection
+            v-if="step === 'result' && !active"
+            tone="muted"
+            data-test="import-result"
+        >
+            <p
+                v-if="status === 'completed'"
+                role="status"
+                class="text-sm font-medium"
+            >
+                {{ t('import::import.wizard.result.completed') }}
+            </p>
+            <p
+                v-else-if="status === 'completed_with_errors'"
+                role="status"
+                class="text-sm font-medium"
+            >
+                {{ t('import::import.wizard.result.completed_with_errors') }}
+            </p>
+            <p
+                v-else-if="status === 'failed'"
+                role="alert"
+                class="text-sm font-medium text-destructive"
+            >
+                {{ t('import::import.wizard.result.failed') }}
+            </p>
+            <p
+                v-else-if="status === 'cancelled'"
+                role="status"
+                class="text-sm font-medium"
+            >
+                {{ t('import::import.wizard.result.cancelled') }}
+            </p>
+            <ActionLinkBar>
+                <ActionLink :href="importIndex.url()">
+                    {{ t('import::import.wizard.result.new_import') }}
+                </ActionLink>
+            </ActionLinkBar>
+        </PageSection>
+
         <section v-if="can.manage" class="flex flex-wrap items-center gap-3">
-            <Button
-                v-if="
-                    hasMapping &&
-                    run.file_available &&
-                    [
-                        'mapped',
-                        'validated',
-                        'validation_failed',
-                        'dry_run_done',
-                    ].includes(status)
-                "
-                type="button"
-                variant="outline"
-                :disabled="busy"
-                @click="post(validate.url(run.id))"
-            >
-                {{ t('import::import.actions.validate') }}
-            </Button>
-            <Button
-                v-if="
-                    run.validated &&
-                    ['validated', 'dry_run_done'].includes(status)
-                "
-                type="button"
-                variant="outline"
-                :disabled="busy"
-                @click="post(dryRun.url(run.id))"
-            >
-                {{ t('import::import.actions.dry_run') }}
-            </Button>
-            <Button
-                v-if="canStart"
-                type="button"
-                :disabled="busy"
-                @click="confirmStart"
-            >
-                {{ t('import::import.actions.start') }}
-            </Button>
             <Button
                 v-if="['queued', 'running'].includes(status)"
                 type="button"
@@ -1075,13 +1444,9 @@ const sizeKb = computed(() =>
             >
                 {{ t('import::import.actions.resume') }}
             </Button>
-            <a
-                v-if="hasReport"
-                :href="errors.url(run.id)"
-                class="text-sm underline"
-            >
+            <ActionLink v-if="hasReport" :href="errors.url(run.id)" native>
                 {{ t('import::import.actions.report') }}
-            </a>
+            </ActionLink>
             <Button
                 v-if="run.file_available && !active"
                 type="button"
@@ -1254,50 +1619,38 @@ const sizeKb = computed(() =>
                 {{ t('import::import.problems.empty') }}
             </p>
 
-            <PageSection as="div" flush v-else class="overflow-x-auto">
-                <Table>
-                    <caption class="sr-only">
-                        {{ t('import::import.problems.title') }}
-                    </caption>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead scope="col">
-                                {{ t('import::import.problems.row') }}
-                            </TableHead>
-                            <TableHead scope="col">
-                                {{ t('import::import.problems.field') }}
-                            </TableHead>
-                            <TableHead scope="col">
-                                {{ t('import::import.problems.severity') }}
-                            </TableHead>
-                            <TableHead scope="col">
-                                {{ t('import::import.problems.message') }}
-                            </TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        <template
-                            v-for="problem in problems.data"
-                            :key="problem.row_number"
+            <PageSection v-else as="div" tone="muted">
+                <ul class="grid gap-2" data-test="import-problems">
+                    <template
+                        v-for="problem in problems.data"
+                        :key="problem.row_number"
+                    >
+                        <li
+                            v-for="(issue, index) in problem.issues"
+                            :key="problem.row_number + '-' + index"
+                            class="flex flex-wrap items-baseline gap-2 text-sm"
                         >
-                            <TableRow
-                                v-for="(issue, index) in problem.issues"
-                                :key="problem.row_number + '-' + index"
+                            <Badge
+                                :variant="
+                                    issue.severity === 'error'
+                                        ? 'danger'
+                                        : 'warning'
+                                "
                             >
-                                <TableCell>{{ problem.row_number }}</TableCell>
-                                <TableCell>{{ issue.field ?? '' }}</TableCell>
-                                <TableCell>
-                                    {{
-                                        t(
-                                            `import::import.problems.severities.${issue.severity}`,
-                                        )
-                                    }}
-                                </TableCell>
-                                <TableCell>{{ issue.message }}</TableCell>
-                            </TableRow>
-                        </template>
-                    </TableBody>
-                </Table>
+                                {{
+                                    issue.severity === 'error'
+                                        ? t(
+                                              'import::import.problems.severities.error',
+                                          )
+                                        : t(
+                                              'import::import.problems.severities.warning',
+                                          )
+                                }}
+                            </Badge>
+                            <span>{{ problemSentence(problem, issue) }}</span>
+                        </li>
+                    </template>
+                </ul>
             </PageSection>
 
             <div
