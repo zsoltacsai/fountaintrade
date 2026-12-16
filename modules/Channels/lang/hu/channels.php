@@ -103,6 +103,7 @@ return [
             'paused' => 'A kapcsolat szünetel.',
             'resumed' => 'A kapcsolat újra működik.',
             'revoked' => 'A kapcsolat visszavonva.',
+            'webhooks_rotated' => 'A webhook-titok cserélődött; az előző még 24 óráig érvényes.',
         ],
     ],
     'credentials' => [
@@ -233,6 +234,9 @@ return [
         'invalid_reason' => 'Válassz okot a listából.',
         'unknown_connector' => 'Ez a csatlakozó nem érhető el.',
         'verification_required' => 'A megerősítés előtt ellenőrizd sikeresen a boltot.',
+        'webhooks_not_registered' => 'A kapcsolat webhookjai nincsenek regisztrálva.',
+        'rotation_in_progress' => 'Az előző csere még a 24 órás átfedésben van.',
+        'webhook_rotation_failed' => 'A bolt nem fogadta el az új webhookokat; az előzők maradnak használatban.',
         'connection_changed' => 'A kapcsolat közben megváltozott. Töltsd újra az oldalt, és próbáld újra.',
         'wizard_running' => 'A varázsló már fut ennél a kapcsolatnál.',
         'run_not_ready' => 'A varázsló futása még nem fejeződött be, vagy már le van zárva.',
@@ -284,5 +288,19 @@ return [
         ],
         'counts' => ['pending' => 'Várakozik', 'failed' => 'Sikertelen'],
         'outcome' => ['saved' => 'A beállítások mentve.', 'live' => 'A kapcsolat éles.'],
+    ],
+    'notifications' => [
+        'webhook_signature_failed' => [
+            'title' => 'Webhook aláírási hibák',
+            'body' => 'Ismétlődő, érvénytelen aláírású webhook érkezett a(z) „:name” kapcsolatra. Ha a bolt titka megváltozott, cseréld a webhook-titkot.',
+        ],
+        'webhook_registration_failed' => [
+            'title' => 'A webhookok nem regisztrálódtak',
+            'body' => 'A bolt nem fogadta el a(z) „:name” kapcsolat webhookjait. Az ütemezett rendelés-lekérdezés ettől még működik; a webhook-titok cseréjével újra megpróbálható.',
+        ],
+        'webhook_rotation_failed' => [
+            'title' => 'A webhook-titok cseréje nem sikerült',
+            'body' => 'A bolt nem fogadta el a(z) „:name” kapcsolat új webhookjait. Az előző titok marad használatban.',
+        ],
     ],
 ];

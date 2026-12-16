@@ -25,6 +25,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool|null $prices_include_tax
  * @property array<string, string>|null $credentials
  * @property string|null $credentials_fingerprint
+ * @property string|null $webhook_key_hash
+ * @property string|null $webhook_previous_key_hash
+ * @property array{current?: string|null, previous?: string|null, previous_until?: int|null}|null $webhook_secrets
  * @property CarbonImmutable|null $credentials_recorded_at
  * @property array<string, mixed>|null $settings
  * @property CarbonImmutable|null $last_verified_at

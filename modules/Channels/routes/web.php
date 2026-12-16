@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 use FountainTrade\Channels\Http\Controllers\ConnectionController;
 use FountainTrade\Channels\Http\Controllers\HelpController;
+use FountainTrade\Channels\Http\Controllers\InboundWebhookController;
 use FountainTrade\Channels\Http\Controllers\OutboundController;
 use FountainTrade\Channels\Http\Controllers\OverviewController;
 use FountainTrade\Channels\Http\Controllers\ProductLinkController;
 use FountainTrade\Channels\Http\Controllers\WizardController;
 use Illuminate\Support\Facades\Route;
+
+Route::post('api/channels/v1/hooks/{webhookKey}', InboundWebhookController::class)
+    ->middleware('throttle:channels-webhooks')
+    ->name('channels.hooks.receive');
 
 Route::middleware(['web', 'feature:channels.connections', 'auth', 'verified', 'tenant', 'entitlement:channels'])
     ->prefix('app/channels')
@@ -45,6 +50,10 @@ Route::middleware(['web', 'feature:channels.connections', 'auth', 'verified', 't
         Route::post('connections/{connection}/resume', [ConnectionController::class, 'resume'])
             ->whereNumber('connection')
             ->name('connections.resume');
+        Route::post('connections/{connection}/webhooks/rotate', [ConnectionController::class, 'rotateWebhooks'])
+            ->whereNumber('connection')
+            ->middleware('password.confirm')
+            ->name('connections.webhooks.rotate');
         Route::post('connections/{connection}/revoke', [ConnectionController::class, 'revoke'])
             ->whereNumber('connection')
             ->middleware('password.confirm')

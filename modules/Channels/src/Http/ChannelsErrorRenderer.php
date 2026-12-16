@@ -44,6 +44,9 @@ final readonly class ChannelsErrorRenderer
         'sku_too_long' => 'channels::channels.errors.sku_too_long',
         'invalid_filter' => 'channels::channels.errors.invalid_filter',
         'verification_required' => 'channels::channels.errors.verification_required',
+        'webhooks_not_registered' => 'channels::channels.errors.webhooks_not_registered',
+        'rotation_in_progress' => 'channels::channels.errors.rotation_in_progress',
+        'webhook_rotation_failed' => 'channels::channels.errors.webhook_rotation_failed',
     ];
 
     public function __construct(private ExceptionHandler $handler) {}

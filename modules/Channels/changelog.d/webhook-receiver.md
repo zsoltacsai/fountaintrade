@@ -1,0 +1,1 @@
+- Webhook-fogadó (`POST /api/channels/v1/hooks/{webhookKey}`), `channels_inbound_events` napló törzs nélkül, `ProcessInboundEvent`, webhook-regisztráció aktiváláskor és eltávolítás visszavonáskor, kézi titokrotáció 24 órás átfedéssel, `ft:channels:doctor` és `ft:channels:webhooks:prune`.

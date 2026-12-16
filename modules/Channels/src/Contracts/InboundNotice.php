@@ -12,5 +12,7 @@ final readonly class InboundNotice
         public string $resourceType,
         public string $externalId,
         public string $payloadHash,
+        public ?int $signedAt = null,
+        public ?string $nonce = null,
     ) {}
 }

@@ -8,7 +8,9 @@ use FountainTrade\Catalog\Events\ProductArchived;
 use FountainTrade\Catalog\Events\ProductDeleted;
 use FountainTrade\Catalog\Events\ProductPriceChanged;
 use FountainTrade\Channels\Console\DispatchOutboundCommand;
+use FountainTrade\Channels\Console\DoctorCommand;
 use FountainTrade\Channels\Console\PauseConnectionCommand;
+use FountainTrade\Channels\Console\PruneWebhookSecretsCommand;
 use FountainTrade\Channels\Console\ResumeConnectionCommand;
 use FountainTrade\Channels\Contracts\ConnectionDirectory;
 use FountainTrade\Channels\Contracts\ConnectorRegistry;
@@ -36,11 +38,13 @@ use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use FountainTrade\Inventory\Contracts\LocationReferenceGuard;
 use FountainTrade\Inventory\Contracts\TableLocationReferenceGuard;
 use FountainTrade\Inventory\Events\StockChanged;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 final class ChannelsServiceProvider extends ServiceProvider
@@ -71,10 +75,16 @@ final class ChannelsServiceProvider extends ServiceProvider
         Event::listen(ProductArchived::class, ExcludeLinksOfRemovedProducts::class);
         Event::listen(ProductDeleted::class, ExcludeLinksOfRemovedProducts::class);
 
-        $this->commands([DispatchOutboundCommand::class, PauseConnectionCommand::class, ResumeConnectionCommand::class]);
+        $this->commands([DispatchOutboundCommand::class, DoctorCommand::class, PauseConnectionCommand::class, PruneWebhookSecretsCommand::class, ResumeConnectionCommand::class]);
+
+        RateLimiter::for('channels-webhooks', static fn (Request $request): array => [
+            Limit::perMinute(600)->by('ip:'.$request->ip()),
+            Limit::perMinute(300)->by('key:'.hash('sha256', (string) $request->route('webhookKey'))),
+        ]);
 
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(DispatchOutboundCommand::NAME)->everyMinute()->withoutOverlapping();
+            $schedule->command(PruneWebhookSecretsCommand::NAME)->hourly()->withoutOverlapping();
         });
 
         $this->callAfterResolving(ExceptionHandler::class, function (ExceptionHandler $handler): void {

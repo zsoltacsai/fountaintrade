@@ -57,6 +57,13 @@ final class FakeConnector implements ChannelConnector
 
     public ?int $failureRetryAfter = null;
 
+    public bool $signedWithTimestampAndNonce = false;
+
+    /**
+     * @var list<array{url: string, secret: string}>
+     */
+    public array $registrations = [];
+
     /**
      * @var array<int|string, string>
      */
@@ -96,6 +103,8 @@ final class FakeConnector implements ChannelConnector
             supportsWebhooks: true,
             priceBasis: PriceBasis::Gross,
             integerStock: true,
+            signatureHasTimestamp: $this->signedWithTimestampAndNonce,
+            signatureHasNonce: $this->signedWithTimestampAndNonce,
             storesMetadata: true,
             searchesMetadata: true,
             credentialFields: ['api_key', 'api_secret'],
@@ -226,6 +235,7 @@ final class FakeConnector implements ChannelConnector
     {
         $this->enter('registerWebhooks');
         $registered = [];
+        $this->registrations[] = ['url' => $callbackUrl, 'secret' => $secret];
 
         foreach (['order.created', 'order.updated', 'order.deleted'] as $topic) {
             $webhook = new RemoteWebhook('w'.(count($this->webhooks) + 1), $topic, true);
@@ -269,7 +279,7 @@ final class FakeConnector implements ChannelConnector
             throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
         }
 
-        return new InboundNotice((string) $payload['id'], (string) $payload['topic'], (string) $payload['resource'], (string) $payload['resource_id'], hash('sha256', $rawBody));
+        return new InboundNotice((string) $payload['id'], (string) $payload['topic'], (string) $payload['resource'], (string) $payload['resource_id'], hash('sha256', $rawBody), isset($payload['signed_at']) ? (int) $payload['signed_at'] : null, isset($payload['nonce']) ? (string) $payload['nonce'] : null);
     }
 
     public function fetchOrder(ConnectionAccess $access, string $externalId): ?RemoteOrder
