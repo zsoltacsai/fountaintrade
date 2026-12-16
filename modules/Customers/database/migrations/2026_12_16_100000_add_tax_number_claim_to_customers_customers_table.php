@@ -20,14 +20,5 @@ return new class extends Migration
         }, OnlineAlgorithm::Inplace);
     }
 
-    public function down(): void
-    {
-        OnlineSchema::table('customers_customers', static function (Blueprint $table): void {
-            $table->dropUnique('customers_customers_tenant_tax_claim_unique');
-        }, OnlineAlgorithm::Inplace);
-
-        OnlineSchema::table('customers_customers', static function (Blueprint $table): void {
-            $table->dropColumn('tax_number_claim');
-        }, OnlineAlgorithm::Instant);
-    }
+    public function down(): void {}
 };
