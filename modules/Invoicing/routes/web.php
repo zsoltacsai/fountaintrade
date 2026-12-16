@@ -23,15 +23,19 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
             ->name('store');
         Route::post('{invoice}/issue', [InvoiceController::class, 'issue'])
             ->whereNumber('invoice')
+            ->middleware('throttle:invoicing-provider-calls')
             ->name('issue');
         Route::post('{invoice}/reconcile', [InvoiceController::class, 'reconcile'])
             ->whereNumber('invoice')
+            ->middleware('throttle:invoicing-provider-calls')
             ->name('reconcile');
         Route::post('{invoice}/modifications', [InvoiceController::class, 'modification'])
             ->whereNumber('invoice')
+            ->middleware('throttle:invoicing-provider-calls')
             ->name('modification');
         Route::post('{invoice}/storno', [InvoiceController::class, 'storno'])
             ->whereNumber('invoice')
+            ->middleware('throttle:invoicing-provider-calls')
             ->name('storno');
         Route::put('{invoice}', [InvoiceController::class, 'update'])
             ->whereNumber('invoice')

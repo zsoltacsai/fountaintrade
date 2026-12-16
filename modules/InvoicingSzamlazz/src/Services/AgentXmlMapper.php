@@ -128,7 +128,7 @@ final class AgentXmlMapper
         }
 
         return match ([$line->vatRateCode, $rate->rateBasisPoints]) {
-            ['standard', 2700] => '27', ['reduced_1', 500] => '5', ['reduced_2', 1800] => '18', ['aam', 0] => 'AAM', ['tam', 0] => 'TAM', default => null,
+            ['standard', 2700] => '27', ['reduced_1', 1800] => '18', ['reduced_2', 500] => '5', ['aam', 0] => 'AAM', ['tam', 0] => 'TAM', default => null,
         };
     }
 

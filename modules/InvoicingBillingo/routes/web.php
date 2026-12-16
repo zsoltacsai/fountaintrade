@@ -10,9 +10,9 @@ Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:invoicing-billi
     ->name('invoicing.billingo.')
     ->group(function (): void {
         Route::get('settings', [BillingoConfigurationController::class, 'settings'])->name('settings');
-        Route::get('catalog', [BillingoConfigurationController::class, 'catalog'])->name('catalog');
+        Route::get('catalog', [BillingoConfigurationController::class, 'catalog'])->middleware('throttle:invoicing-billingo-api')->name('catalog');
         Route::put('settings', [BillingoConfigurationController::class, 'saveSettings'])->name('settings.save');
-        Route::post('settings/verify-seller', [BillingoConfigurationController::class, 'verifySeller'])->name('settings.verify-seller');
+        Route::post('settings/verify-seller', [BillingoConfigurationController::class, 'verifySeller'])->middleware('throttle:invoicing-billingo-api')->name('settings.verify-seller');
         Route::get('vat-mappings', [BillingoConfigurationController::class, 'vatMappings'])->name('vat-mappings');
         Route::post('vat-mappings', [BillingoConfigurationController::class, 'saveVatMapping'])->name('vat-mappings.create');
         Route::delete('vat-mappings/{vatRateCode}', [BillingoConfigurationController::class, 'deleteVatMapping'])

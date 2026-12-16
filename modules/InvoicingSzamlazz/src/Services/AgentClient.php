@@ -14,7 +14,8 @@ final class AgentClient
     public function checkConnection(): bool
     {
         try {
-            return Http::timeout((int) config('invoicing-szamlazz.timeout', 20))
+            return Http::withOptions(['allow_redirects' => false])
+                ->timeout((int) config('invoicing-szamlazz.timeout', 20))
                 ->get((string) config('invoicing-szamlazz.endpoint'))
                 ->successful();
         } catch (ConnectionException) {
@@ -25,7 +26,8 @@ final class AgentClient
     public function send(string $field, string $xml): Response
     {
         try {
-            return Http::timeout((int) config('invoicing-szamlazz.timeout', 20))
+            return Http::withOptions(['allow_redirects' => false])
+                ->timeout((int) config('invoicing-szamlazz.timeout', 20))
                 ->attach($field, $xml, 'request.xml')
                 ->post((string) config('invoicing-szamlazz.endpoint'));
         } catch (ConnectionException) {

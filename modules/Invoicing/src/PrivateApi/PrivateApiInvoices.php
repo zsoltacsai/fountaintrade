@@ -286,13 +286,11 @@ final readonly class PrivateApiInvoices
         }
 
         if ($invoice->status === InvoiceStatus::Draft) {
-            $retryAfter = $this->issueLimiter->retryAfter($principal);
+            $retryAfter = $this->issueLimiter->claim($principal);
 
             if ($retryAfter !== null) {
                 return ApiOutcome::error(429, 'rate_limited', 'Too many issue attempts.', headers: ['Retry-After' => (string) $retryAfter], invoiceId: $invoice->id);
             }
-
-            $this->issueLimiter->hit($principal);
         }
 
         $operationKey = 'pa:'.hash('sha256', $principal->tenantId.':'.$invoice->id);
