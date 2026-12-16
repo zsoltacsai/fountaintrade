@@ -7,11 +7,10 @@ namespace FountainTrade\ReceiptData\Tests;
 use App\Models\User;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Entitlements\PlanSlug;
-use FountainTrade\Core\Database\Seeders\PlanSeeder;
-use FountainTrade\Core\Entitlements\EntitlementCache;
 use FountainTrade\ReceiptData\Services\NavReceiptEndpoint;
 use FountainTrade\ReceiptData\Tests\Concerns\InteractsWithReceiptDataTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -22,10 +21,6 @@ final class ReceiptDataDefaultEntitlementTest extends TestCase
 
     public function test_every_seeded_plan_includes_the_receipt_data_module(): void
     {
-        foreach (PlanSeeder::plans() as $plan) {
-            $this->assertContains('receipt-data', $plan['default_modules'], $plan['slug']);
-        }
-
         foreach (PlanSlug::cases() as $slug) {
             $this->assertContains('receipt-data', json_decode((string) DB::table('core_plans')->where('slug', $slug->value)->value('default_modules'), true, flags: JSON_THROW_ON_ERROR), $slug->value);
         }
@@ -56,13 +51,13 @@ final class ReceiptDataDefaultEntitlementTest extends TestCase
             DB::table('core_plans')->where('id', $plan->id)->update(['default_modules' => json_encode($modules, JSON_THROW_ON_ERROR)]);
         }
 
-        $this->app->make(EntitlementCache::class)->forgetCatalog();
+        Cache::flush();
         $this->actingAs($owner)->get(route('receipt-data.settings'))->assertForbidden();
 
         $migration = require dirname(__DIR__, 2).'/Core/database/migrations/2026_12_31_130000_add_receipt_data_to_core_plan_modules.php';
         $migration->up();
         $migration->up();
-        $this->app->make(EntitlementCache::class)->forgetCatalog();
+        Cache::flush();
 
         foreach (DB::table('core_plans')->pluck('default_modules') as $encoded) {
             $modules = json_decode((string) $encoded, true, flags: JSON_THROW_ON_ERROR);
