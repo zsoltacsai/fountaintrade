@@ -29,7 +29,7 @@ final class OfflineReturnRulesTest extends TestCase
     }
 
     /**
-     * @param  array<string, array<string, int|string>>  $lines
+     * @param  array<int|string, array<string, int|string>>  $lines
      * @return array<string, mixed>
      */
     private function payload(string $type, array $lines): array
