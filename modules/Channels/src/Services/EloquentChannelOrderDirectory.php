@@ -35,7 +35,7 @@ final readonly class EloquentChannelOrderDirectory implements ChannelOrderDirect
         $total = (clone $query)->count();
         $rows = $query->orderByDesc('placed_at')->orderByDesc('id')->forPage($page, $perPage)->get();
 
-        return new OrderPage($rows->map(fn (Order $order): OrderSummary => $this->summary($order))->values()->all(), $total, $page, $perPage);
+        return new OrderPage(array_values($rows->map(fn (Order $order): OrderSummary => $this->summary($order))->all()), $total, $page, $perPage);
     }
 
     public function find(int $id): OrderDetail
@@ -50,7 +50,7 @@ final readonly class EloquentChannelOrderDirectory implements ChannelOrderDirect
             $order->tax_total,
             $order->shipping_gross,
             $order->version,
-            $order->lines->map(static fn (OrderLine $line): OrderLineSummary => new OrderLineSummary($line->kind, $line->sku, $line->name, (string) $line->quantity, $line->line_gross, $line->vat_rate_basis_points, $line->product_id))->values()->all(),
+            array_values($order->lines->map(static fn (OrderLine $line): OrderLineSummary => new OrderLineSummary($line->kind, $line->sku, $line->name, (string) $line->quantity, $line->line_gross, $line->vat_rate_basis_points, $line->product_id))->all()),
             array_map(static fn (mixed $value): string => (string) $value, $order->buyer ?? []),
             $order->buyer_note,
             $order->payment_method_title,
