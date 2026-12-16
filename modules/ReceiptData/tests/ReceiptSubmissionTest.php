@@ -1600,6 +1600,23 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertSame('queued', DB::table('receipt_data_submissions')->value('status'));
     }
 
+    public function test_a_non_hungarian_tenant_is_refused_by_the_service_and_the_runner_not_only_by_the_routes(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_1'))]));
+        Queue::fake();
+        $queued = $this->system()->submitAsSystem($this->day());
+
+        DB::table('tenants')->where('id', $this->tenantId)->update(['country_code' => 'DE']);
+
+        $this->assertBlockedSubmit(['module_unavailable']);
+        $this->assertSame([], $this->submissions()->recent());
+        $this->assertNull($this->submissions()->find($queued->id));
+        $this->assertNull($this->runner()->run($queued->id));
+        $this->assertSame(0, $this->requestsTo('/receipt/create'));
+    }
+
     public function test_the_public_entry_points_reject_a_missing_requesting_user_and_only_the_system_path_runs_without_one(): void
     {
         $this->sellOn(self::DAY, [['100', 'standard']]);
