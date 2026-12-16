@@ -20,7 +20,7 @@ final class RevokeProductionCredentialsCommand extends Command
     {
         $argument = $this->argument('tenant');
 
-        if (! is_string($argument) || preg_match('/\A[1-9][0-9]{0,17}\z/', $argument) !== 1) {
+        if (preg_match('/\A[1-9][0-9]{0,17}\z/', $argument) !== 1) {
             $this->error('A positive whole tenant id is required.');
 
             return self::INVALID;
