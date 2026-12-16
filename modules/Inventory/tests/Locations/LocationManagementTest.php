@@ -252,6 +252,8 @@ final class LocationManagementTest extends TestCase
         $this->actAsTenant($planlessId);
         $this->actingAs($planlessManager)->post(route('inventory.locations.store'), ['code' => 'A', 'name' => 'A', 'active' => true])->assertSessionHasErrors('code');
 
+        $this->actingAs($planlessManager)->post(route('inventory.locations.store'), ['code' => 'B', 'name' => 'B', 'active' => false])->assertSessionHasErrors('code');
+
         $this->assertSame(0, DB::table('inventory_locations')->where('tenant_id', $planlessId)->count());
     }
 
