@@ -34,6 +34,11 @@ final class OwnDocumentMigrationDownTest extends TestCase
             $files->up();
         }
 
+        if (! Schema::hasColumn('invoicing_own_documents', 'original_document_id')) {
+            $correction = require dirname(__DIR__).'/database/migrations/2026_12_30_100000_add_correction_columns_to_invoicing_own_documents_table.php';
+            $correction->up();
+        }
+
         $this->truncateDatabaseTables();
         Artisan::call('ft:permissions:sync');
         Artisan::call('ft:plans:seed');
