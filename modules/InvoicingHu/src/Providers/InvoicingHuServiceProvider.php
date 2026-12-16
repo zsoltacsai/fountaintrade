@@ -16,7 +16,7 @@ final class InvoicingHuServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/invoicing-hu.php', 'invoicing-hu');
-        $this->app->singleton(self::PROFILE_BINDING, HungarianInvoiceProfile::class);
+        $this->app->scoped(self::PROFILE_BINDING, HungarianInvoiceProfile::class);
         $this->app->scoped(HungarianIssuanceAdvisor::class);
 
         if (config('invoicing-hu.profile_enabled') === true) {
