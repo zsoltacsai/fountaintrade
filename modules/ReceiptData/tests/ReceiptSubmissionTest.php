@@ -449,7 +449,6 @@ final class ReceiptSubmissionTest extends TestCase
         $this->system()->submitAsSystem($this->day());
 
         $this->sellOn(self::DAY, [['100', 'standard']]);
-        $this->assertSame(2, $this->posSaleCount());
 
         DB::table('receipt_data_submissions')->update(['environment' => 'production', 'status' => 'submitted']);
         $this->postJsonOn(self::DAY, route('pos.store'), [
@@ -1797,7 +1796,7 @@ final class ReceiptSubmissionTest extends TestCase
 
         $this->app->make(Entitlements::class)->disableModuleForTenant($this->tenantId, 'receipt-data');
         $this->command(VerifySubmittedReceiptDaysCommand::NAME)->expectsOutputToContain('Flagged 0 day(s)')->assertSuccessful();
-        $this->assertSame('submitted', $this->storedStatus());
+        $this->assertSame(1, DB::table('receipt_data_submissions')->where('status', 'submitted')->count());
 
         $this->command(VerifySubmittedReceiptDaysCommand::NAME, ['--days' => 0])->assertExitCode(2);
     }

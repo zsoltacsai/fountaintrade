@@ -78,9 +78,9 @@ final readonly class ReceiptSubmissionVerifier
     {
         return [
             'current_hash' => $current?->hash(),
-            'current_total_minor' => $current?->totalMinor ?? 0,
-            'current_sale_documents' => $current?->saleDocumentCount ?? 0,
-            'current_modifying_documents' => $current?->modifyingDocumentCount ?? 0,
+            'current_total_minor' => $current->totalMinor ?? 0,
+            'current_sale_documents' => $current->saleDocumentCount ?? 0,
+            'current_modifying_documents' => $current->modifyingDocumentCount ?? 0,
         ];
     }
 
