@@ -163,8 +163,13 @@ final class TenantDefaultCountryTest extends TestCase
                 ->component('core/TenantSettings')
                 ->where('tenant.default_country', 'AT')
                 ->where('tenant.effective_default_country', 'AT')
-                ->where('countries', fn (mixed $countries): bool => collect($countries)->pluck('value')->contains('HU')
-                    && collect($countries)->pluck('value')->contains('AT')));
+                ->where('countries', static function (mixed $countries): bool {
+                    /** @var list<array{value: string, label: string}> $options */
+                    $options = $countries;
+                    $values = array_column($options, 'value');
+
+                    return in_array('HU', $values, true) && in_array('AT', $values, true);
+                }));
     }
 
     public function test_the_default_country_is_shared_with_every_page(): void

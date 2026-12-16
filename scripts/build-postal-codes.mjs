@@ -25,7 +25,11 @@ for (const line of readFileSync(input, 'utf8').split('\n')) {
         continue;
     }
 
-    (codes[code] ??= []).includes(place) || codes[code].push(place);
+    const list = (codes[code] ??= []);
+
+    if (!list.includes(place)) {
+        list.push(place);
+    }
 }
 
 const sorted = Object.fromEntries(
