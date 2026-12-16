@@ -19,6 +19,7 @@ return [
         \FountainTrade\Channels\Jobs\ProcessLinkWizardPage::class,
         \FountainTrade\Core\Jobs\BuildTenantExport::class,
         \FountainTrade\Import\Jobs\ProcessImportRun::class,
+        \FountainTrade\InvoicingOwn\Jobs\ProcessTaxReport::class,
         \FountainTrade\Invoicing\Jobs\ArchiveInvoicePdf::class,
         \FountainTrade\Pos\Receipts\ReceiptMail::class,
         \FountainTrade\ReceiptData\Jobs\SubmitReceiptData::class,
