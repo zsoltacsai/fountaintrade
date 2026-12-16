@@ -1,0 +1,2 @@
+### 2026-12-16, Fix-pakk A, Pos: mértékegység, mennyiség, „blokk” (Fix-pakk A)
+- Készült: a POS-kosár a mértékegység fordított címkéjét mutatja (hu: „db”), a POS-felületek (eladási lista, részlet, blokk, ütközések, terminál blokk és kijelző) és a blokk e-mail a mennyiséget záró nullák nélkül; a magyar szövegekben „nyugta” helyett „blokk”. Részletek és a megtartott kifejezések: [`docs/handoff/entries/2026-12-16-fix-pack-a-units-quantity-blokk.md`](../../../handoff/entries/2026-12-16-fix-pack-a-units-quantity-blokk.md).

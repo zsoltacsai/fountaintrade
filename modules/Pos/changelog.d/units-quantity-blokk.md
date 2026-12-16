@@ -1,0 +1,1 @@
+- A kosárban a mértékegység fordított címkéje látszik (hu: „db”), a mennyiségek záró nullák nélkül jelennek meg (a blokkon, a blokk e-mailben, a listákon és a terminálon), a magyar szövegekben a „nyugta” helyett „blokk” szerepel. A tárolt és az API-ban kiadott értékek változatlanok.

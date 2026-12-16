@@ -1,0 +1,2 @@
+### 2026-12-16, Fix-pakk A, Catalog: mértékegység-címke a termékoldalon (Fix-pakk A)
+- Készült: a termékek táblájában az ár melletti egység a fordított címkét mutatja (hu: „db” a `pcs` helyett); a `catalog::products.units.*` kulcsok és a tárolt érték változatlan. Részletek: [`docs/handoff/entries/2026-12-16-fix-pack-a-units-quantity-blokk.md`](../../../handoff/entries/2026-12-16-fix-pack-a-units-quantity-blokk.md).

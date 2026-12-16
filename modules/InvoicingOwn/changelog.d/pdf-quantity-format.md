@@ -1,0 +1,1 @@
+- A számla PDF tételeinek mennyisége záró nullák nélkül, a nyelv tizedesjelével jelenik meg (megjelenítés; az adat nem változik).
