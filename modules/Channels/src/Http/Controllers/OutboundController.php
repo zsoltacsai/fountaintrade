@@ -40,10 +40,13 @@ final readonly class OutboundController
                 'reserve' => $status->settings->reserve,
                 'delay' => $status->settings->delaySeconds,
                 'rate_limit' => $status->settings->rateLimitPerMinute,
+                'price_sync' => $status->settings->priceSync,
+                'price_source' => $status->settings->priceSource,
             ],
             'locations' => array_map(static fn (LocationData $location): array => ['id' => $location->id, 'name' => $location->name], $this->locations->all()),
             'deviations' => array_map(static fn (DeviationRow $row): array => [
                 'item_id' => $row->itemId,
+                'kind' => $row->kind,
                 'product_id' => $row->productId,
                 'sku' => $row->productSku,
                 'external_id' => $row->externalId,
@@ -73,6 +76,8 @@ final readonly class OutboundController
             $request->string('reserve')->toString(),
             $request->integer('delay'),
             $request->integer('rate_limit'),
+            $request->boolean('price_sync'),
+            $request->string('price_source')->toString(),
         );
 
         return $this->done($request, $connection, 'saved');

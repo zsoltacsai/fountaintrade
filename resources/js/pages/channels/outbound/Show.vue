@@ -14,10 +14,13 @@ const props = defineProps<{
         reserve: string;
         delay: number;
         rate_limit: number;
+        price_sync: boolean;
+        price_source: string;
     };
     locations: { id: number; name: string }[];
     deviations: {
         item_id: number;
+        kind: string;
         product_id: number;
         sku: string | null;
         external_id: string | null;
@@ -40,6 +43,8 @@ const form = useForm({
     reserve: props.settings.reserve,
     delay: props.settings.delay,
     rate_limit: props.settings.rate_limit,
+    price_sync: props.settings.price_sync,
+    price_source: props.settings.price_source,
 });
 const live = useForm({ reason: props.live_reasons[0] ?? 'other' });
 
@@ -146,6 +151,37 @@ const reload = () => router.reload();
                     data-test="outbound-rate"
                 />
             </label>
+            <label class="flex items-center gap-2 text-sm">
+                <input
+                    v-model="form.price_sync"
+                    type="checkbox"
+                    data-test="outbound-price-sync"
+                />
+                {{ t('channels::channels.outbound.settings.price_sync') }}
+            </label>
+            <label class="flex flex-col gap-1 text-sm">
+                {{ t('channels::channels.outbound.settings.price_source') }}
+                <select
+                    v-model="form.price_source"
+                    class="rounded-md border px-2 py-1"
+                    data-test="outbound-price-source"
+                >
+                    <option value="vendolum">
+                        {{
+                            t(
+                                'channels::channels.outbound.settings.source_vendolum',
+                            )
+                        }}
+                    </option>
+                    <option value="store">
+                        {{
+                            t(
+                                'channels::channels.outbound.settings.source_store',
+                            )
+                        }}
+                    </option>
+                </select>
+            </label>
             <div>
                 <Button
                     type="submit"
@@ -209,6 +245,7 @@ const reload = () => router.reload();
             <table v-else class="w-full text-left text-sm">
                 <thead>
                     <tr class="border-b">
+                        <th class="py-2" />
                         <th class="py-2">
                             {{
                                 t(
@@ -231,6 +268,13 @@ const reload = () => router.reload();
                         :key="row.item_id"
                         class="border-b"
                     >
+                        <td class="py-2">
+                            {{
+                                row.kind === 'price'
+                                    ? t('channels::channels.outbound.deviations.kinds.price')
+                                    : t('channels::channels.outbound.deviations.kinds.stock')
+                            }}
+                        </td>
                         <td class="py-2">{{ row.sku ?? row.external_id }}</td>
                         <td class="py-2">{{ row.quantity }}</td>
                     </tr>

@@ -241,6 +241,7 @@ return [
         'invalid_selection' => 'You can select at most 1000 results at once.',
         'sku_too_long' => 'The SKU is longer than 190 characters, so it cannot be linked.',
         'invalid_filter' => 'The search or filter value is invalid.',
+        'currency_mismatch' => 'The store currency differs from your workspace currency, so prices cannot be synced to this store.',
         'invalid_settings' => 'The sync settings are out of range. Check the reserve, the delay and the request limit.',
         'invalid_location' => 'Choose locations that exist in your workspace.',
         'locations_required' => 'Choose at least one stock location before taking the connection live.',
@@ -259,6 +260,10 @@ return [
             'reserve' => 'Reserve',
             'delay' => 'Delay before sending (seconds)',
             'rate_limit' => 'Requests per minute',
+            'price_sync' => 'Send prices to the store',
+            'price_source' => 'Source of truth for prices',
+            'source_vendolum' => 'Vendolum',
+            'source_store' => 'The store',
             'save' => 'Save settings',
         ],
         'live' => [
@@ -274,6 +279,7 @@ return [
         'deviations' => [
             'title' => 'Values waiting to be sent',
             'empty' => 'Nothing is waiting to be sent.',
+            'kinds' => ['stock' => 'Stock', 'price' => 'Price'],
             'columns' => ['product' => 'Store product', 'quantity' => 'Quantity to send'],
         ],
         'counts' => ['pending' => 'Waiting', 'failed' => 'Failed'],

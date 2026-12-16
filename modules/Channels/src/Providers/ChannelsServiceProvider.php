@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Channels\Providers;
 
 use FountainTrade\Catalog\Events\ProductArchived;
+use FountainTrade\Catalog\Events\ProductPriceChanged;
 use FountainTrade\Catalog\Events\ProductDeleted;
 use FountainTrade\Channels\Console\DispatchOutboundCommand;
 use FountainTrade\Channels\Console\PauseConnectionCommand;
@@ -18,6 +19,7 @@ use FountainTrade\Channels\Events\ProductLinksChanged;
 use FountainTrade\Channels\Http\ChannelsErrorRenderer;
 use FountainTrade\Channels\Import\ProductLinkReferenceGuard;
 use FountainTrade\Channels\Listeners\ExcludeLinksOfRemovedProducts;
+use FountainTrade\Channels\Listeners\MarkPriceForOutbound;
 use FountainTrade\Channels\Listeners\MarkStockForOutbound;
 use FountainTrade\Channels\Listeners\RecordChannelsAudit;
 use FountainTrade\Channels\Security\HostResolver;
@@ -65,6 +67,7 @@ final class ChannelsServiceProvider extends ServiceProvider
         Event::listen(ConnectionChanged::class, RecordChannelsAudit::class);
         Event::listen(ProductLinksChanged::class, RecordChannelsAudit::class);
         Event::listen(StockChanged::class, MarkStockForOutbound::class);
+        Event::listen(ProductPriceChanged::class, MarkPriceForOutbound::class);
         Event::listen(ProductArchived::class, ExcludeLinksOfRemovedProducts::class);
         Event::listen(ProductDeleted::class, ExcludeLinksOfRemovedProducts::class);
 

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace FountainTrade\Channels\Services;
 
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
+use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Channels\Contracts\ConnectionMode;
 use FountainTrade\Channels\Contracts\ConnectionStatus;
 use FountainTrade\Channels\Contracts\ConnectorFailure;
@@ -12,6 +14,7 @@ use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Contracts\LinkStatus;
+use FountainTrade\Channels\Contracts\OutboundPrice;
 use FountainTrade\Channels\Contracts\OutboundStock;
 use FountainTrade\Channels\Contracts\PushResult;
 use FountainTrade\Channels\Contracts\PushStatus;
@@ -20,6 +23,7 @@ use FountainTrade\Channels\Events\SyncItemFailed;
 use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Models\OutboundItem;
 use FountainTrade\Channels\Models\ProductLink;
+use FountainTrade\Core\Contracts\Money\Currency;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +33,10 @@ use Illuminate\Support\Str;
 final readonly class OutboundDispatcher
 {
     public const string FLAG = 'channels.stock-sync';
+
+    public const string PRICE_FLAG = 'channels.price-sync';
+
+    private const string DROP = 'drop';
 
     public const int MAX_ATTEMPTS = 8;
 
@@ -49,6 +57,8 @@ final readonly class OutboundDispatcher
         private ConnectorRegistry $registry,
         private ConnectorSessions $sessions,
         private OutboundQuantity $quantity,
+        private ProductCatalog $catalog,
+        private OutboundPriceCalculator $prices,
     ) {}
 
     public function run(int $connectionId): ?int
@@ -75,19 +85,44 @@ final readonly class OutboundDispatcher
             return $this->waitSeconds($connection->refresh()) ?? 60;
         }
 
-        for ($batch = 0; $batch < self::MAX_BATCHES_PER_RUN; $batch++) {
-            $outcome = $this->runBatch($connection->refresh());
+        $capped = false;
 
-            if ($outcome === false) {
-                return $this->waitSeconds($connection->refresh()) ?? $this->nextDueIn($connection);
+        foreach ($this->kinds($connection) as $kind) {
+            for ($batch = 0; $batch < self::MAX_BATCHES_PER_RUN; $batch++) {
+                $outcome = $this->runBatch($connection->refresh(), $kind);
+
+                if ($outcome === false) {
+                    return $this->waitSeconds($connection->refresh()) ?? $this->nextDueIn($connection);
+                }
+
+                if ($outcome === null) {
+                    continue 2;
+                }
             }
 
-            if ($outcome === null) {
-                return $this->nextDueIn($connection);
-            }
+            $capped = true;
         }
 
-        return 1;
+        return $capped ? 1 : $this->nextDueIn($connection);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function kinds(Connection $connection): array
+    {
+        $kinds = [OutboundItem::KIND_STOCK];
+
+        try {
+            $this->gate->assert(self::PRICE_FLAG);
+
+            if (OutboundSettingsData::of($connection, [])->priceSync) {
+                $kinds[] = OutboundItem::KIND_PRICE;
+            }
+        } catch (InvalidChannelOperation) {
+        }
+
+        return $kinds;
     }
 
     private function waitSeconds(Connection $connection): ?int
@@ -166,12 +201,13 @@ final readonly class OutboundDispatcher
         Connection::query()->whereKey($connection->id)->update(['probe_at' => now()->addSeconds($interval)]);
     }
 
-    private function runBatch(Connection $connection): ?bool
+    private function runBatch(Connection $connection, string $kind): ?bool
     {
-        $capabilities = $this->registry->get($connection->connector)->capabilities();
+        $connector = $this->registry->get($connection->connector);
+        $capabilities = $connector->capabilities();
         $live = $connection->mode === ConnectionMode::Live;
         $token = (string) Str::uuid();
-        $items = $this->claim($connection, $capabilities->batchSize, $token);
+        $items = $this->claim($connection, $capabilities->batchSize, $token, $kind);
 
         if ($items->isEmpty()) {
             return null;
@@ -179,45 +215,43 @@ final readonly class OutboundDispatcher
 
         $links = ProductLink::query()->whereIn('id', $items->pluck('link_id')->all())->get()->keyBy('id');
         $usable = $links->filter(static fn (ProductLink $link): bool => in_array($link->status, [LinkStatus::Linked, LinkStatus::Excluded], true) && $link->external_id !== null);
-        $quantities = $this->quantity->forProducts(
-            $connection,
-            array_values(array_unique($usable->where('status', LinkStatus::Linked)->pluck('product_id')->map(static fn (mixed $id): int => (int) $id)->all())),
-            $capabilities->integerStock,
-        );
-        $hasLocations = $this->quantity->locationIds($connection) !== [];
+        $prepared = $kind === OutboundItem::KIND_PRICE
+            ? $this->preparePrices($connection, $items, $usable)
+            : $this->prepareStock($connection, $items, $usable, $capabilities->integerStock);
 
         $send = [];
 
         foreach ($items as $item) {
             $link = $usable->get($item->link_id);
+            $row = $prepared[$item->id] ?? self::DROP;
 
-            if ($link === null) {
+            if ($link === null || $row === self::DROP) {
                 $this->drop($item, $token);
 
                 continue;
             }
 
-            $quantity = $link->status === LinkStatus::Excluded ? '0' : ($quantities[$link->product_id] ?? null);
-
-            if ($quantity === null) {
-                $this->fail($connection, $item, $token, $hasLocations ? 'quantity_unavailable' : 'no_locations');
+            if (is_string($row)) {
+                $this->fail($connection, $item, $token, $row);
 
                 continue;
             }
 
-            if (sha1($quantity) === $link->stock_synced_hash) {
+            $synced = $kind === OutboundItem::KIND_PRICE ? $link->price_synced_hash : $link->stock_synced_hash;
+
+            if ($row['hash'] === $synced) {
                 $this->drop($item, $token);
 
                 continue;
             }
 
             if (! $live) {
-                $this->hold($item, $token, $quantity);
+                $this->hold($item, $token, $row['value']);
 
                 continue;
             }
 
-            $send[(string) $link->external_id] = [$item, $link, $quantity];
+            $send[(string) $link->external_id] = [$item, $link, $row['hash'], $row['payload']];
         }
 
         if ($send === []) {
@@ -235,14 +269,13 @@ final readonly class OutboundDispatcher
 
         RateLimiter::hit($key, 60);
 
-        $payload = array_values(array_map(
-            static fn (array $row): OutboundStock => new OutboundStock((string) $row[1]->external_id, $row[2], $row[1]->external_parent_id),
-            $send,
-        ));
+        $payload = array_values(array_map(static fn (array $row): OutboundStock|OutboundPrice => $row[3], $send));
 
         try {
             $session = $this->sessions->open($connection->id, [ConnectionStatus::Active, ConnectionStatus::Degraded]);
-            $result = $session->connector->pushStock($session->access, $payload);
+            $result = $kind === OutboundItem::KIND_PRICE
+                ? $session->connector->pushPrices($session->access, array_values(array_filter($payload, static fn (object $item): bool => $item instanceof OutboundPrice)))
+                : $session->connector->pushStock($session->access, array_values(array_filter($payload, static fn (object $item): bool => $item instanceof OutboundStock)));
         } catch (ConnectorFailure $failure) {
             return $this->callFailed($connection, $send, $token, $failure);
         } catch (InvalidChannelOperation) {
@@ -250,22 +283,91 @@ final readonly class OutboundDispatcher
         }
 
         $this->callSucceeded($connection);
-        $this->applyResult($connection, $send, $token, $result);
+        $this->applyResult($connection, $send, $token, $result, $kind);
 
         return true;
     }
 
     /**
+     * @param  Collection<int, OutboundItem>  $items
+     * @param  Collection<int, ProductLink>  $usable
+     * @return array<int, array{value: string, hash: string, payload: OutboundStock}|string>
+     */
+    private function prepareStock(Connection $connection, Collection $items, Collection $usable, bool $integer): array
+    {
+        $quantities = $this->quantity->forProducts(
+            $connection,
+            array_values(array_unique($usable->where('status', LinkStatus::Linked)->pluck('product_id')->map(static fn (mixed $id): int => (int) $id)->all())),
+            $integer,
+        );
+        $hasLocations = $this->quantity->locationIds($connection) !== [];
+        $rows = [];
+
+        foreach ($items as $item) {
+            $link = $usable->get($item->link_id);
+
+            if ($link === null) {
+                $rows[$item->id] = self::DROP;
+
+                continue;
+            }
+
+            $quantity = $link->status === LinkStatus::Excluded ? '0' : ($quantities[$link->product_id] ?? null);
+
+            $rows[$item->id] = $quantity === null
+                ? ($hasLocations ? 'quantity_unavailable' : 'no_locations')
+                : ['value' => $quantity, 'hash' => sha1($quantity), 'payload' => new OutboundStock((string) $link->external_id, $quantity, $link->external_parent_id)];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  Collection<int, OutboundItem>  $items
+     * @param  Collection<int, ProductLink>  $usable
+     * @return array<int, array{value: string, hash: string, payload: OutboundPrice}|string>
+     */
+    private function preparePrices(Connection $connection, Collection $items, Collection $usable): array
+    {
+        $products = $this->catalog->findMany(array_values(array_unique($usable->where('status', LinkStatus::Linked)->pluck('product_id')->map(static fn (mixed $id): int => (int) $id)->all())));
+        $rows = [];
+
+        foreach ($items as $item) {
+            $link = $usable->get($item->link_id);
+
+            if ($link === null || $link->status !== LinkStatus::Linked) {
+                $rows[$item->id] = self::DROP;
+
+                continue;
+            }
+
+            $price = $this->prices->calculate($connection, $link, $products[$link->product_id] ?? null);
+
+            $rows[$item->id] = is_string($price)
+                ? $price
+                : ['value' => $this->display($price), 'hash' => $this->prices->hash($price), 'payload' => $price];
+        }
+
+        return $rows;
+    }
+
+    private function display(OutboundPrice $price): string
+    {
+        return (string) BigDecimal::ofUnscaledValue($price->amountMinor, Currency::of($price->currencyCode)->fractionDigits).' '.$price->currencyCode;
+    }
+
+    /**
      * @return Collection<int, OutboundItem>
      */
-    private function claim(Connection $connection, int $limit, string $token): Collection
+    private function claim(Connection $connection, int $limit, string $token, string $kind): Collection
     {
-        $ids = DB::transaction(function () use ($connection, $limit, $token): array {
+        $ids = DB::transaction(function () use ($connection, $limit, $token, $kind): array {
             $now = now();
 
             $ids = DB::table('channels_outbound_items')
                 ->where('tenant_id', $connection->tenant_id)
                 ->where('connection_id', $connection->id)
+                ->where('kind', $kind)
                 ->where(static function ($query) use ($now): void {
                     $query->where(static function ($due) use ($now): void {
                         $due->where('status', OutboundItem::DIRTY)->where('not_before', '<=', $now);
@@ -378,11 +480,11 @@ final readonly class OutboundDispatcher
     }
 
     /**
-     * @param  array<string, array{0: OutboundItem, 1: ProductLink, 2: string}>  $send
+     * @param  array<string, array{0: OutboundItem, 1: ProductLink, 2: string, 3: OutboundStock|OutboundPrice}>  $send
      */
-    private function applyResult(Connection $connection, array $send, string $token, PushResult $result): void
+    private function applyResult(Connection $connection, array $send, string $token, PushResult $result, string $kind): void
     {
-        foreach ($send as $externalId => [$item, $link, $quantity]) {
+        foreach ($send as $externalId => [$item, $link, $hash]) {
             $itemResult = $result->resultFor((string) $externalId);
 
             if ($itemResult === null) {
@@ -392,21 +494,19 @@ final readonly class OutboundDispatcher
             }
 
             match ($itemResult->status) {
-                PushStatus::Ok => $this->succeed($item, $link, $token, $quantity),
+                PushStatus::Ok => $this->succeed($item, $link, $token, $hash, $kind),
                 PushStatus::Retryable => $this->retry($connection, $item, $token, $itemResult->errorCode ?? 'retryable'),
                 PushStatus::Rejected => $this->reject($connection, $item, $link, $token, $itemResult->errorCode ?? 'rejected'),
             };
         }
     }
 
-    private function succeed(OutboundItem $item, ProductLink $link, string $token, string $quantity): void
+    private function succeed(OutboundItem $item, ProductLink $link, string $token, string $hash, string $kind): void
     {
-        DB::transaction(function () use ($item, $link, $token, $quantity): void {
-            ProductLink::query()->whereKey($link->id)->update([
-                'stock_synced_hash' => sha1($quantity),
-                'stock_synced_at' => now(),
-                'warning' => null,
-            ]);
+        DB::transaction(function () use ($item, $link, $token, $hash, $kind): void {
+            ProductLink::query()->whereKey($link->id)->update($kind === OutboundItem::KIND_PRICE
+                ? ['price_synced_hash' => $hash, 'price_synced_at' => now()]
+                : ['stock_synced_hash' => $hash, 'stock_synced_at' => now(), 'warning' => null]);
 
             $this->guarded($item, $token)->delete();
         });
@@ -424,7 +524,7 @@ final readonly class OutboundDispatcher
     }
 
     /**
-     * @param  array<string, array{0: OutboundItem, 1: ProductLink, 2: string}>  $send
+     * @param  array<string, array{0: OutboundItem, 1: ProductLink, 2: string, 3: OutboundStock|OutboundPrice}>  $send
      */
     private function callFailed(Connection $connection, array $send, string $token, ConnectorFailure $failure): bool
     {

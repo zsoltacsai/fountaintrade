@@ -24,6 +24,7 @@ final readonly class ChannelsErrorRenderer
         'invalid_credentials' => 'channels::channels.errors.invalid_credentials',
         'invalid_name' => 'channels::channels.errors.invalid_name',
         'invalid_reason' => 'channels::channels.errors.invalid_reason',
+        'currency_mismatch' => 'channels::channels.errors.currency_mismatch',
         'invalid_settings' => 'channels::channels.errors.invalid_settings',
         'invalid_location' => 'channels::channels.errors.invalid_location',
         'locations_required' => 'channels::channels.errors.locations_required',
