@@ -57,6 +57,7 @@ final readonly class CompletionWriter
         private OrderAnnouncer $announcer,
         private ModuleGate $gate,
         private CostCalculator $costs,
+        private OrderReservations $reservations,
     ) {}
 
     public function complete(ProductionOrder $order, CompletionInput $input, ?int $actorId): Completion
@@ -227,6 +228,7 @@ final readonly class CompletionWriter
             }
 
             $locked->save();
+            $this->reservations->sync($locked);
             $this->announcer->changed($action, $locked, $previous, $actorId);
             $this->announce($locked, $completion, $movementIds, $actorId);
 

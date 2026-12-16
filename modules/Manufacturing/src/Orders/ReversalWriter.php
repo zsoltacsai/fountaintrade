@@ -37,6 +37,7 @@ final readonly class ReversalWriter
         private StockLedger $ledger,
         private OrderAnnouncer $announcer,
         private ModuleGate $gate,
+        private OrderReservations $reservations,
     ) {}
 
     public function reverse(ProductionOrder $order, Completion $completion, string $operationKey, string $reason, ?int $actorId): Completion
@@ -163,6 +164,7 @@ final readonly class ReversalWriter
             }
 
             $locked->save();
+            $this->reservations->sync($locked);
             $this->announcer->changed('updated', $locked, $previous, $actorId);
             $this->announce($locked, $reversal, $original, $movementIds, $actorId);
 

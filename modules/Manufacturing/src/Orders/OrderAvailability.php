@@ -7,16 +7,14 @@ namespace FountainTrade\Manufacturing\Orders;
 use Carbon\CarbonImmutable;
 use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockLots;
-use FountainTrade\Manufacturing\Contracts\ProductionOrderStatus;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
-use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
 use FountainTrade\Manufacturing\Support\TenantClock;
 
 final readonly class OrderAvailability
 {
-    public function __construct(private StockLedger $ledger, private StockLots $lots, private ModuleGate $gate, private TenantClock $clock) {}
+    public function __construct(private StockLedger $ledger, private StockLots $lots, private ModuleGate $gate, private TenantClock $clock, private OrderReservations $reservations) {}
 
     /**
      * @return array<int, array{required: string, consumed: string, remaining: string, on_hand: string, expired: string, reserved: string, free: string, shortage: string}>
@@ -29,7 +27,7 @@ final readonly class OrderAvailability
 
         $order->loadMissing('components');
         $today ??= $this->clock->today();
-        $reserved = $this->reservedByOthers($order);
+        $reserved = $this->reservations->reservedAt($order->location_id, $order->id);
         $result = [];
 
         foreach ($order->components as $component) {
@@ -53,30 +51,6 @@ final readonly class OrderAvailability
         }
 
         return $result;
-    }
-
-    /**
-     * @return array<int, int>
-     */
-    private function reservedByOthers(ProductionOrder $order): array
-    {
-        $open = array_map(static fn (ProductionOrderStatus $status): string => $status->value, ProductionOrderStatus::openStatuses());
-        $reserved = [];
-
-        $components = ProductionOrderComponent::query()
-            ->whereIn('order_id', ProductionOrder::query()
-                ->where('location_id', $order->location_id)
-                ->where('id', '!=', $order->id)
-                ->whereIn('status', $open)
-                ->select('id'))
-            ->get(['component_product_id', 'required_quantity', 'consumed_quantity']);
-
-        foreach ($components as $component) {
-            $remaining = max(0, Quantity::toMillis($component->required_quantity) - Quantity::toMillis($component->consumed_quantity));
-            $reserved[$component->component_product_id] = ($reserved[$component->component_product_id] ?? 0) + $remaining;
-        }
-
-        return $reserved;
     }
 
     private function expired(int $locationId, int $productId, CarbonImmutable $today): int

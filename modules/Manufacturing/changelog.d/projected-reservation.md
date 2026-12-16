@@ -1,0 +1,1 @@
+- Vezetett foglalás: `manufacturing_order_reservations` tábla, amelyet a rendelés életciklusa és a készrejelentés/visszavonás tranzakción belül frissít; az elérhetőség ebből számol.
