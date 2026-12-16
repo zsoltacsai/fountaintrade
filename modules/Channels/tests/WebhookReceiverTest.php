@@ -58,11 +58,19 @@ final class WebhookReceiverTest extends TestCase
         $this->actingAs($owner);
         Queue::fake();
 
-        $this->connectionId = $this->connectionIn(ConnectionStatus::Paired)->id;
+        $this->connectionId = $this->pairedConnection();
 
         if ($registered) {
             $this->app->make(Connections::class)->confirm($this->connectionId);
         }
+    }
+
+    private function pairedConnection(): int
+    {
+        $connection = $this->connectionIn(ConnectionStatus::Paired);
+        $connection->forceFill(['last_verified_at' => now()])->save();
+
+        return $connection->id;
     }
 
     private function key(int $registration = 0): string
@@ -135,7 +143,7 @@ final class WebhookReceiverTest extends TestCase
         [$this->tenantId, $owner] = $this->tenantWithMember();
         $this->actAsTenant($this->tenantId);
         $this->actingAs($owner);
-        $this->connectionId = $this->connectionIn(ConnectionStatus::Paired)->id;
+        $this->connectionId = $this->pairedConnection();
 
         $this->app->make(Connections::class)->confirm($this->connectionId);
 
@@ -151,7 +159,7 @@ final class WebhookReceiverTest extends TestCase
         [$this->tenantId, $owner] = $this->tenantWithMember();
         $this->actAsTenant($this->tenantId);
         $this->actingAs($owner);
-        $this->connectionId = $this->connectionIn(ConnectionStatus::Paired)->id;
+        $this->connectionId = $this->pairedConnection();
         $this->connector->failure = ConnectorFailureReason::Unavailable;
 
         $this->app->make(Connections::class)->confirm($this->connectionId);

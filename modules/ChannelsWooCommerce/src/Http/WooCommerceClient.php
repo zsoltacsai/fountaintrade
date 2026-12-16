@@ -86,7 +86,7 @@ final readonly class WooCommerceClient
             $response = $access->http($this->http)
                 ->withBasicAuth($key, $secret)
                 ->acceptJson()
-                ->delete(self::API_BASE.ltrim($path, '/'), $query);
+                ->delete(self::API_BASE.ltrim($path, '/').($query === [] ? '' : '?'.http_build_query($query)));
         } catch (ConnectionException $exception) {
             throw ConnectorFailure::of(TransportFailure::reasonOf($exception));
         } catch (Throwable) {
