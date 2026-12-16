@@ -34,11 +34,6 @@ final class OwnDocumentMigrationDownTest extends TestCase
             $files->up();
         }
 
-        if (! Schema::hasColumn('invoicing_own_documents', 'original_document_id')) {
-            $correction = require dirname(__DIR__).'/database/migrations/2026_12_30_100000_add_correction_columns_to_invoicing_own_documents_table.php';
-            $correction->up();
-        }
-
         $this->truncateDatabaseTables();
         Artisan::call('ft:permissions:sync');
         Artisan::call('ft:plans:seed');
@@ -91,7 +86,7 @@ final class OwnDocumentMigrationDownTest extends TestCase
         $this->assertTrue(Schema::hasColumn('invoicing_own_documents', 'original_document_id'));
     }
 
-    public function test_the_correction_columns_down_migration_refuses_when_corrective_documents_exist(): void
+    public function test_the_correction_columns_down_migration_is_empty_and_keeps_the_chain_data(): void
     {
         [$tenantId] = $this->readyTenant();
         $this->insertRawDocument($tenantId, $this->openSeriesRow()->id, 1);
@@ -109,14 +104,10 @@ final class OwnDocumentMigrationDownTest extends TestCase
         ]);
         $migration = require dirname(__DIR__).'/database/migrations/2026_12_30_100000_add_correction_columns_to_invoicing_own_documents_table.php';
 
-        try {
-            $migration->down();
-            $this->fail('The down migration must not drop references of corrective documents.');
-        } catch (RuntimeException $exception) {
-            $this->assertStringContainsString('corrective legal documents', $exception->getMessage());
-        }
+        $migration->down();
 
         $this->assertTrue(Schema::hasColumn('invoicing_own_documents', 'original_document_id'));
+        $this->assertSame($rootId, (int) DB::table('invoicing_own_documents')->where('type', 'storno')->value('original_document_id'));
     }
 
     private function runMigration(string $direction): void

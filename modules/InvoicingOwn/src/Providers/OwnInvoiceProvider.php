@@ -39,6 +39,7 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
         private OwnDocumentPdf $pdf,
         private InvoicePdfStore $store,
         private InvoiceCountryProfileRegistry $profiles,
+        private OwnIssuanceGate $gate,
     ) {}
 
     public function code(): string
@@ -86,6 +87,10 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
         }
 
         $existing = OwnDocument::query()->where('operation_key', $operationKey)->first();
+
+        if ($existing === null) {
+            $this->assertEntitled($invoice);
+        }
 
         if ($existing === null && ! $this->issuanceReady()) {
             throw InvoiceProviderRejected::because('own_issuance_not_ready');
@@ -200,11 +205,26 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
 
         $existing = OwnDocument::query()->where('operation_key', $operationKey)->first();
 
+        if ($existing === null) {
+            $this->assertEntitled($invoice);
+        }
+
         if ($existing === null && ! $this->derivedReady($invoice, $type, $original)) {
             throw InvoiceProviderRejected::because('own_issuance_not_ready');
         }
 
         return $this->issueAndRender($invoice, $operationKey, $original);
+    }
+
+    private function assertEntitled(InvoiceData $invoice): void
+    {
+        if (! $this->gate->packageEntitled()) {
+            throw InvoiceProviderRejected::because('package_not_entitled');
+        }
+
+        if (! $this->gate->actorMayIssue($invoice->actorId)) {
+            throw InvoiceProviderRejected::because('not_authorized');
+        }
     }
 
     private function issueAndRender(InvoiceData $invoice, string $operationKey, ?InvoiceData $original): InvoiceProviderResult

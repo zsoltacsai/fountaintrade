@@ -34,22 +34,5 @@ return new class extends Migration
         }
     }
 
-    public function down(): void
-    {
-        if (Schema::hasTable('invoicing_own_documents') && DB::table('invoicing_own_documents')->whereNotNull('original_document_id')->exists()) {
-            throw new RuntimeException('The invoicing_own_documents table holds corrective legal documents; the references to their originals are not dropped.');
-        }
-
-        if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
-            Schema::table('invoicing_own_documents', function (Blueprint $table): void {
-                $table->dropForeign(self::FOREIGN);
-            });
-        }
-
-        Schema::table('invoicing_own_documents', function (Blueprint $table): void {
-            $table->dropUnique(self::CHAIN_UNIQUE);
-            $table->dropUnique(self::TENANT_ID_UNIQUE);
-            $table->dropColumn(['original_document_id', 'modification_index']);
-        });
-    }
+    public function down(): void {}
 };

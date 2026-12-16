@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingOwn\Tests;
 
+use App\Models\User;
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
+use FountainTrade\Invoicing\Contracts\Country\NumberingRules;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
@@ -15,8 +18,14 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingOwn\Documents\CanonicalJson;
+use FountainTrade\InvoicingOwn\Documents\OwnCorrectionRequest;
+use FountainTrade\InvoicingOwn\Documents\OwnDocumentInput;
+use FountainTrade\InvoicingOwn\Documents\OwnDocumentWriter;
+use FountainTrade\InvoicingOwn\Documents\OwnIssueRefused;
 use FountainTrade\InvoicingOwn\Models\OwnDocument;
 use FountainTrade\InvoicingOwn\Providers\OwnInvoiceProvider;
+use FountainTrade\InvoicingOwn\Providers\OwnIssuanceGate;
+use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuota;
 use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
 use FountainTrade\InvoicingOwn\Tests\Support\PdfText;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -270,6 +279,125 @@ final class OwnCorrectionTest extends TestCase
         $this->assertFalse($provider->isLocallyReady($invoice, InvoiceOperation::Storno, $original, $this->credentials()));
         $this->assertRejected('own_issuance_not_ready', fn () => $provider->requestStorno($invoice, $original, $this->credentials(), 'storno-gate'));
         $this->assertSame(1, OwnDocument::query()->count());
+    }
+
+    public function test_a_correction_needs_the_issue_permission_of_its_actor(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $original = $this->issueOriginal($tenantId, 'orig-18');
+        $stranger = User::factory()->create();
+
+        foreach ([$stranger->id, 2_000_000_000] as $actorId) {
+            $invoice = $this->invoiceData(id: $this->insertInvoiceRow($tenantId, 'storno-actor-'.$actorId), tenantId: $tenantId, lines: $this->negatedLines(), netTotal: -15, vatTotal: -4, grossTotal: -19, type: InvoiceType::Storno, originalInvoiceId: $original->id, actorId: $actorId);
+
+            $this->assertRejected('not_authorized', fn () => $this->provider()->requestStorno($invoice, $original, $this->credentials(), 'storno-actor-'.$actorId));
+        }
+
+        $normal = $this->invoiceData(id: $this->insertInvoiceRow($tenantId, 'issue-actor'), tenantId: $tenantId, actorId: $stranger->id);
+        $this->assertRejected('not_authorized', fn () => $this->provider()->issue($normal, $this->credentials(), 'issue-actor'));
+        $this->assertSame(1, OwnDocument::query()->count());
+    }
+
+    public function test_a_correction_needs_the_invoicing_package_of_the_tenant(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $original = $this->issueOriginal($tenantId, 'orig-19');
+        $entitlements = $this->app->make(Entitlements::class);
+        $entitlements->disableModuleForTenant($tenantId, OwnIssuanceGate::MODULE);
+        $entitlements->forget($tenantId);
+
+        $this->assertRejected('package_not_entitled', fn () => $this->storno($tenantId, $original, 'storno-no-package'));
+        $this->assertRejected('package_not_entitled', fn () => $this->modification($tenantId, $original, 'mod-no-package'));
+        $this->assertRejected('package_not_entitled', fn () => $this->issueOriginal($tenantId, 'orig-19b'));
+        $this->assertSame(1, OwnDocument::query()->count());
+
+        $entitlements->resetModuleForTenant($tenantId, OwnIssuanceGate::MODULE);
+        $entitlements->forget($tenantId);
+        $this->storno($tenantId, $original, 'storno-package-back');
+        $this->assertSame(1, OwnDocument::query()->where('type', 'storno')->count());
+    }
+
+    public function test_a_tenant_without_a_plan_is_not_entitled(): void
+    {
+        [$tenantId] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+
+        $this->assertFalse($this->app->make(OwnIssuanceGate::class)->packageEntitled());
+    }
+
+    public function test_the_correction_keeps_the_currency_and_inherits_the_profile_of_the_original(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $original = $this->issueOriginal($tenantId, 'orig-20');
+        $invoice = $this->invoiceData(id: $this->insertInvoiceRow($tenantId, 'storno-eur'), tenantId: $tenantId, lines: $this->negatedLines(), netTotal: -15, vatTotal: -4, grossTotal: -19, type: InvoiceType::Storno, originalInvoiceId: $original->id, currencyCode: 'EUR');
+
+        $this->assertRejected('currency_mismatch', fn () => $this->provider()->requestStorno($invoice, $original, $this->credentials(), 'storno-eur'));
+        $this->assertSame(1, OwnDocument::query()->count());
+    }
+
+    public function test_the_derived_document_records_the_profile_and_currency_of_the_original(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $original = $this->issueOriginal($tenantId, 'orig-21');
+
+        $this->modification($tenantId, $original, 'mod-inherit');
+
+        $root = OwnDocument::query()->where('type', 'normal')->sole();
+        $derived = OwnDocument::query()->where('type', 'modification')->sole();
+        $this->assertSame([$root->profile_country_code, $root->profile_version, $root->currency_code], [$derived->profile_country_code, $derived->profile_version, $derived->currency_code]);
+        $this->assertSame(json_decode($root->payload, true)['seller'], json_decode($derived->payload, true)['seller']);
+    }
+
+    public function test_the_chain_is_checked_again_inside_the_writer_after_the_locks_are_taken(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $original = $this->issueOriginal($tenantId, 'orig-22');
+        $this->storno($tenantId, $original, 'storno-won');
+        $root = OwnDocument::query()->where('type', 'normal')->sole();
+        $body = json_decode($root->payload, true);
+        unset($body['document'], $body['correction']);
+        $body['type'] = 'storno';
+
+        foreach (['lines', 'vat_summary'] as $key) {
+            foreach ($body[$key] as $index => $row) {
+                foreach (['net', 'tax', 'gross'] as $field) {
+                    $body[$key][$index][$field] = -$row[$field];
+                }
+            }
+        }
+
+        $body['totals'] = ['net' => -15, 'tax' => -4, 'gross' => -19];
+        $input = new OwnDocumentInput(
+            invoiceId: $this->insertInvoiceRow($tenantId, 'storno-late'),
+            operationKey: 'storno-late',
+            issueDate: CarbonImmutable::today('Europe/Budapest'),
+            issuedAt: CarbonImmutable::now(),
+            fulfillmentDate: null,
+            dueDate: null,
+            currencyCode: 'HUF',
+            netTotal: -15,
+            taxTotal: -4,
+            grossTotal: -19,
+            profileCountryCode: 'HU',
+            profileVersion: '1.0.0',
+            numbering: new NumberingRules(true, '/^[A-Z0-9-]+$/', 50, true),
+            templateVersion: '1.0.0',
+            renderer: 'dompdf',
+            rendererVersion: '3.1.6',
+            appearance: 'electronic',
+            body: $body,
+            correction: new OwnCorrectionRequest(InvoiceType::Storno, $original->id),
+        );
+
+        try {
+            $this->app->make(OwnInvoiceQuota::class)->admit(InvoiceOperation::Storno, fn () => $this->app->make(OwnDocumentWriter::class)->write($input));
+            $this->fail('The second storno must be refused inside the writer.');
+        } catch (OwnIssueRefused $refused) {
+            $this->assertSame('already_cancelled', $refused->reason);
+        }
+
+        $this->assertSame(1, OwnDocument::query()->where('type', 'storno')->count());
+        $this->assertSame(3, $this->openSeriesRow()->next_sequence);
     }
 
     public function test_the_verify_command_accepts_a_valid_chain_and_flags_a_broken_one(): void
