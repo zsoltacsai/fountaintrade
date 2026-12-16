@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Channels\Providers;
 
 use FountainTrade\Catalog\Events\ProductArchived;
-use FountainTrade\Catalog\Events\ProductPriceChanged;
 use FountainTrade\Catalog\Events\ProductDeleted;
+use FountainTrade\Catalog\Events\ProductPriceChanged;
 use FountainTrade\Channels\Console\DispatchOutboundCommand;
 use FountainTrade\Channels\Console\PauseConnectionCommand;
 use FountainTrade\Channels\Console\ResumeConnectionCommand;

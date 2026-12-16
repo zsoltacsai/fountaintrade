@@ -271,8 +271,12 @@ const reload = () => router.reload();
                         <td class="py-2">
                             {{
                                 row.kind === 'price'
-                                    ? t('channels::channels.outbound.deviations.kinds.price')
-                                    : t('channels::channels.outbound.deviations.kinds.stock')
+                                    ? t(
+                                          'channels::channels.outbound.deviations.kinds.price',
+                                      )
+                                    : t(
+                                          'channels::channels.outbound.deviations.kinds.stock',
+                                      )
                             }}
                         </td>
                         <td class="py-2">{{ row.sku ?? row.external_id }}</td>

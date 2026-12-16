@@ -15,7 +15,7 @@ final readonly class OutboundPriceCalculator
     public const int MAX_MINOR = 999_999_999_999_999;
 
     /**
-     * @return OutboundPrice|string  the price to send or the error code
+     * @return OutboundPrice|string
      */
     public function calculate(Connection $connection, ProductLink $link, ?ProductData $product): OutboundPrice|string
     {
