@@ -1177,6 +1177,56 @@ final class ReceiptSubmissionTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_a_nav_receipt_id_of_another_day_or_taxpayer_cannot_close_the_conflict(): void
+    {
+        $id = $this->conflictingSubmission();
+        Http::fake();
+
+        foreach (['12345678_20261202_9', '87654321_20261201_9'] as $foreign) {
+            $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY, '--nav-id' => $foreign])->assertFailed();
+            $this->assertSame('conflict', DB::table('receipt_data_submissions')->where('id', $id)->value('status'), $foreign);
+        }
+
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'receipt_data.submission.conflict_accepted')->count());
+    }
+
+    public function test_the_resolve_command_rejects_a_date_that_does_not_exist(): void
+    {
+        $id = $this->conflictingSubmission();
+
+        foreach (['2026-02-30', '2026-13-01', '2026-12-1'] as $date) {
+            $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => $date, '--nav-id' => '12345678_20261201_9'])->assertExitCode(2);
+        }
+
+        $this->assertSame('conflict', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
+    }
+
+    public function test_a_tenant_without_the_module_or_the_flag_cannot_resolve_a_conflict(): void
+    {
+        $id = $this->conflictingSubmission();
+        Http::fake($this->navResponses(list: [Http::response($this->emptyList())]));
+
+        $this->app->make(Entitlements::class)->disableModuleForTenant($this->tenantId, 'receipt-data');
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY, '--nav-id' => '12345678_20261201_9'])->assertFailed();
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY])->assertFailed();
+        $this->assertSame('conflict', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
+
+        $this->assertSame(0, $this->requestsTo('/receipt/list'));
+    }
+
+    public function test_a_tenant_with_the_module_flag_off_cannot_resolve_a_conflict(): void
+    {
+        $id = $this->conflictingSubmission();
+        Http::fake($this->navResponses(list: [Http::response($this->emptyList())]));
+        $this->disableFeature('receipt-data.enyugta');
+
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY, '--nav-id' => '12345678_20261201_9'])->assertFailed();
+        $this->command(ResolveReceiptConflictCommand::NAME, ['tenant' => $this->tenantId, 'date' => self::DAY])->assertFailed();
+
+        $this->assertSame('conflict', DB::table('receipt_data_submissions')->where('id', $id)->value('status'));
+        $this->assertSame(0, $this->requestsTo('/receipt/list'));
+    }
+
     public function test_re_checking_a_conflict_with_nav_closes_it_when_nav_holds_the_same_data(): void
     {
         $id = $this->conflictingSubmission();

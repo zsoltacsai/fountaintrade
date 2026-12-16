@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\ReceiptData\Services;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionBlocked;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionStatus;
 use FountainTrade\ReceiptData\Jobs\SubmitReceiptData;
 use FountainTrade\ReceiptData\Models\ReceiptSubmission;
@@ -14,6 +15,8 @@ final readonly class ReceiptConflictResolver
     public const string NOT_CONFLICT = 'not_conflict';
 
     public const string INVALID_ID = 'invalid_id';
+
+    public const string ID_MISMATCH = 'id_mismatch';
 
     public const string SUBMITTED = 'submitted';
 
@@ -27,10 +30,16 @@ final readonly class ReceiptConflictResolver
         private ReceiptDataCredentials $credentials,
         private NavReceiptClient $client,
         private ReceiptSubmissionAuditor $auditor,
+        private ReceiptDataGate $gate,
     ) {}
 
+    /**
+     * @throws ReceiptSubmissionBlocked
+     */
     public function resolve(CarbonImmutable $date, ?string $acceptedNavId = null): string
     {
+        $this->gate->assertSystemCaller();
+
         $submission = ReceiptSubmission::query()->where('applicable_date', $date->toDateString())->first();
 
         if ($submission === null || $submission->status !== ReceiptSubmissionStatus::Conflict) {
@@ -46,8 +55,19 @@ final readonly class ReceiptConflictResolver
 
     private function accept(ReceiptSubmission $submission, string $navId): string
     {
-        if (preg_match('/\A[0-9]{8}_[0-9]{8}_[0-9]+\z/', $navId) !== 1 || strlen($navId) > 50) {
+        if (preg_match('/\A([0-9]{8})_([0-9]{8})_[0-9]+\z/', $navId, $parts) !== 1 || strlen($navId) > 50) {
             return self::INVALID_ID;
+        }
+
+        $credentials = $this->credentials->for($submission->environment);
+        $taxpayerId = $credentials === null ? null : NavTaxpayerId::fromCredentials($credentials);
+
+        if ($taxpayerId === null) {
+            return self::UNAVAILABLE;
+        }
+
+        if ($parts[1] !== $taxpayerId || $parts[2] !== $submission->applicable_date->format('Ymd')) {
+            return self::ID_MISMATCH;
         }
 
         return $this->markSubmitted($submission, $navId, 'conflict_accepted');
