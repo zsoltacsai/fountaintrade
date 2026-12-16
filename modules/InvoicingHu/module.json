@@ -1,0 +1,21 @@
+{
+    "name": "invoicing-hu",
+    "version": "2.0.0",
+    "description": "Hungarian invoice country profile: mandatory content, first-release scope, legal texts and template for the own invoicer.",
+    "requires": {
+        "core": "^2.0",
+        "invoicing": "^2.0"
+    },
+    "provides": ["invoice-country-profile"],
+    "permissions": [],
+    "plans": [],
+    "features": {
+        "invoicing-hu.profile": {
+            "description": "Hungarian invoice country profile for the tenant. The profile is registered only when the INVOICING_HU_PROFILE_ENABLED switch is on; without the tenant flag the own invoicer cannot be activated.",
+            "since": "2.0.0"
+        }
+    },
+    "providers": [
+        "FountainTrade\\InvoicingHu\\Providers\\InvoicingHuServiceProvider"
+    ]
+}

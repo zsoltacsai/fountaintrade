@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "716ef019ff12b42159844ab0a32dabb3",
+    "content-hash": "f1248b19974c4bb2c8a499f651f50810",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1485,6 +1485,34 @@
                 "proprietary"
             ],
             "description": "FountainTrade Billingo invoice provider adapter.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-invoicing-hu",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/InvoicingHu",
+                "reference": "f4225d28702a80426955bfc1fa019707729008e3"
+            },
+            "require": {
+                "fountaintrade/module-core": "^2.0",
+                "fountaintrade/module-invoicing": "^2.0",
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\InvoicingHu\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade Hungarian invoice country profile.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
