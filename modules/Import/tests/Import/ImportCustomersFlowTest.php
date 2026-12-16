@@ -206,6 +206,44 @@ final class ImportCustomersFlowTest extends TestCase
         $this->assertSame('Régi név', $this->customerValue($existing, 'name'));
     }
 
+    public function test_problems_are_described_as_sentences_with_the_row_and_the_field_label(): void
+    {
+        $run = $this->validated($this->csv('Jó Anna;anna@example.com;;Győr', ';empty@example.com;;Győr', 'Kulcs Nélkül;;;Győr'));
+
+        $show = $this->actingAs($this->user)->getJson(route('import.runs.show', ['run' => $run->id]))->assertOk();
+        $nameLabel = (string) collect($show->json('fields'))->firstWhere('key', 'name')['label'];
+        $issues = [];
+
+        foreach ($show->json('problems.data') as $problem) {
+            foreach ($problem['issues'] as $issue) {
+                $issues[$problem['row_number'].':'.$issue['code']] = $issue;
+            }
+        }
+
+        $this->assertSame(__('import::import.sentences.required_missing', ['row' => 3, 'field' => $nameLabel]), $issues['3:required_missing']['sentence']);
+        $this->assertStringContainsString('4', $issues['4:missing_key']['sentence']);
+        $this->assertStringContainsString($issues['4:missing_key']['message'], $issues['4:missing_key']['sentence']);
+    }
+
+    public function test_the_error_report_repeats_the_original_header_and_explains_each_row(): void
+    {
+        $run = $this->validated($this->csv(';empty@example.com;;Győr'));
+        $show = $this->actingAs($this->user)->getJson(route('import.runs.show', ['run' => $run->id]))->assertOk();
+        $nameLabel = (string) collect($show->json('fields'))->firstWhere('key', 'name')['label'];
+
+        $content = $this->actingAs($this->user)->get(route('import.runs.errors', ['run' => $run->id]))->assertOk()->streamedContent();
+        $lines = array_values(array_filter(explode("\n", str_replace("\r", '', substr($content, 3)))));
+        $header = str_getcsv($lines[0], ';', '"', '');
+        $row = str_getcsv($lines[1], ';', '"', '');
+
+        $this->assertSame(['name', 'email', 'tax', 'city'], array_slice($header, 5));
+        $this->assertSame('2', $row[0]);
+        $this->assertSame($nameLabel, $row[1]);
+        $this->assertSame('required_missing', $row[2]);
+        $this->assertSame(__('import::import.sentences.required_missing', ['row' => 2, 'field' => $nameLabel]), $row[3]);
+        $this->assertSame('empty@example.com', $row[6]);
+    }
+
     public function test_invalid_rows_are_reported_with_codes_and_never_written(): void
     {
         $run = $this->validated($this->csv(

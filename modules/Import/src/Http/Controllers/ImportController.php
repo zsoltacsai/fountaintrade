@@ -32,6 +32,7 @@ use FountainTrade\Import\Services\TemplateStore;
 use FountainTrade\Import\Support\ImportRunException;
 use FountainTrade\Import\Support\ImportStatus;
 use FountainTrade\Import\Support\IssueMessages;
+use FountainTrade\Import\Support\IssueSentences;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -551,6 +552,7 @@ final readonly class ImportController
         };
 
         $rows = $query->offset(($page - 1) * $perPage)->limit($perPage + 1)->get();
+        $labels = IssueSentences::fieldLabels($target->fields());
 
         return [
             'data' => $rows->take($perPage)->map(fn (ImportRunRow $row): array => [
@@ -559,6 +561,7 @@ final readonly class ImportController
                 'issues' => array_map(fn (array $issue): array => [
                     ...$issue,
                     'message' => IssueMessages::message($issue['code'], $target->module()),
+                    'sentence' => IssueSentences::sentence($issue['code'], $target->module(), $row->row_number, $issue['field'] ?? null, $labels),
                 ], $row->issues ?? []),
             ])->values()->all(),
             'page' => $page,

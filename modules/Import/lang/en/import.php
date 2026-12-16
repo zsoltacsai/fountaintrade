@@ -222,6 +222,13 @@ return [
             'file_hash' => 'File fingerprint (SHA-256)',
         ],
     ],
+    'sentences' => [
+        'required_missing' => 'Row :row is missing :field.',
+        'invalid_value' => 'The :field value in row :row is not valid.',
+        'value_too_long' => 'The :field value in row :row is too long.',
+        'duplicate_key_in_file' => 'The :field value in row :row already appears earlier in the file.',
+        'formula_like_value' => 'The :field value in row :row starts with a formula character; it is imported as text.',
+    ],
     'wizard' => [
         'label' => 'Import steps',
         'steps' => [
