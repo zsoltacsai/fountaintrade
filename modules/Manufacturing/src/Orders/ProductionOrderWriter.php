@@ -40,6 +40,7 @@ final readonly class ProductionOrderWriter
         private RoutingWriter $routing,
         private SettingsStore $settings,
         private TenantClock $clock,
+        private OrderReservations $reservations,
     ) {}
 
     public function create(OrderInput $input, ?int $actorId): ProductionOrder
@@ -166,6 +167,7 @@ final readonly class ProductionOrderWriter
             ]);
             $locked->setAttribute('released_at', now());
             $locked->save();
+            $this->reservations->sync($locked);
             $this->routing->snapshotForOrder($locked, $bom->id);
             $this->announcer->changed('released', $locked, ProductionOrderStatus::Planned, $actorId);
             $this->reportShortages($locked->load('components'), $actorId);
@@ -227,6 +229,7 @@ final readonly class ProductionOrderWriter
             $locked->fill(['status' => ProductionOrderStatus::Closed, 'close_reason' => $reason, 'actor_id' => $actorId]);
             $locked->setAttribute('closed_at', now());
             $locked->save();
+            $this->reservations->sync($locked);
             $this->announcer->changed('closed', $locked, $previous, $actorId);
 
             return $locked->load('components');
@@ -278,6 +281,7 @@ final readonly class ProductionOrderWriter
             $locked->fill(['status' => ProductionOrderStatus::Cancelled, 'close_reason' => $reason, 'actor_id' => $actorId]);
             $locked->setAttribute('cancelled_at', now());
             $locked->save();
+            $this->reservations->sync($locked);
             $this->announcer->changed('cancelled', $locked, $previous, $actorId);
 
             return $locked->load('components');

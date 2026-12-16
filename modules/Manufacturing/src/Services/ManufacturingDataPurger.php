@@ -16,6 +16,7 @@ final readonly class ManufacturingDataPurger implements TenantDataPurger
         'manufacturing_completion_line_lots',
         'manufacturing_completion_lines',
         'manufacturing_completions',
+        'manufacturing_order_reservations',
         'manufacturing_order_components',
         'manufacturing_order_operations',
         'manufacturing_orders',
