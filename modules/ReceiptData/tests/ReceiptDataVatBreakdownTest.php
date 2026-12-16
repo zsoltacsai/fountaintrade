@@ -10,19 +10,19 @@ use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\ReceiptData\Services\BudapestCalendarDay;
 use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
+use FountainTrade\ReceiptData\Tests\Concerns\InteractsWithReceiptDataTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use Symfony\Component\HttpFoundation\Response;
-use Tests\Concerns\InteractsWithTenants;
 use Tests\Concerns\SeedsCoreVatReferenceData;
 use Tests\TestCase;
 
 final class ReceiptDataVatBreakdownTest extends TestCase
 {
-    use InteractsWithTenants;
+    use InteractsWithReceiptDataTenants;
     use RefreshDatabase;
     use SeedsCoreVatReferenceData;
 

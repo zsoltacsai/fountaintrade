@@ -29,15 +29,20 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
     public function __construct(
         private BuildReceiptDataReport $reports,
         private TenantContext $tenantContext,
+        private ReceiptDataGate $gate,
     ) {}
 
     public function submit(CarbonImmutable $date, ?int $requestedBy = null, bool $allowOpenDay = false): ReceiptSubmissionData
     {
+        $this->gate->assertMayRequest($requestedBy);
+
         return $this->enqueue($this->reports->forDate($date, $allowOpenDay), $requestedBy, false, $allowOpenDay);
     }
 
     public function retry(int $submissionId, ?int $requestedBy = null): ?ReceiptSubmissionData
     {
+        $this->gate->assertMayRequest($requestedBy);
+
         $submission = ReceiptSubmission::query()->find($submissionId);
 
         if ($submission === null) {
@@ -59,11 +64,19 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
 
     public function find(int $submissionId): ?ReceiptSubmissionData
     {
+        if (! $this->gate->enabled()) {
+            return null;
+        }
+
         return ReceiptSubmission::query()->find($submissionId)?->toData();
     }
 
     public function recent(int $limit = 20): array
     {
+        if (! $this->gate->enabled()) {
+            return [];
+        }
+
         return array_values(ReceiptSubmission::query()
             ->orderByDesc('applicable_date')
             ->limit(max(1, min($limit, 100)))

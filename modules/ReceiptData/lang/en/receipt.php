@@ -60,6 +60,7 @@ return [
     'preview_disclaimer' => 'This is an internal preview, not a NAV submission payload. Submission is only possible through the sandbox submission protected by a separate feature flag, and only when the requirements below are met.',
     'preview_unavailable' => 'The preview is available only for daily turnover recorded in HUF. Foreign-currency turnover needs an exchange-rate and conversion rule.',
     'blockers' => [
+        'module_unavailable' => 'The receipt data module is not available for this tenant.',
         'receipt_serial_mapping' => 'POS document numbers must be mapped to the receipt serial numbers required by NAV.',
         'nav_vat_category_mapping' => 'NAV VAT category codes must be fetched and mapped using tenant data.',
         'legacy_vat_identity' => 'A legacy POS line is missing a verified Core VAT identity or no longer matches the Core catalog; the identity cannot be inferred from its percentage.',

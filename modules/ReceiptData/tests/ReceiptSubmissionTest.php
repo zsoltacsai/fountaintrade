@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
@@ -30,6 +31,8 @@ use FountainTrade\ReceiptData\Services\NavReceiptEndpoint;
 use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
 use FountainTrade\ReceiptData\Services\ReceiptDataCredentials;
 use FountainTrade\ReceiptData\Services\ReceiptSubmissionRunner;
+use FountainTrade\ReceiptData\Tests\Concerns\InteractsWithReceiptDataTenants;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,13 +44,12 @@ use InvalidArgumentException;
 use ReflectionMethod;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
-use Tests\Concerns\InteractsWithTenants;
 use Tests\Concerns\SeedsCoreVatReferenceData;
 use Tests\TestCase;
 
 final class ReceiptSubmissionTest extends TestCase
 {
-    use InteractsWithTenants;
+    use InteractsWithReceiptDataTenants;
     use RefreshDatabase;
     use SeedsCoreVatReferenceData;
 
@@ -1090,6 +1092,49 @@ final class ReceiptSubmissionTest extends TestCase
         [$cashierTenantId, $cashier] = $this->tenantWithMember(SystemRole::Cashier);
         $this->actAsTenant($cashierTenantId);
         $this->actingAs($cashier)->post(route('receipt-data.submissions.store'), ['date' => self::DAY])->assertForbidden();
+    }
+
+    public function test_a_tenant_without_the_module_entitlement_is_refused_by_the_routes_the_service_and_the_runner(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake();
+        Queue::fake();
+        $submission = $this->submissions()->submit($this->day());
+        $this->app->make(Entitlements::class)->disableModuleForTenant($this->tenantId, 'receipt-data');
+
+        $this->actingAs($this->owner)->post(route('receipt-data.submissions.store'), ['date' => self::DAY])->assertForbidden();
+        $this->actingAs($this->owner)->post(route('receipt-data.submissions.retry', $submission->id))->assertForbidden();
+        $this->actingAs($this->owner)->get(route('receipt-data.settings', ['date' => self::DAY]))->assertForbidden();
+        $this->assertBlocked(['module_unavailable'], fn () => $this->submissions()->submit($this->day()));
+        $this->assertBlocked(['module_unavailable'], fn () => $this->submissions()->retry($submission->id));
+        $this->assertNull($this->submissions()->find($submission->id));
+        $this->assertSame([], $this->submissions()->recent());
+        $this->assertNull($this->runner()->run($submission->id));
+        $this->command('ft:receipt-data:submit', ['tenant' => $this->tenantId, 'date' => self::DAY])->assertFailed();
+        Http::assertNothingSent();
+        $this->assertSame(1, DB::table('receipt_data_submissions')->count());
+        $this->assertSame('queued', DB::table('receipt_data_submissions')->value('status'));
+    }
+
+    public function test_the_service_refuses_a_requesting_user_without_the_invoice_management_permission(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Queue::fake();
+        [$cashierTenantId, $cashier] = $this->tenantWithMember(SystemRole::Cashier);
+        $this->actAsTenant($cashierTenantId);
+
+        try {
+            $this->submissions()->submit($this->day(), $cashier->id);
+            $this->fail('A cashier must not be allowed to request a submission.');
+        } catch (AuthorizationException) {
+            $this->assertSame(0, DB::table('receipt_data_submissions')->count());
+        }
+
+        $this->actAsTenant($this->tenantId);
+
+        $this->assertSame(ReceiptSubmissionStatus::Queued, $this->submissions()->submit($this->day(), $this->owner->id)->status);
     }
 
     public function test_the_due_sweeper_redispatches_only_due_work_of_tenants_with_the_flag_on(): void

@@ -15,18 +15,18 @@ use FountainTrade\ReceiptData\Services\BudapestCalendarDay;
 use FountainTrade\ReceiptData\Services\NavReceiptEndpoint;
 use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
 use FountainTrade\ReceiptData\Services\ReceiptDataCredentials;
+use FountainTrade\ReceiptData\Tests\Concerns\InteractsWithReceiptDataTenants;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
-use Tests\Concerns\InteractsWithTenants;
 use Tests\Concerns\SeedsCoreVatReferenceData;
 use Tests\TestCase;
 
 final class ReceiptSubmissionRaceTest extends TestCase
 {
     use DatabaseTruncation;
-    use InteractsWithTenants;
+    use InteractsWithReceiptDataTenants;
     use SeedsCoreVatReferenceData;
 
     private const string DAY = '2026-12-01';

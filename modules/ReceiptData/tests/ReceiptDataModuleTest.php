@@ -6,15 +6,15 @@ namespace FountainTrade\ReceiptData\Tests;
 
 use App\Modules\ModuleManager;
 use FountainTrade\ReceiptData\Providers\ReceiptDataServiceProvider;
+use FountainTrade\ReceiptData\Tests\Concerns\InteractsWithReceiptDataTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
-use Tests\Concerns\InteractsWithTenants;
 use Tests\TestCase;
 
 final class ReceiptDataModuleTest extends TestCase
 {
-    use InteractsWithTenants;
+    use InteractsWithReceiptDataTenants;
     use RefreshDatabase;
 
     public function test_the_module_is_discovered_with_the_pos_and_invoicing_contracts(): void

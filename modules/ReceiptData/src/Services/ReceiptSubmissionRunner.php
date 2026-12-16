@@ -29,11 +29,12 @@ final readonly class ReceiptSubmissionRunner
         private ReceiptDataCredentials $credentials,
         private NavReceiptClient $client,
         private FeatureFlags $features,
+        private ReceiptDataGate $gate,
     ) {}
 
     public function run(int $submissionId): ?int
     {
-        if (! $this->features->active(self::FEATURE)) {
+        if (! $this->features->active(self::FEATURE) || ! $this->gate->enabled()) {
             return null;
         }
 

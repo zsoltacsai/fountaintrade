@@ -60,6 +60,7 @@ return [
     'preview_disclaimer' => 'Ez belső előnézet, nem NAV-beküldési adatcsomag. A beküldés csak a külön feature flaggel védett sandbox-beküldéssel lehetséges, és csak akkor, ha az alábbi feltételek teljesülnek.',
     'preview_unavailable' => 'Az előnézet csak forintban vezetett napi forgalomhoz érhető el. Devizás forgalomhoz árfolyam- és átszámítási szabály szükséges.',
     'blockers' => [
+        'module_unavailable' => 'A nyugtaadat-modul ennél a bérlőnél nem érhető el.',
         'receipt_serial_mapping' => 'A POS bizonylatszámait össze kell kapcsolni a NAV által elvárt nyugtasorszámokkal.',
         'nav_vat_category_mapping' => 'A NAV ÁFA-kategória kódjait le kell kérni és bérlői adatok alapján hozzárendelni.',
         'legacy_vat_identity' => 'Van olyan régi POS-sor, amelynél hiányzik vagy nem egyezik a hiteles Core ÁFA-azonosító; ezt nem lehet százalékból visszakövetkeztetni.',
