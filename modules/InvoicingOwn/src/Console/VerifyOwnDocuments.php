@@ -68,6 +68,10 @@ final class VerifyOwnDocuments extends Command
             $problems[] = $problem;
         }
 
+        foreach ($this->chainProblems($tenantId) as $problem) {
+            $problems[] = $problem;
+        }
+
         foreach (array_slice($problems, 0, self::MAX_REPORTED) as $problem) {
             $this->components->error($problem);
         }
@@ -144,6 +148,87 @@ final class VerifyOwnDocuments extends Command
 
         if ((int) $file->bytes !== strlen($bytes)) {
             $problems[] = $label.': stored PDF size mismatch';
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function chainProblems(?int $tenantId): array
+    {
+        $problems = [];
+
+        $misplaced = DB::table('invoicing_own_documents')
+            ->when($tenantId !== null, static fn ($query) => $query->where('tenant_id', $tenantId))
+            ->where(static function ($query): void {
+                $query->where(static function ($inner): void {
+                    $inner->where('type', 'normal')->where(static function ($any): void {
+                        $any->whereNotNull('original_document_id')->orWhereNotNull('modification_index');
+                    });
+                })->orWhere(static function ($inner): void {
+                    $inner->where('type', '!=', 'normal')->where(static function ($any): void {
+                        $any->whereNull('original_document_id')->orWhereNull('modification_index');
+                    });
+                });
+            })
+            ->get(['id', 'tenant_id', 'document_number']);
+
+        foreach ($misplaced as $row) {
+            $problems[] = sprintf('document %d (tenant %d, %s): the document type and its original reference disagree', $row->id, $row->tenant_id, $row->document_number);
+        }
+
+        $rows = DB::table('invoicing_own_documents as d')
+            ->join('invoicing_own_documents as r', 'r.id', '=', 'd.original_document_id')
+            ->when($tenantId !== null, static fn ($query) => $query->where('d.tenant_id', $tenantId))
+            ->where('d.type', '!=', 'normal')
+            ->orderBy('d.original_document_id')
+            ->orderBy('d.modification_index')
+            ->select([
+                'd.id', 'd.tenant_id', 'd.type', 'd.document_number', 'd.original_document_id', 'd.modification_index',
+                'd.net_total', 'd.tax_total', 'd.gross_total',
+                'r.type as root_type', 'r.tenant_id as root_tenant_id', 'r.net_total as root_net', 'r.tax_total as root_tax', 'r.gross_total as root_gross',
+            ])
+            ->cursor();
+
+        $root = null;
+        $expected = 1;
+        $previous = [0, 0, 0];
+        $cancelled = false;
+
+        foreach ($rows as $row) {
+            $label = sprintf('document %d (tenant %d, %s)', $row->id, $row->tenant_id, $row->document_number);
+
+            if ($root !== $row->original_document_id) {
+                $root = $row->original_document_id;
+                $expected = 1;
+                $previous = [(int) $row->root_net, (int) $row->root_tax, (int) $row->root_gross];
+                $cancelled = false;
+            }
+
+            if ($row->root_type !== 'normal' || (int) $row->root_tenant_id !== (int) $row->tenant_id) {
+                $problems[] = $label.': the referenced original is not a normal document of the same tenant';
+            }
+
+            if ((int) $row->modification_index !== $expected) {
+                $problems[] = $label.': the modification index does not follow the previous one';
+            }
+
+            if ($cancelled) {
+                $problems[] = $label.': a document follows the storno of its original';
+            }
+
+            if ($row->type === 'storno') {
+                $cancelled = true;
+
+                if ((int) $row->net_total !== -$previous[0] || (int) $row->tax_total !== -$previous[1] || (int) $row->gross_total !== -$previous[2]) {
+                    $problems[] = $label.': the storno totals are not the exact negative of the cancelled document';
+                }
+            }
+
+            $previous = [(int) $row->net_total, (int) $row->tax_total, (int) $row->gross_total];
+            $expected = (int) $row->modification_index + 1;
         }
 
         return $problems;

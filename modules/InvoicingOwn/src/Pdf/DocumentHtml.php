@@ -11,6 +11,25 @@ final readonly class DocumentHtml
 {
     private const array LOCALES = ['hu', 'en'];
 
+    private const array FIELD_KEYS = [
+        'buyer.name' => 'invoicing-own::pdf.fields.buyer_name',
+        'buyer.tax_number' => 'invoicing-own::pdf.fields.buyer_tax_number',
+        'buyer.eu_vat_number' => 'invoicing-own::pdf.fields.buyer_eu_vat_number',
+        'buyer.taxpayer_status' => 'invoicing-own::pdf.fields.buyer_taxpayer_status',
+        'buyer.country' => 'invoicing-own::pdf.fields.buyer_country',
+        'buyer.postal_code' => 'invoicing-own::pdf.fields.buyer_postal_code',
+        'buyer.city' => 'invoicing-own::pdf.fields.buyer_city',
+        'buyer.address_line' => 'invoicing-own::pdf.fields.buyer_address_line',
+        'buyer.street' => 'invoicing-own::pdf.fields.buyer_street',
+        'buyer.house_number' => 'invoicing-own::pdf.fields.buyer_house_number',
+        'payment_method' => 'invoicing-own::pdf.fields.payment_method',
+        'dates.fulfillment' => 'invoicing-own::pdf.fields.dates_fulfillment',
+        'dates.due' => 'invoicing-own::pdf.fields.dates_due',
+        'language' => 'invoicing-own::pdf.fields.language',
+        'note' => 'invoicing-own::pdf.fields.note',
+        'cash_accounting' => 'invoicing-own::pdf.fields.cash_accounting',
+    ];
+
     public function __construct(
         private IntlFormatter $intl,
         private BrandingManager $branding,
@@ -35,6 +54,8 @@ final readonly class DocumentHtml
         return view('invoicing-own::pdf.document', [
             'locale' => $locale,
             'labels' => $labels,
+            'heading' => $this->heading($payload, $labels),
+            'correction' => $this->correction($payload, $labels, $locale, $money),
             'preview' => $preview,
             'number' => (string) ($document['number'] ?? ''),
             'issueDate' => (string) ($document['invoice_date'] ?? ''),
@@ -86,7 +107,7 @@ final readonly class DocumentHtml
 
         return $preview
             ? $labels['preview_watermark']
-            : trim($labels['title'].' '.(string) ($payload['document']['number'] ?? ''));
+            : trim($this->heading($payload, $labels).' '.(string) ($payload['document']['number'] ?? ''));
     }
 
     /**
@@ -142,6 +163,20 @@ final readonly class DocumentHtml
             'preview_watermark' => (string) trans('invoicing-own::pdf.labels.preview_watermark', [], $locale),
             'appearance_electronic' => (string) trans('invoicing-own::pdf.labels.appearance_electronic', [], $locale),
             'appearance_paper' => (string) trans('invoicing-own::pdf.labels.appearance_paper', [], $locale),
+            'title_storno' => (string) trans('invoicing-own::pdf.labels.title_storno', [], $locale),
+            'title_modification' => (string) trans('invoicing-own::pdf.labels.title_modification', [], $locale),
+            'original_document' => (string) trans('invoicing-own::pdf.labels.original_document', [], $locale),
+            'previous_document' => (string) trans('invoicing-own::pdf.labels.previous_document', [], $locale),
+            'modification_index' => (string) trans('invoicing-own::pdf.labels.modification_index', [], $locale),
+            'changes' => (string) trans('invoicing-own::pdf.labels.changes', [], $locale),
+            'changed_field' => (string) trans('invoicing-own::pdf.labels.changed_field', [], $locale),
+            'before' => (string) trans('invoicing-own::pdf.labels.before', [], $locale),
+            'after' => (string) trans('invoicing-own::pdf.labels.after', [], $locale),
+            'line' => (string) trans('invoicing-own::pdf.labels.line', [], $locale),
+            'change_added' => (string) trans('invoicing-own::pdf.labels.change_added', [], $locale),
+            'change_removed' => (string) trans('invoicing-own::pdf.labels.change_removed', [], $locale),
+            'change_modified' => (string) trans('invoicing-own::pdf.labels.change_modified', [], $locale),
+            'difference' => (string) trans('invoicing-own::pdf.labels.difference', [], $locale),
         ];
 
         foreach ((array) ($payload['template']['label_keys'] ?? []) as $name => $key) {
@@ -151,6 +186,144 @@ final readonly class DocumentHtml
         }
 
         return $labels;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $labels
+     */
+    private function heading(array $payload, array $labels): string
+    {
+        return match ($payload['type'] ?? null) {
+            'storno' => $labels['title_storno'],
+            'modification' => $labels['title_modification'],
+            default => $labels['title'],
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $labels
+     * @param  callable(mixed): string  $money
+     * @return array<string, mixed>|null
+     */
+    private function correction(array $payload, array $labels, string $locale, callable $money): ?array
+    {
+        $block = $payload['correction'] ?? null;
+
+        if (! is_array($block)) {
+            return null;
+        }
+
+        $changes = is_array($block['changes'] ?? null) ? $block['changes'] : null;
+
+        return [
+            'index' => (string) ($block['modification_index'] ?? ''),
+            'original' => $this->reference($block['original'] ?? null),
+            'previous' => $this->reference($block['previous'] ?? null),
+            'header' => $changes === null ? [] : $this->headerChanges((array) ($changes['header'] ?? []), $locale),
+            'lines' => $changes === null ? [] : $this->lineChanges((array) ($changes['lines'] ?? []), $labels, $money),
+            'totals' => $changes === null ? null : [
+                'net' => $money($changes['totals']['net'] ?? 0),
+                'vat' => $money($changes['totals']['tax'] ?? 0),
+                'gross' => $money($changes['totals']['gross'] ?? 0),
+            ],
+        ];
+    }
+
+    /**
+     * @return array{number: string, date: string}|null
+     */
+    private function reference(mixed $reference): ?array
+    {
+        if (! is_array($reference)) {
+            return null;
+        }
+
+        return ['number' => (string) ($reference['document_number'] ?? ''), 'date' => (string) ($reference['invoice_date'] ?? '')];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $header
+     * @return list<array{field: string, before: string, after: string}>
+     */
+    private function headerChanges(array $header, string $locale): array
+    {
+        $rows = [];
+
+        foreach ($header as $path => $change) {
+            if (! is_string($path) || ! is_array($change) || ! isset(self::FIELD_KEYS[$path])) {
+                continue;
+            }
+
+            $rows[] = [
+                'field' => (string) trans(self::FIELD_KEYS[$path], [], $locale),
+                'before' => $this->changeValue($change['before'] ?? null, $locale),
+                'after' => $this->changeValue($change['after'] ?? null, $locale),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $lines
+     * @param  array<string, string>  $labels
+     * @param  callable(mixed): string  $money
+     * @return list<array{index: string, change: string, before: string, after: string}>
+     */
+    private function lineChanges(array $lines, array $labels, callable $money): array
+    {
+        $rows = [];
+
+        foreach ($lines as $change) {
+            if (! is_array($change)) {
+                continue;
+            }
+
+            $kind = (string) ($change['change'] ?? '');
+            $rows[] = [
+                'index' => (string) ($change['index'] ?? ''),
+                'change' => $labels['change_'.$kind] ?? $kind,
+                'before' => is_array($change['before'] ?? null) ? $this->lineSummary($change['before'], $labels, $money) : '',
+                'after' => is_array($change['after'] ?? null) ? $this->lineSummary($change['after'], $labels, $money) : '',
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, mixed>  $line
+     * @param  array<string, string>  $labels
+     * @param  callable(mixed): string  $money
+     */
+    private function lineSummary(array $line, array $labels, callable $money): string
+    {
+        return sprintf(
+            '%s – %s %s × %s; %s: %s, %s: %s, %s: %s',
+            (string) ($line['description'] ?? ''),
+            (string) ($line['quantity'] ?? ''),
+            (string) ($line['unit'] ?? ''),
+            $money($line['unit_price_net'] ?? 0),
+            $labels['net'],
+            $money($line['net'] ?? 0),
+            $labels['vat'],
+            $money($line['tax'] ?? 0),
+            $labels['gross'],
+            $money($line['gross'] ?? 0),
+        );
+    }
+
+    private function changeValue(mixed $value, string $locale): string
+    {
+        return match (true) {
+            $value === null || $value === '' => '–',
+            $value === true => (string) trans('invoicing-own::pdf.yes', [], $locale),
+            $value === false => (string) trans('invoicing-own::pdf.no', [], $locale),
+            is_scalar($value) => (string) $value,
+            default => '',
+        };
     }
 
     private function paymentMethod(mixed $method, string $locale): ?string

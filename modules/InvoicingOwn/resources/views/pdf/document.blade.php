@@ -2,7 +2,7 @@
 <html lang="{{ $locale }}">
 <head>
 <meta charset="utf-8">
-<title>{{ $labels['title'] }}</title>
+<title>{{ $heading }}</title>
 <style>
 @page { margin: 20mm 12mm 22mm 12mm; }
 body { font-family: 'DejaVu Sans', sans-serif; font-size: 9pt; color: #111; }
@@ -32,7 +32,7 @@ table.items tr { page-break-inside: avoid; }
 <table class="layout">
 <tr>
 <td style="width: 60%;">
-<h1>{{ $labels['title'] }}</h1>
+<h1>{{ $heading }}</h1>
 @if (! $preview)
 <div><span class="muted">{{ $labels['number'] }}:</span> <b>{{ $number }}</b></div>
 @endif
@@ -98,6 +98,66 @@ table.items tr { page-break-inside: avoid; }
 <span class="nowrap">{{ $labels['payment_method'] }}: {{ $paymentMethod }}</span>
 @endif
 </p>
+
+@if ($correction !== null)
+<p>
+@if ($correction['original'] !== null)
+<span class="nowrap"><b>{{ $labels['original_document'] }}:</b> {{ $correction['original']['number'] }} ({{ $correction['original']['date'] }})</span> &nbsp;
+@endif
+@if ($correction['previous'] !== null)
+<span class="nowrap"><b>{{ $labels['previous_document'] }}:</b> {{ $correction['previous']['number'] }} ({{ $correction['previous']['date'] }})</span> &nbsp;
+@endif
+<span class="nowrap">{{ $labels['modification_index'] }}: {{ $correction['index'] }}</span>
+</p>
+@if ($correction['header'] !== [] || $correction['lines'] !== [])
+<h3>{{ $labels['changes'] }}</h3>
+@if ($correction['header'] !== [])
+<table class="items" style="width: 100%;">
+<thead>
+<tr>
+<th>{{ $labels['changed_field'] }}</th>
+<th>{{ $labels['before'] }}</th>
+<th>{{ $labels['after'] }}</th>
+</tr>
+</thead>
+<tbody>
+@foreach ($correction['header'] as $row)
+<tr>
+<td>{{ $row['field'] }}</td>
+<td>{{ $row['before'] }}</td>
+<td>{{ $row['after'] }}</td>
+</tr>
+@endforeach
+</tbody>
+</table>
+@endif
+@if ($correction['lines'] !== [])
+<table class="items" style="width: 100%; margin-top: 6px;">
+<thead>
+<tr>
+<th>{{ $labels['line'] }}</th>
+<th></th>
+<th>{{ $labels['before'] }}</th>
+<th>{{ $labels['after'] }}</th>
+</tr>
+</thead>
+<tbody>
+@foreach ($correction['lines'] as $row)
+<tr>
+<td class="r">{{ $row['index'] }}</td>
+<td>{{ $row['change'] }}</td>
+<td>{{ $row['before'] }}</td>
+<td>{{ $row['after'] }}</td>
+</tr>
+@endforeach
+</tbody>
+</table>
+@endif
+@if ($correction['totals'] !== null)
+<p class="muted">{{ $labels['difference'] }}: {{ $labels['net'] }} {{ $correction['totals']['net'] }}, {{ $labels['vat'] }} {{ $correction['totals']['vat'] }}, {{ $labels['gross'] }} {{ $correction['totals']['gross'] }}</p>
+@endif
+@endif
+@endif
 
 <table class="items">
 <thead>
