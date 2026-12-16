@@ -34,8 +34,19 @@ gh variable list --repo zsoltacsai/fountaintrade
 | Image építése | `docker compose build ci`, a dind démon rétegtárát a jobok között megtartja | `docker/setup-buildx-action` + `docker/build-push-action`, `type=gha` réteg-gyorsítótár (`scope=ci-dev`); a `.github/actions/ci-image` összetett action választja a módot |
 | Takarítás (`Clean up`) | `docker compose down --volumes`, a job image-tagjének törlése | kimarad: a virtuális gép eldobódik |
 | Gép | B16G314, a runner konténer | 2 vCPU, 7 GB RAM, 14 GB SSD (privát tár, standard futtató), futásonként friss VM |
-| Docker Hub | a dind gyorsítótárából | minden job újra letölti a `mariadb`, `rustfs`, `redis` és az építéshez használt alap-image-eket (anonim letöltés, IP-alapú korláttal; ha egy futás `toomanyrequests` hibával bukik, újraindítás segít) |
+| Docker Hub | a dind gyorsítótárából | minden job újra letölti a `mariadb`, `rustfs`, `redis` és az építéshez használt alap-image-eket; anonim letöltés, IP-alapú korláttal, ezért a letöltések a `mirror.gcr.io` tükrön át mennek (lásd lent) |
 | Költség | nincs | **GitHub-perc**, jobonként felfelé kerekítve |
+
+### Docker Hub korlát és a tükör
+
+A GitHub-hosted futtatók közös IP-címeiről a Docker Hub névtelen letöltési korlátja (429 `Too Many Requests`, majd `authentication required`) gyakran elérhető, titok nélkül ezt tükrözéssel és újrapróbálással kezeljük. A `.github/actions/ci-image` action hosted módban:
+
+- a démonhoz `registry-mirrors` tükröt ad (`https://mirror.gcr.io`, a `/etc/docker/daemon.json` egyesítése, démon-újraindítás); ha ez nem sikerül, figyelmeztetés után a letöltések a Hubra mennek;
+- a BuildKit image-et a `mirror.gcr.io/moby/buildkit:buildx-stable-1@sha256:...` (digestre rögzített) címről húzza (előbb korlátozott újrapróbával, majd a `setup-buildx-action` `driver-opts: image=...` beállításával), és a BuildKit `buildkitd-config-inline` beállítása a `docker.io` feloldást is a tükörre irányítja (`# syntax=docker/dockerfile:1` keretrendszer, `FROM` alap-image-ek, `COPY --from=composer:2`); a tükörből hiányzó image-nél a Hub a tartalék, ezért a `Dockerfile` nem változik, és a release/prod image tartalma sem;
+- a `tests` és a `compat` job a `services` bemenettel előre letölti a `mariadb-test`, `rustfs-test` és `redis` image-et (`scripts/ci-retry.sh`: 3 próba, 10 s és 30 s várakozással, a végső hiba megmarad);
+- az image-építés `docker/build-push-action` lépése 3 próbát kap (20 s és 60 s szünettel); a tényleges építési hiba a harmadik próba után is bukik.
+
+A `release.yml` saját `setup-buildx-action` lépése és a prod image építése változatlan, a Hubról (vagy a gyorsítótárból) húz. Opcionális, titkot igénylő lépés (nincs bekapcsolva): Docker Hub bejelentkezés `docker/login-action`-nel egy `DOCKERHUB_USERNAME` változóval és `DOCKERHUB_TOKEN` titokkal, csak ha a titok létezik és a futás nem fork-PR-ról jön.
 
 A lépések (`docker compose run --rm ... ci <lépés>`) mindkét módban azonosak, a `docker/ci/run.sh` változatlan; az image-et a hosted mód a job `APP_IMAGE` címkéjével tölti be a démonba, a `docker compose run` ezt használja (nem épít újra).
 

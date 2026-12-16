@@ -125,6 +125,7 @@ jobs:
               uses: ./.github/actions/ci-image
               with:
                   image: ${{ env.APP_IMAGE }}
+                  services: mariadb-test rustfs-test redis
             - name: PHPUnit in parallel shards, each on its own MariaDB, RustFS and Redis
               run: bash scripts/ci-shards.sh tests "$FT_CI_SHARDS"
             - name: Clean up
@@ -202,6 +203,7 @@ jobs:
               uses: ./.github/actions/ci-image
               with:
                   image: ${{ env.APP_IMAGE }}
+                  services: mariadb-test rustfs-test redis
             - name: The previous release on the new schema, in parallel shards
               env:
                   FT_COMPAT_BASE: ${{ needs.plan.outputs.compat_base }}
