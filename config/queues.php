@@ -13,6 +13,7 @@ return [
         \App\Mail\Resend\SendResendMessage::class,
         \FountainTrade\Billing\Jobs\ProcessBillingWebhookEvent::class,
         \FountainTrade\Billing\Jobs\RequestPlatformInvoice::class,
+        \FountainTrade\Channels\Jobs\DispatchOutbound::class,
         \FountainTrade\Channels\Jobs\ProcessLinkWizardPage::class,
         \FountainTrade\Core\Jobs\BuildTenantExport::class,
         \FountainTrade\Import\Jobs\ProcessImportRun::class,
