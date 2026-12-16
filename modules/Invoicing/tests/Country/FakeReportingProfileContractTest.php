@@ -7,6 +7,7 @@ namespace FountainTrade\Invoicing\Tests\Country;
 use FountainTrade\Invoicing\Contracts\Country\CountryAssurance;
 use FountainTrade\Invoicing\Contracts\Country\DocumentDraft;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfile;
+use FountainTrade\Invoicing\Contracts\Testing\AbstractCountryProfileContract;
 use FountainTrade\Invoicing\Tests\Concerns\BuildsCountryDocuments;
 use FountainTrade\Invoicing\Tests\Fakes\FakeCountryProfile;
 

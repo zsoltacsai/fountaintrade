@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FountainTrade\Invoicing\Tests\Country;
+namespace FountainTrade\Invoicing\Contracts\Testing;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Invoicing\Contracts\Country\CountryAssurance;

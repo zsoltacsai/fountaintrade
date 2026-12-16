@@ -60,6 +60,7 @@ return [
         'password_invalid' => 'The password is incorrect.',
         'declarations_not_approved' => 'The declaration wording has not been approved for production use yet.',
         'no_country_profile' => 'There is no invoicing profile for your company country.',
+        'profile_not_enabled' => 'The invoicing profile of your company country is not enabled for this tenant.',
         'declarations_incomplete' => 'Every declaration must be accepted.',
     ],
     'branding' => [

@@ -60,6 +60,7 @@ return [
         'password_invalid' => 'A jelszó helytelen.',
         'declarations_not_approved' => 'A nyilatkozatok szövegét még nem hagyták jóvá éles használatra.',
         'no_country_profile' => 'A cége országához nincs számlázási profil.',
+        'profile_not_enabled' => 'A cége országának számlázási profilja ennél a bérlőnél nincs bekapcsolva.',
         'declarations_incomplete' => 'Minden nyilatkozatot el kell fogadni.',
     ],
     'branding' => [
