@@ -37,8 +37,5 @@ return new class extends Migration
         );
     }
 
-    public function down(): void
-    {
-        Schema::dropIfExists('manufacturing_order_reservations');
-    }
+    public function down(): void {}
 };
