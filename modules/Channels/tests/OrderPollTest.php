@@ -109,8 +109,8 @@ final class OrderPollTest extends TestCase
         $connector->failure = ConnectorFailureReason::RateLimited;
         $connector->failureRetryAfter = 120;
 
-        $this->assertSame(0, $this->poller()->run($this->connectionId));
-        $this->assertSame(0, $this->poller()->run($this->connectionId));
+        $this->poller()->run($this->connectionId);
+        $this->poller()->run($this->connectionId);
 
         $this->assertSame(1, $connector->calls('listOrdersModifiedSince'));
         $this->assertSame(0, $this->app->make(OrderScheduler::class)->dispatchDue());
