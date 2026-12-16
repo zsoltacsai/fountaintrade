@@ -30,6 +30,7 @@ import { index as invitationsIndex } from '@/routes/core/invitations';
 import { index as membersIndex } from '@/routes/core/members';
 import { index as privacyRequestsIndex } from '@/routes/core/privacy-requests';
 import { index as rolesIndex } from '@/routes/core/roles';
+import { show as defaultCountryShow } from '@/routes/core/default-country';
 import { show as tenantSettingsShow } from '@/routes/core/tenant-settings';
 import { index as tenantLifecycleIndex } from '@/routes/core/tenant-lifecycle';
 import { index as customersIndex } from '@/routes/customers';
@@ -297,6 +298,12 @@ export function useNavigation(): {
                             title: 'core::tenant-settings.nav',
                             href: tenantSettingsShow(),
                             feature: 'core.tenant-settings',
+                            permission: 'core.settings.view',
+                        },
+                        {
+                            title: 'core::default-country.nav',
+                            href: defaultCountryShow(),
+                            feature: 'core.default-country',
                             permission: 'core.settings.view',
                         },
                         {

@@ -34,11 +34,11 @@
             "roles": []
         },
         "core.settings.view": {
-            "description": "View the tenant settings (name, locale, country, currency).",
+            "description": "View the tenant settings (name, locale, country, default country, currency). Granted to the manager and accountant roles; the owner holds every permission implicitly.",
             "roles": ["manager", "accountant"]
         },
         "core.settings.manage": {
-            "description": "Change the tenant settings.",
+            "description": "Change the tenant settings, including the default country. Held by the owner only (implicit); no other system role is listed.",
             "roles": []
         }
     },
@@ -71,6 +71,10 @@
         "core.tenant-settings": {
             "description": "Tenant settings endpoints.",
             "since": "2.0.0"
+        },
+        "core.default-country": {
+            "description": "Workspace setting for the default country of new customer, supplier and location addresses.",
+            "since": "2.0.1"
         }
     },
     "providers": [
