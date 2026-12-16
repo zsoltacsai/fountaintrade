@@ -12,6 +12,7 @@ use FountainTrade\ReceiptData\Services\ReceiptDataCredentials;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Testing\PendingCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\InteractsWithTenants;
 use Tests\TestCase;
@@ -88,7 +89,7 @@ final class ReceiptDataTenantDataTest extends TestCase
         $this->seedTenantData($tenantId, null);
         $this->seedTenantData($otherTenantId, null);
 
-        $this->artisan(RevokeProductionCredentialsCommand::NAME, ['tenant' => $tenantId, '--force' => true])->assertSuccessful();
+        $this->revokeCommand(['tenant' => $tenantId, '--force' => true])->assertSuccessful();
 
         $this->assertDatabaseMissing('receipt_data_production_credentials', ['tenant_id' => $tenantId]);
         $this->assertDatabaseHas('receipt_data_production_credentials', ['tenant_id' => $otherTenantId]);
@@ -116,7 +117,7 @@ final class ReceiptDataTenantDataTest extends TestCase
         [$tenantId] = $this->tenantWithMember();
         $this->seedTenantData($tenantId, null);
 
-        $this->artisan(RevokeProductionCredentialsCommand::NAME, ['tenant' => $tenantArgument, '--force' => true])->assertExitCode(2);
+        $this->revokeCommand(['tenant' => $tenantArgument, '--force' => true])->assertExitCode(2);
 
         $this->assertDatabaseHas('receipt_data_production_credentials', ['tenant_id' => $tenantId]);
         $this->assertDatabaseMissing('core_audit_logs', ['action' => 'receipt_data.production_credentials.revoked']);
@@ -126,7 +127,7 @@ final class ReceiptDataTenantDataTest extends TestCase
     {
         [$tenantId] = $this->tenantWithMember();
 
-        $this->artisan(RevokeProductionCredentialsCommand::NAME, ['tenant' => $tenantId, '--force' => true])->assertSuccessful();
+        $this->revokeCommand(['tenant' => $tenantId, '--force' => true])->assertSuccessful();
 
         $this->assertDatabaseMissing('core_audit_logs', ['action' => 'receipt_data.production_credentials.revoked']);
     }
@@ -172,5 +173,16 @@ final class ReceiptDataTenantDataTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $parameters
+     */
+    private function revokeCommand(array $parameters): PendingCommand
+    {
+        $pending = $this->artisan(RevokeProductionCredentialsCommand::NAME, $parameters);
+        $this->assertInstanceOf(PendingCommand::class, $pending);
+
+        return $pending;
     }
 }
