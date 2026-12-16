@@ -6,7 +6,7 @@
 
 ## Cél
 
-A saját számlázó (`own` provider) bérlői bekapcsolása és az `OwnInvoiceProvider` váza. Az OI2 óta a normál számla kiállítása (hézagmentes sorszám, változtathatatlan bizonylat), az OI4 óta a PDF (dompdf a `PdfRenderer` mögött, egyszer renderelve és tárolva), az előnézet és az arculat működik; módosító és sztornó még nincs: azok `InvoiceProviderRejected`-et dobnak. A kiállítás a `invoicing-own.provider` flag és az `INVOICING_OWN_ISSUANCE_ENABLED` kapcsoló mögött van, alapból KI.
+A saját számlázó (`own` provider) bérlői bekapcsolása és az `OwnInvoiceProvider` váza. Az OI2 óta a normál számla kiállítása (hézagmentes sorszám, változtathatatlan bizonylat), az OI4 óta a PDF (dompdf a `PdfRenderer` mögött, egyszer renderelve és tárolva), az előnézet és az arculat működik; az OI5 óta a módosító és a sztornó bizonylat is (lánc az eredeti számlához, a sztornó az eredeti pontos negatívja, saját sorszám ugyanabból a sorozatból; az eredeti profilját és pénznemét örökli). A kiállítás a `invoicing-own.provider` flag és az `INVOICING_OWN_ISSUANCE_ENABLED` kapcsoló mögött van, alapból KI.
 
 ## Szabályok
 
