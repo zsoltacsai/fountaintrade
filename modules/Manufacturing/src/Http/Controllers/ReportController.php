@@ -10,6 +10,7 @@ use FountainTrade\Manufacturing\Http\ProductionErrors;
 use FountainTrade\Manufacturing\Reports\ManufacturingReports;
 use FountainTrade\Manufacturing\Reports\ReportTable;
 use FountainTrade\Manufacturing\Support\CsvCell;
+use FountainTrade\Manufacturing\Support\TenantClock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -22,7 +23,7 @@ final readonly class ReportController
 {
     public const string KEYS = 'log|yield|consumption|open-orders|cost|trace';
 
-    public function __construct(private ManufacturingReports $reports) {}
+    public function __construct(private ManufacturingReports $reports, private TenantClock $clock) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
     {
@@ -93,7 +94,7 @@ final readonly class ReportController
         Gate::authorize(ManufacturingReports::PERMISSION);
 
         try {
-            $to = $this->date($request->query('to'), CarbonImmutable::today());
+            $to = $this->date($request->query('to'), $this->clock->today());
             $from = $this->date($request->query('from'), $to->subDays(29));
 
             $table = match ($report) {

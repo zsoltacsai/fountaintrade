@@ -442,16 +442,11 @@ final readonly class CompletionWriter
             $needed[$item['product_id']] = ($needed[$item['product_id']] ?? 0) + $item['quantity'];
         }
 
-        $onHand = [];
-
-        foreach ($this->ledger->levelsAt($order->location_id) as $level) {
-            $onHand[$level->productId] = Quantity::toMillis($level->quantity);
-        }
-
         $shortages = [];
 
         foreach ($needed as $productId => $quantity) {
-            $available = $onHand[$productId] ?? 0;
+            $level = $this->ledger->level($order->location_id, $productId);
+            $available = $level === null ? 0 : Quantity::toMillis($level->quantity);
 
             if ($quantity > $available) {
                 $shortages[(string) $productId] = Quantity::fromMillis($quantity).'/'.Quantity::fromMillis($available);

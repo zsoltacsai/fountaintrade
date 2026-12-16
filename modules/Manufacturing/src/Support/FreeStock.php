@@ -18,16 +18,11 @@ final readonly class FreeStock
      */
     public function millis(int $locationId, array $productIds, CarbonImmutable $today): array
     {
-        $onHand = [];
-
-        foreach ($this->ledger->levelsAt($locationId) as $level) {
-            $onHand[$level->productId] = Quantity::toMillis($level->quantity);
-        }
-
         $free = [];
 
-        foreach ($productIds as $productId) {
-            $stock = $onHand[$productId] ?? 0;
+        foreach (array_unique($productIds) as $productId) {
+            $level = $this->ledger->level($locationId, $productId);
+            $stock = $level === null ? 0 : Quantity::toMillis($level->quantity);
             $free[$productId] = max(0, $stock - ($stock > 0 ? $this->expired($locationId, $productId, $today) : 0));
         }
 

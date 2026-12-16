@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace FountainTrade\Manufacturing\Sales;
 
-use Carbon\CarbonImmutable;
 use FountainTrade\Manufacturing\Contracts\AssemblableQuantity;
 use FountainTrade\Manufacturing\Contracts\BomDirectory;
 use FountainTrade\Manufacturing\Contracts\BomFulfilment;
 use FountainTrade\Manufacturing\Support\FreeStock;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
+use FountainTrade\Manufacturing\Support\TenantClock;
 
 final readonly class EloquentAssemblableQuantity implements AssemblableQuantity
 {
     private const int MAX_MILLIS = 999_999_999_999;
 
-    public function __construct(private BomDirectory $boms, private FreeStock $stock, private ModuleGate $gate) {}
+    public function __construct(private BomDirectory $boms, private FreeStock $stock, private ModuleGate $gate, private TenantClock $clock) {}
 
     public function for(int $productId, int $locationId): ?string
     {
@@ -24,7 +24,7 @@ final readonly class EloquentAssemblableQuantity implements AssemblableQuantity
             return null;
         }
 
-        $today = CarbonImmutable::today();
+        $today = $this->clock->today();
         $bom = $this->boms->activeFor($productId, $today);
 
         if ($bom === null || $bom->fulfilment !== BomFulfilment::AssembleOnSale) {

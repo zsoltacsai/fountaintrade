@@ -12,10 +12,11 @@ use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
+use FountainTrade\Manufacturing\Support\TenantClock;
 
 final readonly class OrderAvailability
 {
-    public function __construct(private StockLedger $ledger, private StockLots $lots, private ModuleGate $gate) {}
+    public function __construct(private StockLedger $ledger, private StockLots $lots, private ModuleGate $gate, private TenantClock $clock) {}
 
     /**
      * @return array<int, array{required: string, consumed: string, remaining: string, on_hand: string, expired: string, reserved: string, free: string, shortage: string}>
@@ -27,19 +28,14 @@ final readonly class OrderAvailability
         }
 
         $order->loadMissing('components');
-        $today ??= CarbonImmutable::today();
-        $onHand = [];
-
-        foreach ($this->ledger->levelsAt($order->location_id) as $level) {
-            $onHand[$level->productId] = Quantity::toMillis($level->quantity);
-        }
-
+        $today ??= $this->clock->today();
         $reserved = $this->reservedByOthers($order);
         $result = [];
 
         foreach ($order->components as $component) {
             $productId = $component->component_product_id;
-            $stock = $onHand[$productId] ?? 0;
+            $level = $this->ledger->level($order->location_id, $productId);
+            $stock = $level === null ? 0 : Quantity::toMillis($level->quantity);
             $expired = $stock > 0 ? $this->expired($order->location_id, $productId, $today) : 0;
             $required = Quantity::toMillis($component->required_quantity);
             $remaining = max(0, $required - Quantity::toMillis($component->consumed_quantity));

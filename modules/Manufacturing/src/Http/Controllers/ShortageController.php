@@ -22,6 +22,8 @@ final readonly class ShortageController
 {
     public const int MAX_EXPORT_ROWS = 10000;
 
+    public const int MAX_VIEW_ROWS = 1000;
+
     private const int EXPORT_CHUNK = 500;
 
     public function __construct(
@@ -35,7 +37,13 @@ final readonly class ShortageController
         Gate::authorize('manufacturing.orders.view');
 
         $expand = $request->boolean('expand');
-        $payload = ['lines' => $this->rows($this->shortages($expand)), 'expand' => $expand];
+        $shortages = $this->shortages($expand);
+        $payload = [
+            'lines' => $this->rows(array_slice($shortages, 0, self::MAX_VIEW_ROWS)),
+            'expand' => $expand,
+            'total' => count($shortages),
+            'truncated' => count($shortages) > self::MAX_VIEW_ROWS,
+        ];
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json($payload);

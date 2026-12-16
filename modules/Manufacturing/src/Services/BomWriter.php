@@ -18,6 +18,7 @@ use FountainTrade\Manufacturing\Models\BomOutput;
 use FountainTrade\Manufacturing\Support\BomGraph;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
+use FountainTrade\Manufacturing\Support\TenantClock;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -40,7 +41,7 @@ final readonly class BomWriter
 
     private const int ACTIVATION_LOCK_WAIT_SECONDS = 3;
 
-    public function __construct(private ProductCatalog $products, private ModuleGate $gate) {}
+    public function __construct(private ProductCatalog $products, private ModuleGate $gate, private TenantClock $clock) {}
 
     public function create(BomInput $input, ?int $actorId, ?int $importRunId = null): Bom
     {
@@ -276,7 +277,7 @@ final readonly class BomWriter
             $this->assertProductsUsable($current);
             $this->assertNoCycle($current);
 
-            $from = $current->valid_from !== null ? CarbonImmutable::parse($current->valid_from) : CarbonImmutable::today();
+            $from = $current->valid_from !== null ? CarbonImmutable::parse($current->valid_from) : $this->clock->today();
 
             if ($current->valid_to !== null && $current->valid_to->lt($from)) {
                 throw InvalidProduction::invalidValidity();
