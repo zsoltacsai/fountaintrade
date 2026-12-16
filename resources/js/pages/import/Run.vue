@@ -22,6 +22,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useI18n } from '@/composables/useI18n';
+import {
+    mappingPayload,
+    missingRequiredFields,
+    wizardStep,
+    wizardStepNumber,
+} from '@/lib/importWizard';
+import type { WizardStep } from '@/lib/importWizard';
 import { index as importIndex } from '@/routes/import';
 import {
     cancel,
@@ -338,32 +345,11 @@ const showRevert = computed(
         (props.revert.available || revertAttempted.value),
 );
 
-type Step = 'columns' | 'check' | 'start' | 'result';
-
-const step = computed<Step>(() => {
-    if (editingColumns.value && editable.value) {
-        return 'columns';
-    }
-
-    switch (status.value) {
-        case 'uploaded':
-            return 'columns';
-        case 'mapped':
-        case 'validating':
-        case 'validation_failed':
-            return 'check';
-        case 'validated':
-        case 'dry_running':
-        case 'dry_run_done':
-            return 'start';
-        default:
-            return 'result';
-    }
-});
-
-const stepNumber = computed(
-    () => ({ columns: 2, check: 3, start: 4, result: 5 })[step.value],
+const step = computed<WizardStep>(() =>
+    wizardStep(status.value, editingColumns.value && editable.value),
 );
+
+const stepNumber = computed(() => wizardStepNumber(step.value));
 
 const wizardSteps = computed(() => [
     { key: 'upload', label: t('import::import.wizard.steps.upload') },
@@ -381,9 +367,7 @@ const fieldLabels = computed(
 );
 
 const missingRequired = computed(() =>
-    props.fields.filter(
-        (field) => field.required && (mapping[field.key] ?? '') === '',
-    ),
+    missingRequiredFields(props.fields, mapping),
 );
 
 const isAutoMapped = (field: Field): boolean =>
@@ -503,12 +487,7 @@ const post = (
 };
 
 const saveMappingAndCheck = (): void => {
-    const payload: Record<string, number | null> = {};
-
-    for (const field of props.fields) {
-        payload[field.key] =
-            mapping[field.key] === '' ? null : Number(mapping[field.key]);
-    }
+    const payload = mappingPayload(props.fields, mapping);
 
     post(
         updateMapping.url(props.run.id),
@@ -702,6 +681,7 @@ const sizeKb = computed(() =>
         </ActionLinkBar>
 
         <StepIndicator
+            v-if="stepNumber > 0"
             :label="t('import::import.wizard.label')"
             :steps="wizardSteps"
             :current="stepNumber"
@@ -1381,12 +1361,26 @@ const sizeKb = computed(() =>
         </PageSection>
 
         <PageSection
-            v-if="step === 'result' && !active"
+            v-if="['progress', 'result', 'expired'].includes(step)"
             tone="muted"
             data-test="import-result"
         >
             <p
-                v-if="status === 'completed'"
+                v-if="status === 'queued' || status === 'running'"
+                role="status"
+                class="text-sm font-medium"
+            >
+                {{ t('import::import.wizard.result.running') }}
+            </p>
+            <p
+                v-else-if="status === 'reverting'"
+                role="status"
+                class="text-sm font-medium"
+            >
+                {{ t('import::import.wizard.result.reverting') }}
+            </p>
+            <p
+                v-else-if="status === 'completed'"
                 role="status"
                 class="text-sm font-medium"
             >
@@ -1413,7 +1407,21 @@ const sizeKb = computed(() =>
             >
                 {{ t('import::import.wizard.result.cancelled') }}
             </p>
-            <ActionLinkBar>
+            <p
+                v-else-if="status === 'reverted'"
+                role="status"
+                class="text-sm font-medium"
+            >
+                {{ t('import::import.wizard.result.reverted') }}
+            </p>
+            <p
+                v-else-if="status === 'partially_reverted'"
+                role="status"
+                class="text-sm font-medium"
+            >
+                {{ t('import::import.wizard.result.partially_reverted') }}
+            </p>
+            <ActionLinkBar v-if="!active">
                 <ActionLink :href="importIndex.url()">
                     {{ t('import::import.wizard.result.new_import') }}
                 </ActionLink>

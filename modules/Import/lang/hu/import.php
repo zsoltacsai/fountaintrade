@@ -287,6 +287,10 @@ return [
             'completed_with_errors' => 'Az import lefutott, de néhány sor hibás volt. A hibákat lent és a hibajelentésben találod.',
             'failed' => 'Az import nem sikerült. Az okot fent, a hibaüzenetben találod.',
             'cancelled' => 'Az importot megszakították.',
+            'running' => 'Az import fut, ez eltarthat egy ideig. Az oldal magától frissül.',
+            'reverting' => 'Az import visszavonása folyamatban van. Az oldal magától frissül.',
+            'reverted' => 'Az importot visszavontuk.',
+            'partially_reverted' => 'Az importot részben vontuk vissza: a változatlanul hagyott rekordok okát lent találod.',
             'new_import' => 'Új import indítása',
         ],
         'problems' => [

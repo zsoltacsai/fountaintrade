@@ -287,6 +287,10 @@ return [
             'completed_with_errors' => 'The import finished, but some rows were invalid. See the errors below and in the error report.',
             'failed' => 'The import failed. The reason is in the message above.',
             'cancelled' => 'The import was cancelled.',
+            'running' => 'The import is running, this can take a while. The page refreshes by itself.',
+            'reverting' => 'The import is being undone. The page refreshes by itself.',
+            'reverted' => 'The import was undone.',
+            'partially_reverted' => 'The import was only partly undone: the reasons for the records left unchanged are below.',
             'new_import' => 'Start a new import',
         ],
         'problems' => [
