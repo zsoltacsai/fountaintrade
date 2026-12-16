@@ -166,7 +166,7 @@ trait PreparesOwnInvoicer
     /**
      * @param  list<InvoiceLineData>|null  $lines
      */
-    protected function invoiceData(?string $sellerCountry = 'HU', int $id = 1, int $tenantId = 1, ?CarbonImmutable $invoiceDate = null, ?array $lines = null, ?int $netTotal = null, ?int $vatTotal = null, ?int $grossTotal = null, ?InvoiceStatus $status = null): InvoiceData
+    protected function invoiceData(?string $sellerCountry = 'HU', int $id = 1, int $tenantId = 1, ?CarbonImmutable $invoiceDate = null, ?array $lines = null, ?int $netTotal = null, ?int $vatTotal = null, ?int $grossTotal = null, ?InvoiceStatus $status = null, InvoiceType $type = InvoiceType::Normal, ?int $originalInvoiceId = null): InvoiceData
     {
         return new InvoiceData(
             id: $id,
@@ -191,7 +191,8 @@ trait PreparesOwnInvoicer
                 new InvoiceLineData(2, 'Line two', '1', 5, 2700, 5, 1, 6, 'db', 'HU_STANDARD', VatTreatment::Standard),
                 new InvoiceLineData(3, 'Line three', '1', 5, 2700, 5, 1, 6, 'db', 'HU_STANDARD', VatTreatment::Standard),
             ],
-            type: InvoiceType::Normal,
+            type: $type,
+            originalInvoiceId: $originalInvoiceId,
             seller: $sellerCountry === null ? null : new InvoiceSellerSnapshot('Invoice Store Ltd.', null, 'company', '12345678-2-42', null, null, null, null, 'general', $sellerCountry, '6720', 'Szeged', 'Test utca', null, '1', null, null, null, '11111111-22222222-33333333', null, null, 'wire_transfer', 8),
             providerCode: 'own',
             invoiceDate: $invoiceDate ?? CarbonImmutable::today('Europe/Budapest'),
