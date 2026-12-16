@@ -18,7 +18,7 @@ final class InvoicingTenantDataTest extends TestCase
     use InteractsWithInvoiceTenants;
     use RefreshDatabase;
 
-    private const array OTHER_MODULE_PREFIXES = ['invoicing_billingo_', 'invoicing_hu_', 'invoicing_own_'];
+    private const array OTHER_MODULE_PREFIXES = ['invoicing_billingo_', 'invoicing_own_'];
 
     public function test_tenant_erasure_removes_the_test_and_the_production_nav_credentials(): void
     {
