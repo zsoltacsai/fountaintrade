@@ -33,8 +33,10 @@ final class NavKeyManagerTest extends TestCase
         $this->assertTrue($attempt->activated);
         $this->assertSame(NavCallOutcome::Ok, $attempt->outcome);
         $directory = $this->app->make(NavTechnicalUserSettingsDirectory::class);
-        $this->assertSame('techuser', $directory->credentials(NavEnvironment::Test)?->secret('login'));
-        $this->assertSame($this->navAccount['signing_key'], $directory->credentials(NavEnvironment::Test)?->secret('signing_key'));
+        $credentials = $directory->credentials(NavEnvironment::Test);
+        $this->assertNotNull($credentials);
+        $this->assertSame('techuser', $credentials->secret('login'));
+        $this->assertSame($this->navAccount['signing_key'], $credentials->secret('signing_key'));
         $this->assertNotNull($directory->rotation(NavEnvironment::Test)?->verifiedAt);
         $this->assertNull($directory->credentials(NavEnvironment::Production));
         $this->assertSame(0, DB::table('invoicing_hu_nav_pending_credentials')->count());

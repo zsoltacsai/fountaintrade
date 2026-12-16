@@ -78,11 +78,13 @@ final class NavClientTest extends TestCase
         $fake = FakeNavOnlineInvoice::register(['techuser' => self::ACCOUNT]);
         $fake->forcedError = 'MAINTENANCE_MODE';
         $fake->forcedStatus = 403;
-        $this->assertSame(NavCallOutcome::RetryLater, $this->client()->tokenExchange(NavEnvironment::Test, $this->credentials())->call->outcome);
+        $maintenance = $this->client()->tokenExchange(NavEnvironment::Test, $this->credentials())->call->outcome;
 
         $fake->forcedError = 'TOO_MANY_REQUESTS';
         $fake->forcedStatus = 429;
-        $this->assertSame(NavCallOutcome::RetryLater, $this->client()->tokenExchange(NavEnvironment::Test, $this->credentials())->call->outcome);
+        $throttled = $this->client()->tokenExchange(NavEnvironment::Test, $this->credentials())->call->outcome;
+
+        $this->assertSame([NavCallOutcome::RetryLater, NavCallOutcome::RetryLater], [$maintenance, $throttled]);
     }
 
     public function test_any_other_error_is_rejected(): void
@@ -123,10 +125,12 @@ final class NavClientTest extends TestCase
     {
         $fake = FakeNavOnlineInvoice::register(['techuser' => self::ACCOUNT]);
         $fake->forcedBody = str_repeat('a', 1048577);
-        $this->assertSame(NavCallOutcome::Rejected, $this->client()->tokenExchange(NavEnvironment::Test, $this->credentials())->call->outcome);
+        $oversized = $this->client()->tokenExchange(NavEnvironment::Test, $this->credentials())->call->outcome;
 
         $fake->forcedBody = 'not xml at all';
-        $this->assertSame(NavCallOutcome::Rejected, $this->client()->tokenExchange(NavEnvironment::Test, $this->credentials())->call->outcome);
+        $notXml = $this->client()->tokenExchange(NavEnvironment::Test, $this->credentials())->call->outcome;
+
+        $this->assertSame([NavCallOutcome::Rejected, NavCallOutcome::Rejected], [$oversized, $notXml]);
     }
 
     public function test_a_redirect_is_not_followed(): void

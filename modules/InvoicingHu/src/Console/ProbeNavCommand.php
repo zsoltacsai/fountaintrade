@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingHu\Console;
 
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Invoicing\Contracts\NavEnvironment;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
 use FountainTrade\InvoicingHu\Nav\NavCallResult;
@@ -20,7 +21,7 @@ final class ProbeNavCommand extends Command
 
     protected $description = 'Send one read-only request to the NAV Online Számla TEST host with the stored test credentials of a tenant and print the classified outcome.';
 
-    public function handle(ManagesTenantContext $tenants, NavTechnicalUserSettingsDirectory $directory, NavClient $client): int
+    public function handle(ManagesTenantContext $tenants, TenantContext $context, NavTechnicalUserSettingsDirectory $directory, NavClient $client): int
     {
         $operation = (string) $this->argument('operation');
         $tenant = $this->option('tenant');
@@ -38,7 +39,7 @@ final class ProbeNavCommand extends Command
             return self::INVALID;
         }
 
-        if (! $tenants->exists($tenant)) {
+        if (! $context->exists($tenant)) {
             $this->components->error('Unknown tenant.');
 
             return self::FAILURE;

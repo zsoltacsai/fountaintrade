@@ -9,6 +9,7 @@ use FountainTrade\InvoicingHu\Console\ProbeNavCommand;
 use FountainTrade\InvoicingHu\Tests\Concerns\PreparesNavKeys;
 use FountainTrade\InvoicingHu\Tests\Fakes\FakeNavOnlineInvoice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -22,17 +23,19 @@ final class ProbeNavCommandTest extends TestCase
         [$tenantId, $owner] = $this->navTenant();
         $fake = $this->fakeNav();
         $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null);
-        $fake->requests = [];
 
-        $this->artisan(ProbeNavCommand::NAME, ['operation' => 'token', '--tenant' => (string) $tenantId])
-            ->expectsOutputToContain('outcome: ok')
-            ->expectsOutputToContain('host: '.FakeNavOnlineInvoice::TEST_HOST)
-            ->doesntExpectOutputToContain($this->navAccount['signing_key'])
-            ->doesntExpectOutputToContain(FakeNavOnlineInvoice::TOKEN)
-            ->assertSuccessful();
+        $exit = Artisan::call(ProbeNavCommand::NAME, ['operation' => 'token', '--tenant' => (string) $tenantId]);
+        $output = Artisan::output();
 
-        $this->assertCount(1, $fake->requests);
-        $this->assertSame(FakeNavOnlineInvoice::TEST_HOST, $fake->requests[0]['host']);
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('outcome: ok', $output);
+        $this->assertStringContainsString('host: '.FakeNavOnlineInvoice::TEST_HOST, $output);
+        $this->assertStringNotContainsString($this->navAccount['signing_key'], $output);
+        $this->assertStringNotContainsString($this->navAccount['password'], $output);
+        $this->assertStringNotContainsString(FakeNavOnlineInvoice::TOKEN, $output);
+        $this->assertCount(2, $fake->requests);
+        $this->assertSame(FakeNavOnlineInvoice::TEST_HOST, $fake->requests[1]['host']);
+        $this->assertSame('/invoiceService/v3/tokenExchange', $fake->requests[1]['path']);
     }
 
     public function test_the_taxpayer_probe_needs_a_valid_tax_number(): void
@@ -40,7 +43,7 @@ final class ProbeNavCommandTest extends TestCase
         [$tenantId] = $this->navTenant();
         $this->fakeNav();
 
-        $this->artisan(ProbeNavCommand::NAME, ['operation' => 'taxpayer', '--tenant' => (string) $tenantId, '--taxpayer' => '12'])->assertExitCode(2);
+        $this->assertSame(2, Artisan::call(ProbeNavCommand::NAME, ['operation' => 'taxpayer', '--tenant' => (string) $tenantId, '--taxpayer' => '12']));
         Http::assertNothingSent();
     }
 
@@ -49,10 +52,10 @@ final class ProbeNavCommandTest extends TestCase
         [$tenantId] = $this->navTenant();
         $this->fakeNav();
 
-        $this->artisan(ProbeNavCommand::NAME, ['operation' => 'invoice', '--tenant' => (string) $tenantId])->assertExitCode(2);
-        $this->artisan(ProbeNavCommand::NAME, ['operation' => 'token'])->assertExitCode(2);
-        $this->artisan(ProbeNavCommand::NAME, ['operation' => 'token', '--tenant' => '999999'])->assertFailed();
-        $this->artisan(ProbeNavCommand::NAME, ['operation' => 'token', '--tenant' => (string) $tenantId])->assertFailed();
+        $this->assertSame(2, Artisan::call(ProbeNavCommand::NAME, ['operation' => 'invoice', '--tenant' => (string) $tenantId]));
+        $this->assertSame(2, Artisan::call(ProbeNavCommand::NAME, ['operation' => 'token']));
+        $this->assertSame(1, Artisan::call(ProbeNavCommand::NAME, ['operation' => 'token', '--tenant' => '999999']));
+        $this->assertSame(1, Artisan::call(ProbeNavCommand::NAME, ['operation' => 'token', '--tenant' => (string) $tenantId]));
         Http::assertNothingSent();
     }
 }
