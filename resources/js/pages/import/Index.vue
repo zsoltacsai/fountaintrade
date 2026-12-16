@@ -21,6 +21,8 @@ import { index as migrationIndex } from '@/routes/import/migration';
 import { show as showRun, store as storeRun } from '@/routes/import/runs';
 import PageSection from '@/components/PageSection.vue';
 import PageContainer from '@/components/PageContainer.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 
 type TargetItem = {
@@ -114,11 +116,11 @@ const submit = (): void => {
             :description="t('import::import.description')"
         />
 
-        <p v-if="targets.length > 0" class="text-sm">
-            <Link :href="migrationIndex.url()" class="underline">
+        <ActionLinkBar v-if="targets.length > 0">
+            <ActionLink :href="migrationIndex.url()">
                 {{ t('import::import.migration.link') }}
-            </Link>
-        </p>
+            </ActionLink>
+        </ActionLinkBar>
 
         <PageSection
             as="p"

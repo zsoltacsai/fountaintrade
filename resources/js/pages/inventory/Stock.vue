@@ -22,6 +22,8 @@ import { index as stockIndex } from '@/routes/inventory/stock';
 import { store as storeMovement } from '@/routes/inventory/stock/movements';
 import PageSection from '@/components/PageSection.vue';
 import PageContainer from '@/components/PageContainer.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 
 type LocationOption = {
@@ -185,13 +187,11 @@ const quantityClass = (quantity: string): string =>
             :description="t('inventory::inventory.stock.description')"
         />
 
-        <div class="flex justify-end">
-            <Button variant="outline" size="sm" as-child>
-                <Link :href="helpRoute()" data-test="stock-help-link">
-                    {{ t('inventory::inventory.help.nav') }}
-                </Link>
-            </Button>
-        </div>
+        <ActionLinkBar>
+            <ActionLink :href="helpRoute()" data-test="stock-help-link">
+                {{ t('inventory::inventory.help.nav') }}
+            </ActionLink>
+        </ActionLinkBar>
 
         <div
             v-if="locations.length === 0"

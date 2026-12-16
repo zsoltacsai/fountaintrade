@@ -8,12 +8,11 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, nextTick } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
 import {
@@ -24,6 +23,8 @@ import {
 } from '@/routes/inventory/stock-takes';
 import { destroy as removeStockTakeLine } from '@/routes/inventory/stock-takes/lines';
 import PageSection from '@/components/PageSection.vue';
+import FormField from '@/components/FormField.vue';
+import FormGrid from '@/components/FormGrid.vue';
 import PageContainer from '@/components/PageContainer.vue';
 
 type StockTakeLine = {
@@ -64,13 +65,38 @@ const form = useForm({
     counted_quantity: '',
 });
 
+const focusField = (name: 'code' | 'quantity'): void => {
+    void nextTick(() => {
+        const field = document.querySelector<HTMLInputElement>(
+            `[data-count="${name}"]`,
+        );
+
+        field?.focus();
+        field?.select();
+    });
+};
+
 const submitCount = (): void => {
     form.post(countStockTake.url(props.stock_take.id), {
         preserveScroll: true,
         onSuccess: () => {
             form.reset();
+            focusField('code');
         },
     });
+};
+
+const confirmCode = (): void => {
+    if (form.product_sku.trim() !== '') {
+        focusField('quantity');
+    }
+};
+
+const editLine = (line: StockTakeLine): void => {
+    form.clearErrors();
+    form.product_sku = line.sku ?? '';
+    form.counted_quantity = String(Number(line.counted_quantity));
+    focusField('quantity');
 };
 
 const complete = (): void => {
@@ -136,32 +162,63 @@ const removeLine = (line: StockTakeLine): void => {
         <PageSection
             as="form"
             v-if="canManage && isOpen"
-            class="grid gap-4 sm:grid-cols-2"
+            :title="t('inventory::inventory.stock_takes.count_form.title')"
             @submit.prevent="submitCount"
         >
-            <h2 class="text-sm font-medium sm:col-span-2">
-                {{ t('inventory::inventory.stock_takes.count_form.title') }}
-            </h2>
-            <div class="grid gap-2">
-                <Label for="count-sku">{{
-                    t('inventory::inventory.stock.form.product_sku')
-                }}</Label>
-                <Input id="count-sku" v-model="form.product_sku" required />
-                <InputError :message="form.errors.product_sku" />
-            </div>
-            <div class="grid gap-2">
-                <Label for="count-quantity">{{
-                    t('inventory::inventory.stock_takes.count_form.counted')
-                }}</Label>
-                <Input
-                    id="count-quantity"
-                    v-model="form.counted_quantity"
-                    inputmode="decimal"
+            <FormGrid :columns="2">
+                <FormField
+                    :label="
+                        t('inventory::inventory.stock_takes.count_form.code')
+                    "
+                    :hint="
+                        t(
+                            'inventory::inventory.stock_takes.count_form.code_hint',
+                        )
+                    "
+                    :error="form.errors.product_sku"
                     required
-                />
-                <InputError :message="form.errors.counted_quantity" />
-            </div>
-            <div class="flex gap-2 sm:col-span-2">
+                >
+                    <template #default="{ id, describedBy, invalid }">
+                        <Input
+                            :id="id"
+                            v-model="form.product_sku"
+                            data-count="code"
+                            :aria-describedby="describedBy"
+                            :aria-invalid="invalid"
+                            autocomplete="off"
+                            autofocus
+                            required
+                            @keydown.enter.prevent="confirmCode"
+                        />
+                    </template>
+                </FormField>
+                <FormField
+                    :label="
+                        t('inventory::inventory.stock_takes.count_form.counted')
+                    "
+                    :hint="
+                        t(
+                            'inventory::inventory.stock_takes.count_form.counted_hint',
+                        )
+                    "
+                    :error="form.errors.counted_quantity"
+                    required
+                >
+                    <template #default="{ id, describedBy, invalid }">
+                        <Input
+                            :id="id"
+                            v-model="form.counted_quantity"
+                            data-count="quantity"
+                            inputmode="decimal"
+                            autocomplete="off"
+                            :aria-describedby="describedBy"
+                            :aria-invalid="invalid"
+                            required
+                        />
+                    </template>
+                </FormField>
+            </FormGrid>
+            <div class="flex flex-wrap gap-2">
                 <Button type="submit" :disabled="form.processing">
                     <Spinner v-if="form.processing" />
                     {{
@@ -241,19 +298,36 @@ const removeLine = (line: StockTakeLine): void => {
                             {{ formatQuantity(line.variance) }}
                         </TableCell>
                         <TableCell class="text-right">
-                            <Button
+                            <div
                                 v-if="canManage && isOpen"
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                @click="removeLine(line)"
+                                class="flex flex-wrap justify-end gap-2"
                             >
-                                {{
-                                    t(
-                                        'inventory::inventory.stock_takes.remove_line',
-                                    )
-                                }}
-                            </Button>
+                                <Button
+                                    v-if="line.sku"
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    @click="editLine(line)"
+                                >
+                                    {{
+                                        t(
+                                            'inventory::inventory.stock_takes.count_form.edit_line',
+                                        )
+                                    }}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    @click="removeLine(line)"
+                                >
+                                    {{
+                                        t(
+                                            'inventory::inventory.stock_takes.remove_line',
+                                        )
+                                    }}
+                                </Button>
+                            </div>
                         </TableCell>
                     </TableRow>
                     <TableRow v-if="stock_take.lines.length === 0">

@@ -22,6 +22,8 @@ import { edit as posSettings } from '@/routes/pos/settings';
 import { receipt as saleReceipt, show as saleShow } from '@/routes/pos/sales';
 import PageSection from '@/components/PageSection.vue';
 import PageContainer from '@/components/PageContainer.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 
 type LocationOption = {
@@ -191,28 +193,17 @@ const submit = (): void => {
             :description="t('pos::pos.description')"
         />
 
-        <div class="flex flex-wrap items-center gap-4 text-sm">
-            <Link
-                v-if="canViewClosings"
-                :href="closingsIndex.url()"
-                class="text-primary underline-offset-4 hover:underline"
-            >
+        <ActionLinkBar>
+            <ActionLink v-if="canViewClosings" :href="closingsIndex.url()">
                 {{ t('pos::pos.closings.nav') }}
-            </Link>
-            <Link
-                v-if="canManageSettings"
-                :href="posSettings.url()"
-                class="text-primary underline-offset-4 hover:underline"
-            >
+            </ActionLink>
+            <ActionLink v-if="canManageSettings" :href="posSettings.url()">
                 {{ t('pos::pos.settings.nav') }}
-            </Link>
-            <Link
-                :href="posHelp.url()"
-                class="text-primary underline-offset-4 hover:underline"
-            >
+            </ActionLink>
+            <ActionLink :href="posHelp.url()">
                 {{ t('pos::pos.help.nav') }}
-            </Link>
-        </div>
+            </ActionLink>
+        </ActionLinkBar>
 
         <p
             v-if="locations.length === 0"

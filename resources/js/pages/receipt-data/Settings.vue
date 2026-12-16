@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/useI18n';
 import PageSection from '@/components/PageSection.vue';
 import PageContainer from '@/components/PageContainer.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
 
 const props = defineProps<{
     configured: boolean;
@@ -798,11 +800,10 @@ const loadPreview = (): void => {
             {{ t('receipt-data::receipt.scope_note') }}
         </p>
 
-        <a
-            :href="navCredentialsUrl"
-            class="w-fit text-sm text-primary underline-offset-4 hover:underline"
-        >
-            {{ t('receipt-data::receipt.credentials') }}
-        </a>
+        <ActionLinkBar>
+            <ActionLink :href="navCredentialsUrl">
+                {{ t('receipt-data::receipt.credentials') }}
+            </ActionLink>
+        </ActionLinkBar>
     </PageContainer>
 </template>

@@ -9,6 +9,7 @@ import { sidebarMenuButtonVariants } from "."
 export interface SidebarMenuButtonProps extends PrimitiveProps {
   variant?: SidebarMenuButtonVariants["variant"]
   size?: SidebarMenuButtonVariants["size"]
+  wrap?: boolean
   isActive?: boolean
   class?: HTMLAttributes["class"]
 }
@@ -26,7 +27,7 @@ const props = withDefaults(defineProps<SidebarMenuButtonProps>(), {
     data-sidebar="menu-button"
     :data-size="size"
     :data-active="isActive"
-    :class="cn(sidebarMenuButtonVariants({ variant, size }), props.class)"
+    :class="cn(sidebarMenuButtonVariants({ variant, size, wrap }), props.class)"
     :as="as"
     :as-child="asChild"
     v-bind="$attrs"

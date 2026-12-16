@@ -1,0 +1,1 @@
+- Leltár: a számlálás cikkszám helyett vonalkóddal is rögzíthető; ha egy kód az egyik termék cikkszáma és másik termék vonalkódja, a számlálás érthető hibával elutasítva.

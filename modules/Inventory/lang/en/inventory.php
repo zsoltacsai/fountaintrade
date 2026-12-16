@@ -211,8 +211,12 @@ return [
         ],
         'count_form' => [
             'title' => 'Record a count',
+            'code' => 'SKU or barcode',
+            'code_hint' => 'Scan the barcode or type the SKU, then press Enter: the cursor moves to the quantity.',
             'counted' => 'Counted quantity',
+            'counted_hint' => 'Recording the same product again overwrites the earlier quantity.',
             'submit' => 'Save count',
+            'edit_line' => 'Edit quantity',
         ],
         'table' => [
             'status' => 'Status',
@@ -228,6 +232,8 @@ return [
             'conflict' => 'The stocktake cannot be completed: the stock changed since the count and the correction would make it negative or too large. Count the product again.',
             'line_rejected' => 'The stocktake cannot be completed: the correction of :product was rejected (the product is no longer available or its lots do not allow the correction). Remove the line or count the product again.',
             'archived_increase' => 'An archived product cannot be counted above its current stock; count at most the current quantity.',
+            'unknown_code' => 'There is no product with this SKU or barcode in the catalogue.',
+            'ambiguous_code' => 'The code is ambiguous: it is the SKU of :sku but also a barcode of :other. Enter another identifier or fix the product data.',
         ],
     ],
     'reasons' => [

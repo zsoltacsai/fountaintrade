@@ -3,6 +3,8 @@ import { Head, Link } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
 import PageContainer from '@/components/PageContainer.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
 
 const props = defineProps<{
     connections: {
@@ -55,13 +57,13 @@ const { t } = useI18n();
             {{ t('channels::channels.overview.coming') }}
         </p>
 
-        <div class="flex gap-4 text-sm">
-            <Link href="/app/channels/connections" class="underline">
+        <ActionLinkBar>
+            <ActionLink href="/app/channels/connections">
                 {{ t('channels::channels.connections.title') }}
-            </Link>
-            <Link href="/app/channels/help" class="underline">
+            </ActionLink>
+            <ActionLink href="/app/channels/help">
                 {{ t('channels::channels.overview.help_link') }}
-            </Link>
-        </div>
+            </ActionLink>
+        </ActionLinkBar>
     </PageContainer>
 </template>

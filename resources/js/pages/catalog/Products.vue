@@ -35,6 +35,7 @@ import {
 } from '@/routes/catalog/products/image';
 import { index as variantsIndex } from '@/routes/catalog/products/variants';
 import PageSection from '@/components/PageSection.vue';
+import FormGrid from '@/components/FormGrid.vue';
 import PageContainer from '@/components/PageContainer.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 
@@ -852,117 +853,122 @@ const removeProduct = (product: ProductItem): void => {
 
         <PageSection
             as="form"
-            class="flex flex-wrap items-end gap-3"
+            data-test="product-filters"
             @submit.prevent="applyFilters()"
         >
-            <div class="grid gap-1">
-                <Label for="product-search">{{
-                    t('catalog::products.filters.search')
-                }}</Label>
-                <Input
-                    id="product-search"
-                    v-model="searchTerm"
-                    type="search"
-                    :placeholder="
-                        t('catalog::products.filters.search_placeholder')
-                    "
-                />
-            </div>
-            <div class="grid gap-1">
-                <Label for="product-filter-category">{{
-                    t('catalog::products.categories.title')
-                }}</Label>
-                <NativeSelect
-                    id="product-filter-category"
-                    v-model="categoryFilter"
-                    @change="applyFilters()"
-                >
-                    <option :value="null">
-                        {{ t('catalog::products.filters.all') }}
-                    </option>
-                    <option
-                        v-for="category in categories"
-                        :key="category.id"
-                        :value="category.id"
+            <FormGrid :columns="4" class="items-end">
+                <div class="grid gap-1 lg:col-span-2">
+                    <Label for="product-search">{{
+                        t('catalog::products.filters.search')
+                    }}</Label>
+                    <Input
+                        id="product-search"
+                        v-model="searchTerm"
+                        type="search"
+                        :placeholder="
+                            t('catalog::products.filters.search_placeholder')
+                        "
+                    />
+                </div>
+                <div class="grid gap-1">
+                    <Label for="product-filter-category">{{
+                        t('catalog::products.categories.title')
+                    }}</Label>
+                    <NativeSelect
+                        id="product-filter-category"
+                        v-model="categoryFilter"
+                        @change="applyFilters()"
                     >
-                        {{ category.name }}
-                    </option>
-                </NativeSelect>
-            </div>
-            <div class="grid gap-1">
-                <Label for="product-filter-brand">{{
-                    t('catalog::products.brands.field')
-                }}</Label>
-                <NativeSelect
-                    id="product-filter-brand"
-                    v-model="brandFilter"
-                    @change="applyFilters()"
-                >
-                    <option :value="null">
-                        {{ t('catalog::products.filters.all') }}
-                    </option>
-                    <option
-                        v-for="brand in brands"
-                        :key="brand.id"
-                        :value="brand.id"
+                        <option :value="null">
+                            {{ t('catalog::products.filters.all') }}
+                        </option>
+                        <option
+                            v-for="category in categories"
+                            :key="category.id"
+                            :value="category.id"
+                        >
+                            {{ category.name }}
+                        </option>
+                    </NativeSelect>
+                </div>
+                <div class="grid gap-1">
+                    <Label for="product-filter-brand">{{
+                        t('catalog::products.brands.field')
+                    }}</Label>
+                    <NativeSelect
+                        id="product-filter-brand"
+                        v-model="brandFilter"
+                        @change="applyFilters()"
                     >
-                        {{ brand.name }}
-                    </option>
-                </NativeSelect>
-            </div>
-            <div class="grid gap-1">
-                <Label for="product-filter-type">{{
-                    t('catalog::products.form.type')
-                }}</Label>
-                <NativeSelect
-                    id="product-filter-type"
-                    v-model="typeFilter"
-                    @change="applyFilters()"
-                >
-                    <option value="">
-                        {{ t('catalog::products.filters.all') }}
-                    </option>
-                    <option
-                        v-for="type in types"
-                        :key="type.value"
-                        :value="type.value"
+                        <option :value="null">
+                            {{ t('catalog::products.filters.all') }}
+                        </option>
+                        <option
+                            v-for="brand in brands"
+                            :key="brand.id"
+                            :value="brand.id"
+                        >
+                            {{ brand.name }}
+                        </option>
+                    </NativeSelect>
+                </div>
+                <div class="grid gap-1">
+                    <Label for="product-filter-type">{{
+                        t('catalog::products.form.type')
+                    }}</Label>
+                    <NativeSelect
+                        id="product-filter-type"
+                        v-model="typeFilter"
+                        @change="applyFilters()"
                     >
-                        {{ type.label }}
-                    </option>
-                </NativeSelect>
-            </div>
-            <div class="grid gap-1">
-                <Label for="product-filter-active">{{
-                    t('catalog::products.form.active')
-                }}</Label>
-                <NativeSelect
-                    id="product-filter-active"
-                    v-model="activeFilter"
-                    :disabled="archivedFilter"
-                    @change="applyFilters()"
+                        <option value="">
+                            {{ t('catalog::products.filters.all') }}
+                        </option>
+                        <option
+                            v-for="type in types"
+                            :key="type.value"
+                            :value="type.value"
+                        >
+                            {{ type.label }}
+                        </option>
+                    </NativeSelect>
+                </div>
+                <div class="grid gap-1">
+                    <Label for="product-filter-active">{{
+                        t('catalog::products.form.active')
+                    }}</Label>
+                    <NativeSelect
+                        id="product-filter-active"
+                        v-model="activeFilter"
+                        :disabled="archivedFilter"
+                        @change="applyFilters()"
+                    >
+                        <option value="">
+                            {{ t('catalog::products.filters.all') }}
+                        </option>
+                        <option value="1">
+                            {{ t('catalog::products.filters.active_only') }}
+                        </option>
+                        <option value="0">
+                            {{ t('catalog::products.inactive') }}
+                        </option>
+                    </NativeSelect>
+                </div>
+                <label class="flex h-10 items-center gap-2 text-sm">
+                    <input
+                        v-model="archivedFilter"
+                        type="checkbox"
+                        @change="applyFilters()"
+                    />
+                    {{ t('catalog::products.show_archived') }}
+                </label>
+                <Button
+                    type="submit"
+                    variant="outline"
+                    class="sm:justify-self-start"
+                    >{{ t('catalog::products.filters.apply') }}</Button
                 >
-                    <option value="">
-                        {{ t('catalog::products.filters.all') }}
-                    </option>
-                    <option value="1">
-                        {{ t('catalog::products.filters.active_only') }}
-                    </option>
-                    <option value="0">
-                        {{ t('catalog::products.inactive') }}
-                    </option>
-                </NativeSelect>
-            </div>
-            <label class="flex items-center gap-2 pb-2 text-sm">
-                <input
-                    v-model="archivedFilter"
-                    type="checkbox"
-                    @change="applyFilters()"
-                />
-                {{ t('catalog::products.show_archived') }}
-            </label>
-            <Button type="submit" variant="outline">{{
-                t('catalog::products.filters.apply')
-            }}</Button>
+            </FormGrid>
         </PageSection>
 
         <PageSection as="div" flush>

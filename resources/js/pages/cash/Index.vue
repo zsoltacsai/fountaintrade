@@ -18,6 +18,8 @@ import { useI18n } from '@/composables/useI18n';
 import { reactive } from 'vue';
 import PageSection from '@/components/PageSection.vue';
 import PageContainer from '@/components/PageContainer.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 
 type LocationOption = {
@@ -157,18 +159,16 @@ const recordMovement = (): void => {
     <Head :title="t('cash-management::cash.title')" />
 
     <PageContainer>
-        <div class="flex flex-col gap-2">
-            <Heading
-                :title="t('cash-management::cash.title')"
-                :description="t('cash-management::cash.description')"
-            />
-            <a
-                href="/app/cash/help"
-                class="w-fit text-sm text-primary underline-offset-4 hover:underline"
-            >
+        <Heading
+            :title="t('cash-management::cash.title')"
+            :description="t('cash-management::cash.description')"
+        />
+
+        <ActionLinkBar>
+            <ActionLink href="/app/cash/help">
                 {{ t('cash-management::cash.help.nav') }}
-            </a>
-        </div>
+            </ActionLink>
+        </ActionLinkBar>
 
         <p
             v-if="canManageRegisters && locations.length === 0"

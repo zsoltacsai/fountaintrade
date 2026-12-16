@@ -14,6 +14,8 @@ import { store as portalStore } from '@/routes/billing/portal';
 import { show as referralsShow } from '@/routes/billing/referrals';
 import PageSection from '@/components/PageSection.vue';
 import PageContainer from '@/components/PageContainer.vue';
+import ActionLink from '@/components/ActionLink.vue';
+import ActionLinkBar from '@/components/ActionLinkBar.vue';
 
 type SubscriptionView = {
     status: string;
@@ -291,21 +293,14 @@ const planName = computed(() =>
             </div>
         </PageSection>
 
-        <Link
-            v-if="invoices_enabled"
-            :href="invoicesIndex().url"
-            class="text-sm underline"
-        >
-            {{ t('billing::invoices.link') }}
-        </Link>
-
-        <Link
-            v-if="referrals_enabled"
-            :href="referralsShow().url"
-            class="text-sm underline"
-        >
-            {{ t('billing::referrals.link') }}
-        </Link>
+        <ActionLinkBar v-if="invoices_enabled || referrals_enabled">
+            <ActionLink v-if="invoices_enabled" :href="invoicesIndex().url">
+                {{ t('billing::invoices.link') }}
+            </ActionLink>
+            <ActionLink v-if="referrals_enabled" :href="referralsShow().url">
+                {{ t('billing::referrals.link') }}
+            </ActionLink>
+        </ActionLinkBar>
 
         <PageSection
             as="form"

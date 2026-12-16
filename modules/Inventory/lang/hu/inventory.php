@@ -211,8 +211,12 @@ return [
         ],
         'count_form' => [
             'title' => 'Számlálás rögzítése',
+            'code' => 'Cikkszám vagy vonalkód',
+            'code_hint' => 'Olvasd be a vonalkódot, vagy írd be a cikkszámot, majd nyomj Entert: a kurzor a mennyiségre lép.',
             'counted' => 'Megszámolt mennyiség',
+            'counted_hint' => 'Ugyanazt a terméket újra rögzítve a korábbi mennyiséget felülírod.',
             'submit' => 'Számlálás mentése',
+            'edit_line' => 'Mennyiség szerkesztése',
         ],
         'table' => [
             'status' => 'Állapot',
@@ -228,6 +232,8 @@ return [
             'conflict' => 'A leltár nem zárható le: a készlet a számlálás óta változott, és a korrekció negatívba vagy a tartomány fölé vinné. Számold újra a terméket.',
             'line_rejected' => 'A leltár nem zárható le: :product korrekcióját elutasították (a termék már nem érhető el, vagy a tételei nem engedik a korrekciót). Töröld a sort, vagy számold újra a terméket.',
             'archived_increase' => 'Archivált termék nem számolható a jelenlegi készlete fölé; legfeljebb a jelenlegi mennyiséget add meg.',
+            'unknown_code' => 'Nincs ilyen cikkszámú vagy vonalkódú termék a katalógusban.',
+            'ambiguous_code' => 'A kód nem egyértelmű: :sku cikkszáma, de :other vonalkódja is. Add meg a másik azonosítót, vagy javítsd a törzsadatot.',
         ],
     ],
     'reasons' => [
