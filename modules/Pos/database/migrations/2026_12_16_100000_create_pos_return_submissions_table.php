@@ -23,8 +23,5 @@ return new class extends Migration
         });
     }
 
-    public function down(): void
-    {
-        Schema::dropIfExists('pos_return_submissions');
-    }
+    public function down(): void {}
 };

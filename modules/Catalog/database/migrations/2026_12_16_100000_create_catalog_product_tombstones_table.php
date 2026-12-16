@@ -23,8 +23,5 @@ return new class extends Migration
         });
     }
 
-    public function down(): void
-    {
-        Schema::dropIfExists('catalog_product_tombstones');
-    }
+    public function down(): void {}
 };

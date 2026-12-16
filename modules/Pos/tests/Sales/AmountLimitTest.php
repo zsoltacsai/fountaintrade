@@ -13,6 +13,7 @@ use FountainTrade\Pos\Sales\AmountLimit;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class AmountLimitTest extends TestCase
@@ -40,6 +41,52 @@ final class AmountLimitTest extends TestCase
             ->assertCreated();
 
         $this->assertSame(1, DB::table('pos_sales')->count());
+    }
+
+    #[DataProvider('malformedAmounts')]
+    public function test_a_malformed_amount_is_a_validation_error_not_a_server_error(string $field, string $value): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $payload = $this->salePayload($locationId);
+
+        if ($field === 'unit_price') {
+            $payload['lines'][0]['unit_price'] = $value;
+        } else {
+            $payload['cash_received'] = $value;
+        }
+
+        $this->actingAs($manager)
+            ->postJson(route('pos.store'), $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors($field === 'unit_price' ? 'lines.0.unit_price' : 'cash_received');
+
+        $this->assertSame(0, DB::table('pos_sales')->count());
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function malformedAmounts(): array
+    {
+        return [
+            'price with thousands separator' => ['unit_price', '1.000,50'],
+            'price with three decimals' => ['unit_price', '12,345'],
+            'price with two separators' => ['unit_price', '1,2,3'],
+            'price with letters' => ['unit_price', 'abc'],
+            'cash with three decimals' => ['cash_received', '2000,123'],
+            'cash with thousands separator' => ['cash_received', '2.000,00'],
+            'cash with letters' => ['cash_received', 'ten'],
+        ];
+    }
+
+    public function test_a_malformed_amount_that_bypasses_the_request_rules_is_an_invalid_sale(): void
+    {
+        $this->expectException(InvalidSale::class);
+
+        AmountLimit::assertMajorFits('HUF', '1,2,3');
     }
 
     public function test_a_line_above_the_storable_amount_is_a_validation_error(): void

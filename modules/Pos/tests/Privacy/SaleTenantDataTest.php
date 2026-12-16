@@ -34,6 +34,7 @@ final class SaleTenantDataTest extends TestCase
         $kinds = array_column($records, 'record');
 
         $this->assertContains('sale', $kinds);
+        $this->assertNotNull($records[array_search('sale', $kinds, true)]['customer_id']);
         $this->assertContains('return', $kinds);
         $this->assertContains('offline_conflict', $kinds);
     }
@@ -43,9 +44,13 @@ final class SaleTenantDataTest extends TestCase
         [$tenantId] = $this->seedPersonalData();
         $otherTenantId = $this->otherTenantWithNote();
 
+        $this->assertSame(1, DB::table('pos_sales')->where('tenant_id', $tenantId)->whereNotNull('customer_id')->count());
+
         $outcome = $this->app->make(SaleTenantData::class)->eraseTenant($tenantId);
 
         $this->assertGreaterThanOrEqual(3, $outcome->anonymized);
+        $this->assertSame(0, DB::table('pos_sales')->where('tenant_id', $tenantId)->whereNotNull('customer_id')->count());
+        $this->assertSame(1, DB::table('pos_sales')->where('tenant_id', $otherTenantId)->whereNotNull('customer_id')->count());
         $this->assertSame(0, DB::table('pos_sales')->where('tenant_id', $tenantId)->whereNotNull('note')->count());
         $this->assertSame(0, DB::table('pos_returns')->where('tenant_id', $tenantId)->whereNotNull('reason')->count());
         $this->assertSame(1, DB::table('pos_sales')->where('tenant_id', $tenantId)->count());
@@ -67,8 +72,10 @@ final class SaleTenantDataTest extends TestCase
         $this->enableFeature('pos.offline');
         $this->actAsTenant($tenantId);
 
+        $customerId = $this->createCustomer($tenantId);
+
         $sale = $this->actingAs($manager)
-            ->postJson(route('pos.store'), $this->salePayload($locationId, ['payment_method' => 'card', 'cash_received' => null, 'note' => 'sale secret']))
+            ->postJson(route('pos.store'), $this->salePayload($locationId, ['payment_method' => 'card', 'cash_received' => null, 'note' => 'sale secret', 'customer_id' => $customerId]))
             ->assertCreated();
 
         $this->actingAs($manager)
@@ -88,10 +95,11 @@ final class SaleTenantDataTest extends TestCase
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $locationId = $this->createLocation($tenantId);
+        $customerId = $this->createCustomer($tenantId);
         $this->actAsTenant($tenantId);
 
         $this->actingAs($manager)
-            ->postJson(route('pos.store'), $this->salePayload($locationId, ['payment_method' => 'card', 'cash_received' => null, 'note' => 'keep me']))
+            ->postJson(route('pos.store'), $this->salePayload($locationId, ['payment_method' => 'card', 'cash_received' => null, 'note' => 'keep me', 'customer_id' => $customerId]))
             ->assertCreated();
 
         return $tenantId;

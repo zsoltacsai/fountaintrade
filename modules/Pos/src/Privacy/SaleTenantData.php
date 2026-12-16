@@ -82,7 +82,7 @@ final readonly class SaleTenantData implements TenantDataEraser, TenantPersonalD
     {
         $sales = Sale::query()->withoutGlobalScopes()->where('tenant_id', $tenantId);
         $retained = (clone $sales)->count();
-        $cleared = (clone $sales)->whereNotNull('note')->update(['note' => null])
+        $cleared = (clone $sales)->where(static fn ($query) => $query->whereNotNull('note')->orWhereNotNull('customer_id'))->update(['note' => null, 'customer_id' => null])
             + SaleReturn::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->whereNotNull('reason')->update(['reason' => null])
             + $this->scrubConflicts($tenantId);
 
