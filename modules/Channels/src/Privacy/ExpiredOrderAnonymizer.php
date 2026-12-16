@@ -30,7 +30,7 @@ final readonly class ExpiredOrderAnonymizer implements ExpiredRecordAnonymizer
             $ids = $this->database->table('channels_orders')
                 ->where('tenant_id', $tenantId)
                 ->where('placed_at', '<', $recordedBefore)
-                ->where(static fn ($query) => $query->whereNotNull('buyer')->orWhereNotNull('buyer_note'))
+                ->where(static fn ($query) => $query->whereNotNull('buyer')->orWhereNotNull('buyer_note')->orWhereNotNull('reject_reason')->orWhereNotNull('approved_by')->orWhereNotNull('rejected_by'))
                 ->orderBy('id')
                 ->limit(self::CHUNK)
                 ->pluck('id')
@@ -40,7 +40,7 @@ final readonly class ExpiredOrderAnonymizer implements ExpiredRecordAnonymizer
                 break;
             }
 
-            $cleared += $this->database->table('channels_orders')->where('tenant_id', $tenantId)->whereIn('id', $ids)->update(['buyer' => null, 'buyer_note' => null]);
+            $cleared += $this->database->table('channels_orders')->where('tenant_id', $tenantId)->whereIn('id', $ids)->update(['buyer' => null, 'buyer_note' => null, 'reject_reason' => null, 'approved_by' => null, 'rejected_by' => null]);
         } while (count($ids) === self::CHUNK);
 
         return new ErasureOutcome('channels_orders', anonymized: $cleared);

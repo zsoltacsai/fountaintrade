@@ -36,6 +36,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $outbound_failures
  * @property CarbonImmutable|null $throttled_until
  * @property CarbonImmutable|null $degraded_since
+ * @property int|null $fulfilment_location_id
  * @property CarbonImmutable|null $probe_at
  * @property string|null $paused_reason
  * @property int|null $created_by

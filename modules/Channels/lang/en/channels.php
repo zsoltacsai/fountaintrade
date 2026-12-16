@@ -221,6 +221,13 @@ return [
     ],
     'errors' => [
         'generic' => 'The operation could not be completed.',
+        'reject_reason_required' => 'Give a reason of at most 500 characters. Do not write personal data of the buyer into it.',
+        'invalid_batch' => 'Select between 1 and 50 orders.',
+        'order_not_approvable' => 'This order cannot be approved in its current state.',
+        'order_not_rejectable' => 'This order cannot be rejected in its current state.',
+        'operation_key_conflict' => 'This operation key was already used for another operation.',
+        'invalid_operation_key' => 'The operation key is not valid.',
+        'fulfilment_location_missing' => 'Set the fulfilment location of the connection before approving orders.',
         'invalid_transition' => 'This action is not possible in the current state of the connection.',
         'blocked_address' => 'This store address cannot be used. Enter the public https:// address of the store.',
         'store_unauthorized' => 'The store refused the credentials. Check the key and its permissions.',
@@ -297,6 +304,10 @@ return [
         'webhook_registration_failed' => [
             'title' => 'Webhooks were not registered',
             'body' => 'The store did not accept the webhooks of the connection ":name". The scheduled order query still works; rotate the webhook secret to try again.',
+        ],
+        'order_changed_after_approval' => [
+            'title' => 'An approved order changed in the store',
+            'body' => 'The order :number changed in the store after it was approved. Review it and correct the stock by hand if needed.',
         ],
         'webhook_rotation_failed' => [
             'title' => 'Webhook secret rotation failed',

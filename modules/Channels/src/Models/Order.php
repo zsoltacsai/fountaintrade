@@ -38,6 +38,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $changed_after_approval
  * @property string $source
  * @property CarbonImmutable $first_received_at
+ * @property int|null $approved_by
+ * @property CarbonImmutable|null $approved_at
+ * @property int|null $rejected_by
+ * @property CarbonImmutable|null $rejected_at
+ * @property string|null $reject_reason
+ * @property string|null $operation_key
+ * @property int|null $fulfilment_site_id
  */
 final class Order extends Model
 {
@@ -78,6 +85,8 @@ final class Order extends Model
             'external_modified_at' => 'immutable_datetime',
             'last_fetched_at' => 'immutable_datetime',
             'first_received_at' => 'immutable_datetime',
+            'approved_at' => 'immutable_datetime',
+            'rejected_at' => 'immutable_datetime',
             'version' => 'integer',
         ];
     }

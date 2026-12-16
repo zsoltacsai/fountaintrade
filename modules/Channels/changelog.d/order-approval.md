@@ -1,0 +1,1 @@
+- Rendelés-jóváhagyás (`OrderApprovals`): soronkénti `ChannelSale` készletmozgás a teljesítő telephelyen, műveleti kulcs, hiánylista, elutasítás indokkal, tömeges jóváhagyás (≤ 50), `ChannelOrderApproved` és `ChannelOrderRejected` esemény, `ChannelOrderReportSource`, JSON útvonalak, értesítés a jóváhagyás utáni bolti változásról.

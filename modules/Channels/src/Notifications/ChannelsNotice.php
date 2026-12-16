@@ -15,6 +15,7 @@ final class ChannelsNotice extends Notification
         'webhook_signature_failed' => ['channels::channels.notifications.webhook_signature_failed.title', 'channels::channels.notifications.webhook_signature_failed.body'],
         'webhook_registration_failed' => ['channels::channels.notifications.webhook_registration_failed.title', 'channels::channels.notifications.webhook_registration_failed.body'],
         'webhook_rotation_failed' => ['channels::channels.notifications.webhook_rotation_failed.title', 'channels::channels.notifications.webhook_rotation_failed.body'],
+        'order_changed_after_approval' => ['channels::channels.notifications.order_changed_after_approval.title', 'channels::channels.notifications.order_changed_after_approval.body'],
     ];
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use FountainTrade\Channels\Http\Controllers\ConnectionController;
 use FountainTrade\Channels\Http\Controllers\HelpController;
 use FountainTrade\Channels\Http\Controllers\InboundWebhookController;
+use FountainTrade\Channels\Http\Controllers\OrderController;
 use FountainTrade\Channels\Http\Controllers\OutboundController;
 use FountainTrade\Channels\Http\Controllers\OverviewController;
 use FountainTrade\Channels\Http\Controllers\ProductLinkController;
@@ -58,6 +59,14 @@ Route::middleware(['web', 'feature:channels.connections', 'auth', 'verified', 't
             ->whereNumber('connection')
             ->middleware('password.confirm')
             ->name('connections.revoke');
+
+        Route::prefix('orders')->middleware('feature:channels.orders')->name('orders.')->group(function (): void {
+            Route::get('/', [OrderController::class, 'index'])->name('index');
+            Route::post('approve', [OrderController::class, 'approveMany'])->name('approve-many');
+            Route::get('{order}', [OrderController::class, 'show'])->whereNumber('order')->name('show');
+            Route::post('{order}/approve', [OrderController::class, 'approve'])->whereNumber('order')->name('approve');
+            Route::post('{order}/reject', [OrderController::class, 'reject'])->whereNumber('order')->name('reject');
+        });
 
         Route::prefix('connections/{connection}')->whereNumber('connection')->group(function (): void {
             Route::get('links', [ProductLinkController::class, 'index'])->name('links.index');
