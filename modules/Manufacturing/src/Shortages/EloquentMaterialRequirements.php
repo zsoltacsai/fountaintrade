@@ -16,8 +16,8 @@ use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
-use FountainTrade\Manufacturing\Support\TenantClock;
 use FountainTrade\Manufacturing\Support\Requirement;
+use FountainTrade\Manufacturing\Support\TenantClock;
 use Illuminate\Support\Facades\Gate;
 
 final readonly class EloquentMaterialRequirements implements MaterialRequirements

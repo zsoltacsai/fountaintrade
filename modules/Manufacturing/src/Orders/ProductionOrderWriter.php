@@ -21,8 +21,8 @@ use FountainTrade\Manufacturing\Settings\SettingsStore;
 use FountainTrade\Manufacturing\Shortages\EloquentMaterialRequirements;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
-use FountainTrade\Manufacturing\Support\TenantClock;
 use FountainTrade\Manufacturing\Support\Requirement;
+use FountainTrade\Manufacturing\Support\TenantClock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
