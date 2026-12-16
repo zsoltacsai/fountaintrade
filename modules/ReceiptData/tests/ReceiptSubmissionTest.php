@@ -294,7 +294,7 @@ final class ReceiptSubmissionTest extends TestCase
             Http::response($this->success('12345678_20261201_5')),
         ]));
 
-        $rejected = $this->submissions()->submit($this->day());
+        $rejected = $this->system()->submitAsSystem($this->day());
 
         $failure = $this->auditContext('receipt_data.submission.rejected');
         $this->assertSame('EPGP0002', $failure['error_code']);
@@ -318,7 +318,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Http::fake($this->navResponses(create: [Http::response($this->error('EPGP9999'), 503)]));
 
-        $submission = $this->submissions()->submit($this->day());
+        $submission = $this->system()->submitAsSystem($this->day());
 
         $this->assertSame(ReceiptSubmissionStatus::RetryScheduled, $submission->status);
         $this->assertNotNull($this->auditContext('receipt_data.submission.retry_scheduled'));
