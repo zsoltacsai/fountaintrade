@@ -57,7 +57,7 @@ final class WooCommerceOrdersTest extends TestCase
 
     public function test_a_missing_order_returns_null_and_a_bad_id_is_not_requested(): void
     {
-        $connector = $this->connector(static fn () => Factory::response(['code' => 'woocommerce_rest_shop_order_invalid_id'], 404);
+        $connector = $this->connector(static fn () => Factory::response(['code' => 'woocommerce_rest_shop_order_invalid_id'], 404));
 
         $this->assertNull($connector->fetchOrder($this->access(), '999'));
         $this->assertNull($connector->fetchOrder($this->access(), '../products'));
@@ -66,7 +66,7 @@ final class WooCommerceOrdersTest extends TestCase
 
     public function test_an_unreadable_order_is_an_invalid_response(): void
     {
-        $connector = $this->connector(static fn () => Factory::response(['id' => 5, 'status' => 'processing', 'currency' => 'HUF', 'total' => 'abc'], 200);
+        $connector = $this->connector(static fn () => Factory::response(['id' => 5, 'status' => 'processing', 'currency' => 'HUF', 'total' => 'abc'], 200));
 
         try {
             $connector->fetchOrder($this->access(), '5');
