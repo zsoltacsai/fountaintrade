@@ -1577,6 +1577,39 @@ final class ReceiptSubmissionTest extends TestCase
             ->assertInertiaFlash('toast', ['type' => 'success', 'message' => __('receipt-data::receipt.submission_already_submitted')]);
     }
 
+    public function test_an_unchanged_pending_day_is_reported_as_not_requeued_for_each_pending_status(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Queue::fake();
+
+        $this->actingAs($this->owner)
+            ->post(route('receipt-data.submissions.store'), ['date' => self::DAY])
+            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => __('receipt-data::receipt.submission_queued')]);
+        Queue::assertPushed(SubmitReceiptData::class, 1);
+
+        $expected = [
+            'queued' => __('receipt-data::receipt.submission_already_queued'),
+            'retry_scheduled' => __('receipt-data::receipt.submission_already_retry_scheduled'),
+            'submitting' => __('receipt-data::receipt.submission_already_in_progress'),
+        ];
+
+        foreach ($expected as $status => $message) {
+            DB::table('receipt_data_submissions')->update(['status' => $status]);
+            $this->actingAs($this->owner)
+                ->post(route('receipt-data.submissions.store'), ['date' => self::DAY])
+                ->assertInertiaFlash('toast', ['type' => 'success', 'message' => $message]);
+            $this->assertSame($status, $this->storedSubmissionStatus());
+        }
+
+        Queue::assertPushed(SubmitReceiptData::class, 1);
+    }
+
+    private function storedSubmissionStatus(): string
+    {
+        return (string) DB::table('receipt_data_submissions')->value('status');
+    }
+
     public function test_a_tenant_without_the_module_entitlement_is_refused_by_the_routes_the_service_and_the_runner(): void
     {
         $this->sellOn(self::DAY, [['100', 'standard']]);

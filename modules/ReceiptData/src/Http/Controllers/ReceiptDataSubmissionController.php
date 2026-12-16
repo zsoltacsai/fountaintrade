@@ -103,9 +103,14 @@ final readonly class ReceiptDataSubmissionController
         return match ($data->status) {
             ReceiptSubmissionStatus::Submitted => __('receipt-data::receipt.submission_already_submitted'),
             ReceiptSubmissionStatus::Failed, ReceiptSubmissionStatus::Rejected => __('receipt-data::receipt.submission_unchanged_use_retry'),
-            default => $data->environment === NavEnvironment::Production
-                ? __('receipt-data::receipt.submission_queued_production')
-                : __('receipt-data::receipt.submission_queued'),
+            ReceiptSubmissionStatus::Queued, ReceiptSubmissionStatus::RetryScheduled, ReceiptSubmissionStatus::Submitting => match (true) {
+                $data->requeued && $data->environment === NavEnvironment::Production => __('receipt-data::receipt.submission_queued_production'),
+                $data->requeued => __('receipt-data::receipt.submission_queued'),
+                $data->status === ReceiptSubmissionStatus::RetryScheduled => __('receipt-data::receipt.submission_already_retry_scheduled'),
+                $data->status === ReceiptSubmissionStatus::Submitting => __('receipt-data::receipt.submission_already_in_progress'),
+                default => __('receipt-data::receipt.submission_already_queued'),
+            },
+            default => __('receipt-data::receipt.submission_unchanged_use_retry'),
         };
     }
 
