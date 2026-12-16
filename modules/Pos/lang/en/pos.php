@@ -33,6 +33,7 @@ return [
         'location' => 'Location',
         'customer' => 'Customer',
         'customer_search' => 'Search customer',
+        'customer_none' => 'No customer',
         'customer_hint' => 'Type at least 2 characters: name, tax number or email.',
         'customer_empty' => 'No matching customer.',
         'customer_offline' => 'Offline: customer search is unavailable. Continue without a customer, or reconnect and search again.',
@@ -61,6 +62,7 @@ return [
         'manual_line_forbidden' => 'You cannot record manual lines.',
         'vat_rate' => 'VAT rate',
         'sell' => 'Complete sale',
+        'search' => 'Search',
     ],
     'till' => [
         'title' => 'Barcode till',

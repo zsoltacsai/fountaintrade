@@ -31,6 +31,13 @@ final class PlatformDefaultFeatureTest extends TestCase
         $this->assertContains('cash-management.sessions', $shipped['platform_defaults']);
     }
 
+    public function test_the_shipped_configuration_turns_the_pos_customer_search_on_for_the_platform(): void
+    {
+        $shipped = require dirname(__DIR__, 2).'/config/features.php';
+
+        $this->assertContains('pos.customer-search', $shipped['platform_defaults']);
+    }
+
     public function test_a_default_flag_is_on_without_any_stored_value_and_others_stay_off(): void
     {
         $flags = $this->app->make(FeatureFlags::class);

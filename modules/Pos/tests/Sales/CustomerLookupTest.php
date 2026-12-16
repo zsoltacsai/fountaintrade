@@ -8,9 +8,13 @@ use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Entitlements\PlanSlug;
+use FountainTrade\Core\Contracts\Features\FeatureChangeOrigin;
+use FountainTrade\Core\Contracts\Features\FeatureScope;
+use FountainTrade\Core\Contracts\Features\ManagesFeatureFlags;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 final class CustomerLookupTest extends TestCase
@@ -20,6 +24,8 @@ final class CustomerLookupTest extends TestCase
 
     public function test_a_guest_cannot_search_customers(): void
     {
+        $this->enableFeature('pos.customer-search');
+
         $this->getJson(route('pos.customers.search', ['q' => 'Kiss']))->assertUnauthorized();
     }
 
@@ -37,6 +43,50 @@ final class CustomerLookupTest extends TestCase
         [, $cashier] = $this->till(plan: null);
 
         $this->actingAs($cashier)->getJson(route('pos.customers.search', ['q' => 'Kiss']))->assertForbidden();
+    }
+
+    public function test_the_route_is_hidden_while_the_flag_is_off(): void
+    {
+        [$tenantId, $cashier] = $this->till();
+        $this->customer($tenantId, 'Kiss Béla', null, null, null);
+        $this->disableFeature('pos.customer-search');
+
+        $this->actingAs($cashier)->getJson(route('pos.customers.search', ['q' => 'Kiss']))->assertNotFound();
+    }
+
+    public function test_the_platform_default_turns_the_search_on_without_a_stored_value_and_a_stored_off_wins(): void
+    {
+        $shipped = require dirname(__DIR__, 3).'/Core/config/features.php';
+        [$tenantId, $cashier] = $this->till();
+        $this->customer($tenantId, 'Kiss Béla', null, null, null);
+        $flags = $this->app->make(ManagesFeatureFlags::class);
+        $flags->forget('pos.customer-search', FeatureScope::platform(), new FeatureChangeOrigin('test', 'phpunit'));
+        config(['features.platform_defaults' => $shipped['platform_defaults']]);
+
+        $this->assertSame(0, DB::table('core_feature_flags')->where('flag', 'pos.customer-search')->count());
+        $this->assertSame(['Kiss Béla'], $this->names($cashier, 'Kiss'));
+
+        $this->disableFeature('pos.customer-search');
+        $this->actingAs($cashier)->getJson(route('pos.customers.search', ['q' => 'Kiss']))->assertNotFound();
+    }
+
+    public function test_the_sale_page_tells_the_client_whether_the_typeahead_is_on(): void
+    {
+        [$tenantId, $cashier] = $this->till();
+        $this->createLocation($tenantId);
+        $this->customer($tenantId, 'Kiss Béla', 'bela@example.test', null, null);
+
+        $this->actingAs($cashier)->get(route('pos.index', ['customer_q' => 'Kiss']))->assertInertia(fn (Assert $page) => $page
+            ->where('customerSearchEnabled', true)
+            ->where('customer_query', '')
+            ->where('customers', []));
+
+        $this->disableFeature('pos.customer-search');
+
+        $this->actingAs($cashier)->get(route('pos.index', ['customer_q' => 'Kiss']))->assertInertia(fn (Assert $page) => $page
+            ->where('customerSearchEnabled', false)
+            ->where('customer_query', 'Kiss')
+            ->where('customers.0.name', 'Kiss Béla'));
     }
 
     public function test_the_term_is_required_and_has_a_minimum_length(): void
@@ -137,6 +187,7 @@ final class CustomerLookupTest extends TestCase
         }
 
         $this->actAsTenant($tenantId);
+        $this->enableFeature('pos.customer-search');
 
         return [$tenantId, $cashier];
     }

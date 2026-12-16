@@ -1,24 +1,19 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId } from 'vue';
 import { Input } from '@/components/ui/input';
+import { useCustomerSearch } from '@/composables/useCustomerSearch';
 import { useI18n } from '@/composables/useI18n';
-import {
-    customerLabel,
-    isSearchable,
-    normalizeTerm,
-    searchCustomers,
-} from '@/lib/posCustomers';
+import { customerLabel, searchCustomers } from '@/lib/posCustomers';
 import type { CustomerOption } from '@/lib/posCustomers';
 import { search as customerSearchRoute } from '@/routes/pos/customers';
-
-const DEBOUNCE_MS = 250;
 
 const props = withDefaults(
     defineProps<{
         modelValue: number | null;
         inputClass?: string;
+        inputId?: string;
     }>(),
-    { inputClass: '' },
+    { inputClass: '', inputId: undefined },
 );
 
 const emit = defineEmits<{
@@ -30,25 +25,29 @@ const uid = useId();
 const listboxId = `${uid}-customers`;
 const statusId = `${uid}-status`;
 
-const query = ref('');
-const results = ref<CustomerOption[]>([]);
+const search = useCustomerSearch({
+    search: (term, signal) =>
+        searchCustomers(
+            (input, init) => fetch(input, init),
+            customerSearchRoute.url(),
+            term,
+            { signal, online: navigator.onLine },
+        ),
+});
+
 const selected = ref<CustomerOption | null>(null);
 const open = ref(false);
-const active = ref(-1);
-const busy = ref(false);
-const status = ref<
-    'idle' | 'hint' | 'empty' | 'offline' | 'failed' | 'rate_limited'
->('idle');
-
-let timer: ReturnType<typeof setTimeout> | null = null;
-let controller: AbortController | null = null;
 
 const hasSelection = computed(
     (): boolean => props.modelValue !== null && selected.value !== null,
 );
 
+const showList = computed(
+    (): boolean => open.value && search.results.value.length > 0,
+);
+
 const statusText = computed((): string => {
-    switch (status.value) {
+    switch (search.status.value) {
         case 'hint':
             return t('pos::pos.form.customer_hint');
         case 'empty':
@@ -60,86 +59,27 @@ const statusText = computed((): string => {
         case 'rate_limited':
             return t('pos::pos.form.customer_rate_limited');
         default:
-            return busy.value ? t('pos::pos.form.customer_searching') : '';
+            return search.busy.value
+                ? t('pos::pos.form.customer_searching')
+                : '';
     }
 });
 
-const cancelPending = (): void => {
-    if (timer !== null) {
-        clearTimeout(timer);
-        timer = null;
-    }
-
-    controller?.abort();
-    controller = null;
-};
-
-const runSearch = async (): Promise<void> => {
-    controller?.abort();
-    controller = new AbortController();
-    const current = controller;
-    busy.value = true;
-
-    const result = await searchCustomers(
-        (input, init) => fetch(input, init),
-        customerSearchRoute.url(),
-        query.value,
-        { signal: current.signal, online: navigator.onLine },
-    );
-
-    if (current !== controller) {
-        return;
-    }
-
-    busy.value = false;
-    controller = null;
-
-    if (result.kind === 'aborted') {
-        return;
-    }
-
-    if (result.kind === 'found') {
-        results.value = result.customers;
-        active.value = result.customers.length > 0 ? 0 : -1;
-        status.value = result.customers.length === 0 ? 'empty' : 'idle';
-
-        return;
-    }
-
-    results.value = [];
-    active.value = -1;
-    status.value = result.kind === 'forbidden' ? 'failed' : result.kind;
-};
-
 const onInput = (value: string | number): void => {
-    query.value = String(value);
-    cancelPending();
-    busy.value = false;
     open.value = true;
-    active.value = -1;
+    search.setQuery(String(value));
+};
 
-    if (!isSearchable(query.value)) {
-        results.value = [];
-        status.value = normalizeTerm(query.value) === '' ? 'idle' : 'hint';
+const select = (index: number): void => {
+    const customer = search.selectable(index);
 
+    if (customer === null) {
         return;
     }
 
-    status.value = 'idle';
-    timer = setTimeout(() => {
-        timer = null;
-        void runSearch();
-    }, DEBOUNCE_MS);
-};
-
-const select = (customer: CustomerOption): void => {
-    cancelPending();
     selected.value = customer;
-    query.value = '';
-    results.value = [];
+    search.reset();
     open.value = false;
-    active.value = -1;
-    status.value = 'idle';
     emit('update:modelValue', customer.id);
 };
 
@@ -148,30 +88,20 @@ const clear = (): void => {
     emit('update:modelValue', null);
 };
 
-const move = (delta: number): void => {
-    if (results.value.length === 0) {
-        return;
-    }
-
-    open.value = true;
-    active.value =
-        (active.value + delta + results.value.length) % results.value.length;
-};
-
 const onKeydown = (event: KeyboardEvent): void => {
     if (event.key === 'ArrowDown') {
         event.preventDefault();
-        move(1);
+        open.value = true;
+        search.move(1);
     } else if (event.key === 'ArrowUp') {
         event.preventDefault();
-        move(-1);
+        open.value = true;
+        search.move(-1);
     } else if (event.key === 'Enter') {
         event.preventDefault();
 
-        const candidate = results.value[active.value];
-
-        if (open.value && candidate !== undefined) {
-            select(candidate);
+        if (open.value) {
+            select(search.active.value);
         }
     } else if (event.key === 'Escape' && open.value) {
         event.preventDefault();
@@ -185,11 +115,7 @@ const onBlur = (): void => {
     }, 120);
 };
 
-const showList = computed(
-    (): boolean => open.value && results.value.length > 0,
-);
-
-onBeforeUnmount(cancelPending);
+onBeforeUnmount(search.dispose);
 </script>
 
 <template>
@@ -211,7 +137,8 @@ onBeforeUnmount(cancelPending);
 
         <div v-else class="relative">
             <Input
-                :model-value="query"
+                :id="inputId"
+                :model-value="search.query.value"
                 :class="inputClass"
                 role="combobox"
                 autocomplete="off"
@@ -219,7 +146,9 @@ onBeforeUnmount(cancelPending);
                 :aria-expanded="showList"
                 :aria-controls="listboxId"
                 :aria-activedescendant="
-                    active >= 0 ? `${uid}-option-${active}` : undefined
+                    search.active.value >= 0
+                        ? `${uid}-option-${search.active.value}`
+                        : undefined
                 "
                 :aria-describedby="statusId"
                 :aria-label="t('pos::pos.form.customer')"
@@ -238,15 +167,15 @@ onBeforeUnmount(cancelPending);
                 data-test="customer-results"
             >
                 <li
-                    v-for="(customer, index) in results"
+                    v-for="(customer, index) in search.results.value"
                     :id="`${uid}-option-${index}`"
                     :key="customer.id"
                     role="option"
-                    :aria-selected="index === active"
+                    :aria-selected="index === search.active.value"
                     class="cursor-pointer px-3 py-2"
-                    :class="index === active ? 'bg-accent' : ''"
-                    @mousedown.prevent="select(customer)"
-                    @mousemove="active = index"
+                    :class="index === search.active.value ? 'bg-accent' : ''"
+                    @mousedown.prevent="select(index)"
+                    @mousemove="search.active.value = index"
                 >
                     <span class="font-medium">{{ customer.name }}</span>
                     <span
@@ -265,8 +194,12 @@ onBeforeUnmount(cancelPending);
 
         <p
             :id="statusId"
-            class="text-xs text-muted-foreground"
-            :class="status === 'offline' ? 'text-amber-600' : ''"
+            class="text-xs"
+            :class="
+                search.status.value === 'offline'
+                    ? 'text-amber-600'
+                    : 'text-muted-foreground'
+            "
             role="status"
             aria-live="polite"
         >

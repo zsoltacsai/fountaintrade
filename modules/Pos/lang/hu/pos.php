@@ -33,6 +33,7 @@ return [
         'location' => 'Telephely',
         'customer' => 'Vevő',
         'customer_search' => 'Vevő keresése',
+        'customer_none' => 'Nincs vevő',
         'customer_hint' => 'Írj be legalább 2 karaktert: név, adószám vagy e-mail.',
         'customer_empty' => 'Nincs egyező vevő.',
         'customer_offline' => 'Offline vagy: a vevőkeresés nem érhető el. Folytathatod vevő nélkül, vagy csatlakozz újra, és keress újra.',
@@ -61,6 +62,7 @@ return [
         'manual_line_forbidden' => 'Kézi tételt nem rögzíthetsz.',
         'vat_rate' => 'ÁFA-kulcs',
         'sell' => 'Eladás rögzítése',
+        'search' => 'Keresés',
     ],
     'till' => [
         'title' => 'Vonalkódos kassza',

@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Gate;
 
 final readonly class CustomerLookupController
 {
+    public const string FLAG = 'pos.customer-search';
+
     public const int LIMIT = 8;
 
     public function __construct(private CustomerDirectory $customers) {}

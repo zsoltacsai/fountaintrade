@@ -8,5 +8,6 @@ return [
     'cache_prefix' => 'core:features:',
     'platform_defaults' => [
         'cash-management.sessions',
+        'pos.customer-search',
     ],
 ];

@@ -69,6 +69,10 @@
             "description": "Barcode till on the sale screen: scanner field, product search, cart with server-side totals and cash change.",
             "since": "2.0.0"
         },
+        "pos.customer-search": {
+            "description": "Customer typeahead on the sale screen: search by name, email, phone or tax number as you type.",
+            "since": "2.1.0"
+        },
         "pos.customer-display": {
             "description": "Customer display: a second screen on the till and a paired tablet showing the sale in progress.",
             "since": "2.0.0"

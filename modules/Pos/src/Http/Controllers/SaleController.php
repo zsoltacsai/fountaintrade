@@ -14,6 +14,8 @@ use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatRateNotFound;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
+use FountainTrade\Customers\Contracts\CustomerData;
+use FountainTrade\Customers\Contracts\CustomerDirectory;
 use FountainTrade\Inventory\Contracts\InactiveLocation;
 use FountainTrade\Inventory\Contracts\InsufficientStock;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
@@ -52,6 +54,7 @@ final readonly class SaleController
         private SaleDirectory $sales,
         private ReturnDirectory $returns,
         private LocationDirectory $locations,
+        private CustomerDirectory $customers,
         private TenantDirectory $tenants,
         private TenantContext $tenantContext,
         private Checkout $checkout,
@@ -72,6 +75,8 @@ final readonly class SaleController
         $locale = app()->getLocale();
         $timezone = $this->timezones->current();
         $currency = $this->currencyCode();
+        $customerSearchEnabled = $this->features->active(CustomerLookupController::FLAG);
+        $customerQuery = $customerSearchEnabled ? '' : mb_substr(trim((string) $request->query('customer_q', '')), 0, 100);
 
         $locations = array_values(array_filter(
             $this->locations->all(),
@@ -97,6 +102,15 @@ final readonly class SaleController
                 ),
                 $recentSales,
             ),
+            'customers' => $customerQuery === '' ? [] : array_map(
+                static fn (CustomerData $customer): array => [
+                    'id' => $customer->id,
+                    'name' => $customer->name,
+                    'email' => $customer->email,
+                ],
+                $this->customers->search($customerQuery, 20),
+            ),
+            'customer_query' => $customerQuery,
             'payment_methods' => self::paymentMethodOptions(),
             'vat_rates' => $this->vatRateOptions(),
         ];
@@ -113,6 +127,7 @@ final readonly class SaleController
             'canUseManualLines' => Gate::allows('pos.sales.manual-line') && (! $this->settings->enabled(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL) || Gate::allows('pos.sales.approve-manual-line')),
             'manualLineRequiresApproval' => $this->settings->enabled(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL),
             'barcodeSaleEnabled' => $this->till->enabled(),
+            'customerSearchEnabled' => $customerSearchEnabled,
             'saleSoundEnabled' => $this->features->active('pos.sale-sound') && $this->settings->enabled(PosSettings::SALE_SOUND),
             'canManageSettings' => Gate::allows('pos.settings.manage'),
         ]);

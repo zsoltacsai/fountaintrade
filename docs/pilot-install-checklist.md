@@ -68,6 +68,7 @@ Parancs (az aktív szín `app` konténerében; a `<szín>` a `ft-deploy status` 
 
 - A hatókör **kötelező**, pontosan egy: `--platform`, `--tenant=<id>` vagy `--user=<id>`; hatókör nélkül a parancs hibával áll le. A legszűkebb tárolt érték dönt: felhasználó → bérlő → platform → ki.
 - **Kassza-munkamenetek (`cash-management.sessions`):** a Tulajdonos döntése szerint platformszinten alapból be van kapcsolva (a `features.platform_defaults` konfiguráció, Core): kézi lépés nincs. Ha nincs tárolt érték, a flag be van; a tárolt érték (`ft:flag:disable cash-management.sessions --platform`, vagy bérlői hatókörön) felülírja. A belépési pontokon a flag mellett a csomag (`cash-management` modul és `cash-management.sessions` jellemző) és a jogosultság is kell; a Cash modul (`cash-management`) csak az Üzlet és annál magasabb csomagban van (Kezdő, Start: nincs).
+- **POS vevőkereső (`pos.customer-search`):** a Tulajdonos döntése szerint platformszinten alapból be van kapcsolva (`features.platform_defaults`): kézi lépés nincs. Kikapcsolás: `ft:flag:disable pos.customer-search --platform` (vagy bérlői hatókörön); ekkor az eladási oldal a korábbi, gombos vevőkeresésre esik vissza.
 - Lista: `php artisan ft:flag:list`. Kikapcsolás: `ft:flag:disable <flag> <hatókör>`. Minden változás `feature_flag.changed` naplóbejegyzést és audit eseményt ad.
 
 ### 4.1. `core.invitations` (a bekapcsolás a böngészős végigkattintás **után**)

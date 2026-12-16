@@ -33,7 +33,7 @@ Route::middleware(['web', 'auth', 'verified', 'tenant', 'entitlement:pos'])
                 ->name('quote');
         });
         Route::get('customers/search', [CustomerLookupController::class, 'search'])
-            ->middleware('throttle:pos-lookup')
+            ->middleware(['feature:pos.customer-search', 'throttle:pos-lookup'])
             ->name('customers.search');
         Route::get('sales/{sale}', [SaleController::class, 'show'])
             ->whereNumber('sale')
