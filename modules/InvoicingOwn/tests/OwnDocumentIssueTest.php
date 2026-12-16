@@ -186,6 +186,8 @@ final class OwnDocumentIssueTest extends TestCase
         [$tenantId] = $this->readyTenant();
         $this->mock(Entitlements::class, static function ($mock): void {
             $mock->shouldReceive('limit')->with('own_invoices_per_month')->andReturn(1);
+            $mock->shouldReceive('hasPlan')->andReturn(true);
+            $mock->shouldReceive('hasModule')->with('invoicing')->andReturn(true);
         });
 
         $this->issue($tenantId, 'q-1');
