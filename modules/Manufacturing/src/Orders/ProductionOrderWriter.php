@@ -21,6 +21,7 @@ use FountainTrade\Manufacturing\Settings\SettingsStore;
 use FountainTrade\Manufacturing\Shortages\EloquentMaterialRequirements;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
+use FountainTrade\Manufacturing\Support\TenantClock;
 use FountainTrade\Manufacturing\Support\Requirement;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -38,6 +39,7 @@ final readonly class ProductionOrderWriter
         private OrderAvailability $availability,
         private RoutingWriter $routing,
         private SettingsStore $settings,
+        private TenantClock $clock,
     ) {}
 
     public function create(OrderInput $input, ?int $actorId): ProductionOrder
@@ -116,7 +118,7 @@ final readonly class ProductionOrderWriter
                 throw InvalidProduction::invalidOrderTransition();
             }
 
-            $day = ($on ?? CarbonImmutable::today())->toDateString();
+            $day = ($on ?? $this->clock->today())->toDateString();
             $bom = Bom::query()
                 ->where('product_id', $locked->product_id)
                 ->where('status', BomStatus::Active->value)

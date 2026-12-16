@@ -18,8 +18,10 @@ final readonly class CatalogComponentCostSource implements ComponentCostSource
         $result = [];
         $catalog = $this->products->findMany($ids);
 
+        $produced = $this->lastProduced($ids);
+
         foreach ($ids as $id) {
-            $own = $this->lastProduced($id);
+            $own = $produced[$id] ?? null;
 
             if ($own !== null) {
                 $result[$id] = $own;
@@ -37,21 +39,53 @@ final readonly class CatalogComponentCostSource implements ComponentCostSource
         return $result;
     }
 
-    private function lastProduced(int $productId): ?ComponentUnitCost
+    /**
+     * @param  list<int>  $productIds
+     * @return array<int, ComponentUnitCost>
+     */
+    private function lastProduced(array $productIds): array
     {
-        $completion = Completion::query()
+        if ($productIds === []) {
+            return [];
+        }
+
+        $productByOrder = ProductionOrder::query()->whereIn('product_id', $productIds)->pluck('product_id', 'id')->all();
+
+        if ($productByOrder === []) {
+            return [];
+        }
+
+        $latestPerOrder = Completion::query()
             ->where('type', 'completion')
             ->where('unit_cost', '>', 0)
             ->whereNotNull('currency_code')
-            ->whereIn('order_id', ProductionOrder::query()->where('product_id', $productId)->select('id'))
+            ->whereIn('order_id', array_keys($productByOrder))
             ->whereNotIn('id', Completion::query()->whereNotNull('reverses_id')->select('reverses_id'))
-            ->orderByDesc('id')
-            ->first();
+            ->groupBy('order_id')
+            ->selectRaw('max(id) as id, order_id')
+            ->pluck('id', 'order_id')
+            ->all();
 
-        if ($completion === null || ! is_numeric($completion->unit_cost) || $completion->currency_code === null) {
-            return null;
+        $latestPerProduct = [];
+
+        foreach ($latestPerOrder as $orderId => $completionId) {
+            $productId = (int) $productByOrder[$orderId];
+            $latestPerProduct[$productId] = max($latestPerProduct[$productId] ?? 0, (int) $completionId);
         }
 
-        return new ComponentUnitCost(bcadd($completion->unit_cost, '0', 4), $completion->currency_code, $completion->cost_incomplete);
+        $completions = Completion::query()->whereIn('id', array_values($latestPerProduct))->get()->keyBy('id');
+        $result = [];
+
+        foreach ($latestPerProduct as $productId => $completionId) {
+            $completion = $completions->get($completionId);
+
+            if ($completion === null || ! is_numeric($completion->unit_cost) || $completion->currency_code === null) {
+                continue;
+            }
+
+            $result[$productId] = new ComponentUnitCost(bcadd($completion->unit_cost, '0', 4), $completion->currency_code, $completion->cost_incomplete);
+        }
+
+        return $result;
     }
 }

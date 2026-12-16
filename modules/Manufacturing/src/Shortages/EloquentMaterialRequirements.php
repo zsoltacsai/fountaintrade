@@ -16,6 +16,7 @@ use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
+use FountainTrade\Manufacturing\Support\TenantClock;
 use FountainTrade\Manufacturing\Support\Requirement;
 use Illuminate\Support\Facades\Gate;
 
@@ -27,7 +28,7 @@ final readonly class EloquentMaterialRequirements implements MaterialRequirement
 
     private const int MAX_PASSES = 10;
 
-    public function __construct(private StockLedger $ledger, private StockLots $lots, private ModuleGate $gate) {}
+    public function __construct(private StockLedger $ledger, private StockLots $lots, private ModuleGate $gate, private TenantClock $clock) {}
 
     public function shortages(bool $expandToRawMaterials = false): array
     {
@@ -37,7 +38,7 @@ final readonly class EloquentMaterialRequirements implements MaterialRequirement
 
         Gate::authorize(self::PERMISSION);
 
-        $today = CarbonImmutable::today();
+        $today = $this->clock->today();
         $demand = [];
         $meta = [];
         $this->collectDemand($demand, $meta);
@@ -125,20 +126,11 @@ final readonly class EloquentMaterialRequirements implements MaterialRequirement
     private function freeStock(array $keys, CarbonImmutable $today): array
     {
         $free = [];
-        $levels = [];
 
         foreach ($keys as $key) {
             [$locationId, $productId] = array_map('intval', explode('|', $key));
-
-            if (! isset($levels[$locationId])) {
-                $levels[$locationId] = [];
-
-                foreach ($this->ledger->levelsAt($locationId) as $level) {
-                    $levels[$locationId][$level->productId] = Quantity::toMillis($level->quantity);
-                }
-            }
-
-            $onHand = $levels[$locationId][$productId] ?? 0;
+            $level = $this->ledger->level($locationId, $productId);
+            $onHand = $level === null ? 0 : Quantity::toMillis($level->quantity);
             $free[$key] = max(0, $onHand - ($onHand > 0 ? $this->expired($locationId, $productId, $today) : 0));
         }
 

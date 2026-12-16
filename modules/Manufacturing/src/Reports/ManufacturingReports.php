@@ -18,6 +18,7 @@ use FountainTrade\Manufacturing\Models\CompletionLineLot;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
+use FountainTrade\Manufacturing\Support\TenantClock;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 
@@ -39,6 +40,7 @@ final readonly class ManufacturingReports implements ManufacturingReportSource
         private ModuleGate $gate,
         private ProductCatalog $products,
         private LocationDirectory $locations,
+        private TenantClock $clock,
     ) {}
 
     public function completions(CarbonImmutable $from, CarbonImmutable $to): array
@@ -206,7 +208,7 @@ final readonly class ManufacturingReports implements ManufacturingReportSource
 
         $names = $this->names($orders->pluck('product_id')->all());
         $locations = $this->locationNames();
-        $today = CarbonImmutable::today();
+        $today = $this->clock->today();
         $rows = [];
 
         foreach ($orders as $order) {
@@ -441,8 +443,8 @@ final readonly class ManufacturingReports implements ManufacturingReportSource
         }
 
         $completions = Completion::query()
-            ->where('occurred_at', '>=', $from->startOfDay())
-            ->where('occurred_at', '<', $to->addDay()->startOfDay())
+            ->where('occurred_at', '>=', $this->clock->startOfDay($from))
+            ->where('occurred_at', '<', $this->clock->startOfNextDay($to))
             ->orderBy('occurred_at')
             ->orderBy('id')
             ->limit(self::MAX_ROWS + 1)

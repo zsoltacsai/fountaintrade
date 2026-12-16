@@ -12,12 +12,13 @@ use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Models\BomLine;
 use FountainTrade\Manufacturing\Models\BomLineSubstitute;
 use FountainTrade\Manufacturing\Support\ModuleGate;
+use FountainTrade\Manufacturing\Support\TenantClock;
 
 final readonly class EloquentBomDirectory implements BomDirectory
 {
     private const string FLAG = 'manufacturing.boms';
 
-    public function __construct(private ModuleGate $gate) {}
+    public function __construct(private ModuleGate $gate, private TenantClock $clock) {}
 
     public function activeFor(int $productId, ?CarbonImmutable $on = null): ?BomData
     {
@@ -25,7 +26,7 @@ final readonly class EloquentBomDirectory implements BomDirectory
             return null;
         }
 
-        $day = ($on ?? CarbonImmutable::today())->toDateString();
+        $day = ($on ?? $this->clock->today())->toDateString();
 
         return Bom::query()
             ->where('product_id', $productId)

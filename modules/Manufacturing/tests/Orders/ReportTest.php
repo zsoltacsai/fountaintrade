@@ -15,6 +15,7 @@ use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Manufacturing\Contracts\ManufacturingReportSource;
 use FountainTrade\Manufacturing\Privacy\ExpiredCompletionAnonymizer;
+use FountainTrade\Manufacturing\Support\TenantClock;
 use FountainTrade\Manufacturing\Tests\Concerns\InteractsWithManufacturingTenants;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -191,7 +192,7 @@ final class ReportTest extends TestCase
         $this->actingAs($other)->getJson(route('manufacturing.reports.show', ['report' => 'log']))->assertOk()->assertJsonCount(0, 'rows');
         $this->actingAs($other)->getJson(route('manufacturing.reports.show', ['report' => 'trace', 'lot' => 'F-1']))->assertOk()->assertJsonCount(0, 'rows');
         $this->actingAs($other);
-        $this->assertSame([], $this->app->make(ManufacturingReportSource::class)->completions(CarbonImmutable::today()->subDays(5), CarbonImmutable::today()));
+        $this->assertSame([], $this->app->make(ManufacturingReportSource::class)->completions($this->app->make(TenantClock::class)->today()->subDays(5), $this->app->make(TenantClock::class)->today()));
     }
 
     public function test_the_csv_export_uses_semicolons_a_byte_order_mark_and_neutralizes_formulas(): void
@@ -206,12 +207,32 @@ final class ReportTest extends TestCase
         $this->assertStringNotContainsString(';=1+1', $csv);
     }
 
+    public function test_the_default_report_period_and_the_day_bounds_follow_the_tenant_timezone(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2027-01-01 23:30:00', 'UTC'));
+
+        try {
+            $order = $this->releasedOrder('10');
+            $this->complete($order, ['good_quantity' => '5'])->assertCreated();
+
+            $default = $this->report('log')->assertOk();
+            $this->assertSame('2027-01-02', $default->json('to'));
+            $this->assertCount(1, $default->json('rows'));
+
+            $this->assertCount(0, $this->report('log', ['from' => '2027-01-01', 'to' => '2027-01-01'])->assertOk()->json('rows'));
+            $this->assertCount(1, $this->report('log', ['from' => '2027-01-02', 'to' => '2027-01-02'])->assertOk()->json('rows'));
+        } finally {
+            $this->travelBack();
+        }
+    }
+
     public function test_the_report_source_contract_hides_costs_without_the_flag_and_refuses_unauthorized_callers(): void
     {
         $order = $this->releasedOrder('10');
         $this->complete($order, ['good_quantity' => '5'])->assertCreated();
         $source = $this->app->make(ManufacturingReportSource::class);
-        $period = [CarbonImmutable::today()->subDay(), CarbonImmutable::today()];
+        $today = $this->app->make(TenantClock::class)->today();
+        $period = [$today->subDay(), $today];
 
         $this->actingAs($this->owner);
         $rows = $source->completions(...$period);
