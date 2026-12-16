@@ -139,6 +139,79 @@ final class ParallelProcessTest extends TestCase
         $this->assertSame('10.000', $this->level('FLOUR'));
     }
 
+    public function test_with_negative_stock_allowed_two_completions_both_book_and_the_stock_ends_exactly_negative(): void
+    {
+        $this->allowNegativeStock();
+        $this->stock('FLOUR', '5');
+        $order = $this->releasedOrder('10');
+
+        $results = $this->race([
+            ['complete', ['order_id' => $order, 'key' => 'parallel-neg-a001', 'good' => '4']],
+            ['complete', ['order_id' => $order, 'key' => 'parallel-neg-b001', 'good' => '4']],
+        ]);
+
+        $this->assertSame(['ok', 'ok'], array_column($results, 'status'));
+        $this->assertSame(2, DB::table('manufacturing_completions')->count());
+        $this->assertSame('-3.000', $this->level('FLOUR'));
+        $this->assertSame('8.000', $this->level('BREAD'));
+        $this->assertSame(1, DB::table('inventory_stock_movements')->where('reason', 'production_consumption')->where('resulted_negative', true)->count());
+        $this->assertSame(2, DB::table('inventory_stock_movements')->where('reason', 'production_consumption')->count());
+    }
+
+    public function test_with_negative_stock_allowed_the_same_operation_key_from_three_processes_books_once(): void
+    {
+        $this->allowNegativeStock();
+        $this->stock('FLOUR', '5');
+        $order = $this->releasedOrder('10');
+
+        $results = $this->race(array_fill(0, 3, ['complete', ['order_id' => $order, 'key' => 'parallel-neg-key-01', 'good' => '8']]));
+
+        $this->assertSame(['ok', 'ok', 'ok'], array_column($results, 'status'));
+        $this->assertCount(1, array_unique(array_column($results, 'completion_id')));
+        $this->assertSame(1, DB::table('manufacturing_completions')->count());
+        $this->assertSame('-3.000', $this->level('FLOUR'));
+        $this->assertSame('8.000', $this->level('BREAD'));
+    }
+
+    public function test_with_negative_stock_allowed_two_reversals_still_reverse_once(): void
+    {
+        $this->allowNegativeStock();
+        $this->stock('FLOUR', '2');
+        $order = $this->releasedOrder('10');
+        $completion = (int) $this->actingAs($this->owner)->postJson(route('manufacturing.orders.complete', $order), ['operation_key' => 'parallel-neg-seed1', 'good_quantity' => '4'])->assertCreated()->json('completion.id');
+        $this->assertSame('-2.000', $this->level('FLOUR'));
+
+        $results = $this->race([
+            ['reverse', ['order_id' => $order, 'completion_id' => $completion, 'key' => 'parallel-neg-rev-a1']],
+            ['reverse', ['order_id' => $order, 'completion_id' => $completion, 'key' => 'parallel-neg-rev-b1']],
+        ]);
+
+        $statuses = array_column($results, 'status');
+        sort($statuses);
+        $this->assertSame(['ok', 'refused'], $statuses);
+        $this->assertSame('already_reversed', $this->refusal($results));
+        $this->assertSame('2.000', $this->level('FLOUR'));
+        $this->assertSame('0.000', $this->level('BREAD'));
+    }
+
+    public function test_with_negative_stock_switched_off_the_race_still_refuses_the_second_completion(): void
+    {
+        $this->allowNegativeStock(false);
+        $this->stock('FLOUR', '5');
+        $order = $this->releasedOrder('10');
+
+        $results = $this->race([
+            ['complete', ['order_id' => $order, 'key' => 'parallel-off-a001', 'good' => '4']],
+            ['complete', ['order_id' => $order, 'key' => 'parallel-off-b001', 'good' => '4']],
+        ]);
+
+        $statuses = array_column($results, 'status');
+        sort($statuses);
+        $this->assertSame(['ok', 'refused'], $statuses);
+        $this->assertSame('insufficient_components', $this->refusal($results));
+        $this->assertSame('1.000', $this->level('FLOUR'));
+    }
+
     public function test_two_activations_that_would_close_a_cycle_activate_only_one_bom(): void
     {
         $this->createProduct($this->tenantId, 'DOUGH', 'finished_good');
@@ -234,6 +307,11 @@ final class ParallelProcessTest extends TestCase
         }
 
         return '';
+    }
+
+    private function allowNegativeStock(bool $allow = true): void
+    {
+        $this->actingAs($this->owner)->putJson(route('manufacturing.settings.update'), ['mode' => 'simple', 'over_completion_basis_points' => 0, 'allow_negative_stock' => $allow])->assertOk();
     }
 
     private function level(string $sku): ?string

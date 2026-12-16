@@ -15,6 +15,7 @@ const props = defineProps<{
         over_completion_basis_points: number;
         labor_rate_per_hour: number;
         overhead_rate_per_hour: number;
+        allow_negative_stock: boolean;
     };
     modes: { value: string; label: string }[];
     locations: { id: number; name: string }[];
@@ -29,6 +30,7 @@ const form = useForm({
     over_completion_basis_points: props.settings.over_completion_basis_points,
     labor_rate_per_hour: props.settings.labor_rate_per_hour,
     overhead_rate_per_hour: props.settings.overhead_rate_per_hour,
+    allow_negative_stock: props.settings.allow_negative_stock,
 });
 
 const submit = (): void => {
@@ -154,6 +156,33 @@ const submit = (): void => {
                     {{ t('manufacturing::manufacturing.settings.rate_hint') }}
                 </p>
                 <InputError :message="form.errors.overhead_rate_per_hour" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label
+                    for="manufacturing-allow-negative-stock"
+                    class="flex items-center gap-2"
+                >
+                    <input
+                        id="manufacturing-allow-negative-stock"
+                        v-model="form.allow_negative_stock"
+                        data-test="manufacturing-allow-negative-stock"
+                        type="checkbox"
+                    />
+                    {{
+                        t(
+                            'manufacturing::manufacturing.settings.allow_negative_stock',
+                        )
+                    }}
+                </Label>
+                <p class="text-xs text-muted-foreground">
+                    {{
+                        t(
+                            'manufacturing::manufacturing.settings.allow_negative_stock_hint',
+                        )
+                    }}
+                </p>
+                <InputError :message="form.errors.allow_negative_stock" />
             </div>
 
             <Button type="submit" :disabled="form.processing" class="w-fit">
