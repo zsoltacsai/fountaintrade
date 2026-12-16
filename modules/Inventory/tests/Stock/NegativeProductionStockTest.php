@@ -15,6 +15,7 @@ use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Inventory\Tests\Concerns\InteractsWithInventoryTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use stdClass;
 use Tests\TestCase;
 use Throwable;
 
@@ -25,7 +26,7 @@ final class NegativeProductionStockTest extends TestCase
 
     private StockLedger $ledger;
 
-    private object $policy;
+    private stdClass $policy;
 
     private int $locationId;
 
@@ -39,16 +40,18 @@ final class NegativeProductionStockTest extends TestCase
         $this->locationId = $this->createLocation($tenantId)->id;
         [$this->productId] = $this->createProduct($tenantId);
         $this->actAsTenant($tenantId);
-        $this->policy = new class implements NegativeProductionStockPolicy
+        $this->policy = new stdClass;
+        $this->policy->allow = true;
+        $state = $this->policy;
+        $this->app->instance(NegativeProductionStockPolicy::class, new class($state) implements NegativeProductionStockPolicy
         {
-            public bool $allow = true;
+            public function __construct(private readonly stdClass $state) {}
 
             public function allowed(): bool
             {
-                return $this->allow;
+                return $this->state->allow === true;
             }
-        };
-        $this->app->instance(NegativeProductionStockPolicy::class, $this->policy);
+        });
         $this->ledger = $this->app->make(StockLedger::class);
         $this->move('3', StockMovementReason::Receipt, false);
     }
