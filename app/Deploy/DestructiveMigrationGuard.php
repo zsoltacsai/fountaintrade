@@ -36,9 +36,12 @@ final readonly class DestructiveMigrationGuard
     public function violations(): array
     {
         $violations = [];
+        $newTables = [];
 
         foreach ($this->pending->files() as $name => $path) {
-            $statements = $this->destructiveStatements($this->analyse($path));
+            $analysed = $this->analyse($path);
+            $statements = $this->destructiveStatements($analysed, $newTables);
+            $newTables = [...$newTables, ...self::createdTables($analysed)];
 
             if ($statements !== []) {
                 $violations[$name] = $statements;
@@ -50,9 +53,10 @@ final readonly class DestructiveMigrationGuard
 
     /**
      * @param  list<string>  $statements
+     * @param  list<string>  $newTables
      * @return list<string>
      */
-    public function destructiveStatements(array $statements): array
+    public function destructiveStatements(array $statements, array $newTables = []): array
     {
         $destructive = [];
 
@@ -60,6 +64,18 @@ final readonly class DestructiveMigrationGuard
             if ($statement === self::UNANALYSABLE) {
                 $destructive[] = $statement;
 
+                continue;
+            }
+
+            $created = self::createdTables([$statement]);
+
+            if ($created !== []) {
+                $newTables = [...$newTables, ...$created];
+
+                continue;
+            }
+
+            if (self::altersAnyOf($statement, $newTables)) {
                 continue;
             }
 
@@ -71,6 +87,23 @@ final readonly class DestructiveMigrationGuard
         }
 
         return $destructive;
+    }
+
+    /**
+     * @param  list<string>  $statements
+     * @return list<string>
+     */
+    public static function createdTables(array $statements): array
+    {
+        $tables = [];
+
+        foreach ($statements as $statement) {
+            if (preg_match('/^\s*create\s+(?:temporary\s+)?table\s+(?:if\s+not\s+exists\s+)?`?([A-Za-z0-9_]+)`?/i', $statement, $matches) === 1) {
+                $tables[] = strtolower($matches[1]);
+            }
+        }
+
+        return $tables;
     }
 
     public static function isDestructive(string $statement): bool
@@ -106,5 +139,14 @@ final readonly class DestructiveMigrationGuard
         );
 
         return array_values(array_map(static fn (array $query): string => (string) $query['query'], $queries));
+    }
+
+    /**
+     * @param  list<string>  $tables
+     */
+    private static function altersAnyOf(string $statement, array $tables): bool
+    {
+        return preg_match('/^\s*alter\s+table\s+`?([A-Za-z0-9_]+)`?\s/i', $statement, $matches) === 1
+            && in_array(strtolower($matches[1]), $tables, true);
     }
 }
