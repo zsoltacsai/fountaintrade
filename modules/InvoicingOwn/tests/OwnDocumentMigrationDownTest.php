@@ -79,6 +79,35 @@ final class OwnDocumentMigrationDownTest extends TestCase
         $documents->up();
         $columns->up();
         $this->assertTrue(Schema::hasColumn('invoicing_own_documents', 'renderer'));
+        $this->assertFalse(Schema::hasColumn('invoicing_own_documents', 'original_document_id'));
+
+        $correction = require dirname(__DIR__).'/database/migrations/2026_12_30_100000_add_correction_columns_to_invoicing_own_documents_table.php';
+        $correction->up();
+        $this->assertTrue(Schema::hasColumn('invoicing_own_documents', 'original_document_id'));
+    }
+
+    public function test_the_correction_columns_down_migration_is_empty_and_keeps_the_chain_data(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $this->insertRawDocument($tenantId, $this->openSeriesRow()->id, 1);
+        $rootId = (int) DB::table('invoicing_own_documents')->value('id');
+        DB::table('invoicing_own_documents')->insert([
+            ...(array) DB::table('invoicing_own_documents')->where('id', $rootId)->first(),
+            'id' => null,
+            'invoice_id' => $this->insertInvoiceRow($tenantId, 'down-corrective'),
+            'sequence_number' => 2,
+            'document_number' => 'RAW-000002',
+            'operation_key' => 'down-corrective',
+            'type' => 'storno',
+            'original_document_id' => $rootId,
+            'modification_index' => 1,
+        ]);
+        $migration = require dirname(__DIR__).'/database/migrations/2026_12_30_100000_add_correction_columns_to_invoicing_own_documents_table.php';
+
+        $migration->down();
+
+        $this->assertTrue(Schema::hasColumn('invoicing_own_documents', 'original_document_id'));
+        $this->assertSame($rootId, (int) DB::table('invoicing_own_documents')->where('type', 'storno')->value('original_document_id'));
     }
 
     private function runMigration(string $direction): void
@@ -87,6 +116,7 @@ final class OwnDocumentMigrationDownTest extends TestCase
             '2026_12_28_110000_create_invoicing_own_documents_table.php',
             '2026_12_29_100000_add_render_columns_to_invoicing_own_documents_table.php',
             '2026_12_29_110000_create_invoicing_own_document_files_table.php',
+            '2026_12_30_100000_add_correction_columns_to_invoicing_own_documents_table.php',
         ];
 
         foreach ($direction === 'down' ? array_reverse($files) : $files as $file) {

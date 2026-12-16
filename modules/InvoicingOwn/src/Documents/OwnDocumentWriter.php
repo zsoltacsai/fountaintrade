@@ -13,6 +13,8 @@ final readonly class OwnDocumentWriter
 {
     public const int MAX_PAYLOAD_BYTES = 2_097_152;
 
+    public function __construct(private OwnCorrectionChain $chain) {}
+
     /**
      * @throws OwnIssueRefused
      */
@@ -33,6 +35,16 @@ final readonly class OwnDocumentWriter
 
             if ($series === null) {
                 throw OwnIssueRefused::because('no_open_series');
+            }
+
+            $correction = null;
+
+            if ($input->correction !== null) {
+                if (! $input->numbering->sharedSeriesForAllTypes) {
+                    throw OwnIssueRefused::because('separate_series_required');
+                }
+
+                $correction = $this->chain->resolve($input->correction, $input->body, $input->currencyCode, $input->profileCountryCode);
             }
 
             $year = (int) $input->issueDate->format('Y');
@@ -56,7 +68,7 @@ final readonly class OwnDocumentWriter
                 throw OwnIssueRefused::because('number_rejected_by_profile');
             }
 
-            $payload = CanonicalJson::encode([...$input->body, 'document' => [
+            $payload = CanonicalJson::encode([...$input->body, ...($correction === null ? [] : ['correction' => $correction->block]), 'document' => [
                 'number' => $number,
                 'series_prefix' => $series->prefix,
                 'sequence' => $sequence,
@@ -74,7 +86,9 @@ final readonly class OwnDocumentWriter
                 'sequence_number' => $sequence,
                 'document_number' => $number,
                 'operation_key' => $input->operationKey,
-                'type' => 'normal',
+                'type' => $correction->type ?? 'normal',
+                'original_document_id' => $correction?->originalDocumentId,
+                'modification_index' => $correction?->modificationIndex,
                 'profile_country_code' => $input->profileCountryCode,
                 'profile_version' => $input->profileVersion,
                 'template_version' => $input->templateVersion,

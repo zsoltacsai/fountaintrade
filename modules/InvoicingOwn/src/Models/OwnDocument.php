@@ -32,6 +32,8 @@ use LogicException;
  * @property string|null $renderer
  * @property string|null $renderer_version
  * @property string|null $appearance
+ * @property int|null $original_document_id
+ * @property int|null $modification_index
  */
 final class OwnDocument extends Model
 {

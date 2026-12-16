@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingOwn\Providers;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfileRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoicePdfStore;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderAvailability;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderDerivedReconciliation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
@@ -26,7 +28,7 @@ use FountainTrade\InvoicingOwn\Pdf\OwnDocumentPdf;
 use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuotaExceeded;
 use RuntimeException;
 
-final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProviderAvailability, InvoiceProviderPreflight
+final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProviderAvailability, InvoiceProviderDerivedReconciliation, InvoiceProviderPreflight
 {
     public const string CODE = 'own';
 
@@ -36,6 +38,8 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
         private IssueOwnDocument $issuer,
         private OwnDocumentPdf $pdf,
         private InvoicePdfStore $store,
+        private InvoiceCountryProfileRegistry $profiles,
+        private OwnIssuanceGate $gate,
     ) {}
 
     public function code(): string
@@ -68,6 +72,10 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
         ?InvoiceData $original,
         InvoiceProviderCredentials $credentials,
     ): bool {
+        if ($operation !== InvoiceOperation::Issue) {
+            return $original !== null && $this->derivedReady($invoice, $this->typeOf($operation), $original);
+        }
+
         return $this->issuanceReady()
             && $invoice->seller?->countryCode === $this->activation->settings()?->profile_country_code;
     }
@@ -80,21 +88,15 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
 
         $existing = OwnDocument::query()->where('operation_key', $operationKey)->first();
 
+        if ($existing === null) {
+            $this->assertEntitled($invoice);
+        }
+
         if ($existing === null && ! $this->issuanceReady()) {
             throw InvoiceProviderRejected::because('own_issuance_not_ready');
         }
 
-        try {
-            $document = $this->issuer->issue($invoice, $operationKey);
-        } catch (OwnIssueRefused $refused) {
-            throw InvoiceProviderRejected::because($refused->reason, null, $refused->details);
-        } catch (OwnInvoiceQuotaExceeded) {
-            throw InvoiceProviderRejected::because('quota_exceeded');
-        }
-
-        $this->pdf->attempt($document);
-
-        return $this->result($document);
+        return $this->issueAndRender($invoice, $operationKey, null);
     }
 
     public function enqueue(InvoiceData $invoice, InvoiceOperation $operation, string $operationKey): void
@@ -104,7 +106,7 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
 
     public function supportsOperation(InvoiceOperation $operation): bool
     {
-        return $operation === InvoiceOperation::Issue && $this->issuanceReady();
+        return $this->issuanceReady();
     }
 
     public function requestModification(
@@ -113,7 +115,7 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
         InvoiceProviderCredentials $credentials,
         string $operationKey,
     ): InvoiceProviderResult {
-        throw $this->notImplemented();
+        return $this->issueDerived($invoice, $original, InvoiceType::Modification, $operationKey);
     }
 
     public function requestStorno(
@@ -122,7 +124,16 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
         InvoiceProviderCredentials $credentials,
         string $operationKey,
     ): InvoiceProviderResult {
-        throw $this->notImplemented();
+        return $this->issueDerived($invoice, $original, InvoiceType::Storno, $operationKey);
+    }
+
+    public function reconcileDerived(
+        InvoiceData $invoice,
+        InvoiceData $original,
+        InvoiceProviderCredentials $credentials,
+        string $operationKey,
+    ): InvoiceProviderResult {
+        return $this->reconcile($invoice, $credentials, $operationKey);
     }
 
     public function reconcile(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
@@ -177,6 +188,86 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
         }
 
         return $bytes;
+    }
+
+    private function issueDerived(InvoiceData $invoice, InvoiceData $original, InvoiceType $type, string $operationKey): InvoiceProviderResult
+    {
+        if (
+            $invoice->providerCode !== self::CODE
+            || $original->providerCode !== self::CODE
+            || $invoice->type !== $type
+            || $invoice->status !== InvoiceStatus::Uncertain
+            || $invoice->originalInvoiceId !== $original->id
+            || $original->status !== InvoiceStatus::Issued
+        ) {
+            throw InvoiceProviderRejected::because('invalid_invoice_state');
+        }
+
+        $existing = OwnDocument::query()->where('operation_key', $operationKey)->first();
+
+        if ($existing === null) {
+            $this->assertEntitled($invoice);
+        }
+
+        if ($existing === null && ! $this->derivedReady($invoice, $type, $original)) {
+            throw InvoiceProviderRejected::because('own_issuance_not_ready');
+        }
+
+        return $this->issueAndRender($invoice, $operationKey, $original);
+    }
+
+    private function assertEntitled(InvoiceData $invoice): void
+    {
+        if (! $this->gate->packageEntitled()) {
+            throw InvoiceProviderRejected::because('package_not_entitled');
+        }
+
+        if (! $this->gate->actorMayIssue($invoice->actorId)) {
+            throw InvoiceProviderRejected::because('not_authorized');
+        }
+    }
+
+    private function issueAndRender(InvoiceData $invoice, string $operationKey, ?InvoiceData $original): InvoiceProviderResult
+    {
+        try {
+            $document = $this->issuer->issue($invoice, $operationKey, $original);
+        } catch (OwnIssueRefused $refused) {
+            throw InvoiceProviderRejected::because($refused->reason, null, $refused->details);
+        } catch (OwnInvoiceQuotaExceeded) {
+            throw InvoiceProviderRejected::because('quota_exceeded');
+        }
+
+        $this->pdf->attempt($document);
+
+        return $this->result($document);
+    }
+
+    private function derivedReady(InvoiceData $invoice, InvoiceType $type, InvoiceData $original): bool
+    {
+        if ($type === InvoiceType::Normal || $invoice->type !== $type || $invoice->originalInvoiceId !== $original->id) {
+            return false;
+        }
+
+        $document = OwnDocument::query()->where('invoice_id', $original->id)->first();
+
+        if ($document === null || $invoice->seller?->countryCode !== $document->profile_country_code) {
+            return false;
+        }
+
+        $profile = $this->profiles->find($document->profile_country_code);
+
+        return $profile !== null
+            && $this->issuanceReady()
+            && $profile->readiness($this->tenantId()) === [];
+    }
+
+    private function typeOf(InvoiceOperation $operation): InvoiceType
+    {
+        return match ($operation) {
+            InvoiceOperation::Issue => InvoiceType::Normal,
+            InvoiceOperation::Modification => InvoiceType::Modification,
+            InvoiceOperation::Storno => InvoiceType::Storno,
+        };
     }
 
     private function issuanceReady(): bool

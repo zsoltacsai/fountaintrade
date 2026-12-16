@@ -31,6 +31,11 @@ trait PreparesOwnInvoicer
     use InteractsWithTenants;
 
     /**
+     * @var array<int, int>
+     */
+    protected array $issuingUsers = [];
+
+    /**
      * @param  list<InvoiceCountryProfile>|null  $profiles
      */
     protected function useProfiles(?array $profiles = null): void
@@ -67,6 +72,8 @@ trait PreparesOwnInvoicer
         if ($prefix !== null) {
             $this->app->make(OwnSeriesManager::class)->openSeries($owner->id, $prefix, null, (int) CarbonImmutable::now('Europe/Budapest')->format('Y'), null);
         }
+
+        $this->issuingUsers[$tenantId] = $owner->id;
 
         return [$tenantId, $owner];
     }
@@ -166,7 +173,7 @@ trait PreparesOwnInvoicer
     /**
      * @param  list<InvoiceLineData>|null  $lines
      */
-    protected function invoiceData(?string $sellerCountry = 'HU', int $id = 1, int $tenantId = 1, ?CarbonImmutable $invoiceDate = null, ?array $lines = null, ?int $netTotal = null, ?int $vatTotal = null, ?int $grossTotal = null, ?InvoiceStatus $status = null): InvoiceData
+    protected function invoiceData(?string $sellerCountry = 'HU', int $id = 1, int $tenantId = 1, ?CarbonImmutable $invoiceDate = null, ?array $lines = null, ?int $netTotal = null, ?int $vatTotal = null, ?int $grossTotal = null, ?InvoiceStatus $status = null, InvoiceType $type = InvoiceType::Normal, ?int $originalInvoiceId = null, ?int $actorId = null, string $currencyCode = 'HUF'): InvoiceData
     {
         return new InvoiceData(
             id: $id,
@@ -178,12 +185,12 @@ trait PreparesOwnInvoicer
             buyerPostalCode: '6720',
             buyerCity: 'Szeged',
             buyerAddressLine: 'Test utca 1.',
-            currencyCode: 'HUF',
+            currencyCode: $currencyCode,
             netTotal: $netTotal ?? 15,
             vatTotal: $vatTotal ?? 4,
             grossTotal: $grossTotal ?? 19,
             note: null,
-            actorId: 1,
+            actorId: $actorId ?? $this->issuingUsers[$tenantId] ?? 1,
             createdAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
             updatedAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
             lines: $lines ?? [
@@ -191,7 +198,8 @@ trait PreparesOwnInvoicer
                 new InvoiceLineData(2, 'Line two', '1', 5, 2700, 5, 1, 6, 'db', 'HU_STANDARD', VatTreatment::Standard),
                 new InvoiceLineData(3, 'Line three', '1', 5, 2700, 5, 1, 6, 'db', 'HU_STANDARD', VatTreatment::Standard),
             ],
-            type: InvoiceType::Normal,
+            type: $type,
+            originalInvoiceId: $originalInvoiceId,
             seller: $sellerCountry === null ? null : new InvoiceSellerSnapshot('Invoice Store Ltd.', null, 'company', '12345678-2-42', null, null, null, null, 'general', $sellerCountry, '6720', 'Szeged', 'Test utca', null, '1', null, null, null, '11111111-22222222-33333333', null, null, 'wire_transfer', 8),
             providerCode: 'own',
             invoiceDate: $invoiceDate ?? CarbonImmutable::today('Europe/Budapest'),
