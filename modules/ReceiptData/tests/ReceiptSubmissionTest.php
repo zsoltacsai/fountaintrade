@@ -138,6 +138,20 @@ final class ReceiptSubmissionTest extends TestCase
         );
     }
 
+    public function test_a_tiny_two_rate_cash_sale_is_rounded_without_making_a_category_negative(): void
+    {
+        $this->mapRate($this->tenantId, 'reduced_2', 'C');
+        $this->sellOn(self::DAY, [['1', 'standard'], ['1', 'reduced_2']], 'cash', '10')->assertJsonPath('sale.gross_total', 2);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $report = $this->reports()->forDate($this->day());
+        $categories = array_column($report->categories, null, 'vat');
+
+        $this->assertSame(0, $categories['A']['sale_minor']);
+        $this->assertSame(0, $categories['C']['sale_minor']);
+        $this->assertSame(0, $report->totalMinor);
+    }
+
     public function test_a_cash_refund_of_a_cash_sale_nets_to_zero(): void
     {
         $this->refundCashSaleWith('cash');

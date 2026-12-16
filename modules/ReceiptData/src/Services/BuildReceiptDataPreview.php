@@ -257,18 +257,42 @@ final readonly class BuildReceiptDataPreview
             $right,
         ]);
 
-        $target = $keys[0];
-        $category = $categories[$target];
+        $shrinksCategories = $modifying ? $difference > 0 : $difference < 0;
+        $remaining = $difference;
 
-        if ($modifying) {
-            $category['modifying_rounding'] += $difference;
-        } else {
-            $category['sale_rounding'] += $difference;
+        foreach ($keys as $key) {
+            if ($remaining === 0) {
+                break;
+            }
+
+            $portion = $shrinksCategories
+                ? (int) (($remaining <=> 0) * min(abs($remaining), max(0, $documentKeys[$key])))
+                : $remaining;
+
+            $categories[$key] = $this->withRounding($categories[$key], $modifying, $portion);
+            $remaining -= $portion;
         }
 
-        $categories[$target] = $category;
+        if ($remaining !== 0) {
+            $categories[$keys[0]] = $this->withRounding($categories[$keys[0]], $modifying, $remaining);
+        }
 
         return $categories;
+    }
+
+    /**
+     * @param  array{vat_rate_basis_points: int, vat_rate_code: ?string, vat_treatment: ?string, nav_category_name: ?string, sale: VatAmounts, modifying: VatAmounts, sale_rounding: int, modifying_rounding: int}  $category
+     * @return array{vat_rate_basis_points: int, vat_rate_code: ?string, vat_treatment: ?string, nav_category_name: ?string, sale: VatAmounts, modifying: VatAmounts, sale_rounding: int, modifying_rounding: int}
+     */
+    private function withRounding(array $category, bool $modifying, int $amount): array
+    {
+        if ($modifying) {
+            $category['modifying_rounding'] += $amount;
+        } else {
+            $category['sale_rounding'] += $amount;
+        }
+
+        return $category;
     }
 
     /**
