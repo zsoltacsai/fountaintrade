@@ -27,9 +27,15 @@ type Totals = {
 };
 
 type SalesReport = Totals & {
+    returns_count: number;
+    returns_gross_total_formatted: string;
+    turnover_gross_total_formatted: string;
     daily: Array<
         Totals & {
             date: string;
+            returns_count: number;
+            returns_gross_total_formatted: string;
+            turnover_gross_total_formatted: string;
         }
     >;
     top_products: Array<{
@@ -166,6 +172,16 @@ const exportLinks = computed<
                     {{ sales.vat_total_formatted }}
                 </p>
                 <p
+                    class="text-xs text-muted-foreground"
+                    data-test="sales-returns"
+                >
+                    {{ t('reports::reports.labels.returns') }}:
+                    {{ sales.returns_gross_total_formatted }}
+                    ({{ sales.returns_count }}) ·
+                    {{ t('reports::reports.labels.turnover') }}:
+                    {{ sales.turnover_gross_total_formatted }}
+                </p>
+                <p
                     v-if="otherCurrencyList(sales.other_currencies)"
                     class="text-xs text-amber-600"
                     data-test="other-currencies"
@@ -276,6 +292,12 @@ const exportLinks = computed<
                             <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.gross') }}
                             </TableHead>
+                            <TableHead class="font-medium">
+                                {{ t('reports::reports.labels.returns') }}
+                            </TableHead>
+                            <TableHead class="font-medium">
+                                {{ t('reports::reports.labels.turnover') }}
+                            </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -293,10 +315,17 @@ const exportLinks = computed<
                             <TableCell class="font-medium">
                                 {{ day.gross_total_formatted }}
                             </TableCell>
+                            <TableCell>
+                                {{ day.returns_gross_total_formatted }}
+                                ({{ day.returns_count }})
+                            </TableCell>
+                            <TableCell class="font-medium">
+                                {{ day.turnover_gross_total_formatted }}
+                            </TableCell>
                         </TableRow>
                         <TableRow v-if="sales.daily.length === 0">
                             <TableCell
-                                colspan="5"
+                                colspan="7"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{ t('reports::reports.sales.empty') }}

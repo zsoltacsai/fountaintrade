@@ -65,7 +65,7 @@ A mátrix a `docs/permissions.md` `## reports` szakaszában. A Könyvelő csak o
 - Készletérték-riport (a `StockLedger` egységköltség-bővítése után), kassza- és zárási riport, ÁFA-bontás.
 - Lapozás: az áruátvétel-lista (időszakonként egy sor/átvétel) és a készlettábla (egy sor/telephely és termék) nem lapozott, a JSON, az oldal és a CSV a teljes listát adja; az eladási és számla-összesítő már nem függ a tételszámtól.
 - A `reports.index` és a `reports.export` útvonal a `heavy` middleware mögött van (bérlőnként 1, gépenként 6 egyidejű kérés, felette `429` és `Retry-After`); a súgó nem. Két gyors egymás utáni lapfrissítés ezért néhány másodpercre `429`-et kaphat; a kliensnek a `Retry-After` szerint kell újrapróbálnia.
-- Visszáru: a riport jelenleg nem vonja le a visszárut (a régi számítás sem tette); a visszáru-szerződés (`ReturnDirectory`) alapján külön döntés kell, hogy a nettó forgalmat mutassa-e.
+- Visszáru (2026-12-16): az eladási riport a `ReturnDirectory::between` alapján a visszavétel helyi napján külön mutatja a visszárut (darab, nettó, ÁFA, bruttó), és a nettó forgalmat (eladás mínusz visszáru), a napi zárás mezőivel egyezően; csak a bérlő pénzneme számít bele, a más pénznemű visszáru a `other_currencies` jelzésben szerepel. A CSV az `date;sales;net;vat;gross` oszlopok után `returns;returns_net;returns_vat;returns_gross;turnover_net;turnover_vat;turnover_gross` oszlopokat kapott. A top termékek és a darabszám továbbra is a visszáru levonása előtti eladásra vonatkoznak.
 - Ütemezett riport és e-mail; PDF-export.
 - Előrejelzés, beszerzési javaslat (a terv 8. pontjának későbbi tétele).
 
@@ -79,7 +79,8 @@ A mátrix a `docs/permissions.md` `## reports` szakaszában. A Könyvelő csak o
 | Piszkozat-számla összesítő (`invoices`) | `InvoiceReportSource::totalsBetween` | `COUNT`/`SUM`, nincs betöltött számla | `ReportAggregationParityTest` | konstans memória |
 | Készlettábla (`stock`, CSV `stock`) | `StockLedger::levelsAt`, `ProductCatalog::findMany` | a termékenkénti `find` (N+1) egy kötegelt keresésre cserélve | `ReportAggregationParityTest` | a sorok száma a készletsorok száma (nem lapozott; nyitott) |
 | Végpontok (`reports.index`, `reports.export`) | `heavy` middleware | az útvonalakra kötve (`modules/Reports/routes/web.php`) | nem értelmezhető | `ReportHeavyLimitTest` |
-| ÁFA-bontás, visszáru, kerekítési különbözet | nincs a riportban | nem része a jelenlegi riportoknak; az új szerződés sem számol ilyet, az összegek az eladás mentett értékei | nem értelmezhető | nincs |
+| ÁFA-bontás, kerekítési különbözet | nincs a riportban | nem része a jelenlegi riportoknak; az összegek az eladás mentett értékei | nem értelmezhető | nincs |
+| Visszáru | `ReturnDirectory::between` | a visszavétel helyi napjára csoportosítva, a bérlő pénznemére szűrve | `ReportCorrectnessTest` | a visszáru-dokumentumok száma (tételsorokkal, szerződés szerint) |
 
 Mért (Docker, Windows, MariaDB 12.3, 50 000 eladás, 150 000 tétel, 1500 termékleírás, egy hónap; `ReportService::sales`): a régi, teljes betöltéses számítás 49,2 s és 865 MB csúcsmemória-növekedés (a 512 MB-os PHPUnit-plafonon el is szállt), az új 2,6 s és 0,5 MB. Az egyező eredmény bájtra azonos JSON-nal ellenőrzött.
 

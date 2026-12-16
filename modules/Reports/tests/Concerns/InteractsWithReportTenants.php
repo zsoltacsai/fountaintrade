@@ -104,6 +104,26 @@ trait InteractsWithReportTenants
         ]);
     }
 
+    protected function createReturn(int $tenantId, int $locationId, int $saleId, string $returnedAt, int $net, int $vat, int $gross, string $currency = 'HUF'): int
+    {
+        return (int) DB::table('pos_returns')->insertGetId([
+            'tenant_id' => $tenantId,
+            'sale_id' => $saleId,
+            'location_id' => $locationId,
+            'type' => 'partial',
+            'refund_method' => 'cash',
+            'currency_code' => $currency,
+            'net_total' => $net,
+            'vat_total' => $vat,
+            'gross_total' => $gross,
+            'reason' => null,
+            'actor_id' => null,
+            'returned_at' => $returnedAt,
+            'created_at' => $returnedAt,
+            'updated_at' => $returnedAt,
+        ]);
+    }
+
     protected function createStockLevel(int $tenantId, int $locationId, int $productId, string $quantity): void
     {
         DB::table('inventory_stock_levels')->insert([

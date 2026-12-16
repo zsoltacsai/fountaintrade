@@ -13,7 +13,7 @@
     "provides": [],
     "permissions": {
         "reports.view": {
-            "description": "Open the reports page and read the reports.",
+            "description": "Open the reports page and read the reports. Grants financial insight across the source modules (sales, purchases, invoices, stock) without their own view permissions.",
             "roles": ["manager", "accountant"]
         },
         "reports.export": {

@@ -19,5 +19,9 @@ final readonly class SalesReport
         public array $daily,
         public array $topProducts,
         public array $otherCurrencies = [],
+        public int $returnsCount = 0,
+        public int $returnsNetTotal = 0,
+        public int $returnsVatTotal = 0,
+        public int $returnsGrossTotal = 0,
     ) {}
 }
