@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
@@ -32,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $actor_id
  * @property CarbonImmutable $received_at
  * @property-read Collection<int, ReceiptLine> $lines
+ * @property-read ReceiptReversal|null $reversal
  */
 #[Fillable([
     'supplier_id',
@@ -77,6 +79,14 @@ final class Receipt extends Model
         return $this->hasMany(ReceiptLine::class, 'receipt_id')->orderBy('id');
     }
 
+    /**
+     * @return HasOne<ReceiptReversal, $this>
+     */
+    public function reversal(): HasOne
+    {
+        return $this->hasOne(ReceiptReversal::class, 'receipt_id');
+    }
+
     public function toData(): PurchaseReceiptData
     {
         return new PurchaseReceiptData(
@@ -97,6 +107,7 @@ final class Receipt extends Model
                 ->all()),
             orderId: $this->order_id,
             deliveryNoteNumber: $this->delivery_note_number,
+            reversedAt: $this->relationLoaded('reversal') ? $this->reversal?->reversed_at->toImmutable() : null,
         );
     }
 }

@@ -26,6 +26,7 @@ final readonly class DeliveryNoteGuard
         }
 
         $existing = Receipt::query()
+            ->whereDoesntHave('reversal')
             ->where('supplier_id', $supplierId)
             ->where('delivery_note_number', $deliveryNoteNumber)
             ->orderByDesc('id')

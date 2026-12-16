@@ -100,6 +100,9 @@ return [
         'purchasing' => [
             'view' => 'Beszállítók és áruátvételek megtekintése',
             'manage' => 'Beszállítók kezelése és áruátvétel rögzítése',
+            'receipts' => [
+                'reverse' => 'Áruátvétel sztornózása indokkal',
+            ],
             'orders' => [
                 'close' => 'Részben beérkezett beszerzési rendelés lezárása hiánnyal',
             ],

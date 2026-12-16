@@ -28,6 +28,7 @@ final class PermissionMatrixTest extends TestCase
         ] as [$role, $allowed]) {
             yield "purchasing.view {$role->value}" => ['purchasing.view', $role, $allowed];
             yield "purchasing.manage {$role->value}" => ['purchasing.manage', $role, $allowed];
+            yield "purchasing.receipts.reverse {$role->value}" => ['purchasing.receipts.reverse', $role, $allowed];
         }
     }
 
@@ -36,15 +37,28 @@ final class PermissionMatrixTest extends TestCase
     {
         [$tenantId, $user] = $this->tenantWithMember($role);
         $this->actAsTenant($tenantId);
+        $receiptId = $permission === 'purchasing.receipts.reverse' ? $this->recordedReceipt($tenantId) : 0;
 
-        $response = $permission === 'purchasing.view'
-            ? $this->actingAs($user)->getJson(route('purchasing.index'))
-            : $this->actingAs($user)->postJson(route('purchasing.suppliers.store'), $this->supplierPayload());
+        $response = match ($permission) {
+            'purchasing.view' => $this->actingAs($user)->getJson(route('purchasing.index')),
+            'purchasing.receipts.reverse' => $this->actingAs($user)->postJson(route('purchasing.receipts.reverse', ['receipt' => $receiptId]), ['reason' => 'matrix check']),
+            default => $this->actingAs($user)->postJson(route('purchasing.suppliers.store'), $this->supplierPayload()),
+        };
 
         if ($allowed) {
             $this->assertContains($response->getStatusCode(), [200, 201], "[{$role->value}] should be allowed [{$permission}].");
         } else {
             $response->assertForbidden();
         }
+    }
+
+    private function recordedReceipt(int $tenantId): int
+    {
+        $location = $this->createLocation($tenantId);
+        $this->createProduct($tenantId);
+
+        return (int) $this->actingAs($this->addMember($tenantId, SystemRole::Manager))
+            ->postJson(route('purchasing.receipts.store'), $this->receiptPayload(['location_id' => $location]))
+            ->json('receipt.id');
     }
 }

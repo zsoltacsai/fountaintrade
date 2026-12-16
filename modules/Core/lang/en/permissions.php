@@ -100,6 +100,9 @@ return [
         'purchasing' => [
             'view' => 'View suppliers and goods receipts',
             'manage' => 'Manage suppliers and record goods receipts',
+            'receipts' => [
+                'reverse' => 'Reverse a goods receipt with a reason',
+            ],
             'orders' => [
                 'close' => 'Close a partially received purchase order with a shortfall',
             ],

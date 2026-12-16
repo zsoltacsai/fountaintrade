@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSubject;
 use FountainTrade\Purchasing\Models\Order;
 use FountainTrade\Purchasing\Models\Receipt;
+use FountainTrade\Purchasing\Models\ReceiptReversal;
 use FountainTrade\Purchasing\Models\Supplier;
 
 final readonly class SupplierPersonalDataEraser implements PersonalDataEraser
@@ -35,8 +36,14 @@ final readonly class SupplierPersonalDataEraser implements PersonalDataEraser
 
         $receipts = Receipt::query()->where('supplier_id', $supplier->id);
         $retained = (clone $receipts)->count();
-        $cleared = (clone $receipts)->whereNotNull('note')->update(['note' => null])
-            + Order::query()->where('supplier_id', $supplier->id)->update(['note' => null, 'supplier_name' => null]);
+        $cleared = (clone $receipts)->where(static function ($query): void {
+            $query->whereNotNull('note')->orWhereNotNull('delivery_note_override_reason');
+        })->update(['note' => null, 'delivery_note_override_reason' => null])
+            + ReceiptReversal::query()
+                ->whereIn('receipt_id', Receipt::query()->where('supplier_id', $supplier->id)->select('id'))
+                ->whereNotNull('reason')
+                ->update(['reason' => null])
+            + Order::query()->where('supplier_id', $supplier->id)->update(['note' => null, 'supplier_name' => null, 'close_reason' => null]);
 
         $supplier->forceFill([
             'name' => '[anonymized #'.$supplier->id.']',

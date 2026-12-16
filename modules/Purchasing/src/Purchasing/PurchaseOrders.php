@@ -12,6 +12,7 @@ use FountainTrade\Purchasing\Contracts\SupplierDirectory;
 use FountainTrade\Purchasing\Events\PurchaseOrderChanged;
 use FountainTrade\Purchasing\Models\Order;
 use FountainTrade\Purchasing\Models\OrderLine;
+use FountainTrade\Purchasing\Models\Supplier;
 use Illuminate\Support\Facades\DB;
 
 final readonly class PurchaseOrders
@@ -96,7 +97,7 @@ final readonly class PurchaseOrders
             $this->announcer->announce($connection, $locked, PurchaseOrderChanged::UPDATED, OrderStatus::Draft, $actorId);
 
             return $locked;
-        });
+        }, TransactionAttempts::CONCURRENT_WRITE);
 
         return $updated->load('lines');
     }
@@ -126,7 +127,7 @@ final readonly class PurchaseOrders
             $this->announcer->announce($connection, $locked, PurchaseOrderChanged::PLACED, OrderStatus::Draft, $actorId);
 
             return $locked;
-        });
+        }, TransactionAttempts::CONCURRENT_WRITE);
 
         return $placed->load('lines');
     }
@@ -214,6 +215,10 @@ final readonly class PurchaseOrders
 
     private function activeSupplier(int $supplierId): SupplierData
     {
+        if ($supplierId > 0) {
+            Supplier::query()->whereKey($supplierId)->lockForUpdate()->value('id');
+        }
+
         $supplier = $supplierId > 0 ? $this->suppliers->find($supplierId) : null;
 
         if ($supplier === null) {

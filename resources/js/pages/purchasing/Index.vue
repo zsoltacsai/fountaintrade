@@ -61,6 +61,7 @@ type Receipt = {
     gross_total_formatted: string;
     note: string | null;
     received_at: string;
+    reversed_at: string | null;
     lines: ReceiptLine[];
 };
 
@@ -70,6 +71,7 @@ const props = defineProps<{
     receipts: Receipt[];
     locations: LocationOption[];
     canManage: boolean;
+    canReverse: boolean;
 }>();
 
 const { t } = useI18n();
@@ -122,6 +124,41 @@ const receiptForm = useForm({
         },
     ],
 });
+
+const reversingReceipt = ref<Receipt | null>(null);
+
+const reverseForm = useForm({ reason: '' });
+
+const startReverse = (receipt: Receipt): void => {
+    reverseForm.reset();
+    reverseForm.clearErrors();
+    reversingReceipt.value = receipt;
+};
+
+const stopReverse = (): void => {
+    reversingReceipt.value = null;
+    reverseForm.reset();
+    reverseForm.clearErrors();
+};
+
+const reverseError = (key: string): string | undefined =>
+    (reverseForm.errors as unknown as Record<string, string | undefined>)[key];
+
+const reversedLabel = (receipt: Receipt): string =>
+    t('purchasing::purchasing.reversed') + ' · ' + receipt.reversed_at;
+
+const submitReverse = (): void => {
+    const receipt = reversingReceipt.value;
+
+    if (receipt === null) {
+        return;
+    }
+
+    reverseForm.post('/app/purchasing/receipts/' + receipt.id + '/reverse', {
+        preserveScroll: true,
+        onSuccess: () => stopReverse(),
+    });
+};
 
 const fieldError = (key: string): string | undefined =>
     (receiptForm.errors as unknown as Record<string, string | undefined>)[key];
@@ -688,6 +725,40 @@ const submitReceipt = (): void => {
             </div>
         </form>
 
+        <form
+            v-if="canReverse && reversingReceipt !== null"
+            class="flex flex-col gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4"
+            @submit.prevent="submitReverse"
+        >
+            <h2 class="text-lg font-semibold">
+                {{
+                    t('purchasing::purchasing.reverse_title', {
+                        id: reversingReceipt.id,
+                    })
+                }}
+            </h2>
+            <p class="text-sm text-muted-foreground">
+                {{ t('purchasing::purchasing.reverse_hint') }}
+            </p>
+            <div class="grid gap-2">
+                <Label for="reverse-reason">{{
+                    t('purchasing::purchasing.reverse_reason')
+                }}</Label>
+                <Input id="reverse-reason" v-model="reverseForm.reason" />
+                <InputError :message="reverseForm.errors.reason" />
+                <InputError :message="reverseError('receipt')" />
+            </div>
+            <div class="flex gap-2">
+                <Button type="submit" :disabled="reverseForm.processing">
+                    <Spinner v-if="reverseForm.processing" />
+                    {{ t('purchasing::purchasing.reverse_submit') }}
+                </Button>
+                <Button type="button" variant="ghost" @click="stopReverse">
+                    {{ t('purchasing::purchasing.orders.receive.cancel') }}
+                </Button>
+            </div>
+        </form>
+
         <div class="flex flex-col gap-3">
             <h2 class="text-lg font-semibold">
                 {{ t('purchasing::purchasing.receipts') }}
@@ -750,6 +821,25 @@ const submitReceipt = (): void => {
                                     {{ line.quantity }} ×
                                     {{ line.description }} —
                                     {{ line.gross_total_formatted }}
+                                </div>
+                                <div class="mt-2 flex justify-end">
+                                    <span
+                                        v-if="receipt.reversed_at"
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        {{ reversedLabel(receipt) }}
+                                    </span>
+                                    <Button
+                                        v-else-if="canReverse"
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="startReverse(receipt)"
+                                    >
+                                        {{
+                                            t('purchasing::purchasing.reverse')
+                                        }}
+                                    </Button>
                                 </div>
                             </TableCell>
                         </TableRow>

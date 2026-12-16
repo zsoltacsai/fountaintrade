@@ -137,6 +137,7 @@ A `invoicing.invoices.issue` és `.send` jogot a `2026_12_26_110000_grant_invoic
 | `purchasing.view` | ✓ | ✓ | – | – | a beszállítók, az áruátvételek és (a `purchasing.orders` flag mögött) a beszerzési rendelések listájának megtekintése |
 | `purchasing.manage` | ✓ | ✓ | – | – | beszállító létrehozása, módosítása, törlése, áruátvétel rögzítése és (a `purchasing.orders` flag mögött) beszerzési rendelés létrehozása, módosítása, megrendelése és lemondása |
 | `purchasing.orders.close` | ✓ | ✓ | – | – | (a `purchasing.orders` flag mögött) részben beérkezett beszerzési rendelés lezárása hiánnyal, kötelező indoklással |
+| `purchasing.receipts.reverse` | ✓ | ✓ | – | – | áruátvétel sztornózása kötelező indoklással: a készlet visszavételre kerül, az átvétel nem számít többé a riportban és az utolsó árban |
 
 A Purchasing útvonalai a jogosultságon felül csomag-kapu mögött vannak: `entitlement:purchasing` (modul), a rendeléseknél `entitlement:purchasing,purchasing.orders` (modul és csomag-funkció); csomag nélküli vagy Start csomagú bérlőnek 403, az Üzlet csomagtól elérhető.
 

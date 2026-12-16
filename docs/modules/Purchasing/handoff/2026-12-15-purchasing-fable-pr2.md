@@ -1,0 +1,2 @@
+### 2026-12-15, fejlesztő szál, Purchasing: a Fable átvizsgálás javításai, PR2 (3., 5., 6.)
+- Bevételezés-sztornó, a szabad szöveges indokok adat-életciklusa (P10j), a beszállító törlésének védelme nyitott rendelésnél. Részletek, kipróbált/nem kipróbált lista és a döntésre váró pontok: [`docs/handoff/entries/2026-12-15-purchasing-fable-pr2.md`](../../../handoff/entries/2026-12-15-purchasing-fable-pr2.md).
