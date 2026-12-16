@@ -11,6 +11,7 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Inventory\Contracts\InactiveLocation;
 use FountainTrade\Inventory\Contracts\InsufficientStock;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
+use FountainTrade\Inventory\Contracts\NegativeProductionStockPolicy;
 use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
 use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockLevelData;
@@ -30,7 +31,7 @@ final readonly class EloquentStockLedger implements StockLedger
 {
     private const int TRANSACTION_ATTEMPTS = 3;
 
-    public function __construct(private ProductCatalog $products, private StockLotAllocator $lots) {}
+    public function __construct(private ProductCatalog $products, private StockLotAllocator $lots, private NegativeProductionStockPolicy $negativeProduction) {}
 
     public function level(int|string $locationId, int|string $productId): ?StockLevelData
     {
@@ -209,10 +210,16 @@ final readonly class EloquentStockLedger implements StockLedger
 
     private function assertNegativeProductionAllowed(StockMovementInput $movement): void
     {
-        if ($movement->allowNegativeProduction && ! in_array($movement->reason, [
+        if (! $movement->allowNegativeProduction) {
+            return;
+        }
+
+        $reasonAllowed = in_array($movement->reason, [
             StockMovementReason::ProductionConsumption,
             StockMovementReason::ProductionReversal,
-        ], true)) {
+        ], true);
+
+        if (! $reasonAllowed || ! $this->negativeProduction->allowed()) {
             throw InvalidStockMovement::negativeStockNotAllowed($movement->reason);
         }
     }

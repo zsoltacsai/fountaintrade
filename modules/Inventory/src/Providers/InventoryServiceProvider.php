@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Inventory\Contracts\LowStockMonitor;
+use FountainTrade\Inventory\Contracts\NegativeProductionStockPolicy;
 use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockLevelReader;
 use FountainTrade\Inventory\Contracts\StockLots;
@@ -26,6 +27,7 @@ use FountainTrade\Inventory\Import\StockImportTarget;
 use FountainTrade\Inventory\Import\StockReferenceGuard;
 use FountainTrade\Inventory\Listeners\RecordInventoryAudit;
 use FountainTrade\Inventory\Privacy\InventoryTenantData;
+use FountainTrade\Inventory\Services\DenyNegativeProductionStock;
 use FountainTrade\Inventory\Services\EloquentLocationDirectory;
 use FountainTrade\Inventory\Services\EloquentLowStockMonitor;
 use FountainTrade\Inventory\Services\EloquentStockLedger;
@@ -42,6 +44,7 @@ final class InventoryServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(LocationDirectory::class, EloquentLocationDirectory::class);
+        $this->app->bindIf(NegativeProductionStockPolicy::class, DenyNegativeProductionStock::class);
         $this->app->scoped(StockLedger::class, EloquentStockLedger::class);
         $this->app->scoped(StockLevelReader::class, EloquentStockLevelReader::class);
         $this->app->scoped(StockLots::class, EloquentStockLots::class);

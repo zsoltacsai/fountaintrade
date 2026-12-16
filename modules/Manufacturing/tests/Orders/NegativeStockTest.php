@@ -6,6 +6,7 @@ namespace FountainTrade\Manufacturing\Tests\Orders;
 
 use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Inventory\Contracts\InvalidStockMovement;
 use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
@@ -86,6 +87,25 @@ final class NegativeStockTest extends TestCase
         DB::table('inventory_stock_levels')->where('product_id', DB::table('catalog_products')->where('sku', 'BREAD')->value('id'))->update(['quantity' => 0]);
 
         $this->actingAs($this->owner)->postJson(route('manufacturing.orders.reverse', [$order, $second]), ['operation_key' => 'neg-rev-00002', 'reason' => 'Sold already'])->assertJsonValidationErrors('components');
+    }
+
+    public function test_the_ledger_enforces_the_tenant_setting_even_when_a_caller_sets_the_flag(): void
+    {
+        $this->receive('FLOUR', '2');
+        $productId = (int) DB::table('catalog_products')->where('sku', 'FLOUR')->value('id');
+        $request = new StockMovementInput(locationId: $this->locationId, productId: $productId, quantity: '-5', reason: StockMovementReason::ProductionConsumption, allowNegativeProduction: true);
+
+        try {
+            $this->app->make(StockLedger::class)->record($request);
+            $this->fail('The ledger accepted the flag while the setting was off.');
+        } catch (InvalidStockMovement) {
+            $this->assertSame('2.000', $this->level('FLOUR'));
+        }
+
+        $this->allowNegative(true);
+        $this->app->make(StockLedger::class)->record($request);
+
+        $this->assertSame('-3.000', $this->level('FLOUR'));
     }
 
     public function test_only_a_member_who_may_manage_the_settings_can_turn_the_setting_on(): void

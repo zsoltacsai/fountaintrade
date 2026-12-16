@@ -7,6 +7,7 @@ namespace FountainTrade\Inventory\Tests\Stock;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Inventory\Contracts\InsufficientStock;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
+use FountainTrade\Inventory\Contracts\NegativeProductionStockPolicy;
 use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockMovementData;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
@@ -24,6 +25,8 @@ final class NegativeProductionStockTest extends TestCase
 
     private StockLedger $ledger;
 
+    private object $policy;
+
     private int $locationId;
 
     private int $productId;
@@ -36,6 +39,16 @@ final class NegativeProductionStockTest extends TestCase
         $this->locationId = $this->createLocation($tenantId)->id;
         [$this->productId] = $this->createProduct($tenantId);
         $this->actAsTenant($tenantId);
+        $this->policy = new class implements NegativeProductionStockPolicy
+        {
+            public bool $allow = true;
+
+            public function allowed(): bool
+            {
+                return $this->allow;
+            }
+        };
+        $this->app->instance(NegativeProductionStockPolicy::class, $this->policy);
         $this->ledger = $this->app->make(StockLedger::class);
         $this->move('3', StockMovementReason::Receipt, false);
     }
@@ -61,6 +74,23 @@ final class NegativeProductionStockTest extends TestCase
 
         $this->assertTrue($reversal->resultedNegative);
         $this->assertSame('-2.000', $this->level());
+    }
+
+    public function test_the_ledger_refuses_the_flag_while_the_tenant_policy_is_off(): void
+    {
+        $this->policy->allow = false;
+
+        foreach ([StockMovementReason::ProductionConsumption, StockMovementReason::ProductionReversal] as $reason) {
+            $this->assertRejected(fn () => $this->move('-1', $reason, true), InvalidStockMovement::class);
+        }
+
+        $this->assertSame('3.000', $this->level());
+    }
+
+    public function test_without_the_flag_the_policy_alone_never_allows_negative_stock(): void
+    {
+        $this->assertRejected(fn () => $this->move('-5', StockMovementReason::ProductionConsumption, false), InsufficientStock::class);
+        $this->assertSame('3.000', $this->level());
     }
 
     #[DataProvider('forbiddenReasons')]
