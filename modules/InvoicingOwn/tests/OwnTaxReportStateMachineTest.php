@@ -217,8 +217,10 @@ final class OwnTaxReportStateMachineTest extends TestCase
         $this->assertSame(TaxReportingState::Pending, $report->status);
         $this->assertSame('not_found_at_authority', $report->last_outcome_code);
         $this->assertCount(1, $reporter->submitted);
+        $this->assertTrue($report->next_attempt_at?->greaterThan(now()->addSeconds(50)) ?? false);
 
         $reporter->submitFailure = null;
+        $this->makeDue($report);
         $report = $this->processReport($report);
 
         $this->assertSame(TaxReportingState::AwaitingResult, $report->status);
@@ -460,6 +462,97 @@ final class OwnTaxReportStateMachineTest extends TestCase
 
         $this->assertSame([], $reporter->submitted);
         $this->assertSame(TaxReportingState::Pending, OwnTaxReport::query()->withoutGlobalScopes()->whereKey($reportId)->sole()->status);
+    }
+
+    public function test_a_report_that_the_authority_never_has_stops_after_the_submission_cap_with_growing_waits(): void
+    {
+        [$tenantId, $reporter] = $this->reportingTenant();
+        $reporter->failSubmit();
+        $this->issueInvoice($tenantId, 'sm-cap');
+        $report = $this->taxReport();
+        $unknownWaits = [];
+        $resubmitWaits = [];
+
+        for ($attempt = 1; $attempt <= 5; $attempt++) {
+            $this->makeDue($report);
+            $before = now();
+            $report = $this->processReport($report);
+            $this->assertSame(TaxReportingState::Unknown, $report->status);
+            $this->assertSame($attempt, $report->attempts);
+            $unknownWaits[] = (int) round($before->diffInSeconds($report->next_attempt_at, false));
+
+            $this->makeDue($report);
+            $before = now();
+            $report = $this->processReport($report);
+
+            if ($attempt < 5) {
+                $this->assertSame(TaxReportingState::Pending, $report->status);
+                $resubmitWaits[] = (int) round($before->diffInSeconds($report->next_attempt_at, false));
+            }
+        }
+
+        $this->assertEqualsWithDelta([300, 600, 900, 1800, 3600], $unknownWaits, 3);
+        $this->assertEqualsWithDelta([60, 300, 900, 3600], $resubmitWaits, 3);
+        $this->assertSame(TaxReportingState::Halted, $report->status);
+        $this->assertSame(TaxReportingState::Pending, $report->resume_status);
+        $this->assertSame('submission_attempts_exhausted', $report->last_outcome_code);
+        $this->assertSame(5, $report->attempts);
+        $this->assertCount(5, $reporter->submitted);
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'invoicing-own.tax_report.halted')->count());
+
+        $this->makeDue($report);
+        $this->processReport($report);
+        $this->assertCount(5, $reporter->submitted);
+        $this->assertSame(5, $reporter->recoveries);
+    }
+
+    public function test_the_release_after_an_exhausted_report_gives_it_a_fresh_set_of_attempts(): void
+    {
+        [$tenantId, $reporter] = $this->reportingTenant();
+        $reporter->failSubmit();
+        $this->issueInvoice($tenantId, 'sm-cap-release');
+        $report = $this->taxReport();
+
+        for ($attempt = 1; $attempt <= 5; $attempt++) {
+            $this->makeDue($report);
+            $this->processReport($report);
+            $this->makeDue($report);
+            $report = $this->processReport($report);
+        }
+
+        $this->assertSame(TaxReportingState::Halted, $report->status);
+        $reporter->submitFailure = null;
+
+        event(new NavTechnicalUserCredentialsChanged($tenantId, null, ['login'], [], [], CarbonImmutable::now(), 'test'));
+        $report = $report->refresh();
+
+        $this->assertSame(TaxReportingState::Pending, $report->status);
+        $this->assertSame(0, $report->attempts);
+
+        $report = $this->processReport($report);
+
+        $this->assertSame(TaxReportingState::AwaitingResult, $report->status);
+        $this->assertSame(1, $report->attempts);
+    }
+
+    public function test_a_recovery_lookup_that_keeps_failing_stops_after_the_lookup_cap(): void
+    {
+        [$tenantId, $reporter] = $this->reportingTenant();
+        $reporter->failSubmit();
+        $reporter->recoverFailure = new RuntimeException('lookup failed');
+        $this->issueInvoice($tenantId, 'sm-lookup-cap');
+        $report = $this->processReport($this->taxReport());
+
+        for ($lookup = 1; $lookup <= 6; $lookup++) {
+            $this->makeDue($report);
+            $report = $this->processReport($report);
+        }
+
+        $this->assertSame(TaxReportingState::Halted, $report->status);
+        $this->assertSame('recovery_attempts_exhausted', $report->last_outcome_code);
+        $this->assertSame(TaxReportingState::Unknown, $report->resume_status);
+        $this->assertCount(1, $reporter->submitted);
+        $this->assertSame(6, $reporter->recoveries);
     }
 
     /**

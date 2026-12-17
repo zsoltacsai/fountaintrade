@@ -43,9 +43,12 @@ final readonly class ReleaseHaltedTaxReports
         $released = 0;
 
         foreach (OwnTaxReport::query()->where('tenant_id', $tenantId)->where('status', TaxReportingState::Halted)->get() as $report) {
+            $resume = $report->resume_status ?? TaxReportingState::AwaitingResult;
             $report->forceFill([
-                'status' => $report->resume_status ?? TaxReportingState::AwaitingResult,
+                'status' => $resume,
                 'resume_status' => null,
+                'attempts' => $resume === TaxReportingState::Pending ? 0 : $report->attempts,
+                'checks' => 0,
                 'next_attempt_at' => now(),
             ])->save();
             $released++;

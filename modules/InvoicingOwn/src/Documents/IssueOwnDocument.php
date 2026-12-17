@@ -77,6 +77,8 @@ final readonly class IssueOwnDocument
             throw OwnIssueRefused::because('tax_reporter_missing');
         }
 
+        $this->reports->assertMayOpen($profile, $invoice->actorId);
+
         $issuedAt = now()->toImmutable();
         $issueDate = CarbonImmutable::parse($issuedAt->setTimezone($this->timezones->forTenant($invoice->tenantId))->toDateString());
 
@@ -128,7 +130,7 @@ final readonly class IssueOwnDocument
             }
 
             if ($document->wasRecentlyCreated) {
-                $this->reports->open($document, $profile);
+                $this->reports->open($document, $profile, $invoice->actorId);
             }
 
             if ($document->wasRecentlyCreated && $document->original_document_id !== null) {

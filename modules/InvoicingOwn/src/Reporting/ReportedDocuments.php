@@ -27,7 +27,7 @@ final readonly class ReportedDocuments
      */
     public function for(OwnDocument $document): ?IssuedDocumentData
     {
-        $file = OwnDocumentFile::query()->where('document_id', $document->id)->first();
+        $file = OwnDocumentFile::query()->where('tenant_id', $document->tenant_id)->where('document_id', $document->id)->first();
 
         if ($file === null) {
             return null;
@@ -35,7 +35,7 @@ final readonly class ReportedDocuments
 
         $original = $document->original_document_id === null
             ? null
-            : OwnDocument::query()->whereKey($document->original_document_id)->first();
+            : OwnDocument::query()->where('tenant_id', $document->tenant_id)->whereKey($document->original_document_id)->first();
 
         if ($document->original_document_id !== null && $original === null) {
             throw new UnreadableDocument('The original document of the corrective document is missing.');

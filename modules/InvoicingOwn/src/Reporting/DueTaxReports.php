@@ -6,6 +6,7 @@ namespace FountainTrade\InvoicingOwn\Reporting;
 
 use FountainTrade\Invoicing\Contracts\Country\TaxReportingState;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
 final readonly class DueTaxReports
@@ -19,7 +20,9 @@ final readonly class DueTaxReports
         $stale = $now->copy()->subSeconds(TaxReportSchedule::STALE_SUBMISSION_SECONDS);
 
         $rows = DB::table('invoicing_own_tax_reports as r')
-            ->leftJoin('invoicing_own_tax_reports as p', 'p.id', '=', 'r.depends_on_report_id')
+            ->leftJoin('invoicing_own_tax_reports as p', static function (JoinClause $join): void {
+                $join->on('p.id', '=', 'r.depends_on_report_id')->on('p.tenant_id', '=', 'r.tenant_id');
+            })
             ->where(function (Builder $query) use ($now, $stale): void {
                 $query->where(function (Builder $open) use ($now): void {
                     $open->whereIn('r.status', [

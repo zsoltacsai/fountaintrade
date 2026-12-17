@@ -10,6 +10,7 @@ final readonly class TaxReportClaim
 {
     public function __construct(
         public int $reportId,
+        public int $tenantId,
         public int $documentId,
         public string $countryCode,
         public TaxReportStep $step,
