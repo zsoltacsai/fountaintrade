@@ -31,6 +31,7 @@
 | 11 | **Próbanap.** A bérlő a régi rendszer mellett, valódi eladás nélkül végigmegy egy teljes napon: eladás, visszárú, napi zárás, készletellenőrzés | Vezető, Pénztáros | – | a napi zárás összege egyezik a kézi számolással; **a régi rendszer a paritásig marad** (a terv 25. F és 26. pontja) |
 | 12 | **Átállási döntés („éles nap”).** Csak a próbanap és az Import jelentés rendben léte után, a Tulajdonos és az Üzemeltető közös döntésével; időpontja és a visszalépés feltétele dátummal rögzítve (D10) | Tulajdonos, Üzemeltető | – | a döntés a jegyzőkönyvben; **a pilot-bérlő kijelölése és az időpont a Tulajdonosnál van, ebben a lapban nincs eldöntve** |
 | 13 | **Az első hét.** Naponta rövid egyeztetés, a hibák a [`troubleshooting.md`](troubleshooting.md) szerint; a heti átnézés a [`../operations/routine.md`](../operations/routine.md) szerint | Üzemeltető | – | nyitott hibák listája, adatvesztés nincs |
+| 14 | **Csatorna (opcionális).** Ha a bérlő webshopja is kapcsolódik, az első hét árnyék módban indul: [`../operations/channels-shadow-week.md`](../operations/channels-shadow-week.md). A `channels.*` flagek alapból ki vannak; a pilot-bérlőnél a Tulajdonos döntése | Üzemeltető, Tulajdonos | lásd a hivatkozott lapot | az árnyék-hét jegyzőkönyve; **valódi boltra kötve nincs végigjátszva** |
 
 ## 2. Visszalépés a bérlőnél
 

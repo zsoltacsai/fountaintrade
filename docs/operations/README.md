@@ -19,6 +19,7 @@
 | [`go-live-runbook.md`](go-live-runbook.md) | a kiadás napjának futtatókönyve: kapuk (G0–G7), visszalépési döntési rend, kitölthető jegyzőkönyv |
 | [`secrets-inventory.md`](secrets-inventory.md) | titok-leltár: melyik titok hol van, mi történik az elvesztésekor, helyreállítás, kompromittálás esetén teendők (értékek nélkül) |
 | [`heartbeat.md`](heartbeat.md) | a külső szívverés (dead man's switch) szolgáltató-semleges beállítása és elfogadása |
+| [`channels-shadow-week.md`](channels-shadow-week.md) | a csatorna (WooCommerce) első árnyék-hete: előfeltételek, bekapcsolás, napi átnézés, az élesítés feltételei, visszalépés, jegyzőkönyv |
 | [`email.md`](email.md) | a levélküldés Resend API-val: működés, telepítés (kulcs, feladó-domain, SPF/DKIM/DMARC a Cloudflare-ben), próbalevél, runbook hiba esetére |
 | [`tls.md`](tls.md) | DNS, TLS-lezárás az edge-en, tanúsítvány kiadása és megújítása (`ft-tls`), HSTS, visszaállás |
 | [`routine.md`](routine.md) | napi, heti és havi teendők, frissítés és visszalépés, riasztás esetén teendők, kapacitás |
