@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Customers\Customers;
 
+use FountainTrade\Core\Contracts\Countries\CountryRepository;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
@@ -20,6 +21,7 @@ use FountainTrade\Customers\Services\CustomerInputNormalizer;
 use FountainTrade\Customers\Services\CustomerWriter;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 final readonly class EloquentCustomerResolver implements CustomerResolver
@@ -32,11 +34,24 @@ final readonly class EloquentCustomerResolver implements CustomerResolver
 
     private const int LOCK_SECONDS = 10;
 
+    public const string PERMISSION = 'customers.manage';
+
+    private const int MAX_PHONE = 32;
+
+    private const int MAX_POSTAL_CODE = 16;
+
+    private const int MAX_CITY = 120;
+
+    private const int MAX_ADDRESS = 255;
+
+    private const int MAX_TAX_NUMBER = 32;
+
     public function __construct(
         private CustomerWriter $writer,
         private Entitlements $entitlements,
         private PersonalDataAccessLog $accessLog,
         private TenantContext $tenantContext,
+        private CountryRepository $countries,
     ) {}
 
     public function findOrCreate(ExternalCustomer $customer): CustomerResolution
@@ -47,6 +62,10 @@ final readonly class EloquentCustomerResolver implements CustomerResolver
 
         if (! $this->entitlements->hasModule('customers')) {
             throw ExternalCustomerRejected::because('module_not_entitled');
+        }
+
+        if (Auth::check()) {
+            Gate::authorize(self::PERMISSION);
         }
 
         $name = trim($customer->name);
@@ -66,7 +85,21 @@ final readonly class EloquentCustomerResolver implements CustomerResolver
             throw ExternalCustomerRejected::because('invalid_email');
         }
 
-        return $this->serialized((string) $this->tenantContext->currentTenantId(), $email, fn (): CustomerResolution => $this->resolve($customer, $name, $email));
+        $phone = $this->optional($customer->phone, self::MAX_PHONE, 'invalid_phone');
+        $postalCode = $this->optional($customer->postalCode, self::MAX_POSTAL_CODE, 'invalid_address');
+        $city = $this->optional($customer->city, self::MAX_CITY, 'invalid_address');
+        $addressLine = $this->optional($customer->addressLine, self::MAX_ADDRESS, 'invalid_address');
+        $taxNumber = $this->optional($customer->taxNumber, self::MAX_TAX_NUMBER, 'invalid_tax_number');
+        $countryCode = $this->optional($customer->countryCode, 2, 'invalid_country');
+        $countryCode = $countryCode === null ? null : strtoupper($countryCode);
+
+        if ($countryCode !== null && (preg_match('/^[A-Z]{2}$/', $countryCode) !== 1 || $this->countries->find($countryCode) === null)) {
+            throw ExternalCustomerRejected::because('invalid_country');
+        }
+
+        $clean = new ExternalCustomer($name, $customer->source, $customer->sourceReference, $customer->type, $email, $phone, $taxNumber, $countryCode, $postalCode, $city, $addressLine);
+
+        return $this->serialized((string) $this->tenantContext->currentTenantId(), $email, fn (): CustomerResolution => $this->resolve($clean, $name, $email));
     }
 
     /**
@@ -91,6 +124,21 @@ final readonly class EloquentCustomerResolver implements CustomerResolver
         }
     }
 
+    private function optional(?string $value, int $max, string $reason): ?string
+    {
+        $value = $value === null ? null : trim($value);
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (mb_strlen($value) > $max) {
+            throw ExternalCustomerRejected::because($reason);
+        }
+
+        return $value;
+    }
+
     private function resolve(ExternalCustomer $customer, string $name, ?string $email): CustomerResolution
     {
         $existing = $this->existing($customer->taxNumber, $email);
@@ -106,7 +154,7 @@ final readonly class EloquentCustomerResolver implements CustomerResolver
                     'type' => $customer->type,
                     'email' => $email,
                     'phone' => $customer->phone,
-                    'tax_number' => $customer->taxNumber === null || trim($customer->taxNumber) === '' ? null : trim($customer->taxNumber),
+                    'tax_number' => $customer->taxNumber,
                     'country_code' => $customer->countryCode,
                     'postal_code' => $customer->postalCode,
                     'city' => $customer->city,
@@ -128,6 +176,8 @@ final readonly class EloquentCustomerResolver implements CustomerResolver
         } catch (ValidationException $exception) {
             throw ExternalCustomerRejected::because(array_key_exists('tax_number', $exception->errors()) ? 'invalid_tax_number' : 'invalid_customer');
         }
+
+        $this->recordAccess($created);
 
         return new CustomerResolution($created->toData(), true);
     }
@@ -159,6 +209,13 @@ final readonly class EloquentCustomerResolver implements CustomerResolver
 
     private function found(Customer $customer): CustomerResolution
     {
+        $this->recordAccess($customer);
+
+        return new CustomerResolution($customer->toData(), false);
+    }
+
+    private function recordAccess(Customer $customer): void
+    {
         $this->accessLog->record(new PersonalDataAccess(
             kind: PersonalDataAccessKind::Viewed,
             subjectType: 'customers_customer',
@@ -167,7 +224,5 @@ final readonly class EloquentCustomerResolver implements CustomerResolver
             purpose: 'customer_resolve',
             fields: ['identity', 'contact', 'address', 'tax_id'],
         ));
-
-        return new CustomerResolution($customer->toData(), false);
     }
 }

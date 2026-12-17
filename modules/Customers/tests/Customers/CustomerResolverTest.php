@@ -15,6 +15,7 @@ use FountainTrade\Customers\Contracts\ExternalCustomerRejected;
 use FountainTrade\Customers\Events\CustomerCreated;
 use FountainTrade\Customers\Models\Customer;
 use FountainTrade\Customers\Tests\Concerns\InteractsWithCustomerTenants;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -133,6 +134,74 @@ final class CustomerResolverTest extends TestCase
         $this->assertSame('invalid_source', $this->reason(fn () => $this->resolver()->findOrCreate(new ExternalCustomer('Anna', ''))));
         $this->assertSame('invalid_tax_number', $this->reason(fn () => $this->resolver()->findOrCreate(new ExternalCustomer('Cég', 'channels', null, CustomerType::DomesticCompany, null, null, '123', 'HU'))));
         $this->assertSame(0, Customer::query()->count());
+    }
+
+    public function test_an_actor_without_the_customer_permission_is_refused_and_nothing_is_created(): void
+    {
+        [$tenantId, $cashier] = $this->tenantWithMember(SystemRole::Cashier);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($cashier);
+
+        try {
+            $this->resolver()->findOrCreate($this->buyer());
+            $this->fail('A cashier resolved a customer.');
+        } catch (AuthorizationException) {
+            $this->addToAssertionCount(1);
+        }
+
+        $this->assertSame(0, Customer::query()->count());
+    }
+
+    public function test_an_actor_with_the_permission_and_the_system_path_with_only_a_tenant_context_both_work(): void
+    {
+        $this->assertTrue($this->resolver()->findOrCreate($this->buyer(email: 'system@example.com'))->created);
+
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager);
+
+        $this->assertTrue($this->resolver()->findOrCreate($this->buyer(email: 'actor@example.com'))->created);
+    }
+
+    public function test_the_country_code_is_normalized_and_an_unknown_or_malformed_one_is_rejected(): void
+    {
+        $resolution = $this->resolver()->findOrCreate(new ExternalCustomer('Anna', 'channels', null, CustomerType::PrivatePerson, 'c@example.com', null, null, ' hu '));
+
+        $this->assertSame('HU', $resolution->customer->countryCode);
+
+        foreach (['ZZ', 'H', 'H1', 'HUN', '12'] as $code) {
+            $this->assertSame('invalid_country', $this->reason(fn () => $this->resolver()->findOrCreate(new ExternalCustomer('Bea', 'channels', null, CustomerType::PrivatePerson, null, null, null, $code))));
+        }
+
+        $this->assertSame(1, Customer::query()->count());
+    }
+
+    public function test_values_longer_than_the_columns_are_rejected_cleanly(): void
+    {
+        $cases = [
+            'invalid_phone' => new ExternalCustomer('A', 'channels', null, CustomerType::PrivatePerson, null, str_repeat('1', 33)),
+            'invalid_tax_number' => new ExternalCustomer('A', 'channels', null, CustomerType::PrivatePerson, null, null, str_repeat('1', 33)),
+        ];
+        $cases['invalid_address'] = new ExternalCustomer('A', 'channels', null, CustomerType::PrivatePerson, null, null, null, null, str_repeat('1', 17));
+        $cityCase = new ExternalCustomer('A', 'channels', null, CustomerType::PrivatePerson, null, null, null, null, null, str_repeat('c', 121));
+        $addressCase = new ExternalCustomer('A', 'channels', null, CustomerType::PrivatePerson, null, null, null, null, null, null, str_repeat('a', 256));
+        $mail = new ExternalCustomer('A', 'channels', null, CustomerType::PrivatePerson, str_repeat('a', 200).'@example.com');
+
+        foreach ($cases as $reason => $input) {
+            $this->assertSame($reason, $this->reason(fn () => $this->resolver()->findOrCreate($input)));
+        }
+
+        $this->assertSame('invalid_address', $this->reason(fn () => $this->resolver()->findOrCreate($cityCase)));
+        $this->assertSame('invalid_address', $this->reason(fn () => $this->resolver()->findOrCreate($addressCase)));
+        $this->assertSame('invalid_email', $this->reason(fn () => $this->resolver()->findOrCreate($mail)));
+        $this->assertSame(0, Customer::query()->count());
+    }
+
+    public function test_a_created_customer_is_recorded_in_the_access_log(): void
+    {
+        $created = $this->resolver()->findOrCreate($this->buyer());
+
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'privacy.access.viewed')->where('subject_id', $created->customer->id)->count());
     }
 
     public function test_the_resolver_lock_is_released_after_every_call_even_when_it_fails(): void
