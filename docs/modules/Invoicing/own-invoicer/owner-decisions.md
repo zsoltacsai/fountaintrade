@@ -35,7 +35,9 @@ Ezeket ügynök nem dönti el. A „Javaslat” felülírható alapértelmezés,
 
 **Új nyitott tétel (TD35):** a Tulajdonos support rendszert szeretne mérlegelni (GitHub-alapú, újhullámos, Rust-alapú megoldások). A kiválasztás külön kutatás és döntés; a saját számlázót nem blokkolja. Addig a support cím a TD12 szerinti `contact@vendolum.com`.
 
-A többi döntés (TD5–TD7, TD9, TD11, TD14–TD17, TD19–TD22, TD25, TD29–TD32, TD46) nyitott; a jogi, adózási és könyvelői megerősítést kérők az éles NAV előtt kellenek.
+**Új nyitott tétel (TD47, 2026-12-17):** a „Bejövő számlák” menü (OI21a–b). Javaslat: **bérlőnkénti másolat**, nem csak élő lekérdezés (a NAV 35 napos ablakai, a lapozás és a throttle miatt az élő lekérdezés nem alkalmas böngészésre és keresésre; a másolat a NAV-ból bármikor újraépíthető, **nem jogi archívum**: a számla hivatalos forrása a NAV és a bérlő saját könyvelése). Megőrzés: a számla kiállítási dátumától **2 évig** (a lejárt sorok és nyers XML-ek törlése naponta), a bérlő törlésekor azonnal; a bérlő a NAV-ból újra lekérheti. Személyes adat: az eladó egyéni vállalkozó lehet (név, adószám, cím), ezért a lista és a részletező nézet csak jogosultsággal érhető el, a naplók és az audit csak azonosítót tartalmaznak, a nyers XML-t a tár bérlő-előtagos kulcsa védi; magánszemély vevő nem fordulhat elő (a bejövő a bérlő mint vevő számláit hozza). Jogosultság: `invoicing.incoming-invoices.view` (tulajdonos, admin, menedzser, könyvelő) és `invoicing.incoming-invoices.sync` (tulajdonos, admin, menedzser); pénztáros nem. Flag: `invoicing-hu.incoming-invoices`, alapból kikapcsolva. Csomag: **minden csomagban**, külön keret nélkül (a NAV-hívásokat a szinkron korlátozza: bérlőnként egyszerre egy futás, napi egy ütemezett futás, a kézi frissítés óránként legfeljebb ötször). A **Tulajdonos döntése kell** a megőrzési időről és arról, hogy a nyers XML letölthető-e a bérlőnek; a megerősítés **könyvelői** (nem jogi archívum-e a felület szövege).
+
+A többi döntés (TD5–TD7, TD9, TD11, TD14–TD17, TD19–TD22, TD25, TD29–TD32, TD46, TD47) nyitott; a jogi, adózási és könyvelői megerősítést kérők az éles NAV előtt kellenek.
 
 ## A) Stratégia és hatókör
 
