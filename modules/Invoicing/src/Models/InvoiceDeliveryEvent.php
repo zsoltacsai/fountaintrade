@@ -24,7 +24,7 @@ final class InvoiceDeliveryEvent extends Model
 
     public const UPDATED_AT = null;
 
-    protected $table = 'invoicing_delivery_events';
+    protected $table = 'invoicingmail_events';
 
     protected $guarded = [];
 

@@ -22,7 +22,7 @@ final class DeliveryBlock extends Model
 
     public const UPDATED_AT = null;
 
-    protected $table = 'invoicing_delivery_blocks';
+    protected $table = 'invoicingmail_blocks';
 
     protected $guarded = [];
 

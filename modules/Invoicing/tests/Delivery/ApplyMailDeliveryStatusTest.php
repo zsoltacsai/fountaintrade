@@ -33,8 +33,8 @@ final class ApplyMailDeliveryStatusTest extends TestCase
         $this->actAsTenant($tenantId);
         $fresh = $delivery->fresh();
         $this->assertSame(DeliveryStatus::Delivered, $fresh?->status);
-        $this->assertNotNull($fresh?->delivered_at);
-        $this->assertSame('msg_provider', $fresh?->provider_message_id);
+        $this->assertNotNull($fresh->delivered_at);
+        $this->assertSame('msg_provider', $fresh->provider_message_id);
         $this->assertSame(2, InvoiceDeliveryEvent::query()->where('delivery_id', $delivery->id)->count());
         $this->assertSame(0, DeliveryBlock::query()->count());
     }
@@ -65,7 +65,7 @@ final class ApplyMailDeliveryStatusTest extends TestCase
         $this->assertSame('bounced', $block->reason);
         $this->assertSame($tenantId, $block->tenant_id);
         $this->assertSame(DeliveryStatus::Bounced, $delivery->fresh()?->status);
-        $this->assertSame('bounced', $delivery->fresh()?->failure_code);
+        $this->assertSame('bounced', $delivery->fresh()->failure_code);
     }
 
     public function test_a_soft_bounce_does_not_block_the_address(): void

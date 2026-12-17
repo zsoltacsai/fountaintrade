@@ -50,9 +50,9 @@ final class SendInvoiceDeliveryMailTest extends TestCase
 
         $fresh = $delivery->fresh();
         $this->assertSame(DeliveryStatus::Sent, $fresh?->status);
-        $this->assertSame('tracked', $fresh?->tracking);
-        $this->assertSame('msg_1', $fresh?->provider_message_id);
-        $this->assertNotNull($fresh?->sent_at);
+        $this->assertSame('tracked', $fresh->tracking);
+        $this->assertSame('msg_1', $fresh->provider_message_id);
+        $this->assertNotNull($fresh->sent_at);
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'invoicing.invoice.sent')->count());
         $this->assertStringNotContainsString('buyer@example.com', (string) json_encode(DB::table('core_audit_logs')->where('action', 'invoicing.invoice.sent')->get()));
     }
@@ -122,8 +122,8 @@ final class SendInvoiceDeliveryMailTest extends TestCase
 
         $fresh = $delivery->fresh();
         $this->assertSame(DeliveryStatus::Sent, $fresh?->status);
-        $this->assertSame('untracked', $fresh?->tracking);
-        $this->assertNull($fresh?->provider_message_id);
+        $this->assertSame('untracked', $fresh->tracking);
+        $this->assertNull($fresh->provider_message_id);
     }
 
     public function test_a_provider_failure_keeps_the_delivery_queued_for_the_retry_and_failed_marks_it(): void
@@ -143,8 +143,8 @@ final class SendInvoiceDeliveryMailTest extends TestCase
         (new SendInvoiceDeliveryMail($tenantId, $delivery->id))->failed(new RuntimeException('provider down'));
 
         $fresh = $delivery->fresh();
-        $this->assertSame(DeliveryStatus::Failed, $fresh?->status);
-        $this->assertSame('send_failed', $fresh?->failure_code);
+        $this->assertSame(DeliveryStatus::Failed, $fresh->status);
+        $this->assertSame('send_failed', $fresh->failure_code);
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'invoicing.invoice.delivery_failed')->count());
         $this->assertSame(1, InvoiceDeliveryEvent::query()->where('delivery_id', $delivery->id)->where('type', 'failed')->count());
     }
@@ -160,7 +160,7 @@ final class SendInvoiceDeliveryMailTest extends TestCase
 
         $this->assertSame([], $sender->sent);
         $this->assertSame('pdf_missing', $delivery->fresh()?->failure_code);
-        $this->assertSame(DeliveryStatus::Failed, $delivery->fresh()?->status);
+        $this->assertSame(DeliveryStatus::Failed, $delivery->fresh()->status);
     }
 
     public function test_a_cleared_recipient_fails_the_delivery_without_sending(): void

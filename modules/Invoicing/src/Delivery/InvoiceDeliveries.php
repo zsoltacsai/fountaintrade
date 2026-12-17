@@ -105,12 +105,12 @@ final readonly class InvoiceDeliveries
             throw MissingTenantContext::mismatchedTenant(Invoice::class, (string) $tenantId, (string) $invoice->tenant_id);
         }
 
-        return InvoiceDelivery::query()
+        return array_values(InvoiceDelivery::query()
             ->where('invoice_id', $invoice->id)
             ->orderByDesc('id')
             ->limit(200)
             ->get()
-            ->all();
+            ->all());
     }
 
     public static function maskAddress(?string $address): ?string

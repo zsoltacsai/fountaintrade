@@ -49,7 +49,7 @@ final class InvoiceDeliveryHttpTest extends TestCase
         $this->assertSame(64, strlen((string) $delivery->recipient_hash));
         $this->assertSame($manager->id, $delivery->actor_id);
         Queue::assertPushed(SendInvoiceDeliveryMail::class, static fn (SendInvoiceDeliveryMail $job): bool => $job->tenantId === $tenantId && $job->deliveryId === $delivery->id);
-        $this->assertStringNotContainsString('Buyer@Example.com', (string) json_encode(DB::table('invoicing_deliveries')->first()));
+        $this->assertStringNotContainsString('Buyer@Example.com', (string) json_encode(DB::table('invoicingmail_deliveries')->first()));
     }
 
     public function test_up_to_three_distinct_recipients_each_get_a_delivery(): void

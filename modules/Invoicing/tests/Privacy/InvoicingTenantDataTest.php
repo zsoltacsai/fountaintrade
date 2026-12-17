@@ -58,7 +58,7 @@ final class InvoicingTenantDataTest extends TestCase
         $tables = [];
 
         foreach (Schema::getTableListing(schemaQualified: false) as $table) {
-            if (! str_starts_with($table, 'invoicing_') || ! Schema::hasColumn($table, 'tenant_id')) {
+            if (! (str_starts_with($table, 'invoicing_') || str_starts_with($table, 'invoicingmail_')) || ! Schema::hasColumn($table, 'tenant_id')) {
                 continue;
             }
 

@@ -37,7 +37,7 @@ final class InvoiceDelivery extends Model
 
     public $timestamps = false;
 
-    protected $table = 'invoicing_deliveries';
+    protected $table = 'invoicingmail_deliveries';
 
     protected $guarded = [];
 

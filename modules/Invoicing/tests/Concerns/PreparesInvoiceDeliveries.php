@@ -15,6 +15,7 @@ use FountainTrade\Invoicing\Delivery\InvoiceDeliveries;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Models\InvoiceDelivery;
 use FountainTrade\Invoicing\Tests\Fakes\RecordingMailSender;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -31,7 +32,9 @@ trait PreparesInvoiceDeliveries
         Storage::fake('s3');
         $this->enableFeature(InvoiceDeliveries::FLAG);
         [$tenantId, $user] = $this->tenantWithMember($role);
+        Artisan::call('ft:plans:seed');
         $entitlements = $this->app->make(Entitlements::class);
+        $entitlements->assignPlanForTenant($tenantId, 'business', actor: 'test');
         $entitlements->enableModuleForTenant($tenantId, InvoiceDeliveries::MODULE);
         $entitlements->setLimitOverrideForTenant($tenantId, InvoiceDeliveries::QUOTA_KEY, $emailLimit, actor: 'test');
         $manager = $role === SystemRole::Manager ? $user : $this->addMember($tenantId, SystemRole::Manager);

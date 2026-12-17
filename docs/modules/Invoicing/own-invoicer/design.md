@@ -454,7 +454,7 @@ Szabályok: a PDF a bizonylat `payload`-jából készül, nem a piszkozatból; *
 
 ### 8.4 E-mail-kézbesítés (Invoicing mag, szolgáltatófüggetlen)
 
-Új táblák a magban: `invoicing_deliveries` (`tenant_id`, `invoice_id`, `channel` = `email`, `recipient` (titkosítva), `recipient_hash`, `mode` = `attachment` | `link`, `status`, `provider_message_id`, `subject`, `locale`, `actor_id`, `attempt_of_delivery_id`, `queued_at`, `sent_at`, `delivered_at`, `failed_at`, `failure_code`) és `invoicing_delivery_events` (`delivery_id`, `type`, `occurred_at`, `provider_event_id` egyedi).
+Új táblák a magban: `invoicingmail_deliveries` (`tenant_id`, `invoice_id`, `channel` = `email`, `recipient` (titkosítva), `recipient_hash`, `mode` = `attachment` | `link`, `status`, `provider_message_id`, `subject`, `locale`, `actor_id`, `attempt_of_delivery_id`, `queued_at`, `sent_at`, `delivered_at`, `failed_at`, `failure_code`) és `invoicingmail_events` (`delivery_id`, `type`, `occurred_at`, `provider_event_id` egyedi).
 
 - **Ki küldhet:** `invoicing.invoices.send` (javaslat: Tulajdonos, Vezető). Csak **kiállított** számla küldhető, amelynek van tárolt PDF-je; piszkozat és `uncertain` nem.
 - **Címzett:** alapból a vevő e-mail-címe (SZ2; a Customers modulból előtöltve, a számlán szerkeszthető), legfeljebb 3 cím egy küldésben; a cím formai ellenőrzése a szerveren.

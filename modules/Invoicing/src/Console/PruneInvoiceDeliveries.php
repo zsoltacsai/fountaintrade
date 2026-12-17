@@ -35,7 +35,7 @@ final class PruneInvoiceDeliveries extends Command
 
         $now = CarbonImmutable::now();
         $cutoff = $now->subDays($days)->format('Y-m-d H:i:s');
-        $pending = static fn () => $database->table('invoicing_deliveries')
+        $pending = static fn () => $database->table('invoicingmail_deliveries')
             ->where('queued_at', '<', $cutoff)
             ->whereNull('recipient_cleared_at');
 
@@ -51,17 +51,17 @@ final class PruneInvoiceDeliveries extends Command
             $ids = $pending()->orderBy('id')->limit(self::CHUNK_SIZE)->pluck('id')->all();
 
             if ($ids !== []) {
-                $cleared += $database->table('invoicing_deliveries')->whereIn('id', $ids)->update([
+                $cleared += $database->table('invoicingmail_deliveries')->whereIn('id', $ids)->update([
                     'recipient' => null,
                     'recipient_hash' => null,
                     'message' => null,
                     'recipient_cleared_at' => $now->format('Y-m-d H:i:s'),
                 ]);
-                $database->table('invoicing_delivery_events')->whereIn('delivery_id', $ids)->update(['detail' => null]);
+                $database->table('invoicingmail_events')->whereIn('delivery_id', $ids)->update(['detail' => null]);
             }
         } while (count($ids) === self::CHUNK_SIZE);
 
-        $blocks = $database->table('invoicing_delivery_blocks')->where('created_at', '<', $cutoff)->delete();
+        $blocks = $database->table('invoicingmail_blocks')->where('created_at', '<', $cutoff)->delete();
 
         $this->info(sprintf('Cleared %d invoice deliveries and removed %d address blocks older than %s.', $cleared, $blocks, $cutoff));
 

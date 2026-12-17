@@ -28,7 +28,7 @@ final class InvoiceDeliveryRetentionTest extends TestCase
         $old = $this->queuedDelivery($tenantId, $invoice, 'old@example.com', DeliveryStatus::Delivered);
         $old->forceFill(['queued_at' => now()->subDays(731), 'message' => 'old message'])->save();
         $recent = $this->queuedDelivery($tenantId, $invoice, 'recent@example.com', DeliveryStatus::Delivered);
-        DB::table('invoicing_delivery_events')->insert(['tenant_id' => $tenantId, 'delivery_id' => $old->id, 'type' => 'bounced', 'detail' => 'mailbox old@example.com full', 'occurred_at' => now(), 'created_at' => now()]);
+        DB::table('invoicingmail_events')->insert(['tenant_id' => $tenantId, 'delivery_id' => $old->id, 'type' => 'bounced', 'detail' => 'mailbox old@example.com full', 'occurred_at' => now(), 'created_at' => now()]);
         DeliveryBlock::query()->create(['recipient_hash' => str_repeat('a', 64), 'reason' => 'bounced', 'created_at' => now()->subDays(731)]);
         DeliveryBlock::query()->create(['recipient_hash' => str_repeat('b', 64), 'reason' => 'bounced', 'created_at' => now()]);
 
@@ -40,7 +40,7 @@ final class InvoiceDeliveryRetentionTest extends TestCase
         $this->assertNull($clearedOld?->recipient_hash);
         $this->assertNull($clearedOld?->message);
         $this->assertNotNull($clearedOld?->recipient_cleared_at);
-        $this->assertSame(DeliveryStatus::Delivered, $clearedOld?->status);
+        $this->assertSame(DeliveryStatus::Delivered, $clearedOld->status);
         $this->assertSame('recent@example.com', $recent->fresh()?->recipient);
         $this->assertNull(InvoiceDeliveryEvent::query()->where('delivery_id', $old->id)->value('detail'));
         $this->assertSame([str_repeat('b', 64)], DeliveryBlock::query()->pluck('recipient_hash')->all());
@@ -75,7 +75,7 @@ final class InvoiceDeliveryRetentionTest extends TestCase
 
     public function test_the_retention_rule_is_enforced_by_the_command(): void
     {
-        $rules = collect(config('core_retention.rules'))->keyBy('id');
+        $rules = array_column((array) config('core_retention.rules'), null, 'id');
 
         $this->assertSame('ft:invoicing:prune-deliveries', $rules['invoicing.deliveries']['enforced_by']);
         $this->assertSame(730, config('invoicing.delivery.retention_days'));
