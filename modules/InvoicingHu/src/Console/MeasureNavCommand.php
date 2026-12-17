@@ -117,7 +117,7 @@ final class MeasureNavCommand extends Command
         $buyerOption = $this->option('buyer-tax-number');
         $buyerDigits = is_string($buyerOption) && preg_match('/^[0-9]{8}$/D', $buyerOption) === 1 ? $buyerOption : $this->ownDigits;
         $buyer = $this->buyer($buyerDigits, $seller);
-        $submit = fn (array $lines, ?string $hash = null): ?string => $this->submit($tenant, $credentials, $client, $software, $builder, $seller, $buyer, $lines, $hash);
+        $submit = fn (array $lines, ?string $hash = null): ?string => $this->submit($tenant, $credentials, $client, $software, $builder, $seller, $buyer, array_values($lines), $hash);
 
         match ($case) {
             'base' => $submit([$this->line1(1, 'Measurement base', 1000, 2700, 'standard')]),
@@ -149,6 +149,7 @@ final class MeasureNavCommand extends Command
             'token' => $this->report($this->send($credentials, $software, 'tokenExchange', 'TokenExchangeRequest', null)),
             'bad-timestamp' => $this->badTimestamp($credentials, $software),
             'repeat-request-id' => $this->repeatRequestId($credentials, $software),
+            default => null,
         };
     }
 

@@ -480,7 +480,7 @@ final readonly class InvoiceDataBuilder
         $writer->startElement('invoiceLines');
         $writer->writeElement('mergedItemIndicator', 'false');
 
-        foreach (array_values($correction->lines) as $position => $entry) {
+        foreach ($correction->lines as $position => $entry) {
             $this->correctionLine($writer, $entry, $position + 1, $problems);
         }
 
