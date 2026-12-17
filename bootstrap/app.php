@@ -35,6 +35,8 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function (): void {
             Route::middleware(RestrictToInternalNetwork::class)->group(__DIR__.'/../routes/health.php');
 
+            Route::group([], __DIR__.'/../routes/webhooks.php');
+
             RateLimitServiceProvider::attachToRoutes(Route::getRoutes());
         },
     )

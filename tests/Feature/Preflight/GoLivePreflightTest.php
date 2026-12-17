@@ -173,7 +173,7 @@ final class GoLivePreflightTest extends TestCase
      */
     private static function resend(array $overrides = []): array
     {
-        return [...['mail.default' => 'resend', 'services.resend.key' => 're_preflight_key', 'services.resend.base_url' => 'https://api.resend.com'], ...$overrides];
+        return [...['mail.default' => 'resend', 'services.resend.key' => 're_preflight_key', 'services.resend.base_url' => 'https://api.resend.com', 'services.resend.webhook_secret' => 'whsec_'.'cHJlZmxpZ2h0'], ...$overrides];
     }
 
     /**
