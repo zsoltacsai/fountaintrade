@@ -19,6 +19,8 @@ final readonly class MailSection implements PreflightSection
 
     private const string RESEND_KEY_PREFIX = 're_';
 
+    private const string RESEND_WEBHOOK_SECRET_PREFIX = 'whsec_';
+
     public function __construct(private Repository $config) {}
 
     public function name(): string
@@ -76,6 +78,15 @@ final readonly class MailSection implements PreflightSection
             'mail-resend-from-domain',
             'MAIL_FROM_ADDRESS uses an own sender domain.',
             'MAIL_FROM_ADDRESS has no sender domain or uses the shared resend.dev test domain, which delivers only to the Resend account owner: verify your own domain in Resend.',
+        );
+
+        $secret = trim((string) $this->config->get('services.resend.webhook_secret'));
+        $results[] = CheckResult::when(
+            str_starts_with($secret, self::RESEND_WEBHOOK_SECRET_PREFIX),
+            'mail-resend-webhook-secret',
+            'RESEND_WEBHOOK_SECRET is set.',
+            'RESEND_WEBHOOK_SECRET is empty or does not start with "'.self::RESEND_WEBHOOK_SECRET_PREFIX.'": the delivery status of tracked mail cannot be received.',
+            CheckStatus::Warn,
         );
 
         return $results;

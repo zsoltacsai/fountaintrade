@@ -73,6 +73,9 @@ class RateLimitServiceProvider extends ServiceProvider
         RateLimiter::for('nav-sandbox', fn (Request $request): Limit => Limit::perMinute(10)
             ->by(self::actorKey($request)));
 
+        RateLimiter::for('resend-webhook', fn (Request $request): Limit => Limit::perMinute(300)
+            ->by('ip:'.$request->ip()));
+
         RateLimiter::for('receipt', fn (Request $request): Limit => Limit::perMinute(60)
             ->by('ip:'.$request->ip()));
 

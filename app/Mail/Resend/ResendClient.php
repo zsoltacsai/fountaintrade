@@ -17,8 +17,12 @@ final readonly class ResendClient
 {
     private const int MAX_DETAIL_LENGTH = 200;
 
+    public const string REFERENCE_HEADER = 'X-Vendolum-Reference';
+
+    public const string MESSAGE_ID_HEADER = 'X-Resend-Email-ID';
+
     private const array MANAGED_HEADERS = [
-        'from', 'to', 'cc', 'bcc', 'reply-to', 'subject', 'date', 'message-id', 'mime-version', 'content-type', 'content-transfer-encoding', 'sender', 'return-path',
+        'from', 'to', 'cc', 'bcc', 'reply-to', 'subject', 'date', 'message-id', 'mime-version', 'content-type', 'content-transfer-encoding', 'sender', 'return-path', 'x-vendolum-reference', 'x-resend-email-id',
     ];
 
     public function __construct(
@@ -29,7 +33,7 @@ final readonly class ResendClient
         private int $connectTimeout,
     ) {}
 
-    public function send(Email $email, string $idempotencyKey): void
+    public function send(Email $email, string $idempotencyKey): ?string
     {
         $key = trim((string) $this->key);
 
@@ -54,6 +58,10 @@ final readonly class ResendClient
         if ($response->failed()) {
             throw $this->rejection($response, $key);
         }
+
+        $id = $response->json('id');
+
+        return is_string($id) && $id !== '' ? $id : null;
     }
 
     /**
@@ -79,6 +87,12 @@ final readonly class ResendClient
 
         if ($email->getTextBody() !== null) {
             $payload['text'] = (string) $email->getTextBody();
+        }
+
+        $reference = $email->getHeaders()->get(self::REFERENCE_HEADER)?->getBodyAsString();
+
+        if ($reference !== null && $reference !== '') {
+            $payload['tags'] = [['name' => 'reference', 'value' => $reference]];
         }
 
         $headers = $this->headers($email);

@@ -1332,7 +1332,7 @@
         },
         {
             "name": "fountaintrade/module-core",
-            "version": "2.1.0",
+            "version": "2.2.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Core",

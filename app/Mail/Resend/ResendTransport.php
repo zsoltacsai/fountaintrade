@@ -40,7 +40,11 @@ final class ResendTransport extends AbstractTransport
         $idempotencyKey = hash('sha256', $message->getMessageId());
 
         try {
-            $this->client->send($email, $idempotencyKey);
+            $id = $this->client->send($email, $idempotencyKey);
+
+            if ($id !== null) {
+                $original->getHeaders()->addTextHeader(ResendClient::MESSAGE_ID_HEADER, $id);
+            }
         } catch (ResendException $exception) {
             $this->logger->warning('Resend delivery failed, the message is queued for retry.', [
                 'status' => $exception->status,
