@@ -76,6 +76,33 @@ final class NavInvoiceReporterCorrectionTest extends TestCase
         $this->assertSame('2', $this->xpath($sent['content'])->evaluate('string(//d:invoiceReference/d:modificationIndex)'));
     }
 
+    public function test_a_chain_line_number_that_already_exists_is_aborted_by_the_authority(): void
+    {
+        [$tenantId] = $this->reportingTenant();
+        $original = new IssuedDocumentData($this->draft(['tenantId' => $tenantId]), 'FT-2026/00001', CarbonImmutable::parse('2026-12-14'), '1.0.0', hash('sha256', 'payload'), null, hash('sha256', 'pdf'), hash('sha3-512', 'pdf'));
+        $this->assertSame(TaxReportOutcomeKind::Accepted, $this->reporter()->check($this->reporter()->submit($original))->kind);
+
+        $reused = $this->reporter()->submit($this->corrective($tenantId, InvoiceType::Storno, $this->correction(1, 2)));
+
+        $this->assertSame(TaxReportOutcomeKind::Rejected, $this->reporter()->check($reused)->kind);
+
+        $continued = $this->reporter()->submit($this->corrective($tenantId, InvoiceType::Storno, $this->correction(1, 3), 'FT-2026/00003'));
+
+        $this->assertSame(TaxReportOutcomeKind::Accepted, $this->reporter()->check($continued)->kind);
+    }
+
+    public function test_a_second_correction_cannot_reuse_the_chain_numbers_of_the_first(): void
+    {
+        [$tenantId] = $this->reportingTenant();
+
+        $first = $this->reporter()->submit($this->corrective($tenantId, InvoiceType::Modification, $this->correction(1, 2)));
+        $this->assertSame(TaxReportOutcomeKind::Accepted, $this->reporter()->check($first)->kind);
+
+        $second = $this->reporter()->submit($this->corrective($tenantId, InvoiceType::Modification, $this->correction(2, 2), 'FT-2026/00003'));
+
+        $this->assertSame(TaxReportOutcomeKind::Rejected, $this->reporter()->check($second)->kind);
+    }
+
     public function test_a_corrective_document_without_its_correction_data_or_original_waits_and_sends_nothing(): void
     {
         [$tenantId, $fake] = $this->reportingTenant();
@@ -131,14 +158,14 @@ final class NavInvoiceReporterCorrectionTest extends TestCase
         return $this->corrective($tenantId, InvoiceType::Modification, $this->correction($index));
     }
 
-    private function correction(int $index): DocumentCorrection
+    private function correction(int $index, int $chainNumber = 2): DocumentCorrection
     {
         return new DocumentCorrection($index, [
-            new CorrectionLine(2, 1, CorrectionLineOperation::Modify, new InvoiceLineData(2, 'Consulting', '-1', 1000, 2700, -1000, -270, -1270, 'db', 'standard', VatTreatment::Standard)),
+            new CorrectionLine($chainNumber, 1, CorrectionLineOperation::Modify, new InvoiceLineData($chainNumber, 'Consulting', '-1', 1000, 2700, -1000, -270, -1270, 'db', 'standard', VatTreatment::Standard)),
         ]);
     }
 
-    private function corrective(int $tenantId, InvoiceType $type, DocumentCorrection $correction): IssuedDocumentData
+    private function corrective(int $tenantId, InvoiceType $type, DocumentCorrection $correction, string $number = 'FT-2026/00002'): IssuedDocumentData
     {
         return new IssuedDocumentData(
             $this->draft([
@@ -151,7 +178,7 @@ final class NavInvoiceReporterCorrectionTest extends TestCase
                 'grossTotal' => -1270,
                 'vatSummary' => [new VatSummaryLine(2700, 'standard', -1000, -270, -1270)],
             ]),
-            'FT-2026/00002',
+            $number,
             CarbonImmutable::parse('2026-12-14'),
             '1.0.0',
             hash('sha256', 'payload'),

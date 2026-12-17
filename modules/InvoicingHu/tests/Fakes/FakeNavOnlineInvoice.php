@@ -208,7 +208,7 @@ final class FakeNavOnlineInvoice
 
         foreach ($transaction['items'] as $item) {
             $messages = '';
-            $violations = $this->scriptConsumed ? [] : $this->measuredRuleViolations($item);
+            $violations = $this->scriptConsumed ? [] : $this->measuredRuleViolations($transactionId, $item);
 
             foreach ($violations as $violation) {
                 $messages .= '<businessValidationMessages><validationResultCode>ERROR</validationResultCode><validationErrorCode>'.$violation['code'].'</validationErrorCode><message>'.$violation['message'].'</message><pointer><tag>'.$violation['tag'].'</tag></pointer></businessValidationMessages>';
@@ -229,7 +229,7 @@ final class FakeNavOnlineInvoice
      * @param  array{index: int, operation: string, content: string}  $item
      * @return list<array{code: string, tag: string, message: string}>
      */
-    private function measuredRuleViolations(array $item): array
+    private function measuredRuleViolations(string $transactionId, array $item): array
     {
         if (! in_array($item['operation'], ['MODIFY', 'STORNO'], true)) {
             return [];
@@ -243,22 +243,72 @@ final class FakeNavOnlineInvoice
 
         $violations = [];
         $numbers = [];
+        $references = [];
 
         foreach ($document->xpath('//*[local-name()="line"]') ?: [] as $line) {
             $numbers[] = (int) $this->childText($line, 'lineNumber');
 
+            foreach ($line->xpath('./*[local-name()="lineModificationReference"]/*[local-name()="lineNumberReference"]') ?: [] as $reference) {
+                $references[] = (int) trim((string) $reference);
+            }
+
             foreach ($line->xpath('./*[local-name()="lineModificationReference"]/*[local-name()="lineOperation"]') ?: [] as $operation) {
                 if (trim((string) $operation) !== 'CREATE') {
-                    $violations[] = ['code' => 'INVALID_LINE_OPERATION', 'tag' => 'InvoiceData/invoiceMain/invoice/invoiceLines/line/lineModificationReference/lineOperation', 'message' => 'MÛdosÌtÛ vagy ÈrvÈnytelenÌtı sz·ml·rÛl bek¸ldˆtt adatszolg·ltat·sban a lineOperation elem ÈrtÈknek minden esetben ÑCREATEî-nek kell lennie.'];
+                    $violations[] = ['code' => 'INVALID_LINE_OPERATION', 'tag' => 'InvoiceData/invoiceMain/invoice/invoiceLines/line/lineModificationReference/lineOperation', 'message' => 'M√≥dos√≠t√≥ vagy √©rv√©nytelen√≠t≈ë sz√°ml√°r√≥l bek√ºld√∂tt adatszolg√°ltat√°sban a lineOperation elem √©rt√©knek minden esetben ‚ÄûCREATE‚Äù-nek kell lennie.'];
                 }
             }
         }
 
         if ($numbers !== [] && $numbers !== range(1, count($numbers))) {
-            $violations[] = ['code' => 'LINE_NUMBER_NOT_SEQUENTIAL', 'tag' => 'InvoiceData/invoiceMain/invoice/invoiceLines/line/lineNumber', 'message' => 'A sz·mla tÈteleinek sorsz·moz·sa nem monoton nˆvekvı.'];
+            $violations[] = ['code' => 'LINE_NUMBER_NOT_SEQUENTIAL', 'tag' => 'InvoiceData/invoiceMain/invoice/invoiceLines/line/lineNumber', 'message' => 'A sz√°mla t√©teleinek sorsz√°moz√°sa nem monoton n√∂vekv≈ë.'];
+        }
+
+        $used = $this->chainNumbers($this->first($document, 'originalInvoiceNumber'), $transactionId);
+
+        foreach ($references as $reference) {
+            if (in_array($reference, $used, true)) {
+                $violations[] = ['code' => 'INVOICE_LINE_ALREADY_EXISTS', 'tag' => 'InvoiceData/invoiceMain/invoice/invoiceLines/line/lineModificationReference/lineNumberReference', 'message' => 'A megadott sorsz√°mmal m√°r l√©tezik t√©tel a sz√°mlal√°ncban.'];
+            }
         }
 
         return $violations;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function chainNumbers(string $original, string $before): array
+    {
+        $used = [];
+
+        foreach ($this->transactions as $id => $transaction) {
+            if ($id === $before) {
+                break;
+            }
+
+            foreach ($transaction['items'] as $item) {
+                $document = simplexml_load_string($item['content']);
+
+                if ($document === false) {
+                    continue;
+                }
+
+                if ($item['operation'] === 'CREATE' && $this->first($document, 'invoiceNumber') === $original) {
+                    $count = count($document->xpath('//*[local-name()="line"]') ?: []);
+                    $used = [...$used, ...($count > 0 ? range(1, $count) : [])];
+
+                    continue;
+                }
+
+                if (in_array($item['operation'], ['MODIFY', 'STORNO'], true) && $this->first($document, 'originalInvoiceNumber') === $original && $this->measuredRuleViolations($id, $item) === []) {
+                    foreach ($document->xpath('//*[local-name()="lineNumberReference"]') ?: [] as $reference) {
+                        $used[] = (int) trim((string) $reference);
+                    }
+                }
+            }
+        }
+
+        return $used;
     }
 
     private function listResponse(SimpleXMLElement $document, string $requestId): mixed

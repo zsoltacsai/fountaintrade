@@ -35,8 +35,11 @@ use FountainTrade\InvoicingHu\Nav\NavSoftware;
 use FountainTrade\InvoicingHu\Nav\Xml\InvoiceDataBuilder;
 use FountainTrade\InvoicingHu\Nav\Xml\InvoiceDataUnbuildable;
 use Illuminate\Console\Command;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
+use LogicException;
 use SimpleXMLElement;
 use Throwable;
 use XMLWriter;
@@ -47,13 +50,15 @@ final class MeasureNavCommand extends Command
 
     private const array CASES = ['base', 'rounding-line', 'rounding-rate', 'mixed', 'hash', 'hash-malformed', 'modify', 'storno', 'modify-early', 'duplicate', 'check', 'inbound', 'list', 'bad-timestamp', 'repeat-request-id', 'large', 'exempt', 'status', 'token'];
 
-    protected $signature = self::NAME.' {case : one of the measurement cases} {--tenant= : Tenant id whose stored test credentials are used} {--buyer-tax-number= : 8-digit tax number of the buyer (default: the seller)} {--days=1 : Window length in days for the inbound case} {--lines=100 : Number of lines for the large case} {--seller-status= : general or vat_exempt (default: the tenant profile)} {--first-line=3 : First line number of the correcting document} {--operation=modify : modify or create, the lineOperation of the correcting lines} {--reference-start= : First lineNumberReference of created correcting lines (default: the line number)} {--original= : Invoice number of an existing original; skips creating one} {--index=1 : modificationIndex of the correcting document} {--transaction= : Transaction id to query (status case)} {--number= : Invoice number to look up (check case)}';
+    protected $signature = self::NAME.' {case : one of the measurement cases} {--tenant= : Tenant id whose stored test credentials are used} {--buyer-tax-number= : 8-digit tax number of the buyer (default: the seller)} {--days=1 : Window length in days for the inbound case} {--lines=100 : Number of lines for the large case} {--seller-status= : general or vat_exempt (default: the tenant profile)} {--first-line=3 : First line number of the correcting document} {--operation=modify : modify or create, the lineOperation of the correcting lines} {--reference-start= : First lineNumberReference of created correcting lines (default: the line number)} {--original= : Invoice number of an existing original; skips creating one} {--index=1 : modificationIndex of the correcting document} {--transaction= : Transaction id to query (status case)} {--run= : Run id; repeat the command with the same id to resume an interrupted submission} {--number= : Invoice number to look up (check case)}';
 
     protected $description = 'Run one OI11 measurement against the NAV Online Számla TEST host and print the classified result (no secrets).';
 
     private string $ownDigits = '';
 
     private string $ownFull = '';
+
+    private MeasurementJournal $journal;
 
     public function handle(
         ManagesTenantContext $tenants,
@@ -78,6 +83,18 @@ final class MeasureNavCommand extends Command
 
             return self::FAILURE;
         }
+
+        $run = $this->option('run');
+
+        if ($run !== null && preg_match('/^[A-Za-z0-9_-]{1,40}$/D', (string) $run) !== 1) {
+            $this->components->error('The run id may contain letters, digits, dashes and underscores only.');
+
+            return self::INVALID;
+        }
+
+        $run = $run === null ? bin2hex(random_bytes(6)) : (string) $run;
+        $this->journal = MeasurementJournal::open((int) $tenant, $run);
+        $this->line('run: '.$run);
 
         try {
             $tenants->runAs($tenant, function () use ($case, $tenant, $directory, $profiles, $client, $software, $builder): void {
@@ -170,9 +187,15 @@ final class MeasureNavCommand extends Command
     /**
      * @param  list<InvoiceLineData>  $lines
      */
-    private function submit(int $tenant, NavTechnicalUserCredentials $credentials, NavClient $client, NavSoftware $software, InvoiceDataBuilder $builder, InvoiceSellerSnapshot $seller, DocumentBuyer $buyer, array $lines, ?string $hash = null, ?string $number = null, bool $wait = true): ?string
+    private function submit(int $tenant, NavTechnicalUserCredentials $credentials, NavClient $client, NavSoftware $software, InvoiceDataBuilder $builder, InvoiceSellerSnapshot $seller, DocumentBuyer $buyer, array $lines, ?string $hash = null, string $step = 'submit', bool $wait = true): ?string
     {
-        $number ??= $this->number();
+        $stored = $this->journal->step($step);
+
+        if ($stored !== null) {
+            return $this->transmit($credentials, $client, $software, $step, $this->operationOf($stored), $stored['number'], $wait);
+        }
+
+        $number = $this->number();
 
         try {
             $xml = $builder->build($this->draft($tenant, $seller, $buyer, $lines), $number);
@@ -185,16 +208,33 @@ final class MeasureNavCommand extends Command
         $this->line('xml_bytes: '.strlen($xml));
         $this->line('lines: '.count($lines));
 
-        return $this->transmit($credentials, $client, $software, [new NavInvoiceOperation(NavInvoiceOperation::CREATE, $xml, $hash)], $number, $wait);
+        return $this->transmit($credentials, $client, $software, $step, new NavInvoiceOperation(NavInvoiceOperation::CREATE, $xml, $hash), $number, $wait);
+    }
+
+    /**
+     * @param  array{number: string, operation: string, xml: string, hash: string|null, request_id: string, state: string, transaction_id: string|null, sent_at: string|null}  $stored
+     */
+    private function operationOf(array $stored): NavInvoiceOperation
+    {
+        return new NavInvoiceOperation($stored['operation'], (string) base64_decode($stored['xml'], true), $stored['hash']);
     }
 
     private function correction(string $case, int $tenant, NavTechnicalUserCredentials $credentials, NavClient $client, NavSoftware $software, InvoiceDataBuilder $builder, InvoiceSellerSnapshot $seller, DocumentBuyer $buyer): void
     {
         $existing = $this->option('original');
-        $original = is_string($existing) && $existing !== '' ? $existing : $this->number();
-        $transaction = $existing === null || $existing === '' ? $this->submit($tenant, $credentials, $client, $software, $builder, $seller, $buyer, [$this->line1(1, 'Original line', 1000, 2700, 'standard'), $this->line1(2, 'Second line', 2000, 500, 'reduced_2')], null, $original, $case !== 'modify-early') : 'existing';
+        $provided = is_string($existing) && $existing !== '';
+        $transaction = $provided ? 'existing' : $this->submit($tenant, $credentials, $client, $software, $builder, $seller, $buyer, [$this->line1(1, 'Original line', 1000, 2700, 'standard'), $this->line1(2, 'Second line', 2000, 500, 'reduced_2')], null, 'original', $case !== 'modify-early');
 
         if ($transaction === null) {
+            return;
+        }
+
+        $original = $provided ? $existing : $this->entry('original')['number'];
+        $stored = $this->journal->step('correction');
+
+        if ($stored !== null) {
+            $this->transmit($credentials, $client, $software, 'correction', $this->operationOf($stored), $stored['number']);
+
             return;
         }
 
@@ -224,7 +264,7 @@ final class MeasureNavCommand extends Command
         }
 
         $this->line('correction: '.($storno ? 'STORNO' : 'MODIFY').' first_line='.$first.' operation='.$operation->value.' modification_index='.max(1, (int) $this->option('index')).' original_waited='.($case === 'modify-early' ? 'no' : 'yes'));
-        $this->transmit($credentials, $client, $software, [new NavInvoiceOperation($storno ? NavInvoiceOperation::STORNO : NavInvoiceOperation::MODIFY, $xml)], $number);
+        $this->transmit($credentials, $client, $software, 'correction', new NavInvoiceOperation($storno ? NavInvoiceOperation::STORNO : NavInvoiceOperation::MODIFY, $xml), $number);
 
         if ($case === 'modify-early') {
             $this->line('original_after_early_correction:');
@@ -236,11 +276,16 @@ final class MeasureNavCommand extends Command
 
     private function duplicate(int $tenant, NavTechnicalUserCredentials $credentials, NavClient $client, NavSoftware $software, InvoiceDataBuilder $builder, InvoiceSellerSnapshot $seller, DocumentBuyer $buyer): void
     {
-        $number = $this->number();
-        $lines = [$this->line1(1, 'Duplicate', 1000, 2700, 'standard')];
-        $this->submit($tenant, $credentials, $client, $software, $builder, $seller, $buyer, $lines, null, $number);
+        $this->submit($tenant, $credentials, $client, $software, $builder, $seller, $buyer, [$this->line1(1, 'Duplicate', 1000, 2700, 'standard')], null, 'first');
+        $first = $this->journal->step('first');
+
+        if ($first === null) {
+            return;
+        }
+
         $this->line('second_submission:');
-        $this->submit($tenant, $credentials, $client, $software, $builder, $seller, $buyer, $lines, null, $number);
+        $second = $this->journal->step('second') ?? $first;
+        $this->transmit($credentials, $client, $software, 'second', $this->operationOf($second), $first['number']);
     }
 
     private function check(NavTechnicalUserCredentials $credentials, NavSoftware $software): void
@@ -291,10 +336,16 @@ final class MeasureNavCommand extends Command
             return;
         }
 
-        $this->report($this->send($credentials, $software, 'queryTransactionStatus', 'QueryTransactionStatusRequest', static function (XMLWriter $writer) use ($transaction): void {
+        $document = $this->report($this->send($credentials, $software, 'queryTransactionStatus', 'QueryTransactionStatusRequest', static function (XMLWriter $writer) use ($transaction): void {
             $writer->writeElement('transactionId', $transaction);
             $writer->writeElement('returnOriginalRequest', 'true');
         }));
+
+        $number = $this->option('number');
+
+        if ($document !== null && is_string($number) && $number !== '') {
+            $this->line('original_request_contains_number: '.($this->originalRequestHas($document, $number) ? 'yes' : 'no'));
+        }
     }
 
     private function listTransactions(NavTechnicalUserCredentials $credentials, NavSoftware $software): void
@@ -333,31 +384,85 @@ final class MeasureNavCommand extends Command
         }
     }
 
-    /**
-     * @param  list<NavInvoiceOperation>  $operations
-     */
-    private function transmit(NavTechnicalUserCredentials $credentials, NavClient $client, NavSoftware $software, array $operations, string $number, bool $wait = true): ?string
+    private function transmit(NavTechnicalUserCredentials $credentials, NavClient $client, NavSoftware $software, string $step, NavInvoiceOperation $operation, string $number, bool $wait = true): ?string
     {
         $this->line('invoice_number: '.$number);
+        $entry = $this->journal->step($step) ?? [
+            'number' => $number,
+            'operation' => $operation->operation,
+            'xml' => base64_encode($operation->xml),
+            'hash' => $operation->electronicInvoiceHash,
+            'request_id' => NavRequestSigner::requestId(),
+            'state' => 'prepared',
+            'transaction_id' => null,
+            'sent_at' => null,
+        ];
+        $this->journal->put($step, $entry);
+        $submitted = microtime(true);
+
+        if ($entry['state'] === 'rejected') {
+            $this->line('resume: the previous attempt was rejected by the authority; nothing is resent');
+
+            return null;
+        }
+
+        $transactionId = $entry['transaction_id'];
+
+        if ($transactionId !== null) {
+            $this->line('resume: transaction '.$transactionId.' is already known');
+        } elseif ($entry['state'] === 'sent') {
+            $this->line('resume: the previous attempt may have reached the authority');
+            $transactionId = $this->reconcile($credentials, $client, $software, $step);
+        } else {
+            [$transactionId, $kind] = $this->attempt($credentials, $client, $software, $step);
+
+            if ($kind === 'lost') {
+                $transactionId = $this->reconcile($credentials, $client, $software, $step);
+            }
+        }
+
+        if ($transactionId !== null && $wait) {
+            $this->poll($credentials, $software, $transactionId, $submitted);
+        }
+
+        return $transactionId;
+    }
+
+    /**
+     * @return array{number: string, operation: string, xml: string, hash: string|null, request_id: string, state: string, transaction_id: string|null, sent_at: string|null}
+     */
+    private function entry(string $step): array
+    {
+        return $this->journal->step($step) ?? throw new LogicException('The submission step was not journaled.');
+    }
+
+    /**
+     * @return array{0: string|null, 1: string}
+     */
+    private function attempt(NavTechnicalUserCredentials $credentials, NavClient $client, NavSoftware $software, string $step): array
+    {
+        $entry = $this->entry($step);
+        $operation = $this->operationOf($entry);
         $exchange = $client->tokenExchange(NavEnvironment::Test, $credentials);
 
         if ($exchange->token === null) {
             $this->line('token: failed '.($exchange->call->errorCode ?? '-'));
 
-            return null;
+            return [null, 'unsent'];
         }
 
         $token = $exchange->token;
-        $signed = array_map(static fn (NavInvoiceOperation $operation): array => ['operation' => $operation->operation, 'content' => $operation->encoded()], $operations);
-        $submitted = microtime(true);
-        $response = $this->send($credentials, $software, 'manageInvoice', 'ManageInvoiceRequest', static function (XMLWriter $writer) use ($token, $operations): void {
-            $writer->writeElement('exchangeToken', $token->value());
-            $writer->startElement('invoiceOperations');
-            $writer->writeElement('compressedContent', 'false');
+        $entry['state'] = 'sent';
+        $entry['sent_at'] = CarbonImmutable::now('UTC')->toIso8601String();
+        $this->journal->put($step, $entry);
 
-            foreach ($operations as $position => $operation) {
+        try {
+            $response = $this->send($credentials, $software, 'manageInvoice', 'ManageInvoiceRequest', static function (XMLWriter $writer) use ($token, $operation): void {
+                $writer->writeElement('exchangeToken', $token->value());
+                $writer->startElement('invoiceOperations');
+                $writer->writeElement('compressedContent', 'false');
                 $writer->startElement('invoiceOperation');
-                $writer->writeElement('index', (string) ($position + 1));
+                $writer->writeElement('index', '1');
                 $writer->writeElement('invoiceOperation', $operation->operation);
                 $writer->writeElement('invoiceData', $operation->encoded());
 
@@ -369,29 +474,196 @@ final class MeasureNavCommand extends Command
                 }
 
                 $writer->endElement();
-            }
+                $writer->endElement();
+            }, [['operation' => $operation->operation, 'content' => $operation->encoded()]], requestId: $entry['request_id']);
+        } catch (ConnectionException) {
+            $this->line('request: manageInvoice request_id='.$entry['request_id'].' no response (timeout or connection loss)');
 
-            $writer->endElement();
-        }, $signed);
+            return [null, 'lost'];
+        }
 
         $document = $this->report($response);
         $transactionId = $document === null ? null : $this->first($document, 'transactionId');
 
-        if ($transactionId !== null && $wait) {
-            $this->poll($credentials, $software, $transactionId, $submitted);
+        if ($transactionId !== null) {
+            $entry['transaction_id'] = $transactionId;
+            $entry['state'] = 'accepted';
+            $this->journal->put($step, $entry);
+
+            return [$transactionId, 'accepted'];
         }
 
-        return $transactionId;
+        $code = $document === null ? null : $this->first($document, 'errorCode');
+
+        if ($document === null || $response->serverError()) {
+            return [null, 'lost'];
+        }
+
+        if ($code === 'REQUEST_ID_NOT_UNIQUE') {
+            return [null, 'duplicate'];
+        }
+
+        $entry['state'] = 'rejected';
+        $this->journal->put($step, $entry);
+
+        return [null, 'rejected'];
+    }
+
+    private function reconcile(NavTechnicalUserCredentials $credentials, NavClient $client, NavSoftware $software, string $step): ?string
+    {
+        $this->line('reconcile: the outcome of the submission is unknown, the authority is asked before any resend');
+
+        for ($round = 1; $round <= 6; $round++) {
+            $entry = $this->entry($step);
+            $exists = $this->invoiceExists($credentials, $software, $entry['number']);
+
+            if ($exists === null) {
+                $this->line('reconcile: the check failed; nothing is resent');
+
+                return null;
+            }
+
+            if ($exists) {
+                $transactionId = $this->locate($credentials, $software, $entry);
+
+                if ($transactionId === null) {
+                    $this->line('reconcile: the invoice exists but its transaction was not found');
+
+                    return null;
+                }
+
+                $entry['transaction_id'] = $transactionId;
+                $entry['state'] = 'accepted';
+                $this->journal->put($step, $entry);
+                $this->line('reconcile: matched transaction '.$transactionId);
+
+                return $transactionId;
+            }
+
+            if ($round > 1) {
+                $this->line('reconcile: not found, resending with the same request id and invoice number');
+                [$transactionId, $kind] = $this->attempt($credentials, $client, $software, $step);
+
+                if ($kind === 'accepted') {
+                    return $transactionId;
+                }
+
+                if (in_array($kind, ['rejected', 'unsent'], true)) {
+                    return null;
+                }
+            }
+
+            Sleep::for(3)->seconds();
+        }
+
+        $this->line('reconcile: still unresolved after 6 rounds');
+
+        return null;
+    }
+
+    private function invoiceExists(NavTechnicalUserCredentials $credentials, NavSoftware $software, string $number): ?bool
+    {
+        try {
+            $response = $this->send($credentials, $software, 'queryInvoiceCheck', 'QueryInvoiceCheckRequest', static function (XMLWriter $writer) use ($number): void {
+                $writer->startElement('invoiceNumberQuery');
+                $writer->writeElement('invoiceNumber', $number);
+                $writer->writeElement('invoiceDirection', 'OUTBOUND');
+                $writer->endElement();
+            }, quiet: true);
+        } catch (ConnectionException) {
+            return null;
+        }
+
+        $document = $this->parse($response);
+        $result = $document === null ? null : $this->first($document, 'invoiceCheckResult');
+
+        return $result === null ? null : $result === 'true';
+    }
+
+    /**
+     * @param  array{number: string, operation: string, xml: string, hash: string|null, request_id: string, state: string, transaction_id: string|null, sent_at: string|null}  $entry
+     */
+    private function locate(NavTechnicalUserCredentials $credentials, NavSoftware $software, array $entry): ?string
+    {
+        $from = CarbonImmutable::parse($entry['sent_at'] ?? 'now', 'UTC')->subMinutes(10);
+        $to = CarbonImmutable::now('UTC')->addMinute();
+        $examined = 0;
+
+        for ($page = 1; $page <= 3; $page++) {
+            try {
+                $response = $this->send($credentials, $software, 'queryTransactionList', 'QueryTransactionListRequest', static function (XMLWriter $writer) use ($from, $to, $page): void {
+                    $writer->writeElement('page', (string) $page);
+                    $writer->startElement('insDate');
+                    $writer->writeElement('dateTimeFrom', NavRequestSigner::headerTimestamp(DateTimeImmutable::createFromInterface($from)));
+                    $writer->writeElement('dateTimeTo', NavRequestSigner::headerTimestamp(DateTimeImmutable::createFromInterface($to)));
+                    $writer->endElement();
+                }, quiet: true);
+            } catch (ConnectionException) {
+                return null;
+            }
+
+            $list = $this->parse($response);
+
+            if ($list === null) {
+                return null;
+            }
+
+            foreach ($this->all($list, 'transactionId') as $candidate) {
+                if (++$examined > 50) {
+                    return null;
+                }
+
+                try {
+                    $status = $this->send($credentials, $software, 'queryTransactionStatus', 'QueryTransactionStatusRequest', static function (XMLWriter $writer) use ($candidate): void {
+                        $writer->writeElement('transactionId', $candidate);
+                        $writer->writeElement('returnOriginalRequest', 'true');
+                    }, quiet: true);
+                } catch (ConnectionException) {
+                    return null;
+                }
+
+                $document = $this->parse($status);
+
+                if ($document !== null && $this->originalRequestHas($document, $entry['number'])) {
+                    return $candidate;
+                }
+            }
+
+            if ($page >= (int) ($this->first($list, 'availablePage') ?? 1)) {
+                break;
+            }
+        }
+
+        return null;
+    }
+
+    private function originalRequestHas(SimpleXMLElement $document, string $number): bool
+    {
+        foreach ($this->all($document, 'originalRequest') as $value) {
+            $decoded = base64_decode($value, true);
+
+            if ($decoded !== false && str_contains($decoded, '<invoiceNumber>'.$number.'</invoiceNumber>')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function poll(NavTechnicalUserCredentials $credentials, NavSoftware $software, string $transactionId, float $submitted): void
     {
         for ($attempt = 1; $attempt <= 30; $attempt++) {
-            sleep(2);
+            Sleep::for(2)->seconds();
 
-            $response = $this->send($credentials, $software, 'queryTransactionStatus', 'QueryTransactionStatusRequest', static function (XMLWriter $writer) use ($transactionId): void {
-                $writer->writeElement('transactionId', $transactionId);
-            }, quiet: true);
+            try {
+                $response = $this->send($credentials, $software, 'queryTransactionStatus', 'QueryTransactionStatusRequest', static function (XMLWriter $writer) use ($transactionId): void {
+                    $writer->writeElement('transactionId', $transactionId);
+                }, quiet: true);
+            } catch (ConnectionException) {
+                $this->line('status_poll '.$attempt.': no response');
+
+                continue;
+            }
 
             $document = $this->parse($response);
             $statuses = $document === null ? [] : $this->all($document, 'invoiceStatus');
