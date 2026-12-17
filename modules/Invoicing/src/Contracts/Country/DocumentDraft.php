@@ -49,20 +49,6 @@ final readonly class DocumentDraft
             throw InvalidInvoice::missingSellerProfile();
         }
 
-        $summary = [];
-
-        foreach ($invoice->lines as $line) {
-            $key = $line->vatRateBasisPoints.'|'.($line->vatRateCode ?? '');
-            $current = $summary[$key] ?? new VatSummaryLine($line->vatRateBasisPoints, $line->vatRateCode, 0, 0, 0);
-            $summary[$key] = new VatSummaryLine(
-                $current->vatRateBasisPoints,
-                $current->vatRateCode,
-                $current->netTotal + $line->netTotal,
-                $current->vatTotal + $line->vatTotal,
-                $current->grossTotal + $line->grossTotal,
-            );
-        }
-
         return new self(
             tenantId: $invoice->tenantId,
             type: $invoice->type,
@@ -87,7 +73,7 @@ final readonly class DocumentDraft
             vatTotal: $invoice->vatTotal,
             grossTotal: $invoice->grossTotal,
             lines: $invoice->lines,
-            vatSummary: array_values($summary),
+            vatSummary: VatSummaryLine::group($invoice->lines),
             invoiceDate: $invoice->invoiceDate,
             fulfillmentDate: $invoice->fulfillmentDate,
             dueDate: $invoice->dueDate,
@@ -98,5 +84,14 @@ final readonly class DocumentDraft
             originalInvoiceId: $invoice->originalInvoiceId,
             note: $invoice->note,
         );
+    }
+
+    public function taxCurrencyConverter(string $taxCurrency): ?TaxCurrencyConverter
+    {
+        if ($this->exchangeRate === null || $this->currencyCode === $taxCurrency) {
+            return null;
+        }
+
+        return new TaxCurrencyConverter($this->currencyCode, $taxCurrency, $this->exchangeRate->rate);
     }
 }

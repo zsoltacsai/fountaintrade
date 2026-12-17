@@ -39,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $exchange_rate
  * @property string|null $exchange_rate_source
  * @property CarbonImmutable|null $exchange_rate_date
+ * @property int|null $tax_total_tax_currency
  * @property string $currency_code
  * @property int $net_total
  * @property int $vat_total
@@ -89,6 +90,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'exchange_rate',
     'exchange_rate_source',
     'exchange_rate_date',
+    'tax_total_tax_currency',
     'currency_code',
     'net_total',
     'vat_total',
@@ -137,6 +139,7 @@ final class Invoice extends Model
             'appearance' => InvoiceAppearance::class,
             'cash_accounting' => 'boolean',
             'exchange_rate_date' => 'immutable_date',
+            'tax_total_tax_currency' => 'integer',
         ];
     }
 
@@ -213,6 +216,7 @@ final class Invoice extends Model
             exchangeRate: $this->exchange_rate,
             exchangeRateSource: $this->exchange_rate_source,
             exchangeRateDate: $this->exchange_rate_date?->toImmutable(),
+            taxTotalTaxCurrency: $this->tax_total_tax_currency,
             providerMessageCode: $this->provider_message_code,
         );
     }

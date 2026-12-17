@@ -23,6 +23,7 @@ use FountainTrade\Invoicing\Contracts\Country\TaxAuditDocumentUnbuildable;
 use FountainTrade\Invoicing\Contracts\Country\TaxAuthorityReporter;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
+use FountainTrade\InvoicingHu\ExchangeRates\HungarianExchangeRateResolver;
 use FountainTrade\InvoicingHu\Nav\Xml\InvoiceDataBuilder;
 use FountainTrade\InvoicingHu\Nav\Xml\InvoiceDataUnbuildable;
 
@@ -55,7 +56,7 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile, T
         self::EXEMPT_CODE => 0,
     ];
 
-    public function __construct(private FeatureFlags $features, private ?Closure $reporter = null) {}
+    public function __construct(private FeatureFlags $features, private ?Closure $reporter = null, private ?Closure $foreign = null) {}
 
     public function countryCode(): string
     {
@@ -74,7 +75,7 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile, T
 
     public function currencies(): array
     {
-        return [self::CURRENCY];
+        return $this->foreign === null ? [self::CURRENCY] : [self::CURRENCY, ...HungarianExchangeRateResolver::currencies()];
     }
 
     public function languages(): array
@@ -118,7 +119,7 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile, T
 
     public function template(): PdfTemplate
     {
-        return new PdfTemplate('hu.invoice', '1.0.0', [
+        return new PdfTemplate('hu.invoice', '1.1.0', [
             'title' => 'invoicing-hu::pdf.labels.title',
             'number' => 'invoicing-hu::pdf.labels.number',
             'tax_number' => 'invoicing-hu::pdf.labels.tax_number',
@@ -127,6 +128,9 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile, T
             'payment_method' => 'invoicing-hu::pdf.labels.payment_method',
             'unit' => 'invoicing-hu::pdf.labels.unit',
             'vat_rate' => 'invoicing-hu::pdf.labels.vat_rate',
+            'exchange_rate' => 'invoicing-hu::pdf.labels.exchange_rate',
+            'vat_in_tax_currency' => 'invoicing-hu::pdf.labels.vat_in_tax_currency',
+            'vat_total_in_tax_currency' => 'invoicing-hu::pdf.labels.vat_total_in_tax_currency',
         ]);
     }
 
@@ -191,7 +195,9 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile, T
         $violations = [];
 
         if ($draft->currencyCode !== self::CURRENCY) {
-            $violations[] = new ProfileViolation('currency_code', 'foreign_currency_not_supported');
+            $violations = [...$violations, ...$this->foreignCurrencyViolations($draft)];
+        } elseif ($draft->exchangeRate !== null) {
+            $violations[] = new ProfileViolation('exchange_rate', 'not_allowed_for_tax_currency');
         }
 
         if ($draft->invoiceDate === null) {
@@ -223,6 +229,18 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile, T
         }
 
         return $violations;
+    }
+
+    /**
+     * @return list<ProfileViolation>
+     */
+    private function foreignCurrencyViolations(DocumentDraft $draft): array
+    {
+        if ($this->foreign === null) {
+            return [new ProfileViolation('currency_code', 'foreign_currency_not_supported')];
+        }
+
+        return ($this->foreign)()->violations($draft);
     }
 
     /**

@@ -4,20 +4,23 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingHu\Tests;
 
+use FountainTrade\Core\Contracts\Features\FeatureScope;
 use FountainTrade\Invoicing\Contracts\NavEnvironment;
 use FountainTrade\InvoicingHu\Console\MeasureNavCommand;
-use FountainTrade\InvoicingHu\Tests\Concerns\PreparesNavKeys;
+use FountainTrade\InvoicingHu\ExchangeRates\ExchangeRateSettings;
+use FountainTrade\InvoicingHu\Tests\Concerns\PreparesForeignCurrency;
 use FountainTrade\InvoicingHu\Tests\Fakes\FakeNavOnlineInvoice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
+use SimpleXMLElement;
 use Tests\TestCase;
 
 final class MeasureNavCommandTest extends TestCase
 {
-    use PreparesNavKeys;
+    use PreparesForeignCurrency;
     use RefreshDatabase;
 
     public function test_a_submission_whose_response_was_lost_is_matched_to_its_transaction_and_never_sent_twice(): void
@@ -103,6 +106,55 @@ final class MeasureNavCommandTest extends TestCase
         [$tenantId] = $this->measuringTenant();
 
         $this->assertSame(2, Artisan::call(MeasureNavCommand::NAME, ['case' => 'base', '--tenant' => (string) $tenantId, '--run' => '../escape']));
+    }
+
+    public function test_the_foreign_case_submits_foreign_amounts_with_the_given_rate_and_forint_vat(): void
+    {
+        [$tenantId, $fake] = $this->measuringTenant();
+        $this->enableFeature(ExchangeRateSettings::FLAG, FeatureScope::tenant($tenantId));
+        $this->declareBasis($tenantId, 'mnb');
+
+        Artisan::call(MeasureNavCommand::NAME, ['case' => 'foreign', '--tenant' => (string) $tenantId, '--run' => 'run-foreign', '--buyer-tax-number' => '98765434', '--currency' => 'EUR', '--rate' => '366.2', '--rate-source' => 'mnb']);
+        $output = Artisan::output();
+
+        $this->assertStringContainsString('status=DONE', $output);
+        $xml = $this->submittedInvoice($fake);
+        $this->assertSame('EUR', $this->valueOf($xml, 'currencyCode'));
+        $this->assertSame('366.2', rtrim(rtrim($this->valueOf($xml, 'exchangeRate'), '0'), '.'));
+        $this->assertNotSame('', $this->valueOf($xml, 'invoiceVatAmountHUF'));
+    }
+
+    public function test_the_foreign_case_needs_a_currency_and_a_rate(): void
+    {
+        [$tenantId] = $this->measuringTenant();
+
+        $this->assertSame(2, Artisan::call(MeasureNavCommand::NAME, ['case' => 'foreign', '--tenant' => (string) $tenantId]));
+        $this->assertSame(2, Artisan::call(MeasureNavCommand::NAME, ['case' => 'foreign', '--tenant' => (string) $tenantId, '--currency' => 'EUR']));
+    }
+
+    private function submittedInvoice(FakeNavOnlineInvoice $fake): ?SimpleXMLElement
+    {
+        foreach ($fake->requests as $request) {
+            if ($request['operation'] !== 'manageInvoice') {
+                continue;
+            }
+
+            $document = simplexml_load_string($request['body']);
+            $encoded = $document === false ? [] : $document->xpath('//*[local-name()="invoiceData"]');
+            $xml = base64_decode(is_array($encoded) && $encoded !== [] ? (string) $encoded[0] : '', true);
+            $invoice = simplexml_load_string((string) $xml);
+
+            return $invoice === false ? null : $invoice;
+        }
+
+        return null;
+    }
+
+    private function valueOf(?SimpleXMLElement $xml, string $name): string
+    {
+        $nodes = $xml?->xpath('//*[local-name()="'.$name.'"]');
+
+        return is_array($nodes) && $nodes !== [] ? (string) $nodes[0] : '';
     }
 
     /**

@@ -18,6 +18,7 @@ use FountainTrade\Invoicing\Contracts\Country\CorrectionLineOperation;
 use FountainTrade\Invoicing\Contracts\Country\DocumentBuyer;
 use FountainTrade\Invoicing\Contracts\Country\DocumentCorrection;
 use FountainTrade\Invoicing\Contracts\Country\DocumentDraft;
+use FountainTrade\Invoicing\Contracts\Country\DocumentExchangeRate;
 use FountainTrade\Invoicing\Contracts\Country\VatSummaryLine;
 use FountainTrade\Invoicing\Contracts\InvoiceAppearance;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
@@ -48,9 +49,9 @@ final class MeasureNavCommand extends Command
 {
     public const string NAME = 'ft:invoicing-hu:measure';
 
-    private const array CASES = ['base', 'rounding-line', 'rounding-rate', 'mixed', 'hash', 'hash-malformed', 'modify', 'storno', 'modify-early', 'duplicate', 'check', 'inbound', 'list', 'bad-timestamp', 'repeat-request-id', 'large', 'exempt', 'status', 'token'];
+    private const array CASES = ['base', 'rounding-line', 'rounding-rate', 'mixed', 'hash', 'hash-malformed', 'modify', 'storno', 'modify-early', 'duplicate', 'check', 'inbound', 'list', 'bad-timestamp', 'repeat-request-id', 'large', 'exempt', 'status', 'token', 'foreign', 'foreign-rounding'];
 
-    protected $signature = self::NAME.' {case : one of the measurement cases} {--tenant= : Tenant id whose stored test credentials are used} {--buyer-tax-number= : 8-digit tax number of the buyer (default: the seller)} {--days=1 : Window length in days for the inbound case} {--lines=100 : Number of lines for the large case} {--seller-status= : general or vat_exempt (default: the tenant profile)} {--first-line=3 : First line number of the correcting document} {--operation=modify : modify or create, the lineOperation of the correcting lines} {--reference-start= : First lineNumberReference of created correcting lines (default: the line number)} {--original= : Invoice number of an existing original; skips creating one} {--index=1 : modificationIndex of the correcting document} {--transaction= : Transaction id to query (status case)} {--run= : Run id; repeat the command with the same id to resume an interrupted submission} {--number= : Invoice number to look up (check case)}';
+    protected $signature = self::NAME.' {case : one of the measurement cases} {--tenant= : Tenant id whose stored test credentials are used} {--buyer-tax-number= : 8-digit tax number of the buyer (default: the seller)} {--days=1 : Window length in days for the inbound case} {--lines=100 : Number of lines for the large case} {--seller-status= : general or vat_exempt (default: the tenant profile)} {--first-line=3 : First line number of the correcting document} {--operation=modify : modify or create, the lineOperation of the correcting lines} {--reference-start= : First lineNumberReference of created correcting lines (default: the line number)} {--original= : Invoice number of an existing original; skips creating one} {--index=1 : modificationIndex of the correcting document} {--transaction= : Transaction id to query (status case)} {--run= : Run id; repeat the command with the same id to resume an interrupted submission} {--number= : Invoice number to look up (check case)} {--currency=HUF : Invoice currency of the foreign cases} {--rate= : Exchange rate of the foreign cases, up to six decimals} {--rate-source=mnb : Source of the exchange rate: mnb, ecb or manual:<name>}';
 
     protected $description = 'Run one OI11 measurement against the NAV Online Számla TEST host and print the classified result (no secrets).';
 
@@ -74,6 +75,12 @@ final class MeasureNavCommand extends Command
 
         if (! in_array($case, self::CASES, true) || ! is_string($tenant) || preg_match('/^[1-9][0-9]*$/D', $tenant) !== 1) {
             $this->components->error('Use one of: '.implode(', ', self::CASES).' and a numeric --tenant.');
+
+            return self::INVALID;
+        }
+
+        if (str_starts_with($case, 'foreign') && ($this->currency() === 'HUF' || $this->exchangeRate(CarbonImmutable::now('Europe/Budapest')) === null)) {
+            $this->components->error('The foreign cases need --currency (not HUF) and --rate with up to six decimals.');
 
             return self::INVALID;
         }
@@ -157,6 +164,17 @@ final class MeasureNavCommand extends Command
             'hash-malformed' => $submit([$this->line1(1, 'Hash measurement', 1000, 2700, 'standard')], 'ABC123'),
             'exempt' => $submit([$this->raw(1, 'Exempt measurement', '1', 1000, 0, 'aam', 1000, 0)]),
             'large' => $submit($this->manyLines(max(1, min(14000, (int) $this->option('lines'))))),
+            'foreign' => $submit([
+                $this->line1(1, 'Foreign standard', 100000, 2700, 'standard'),
+                $this->line1(2, 'Foreign reduced five', 33333, 500, 'reduced_2'),
+                $this->line1(3, 'Foreign reduced eighteen', 77777, 1800, 'reduced_1'),
+            ]),
+            'foreign-rounding' => $submit([
+                $this->line1(1, 'Foreign rounding A', 5, 2700, 'standard', 1),
+                $this->line1(2, 'Foreign rounding B', 5, 2700, 'standard', 1),
+                $this->line1(3, 'Foreign rounding C', 5, 2700, 'standard', 1),
+                $this->line1(4, 'Foreign rounding D', 17, 500, 'reduced_2', 1),
+            ]),
             'modify', 'storno', 'modify-early' => $this->correction($case, $tenant, $credentials, $client, $software, $builder, $seller, $buyer),
             'duplicate' => $this->duplicate($tenant, $credentials, $client, $software, $builder, $seller, $buyer),
             'check' => $this->check($credentials, $software),
@@ -868,6 +886,24 @@ final class MeasureNavCommand extends Command
         });
     }
 
+    private function currency(): string
+    {
+        $currency = strtoupper((string) $this->option('currency'));
+
+        return preg_match('/^[A-Z]{3}$/D', $currency) === 1 ? $currency : 'HUF';
+    }
+
+    private function exchangeRate(CarbonImmutable $date): ?DocumentExchangeRate
+    {
+        $rate = (string) $this->option('rate');
+
+        if ($this->currency() === 'HUF' || preg_match('/^\d{1,8}(\.\d{1,6})?$/D', $rate) !== 1) {
+            return null;
+        }
+
+        return new DocumentExchangeRate($rate, (string) $this->option('rate-source'), $date);
+    }
+
     /**
      * @param  list<InvoiceLineData>  $lines
      */
@@ -888,8 +924,8 @@ final class MeasureNavCommand extends Command
             type: $type,
             seller: $seller,
             buyer: $buyer,
-            currencyCode: 'HUF',
-            exchangeRate: null,
+            currencyCode: $this->currency(),
+            exchangeRate: $this->exchangeRate($today),
             netTotal: array_sum(array_map(static fn (InvoiceLineData $line): int => $line->netTotal, $lines)),
             vatTotal: array_sum(array_map(static fn (InvoiceLineData $line): int => $line->vatTotal, $lines)),
             grossTotal: array_sum(array_map(static fn (InvoiceLineData $line): int => $line->grossTotal, $lines)),

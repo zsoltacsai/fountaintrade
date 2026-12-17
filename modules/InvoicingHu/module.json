@@ -1,6 +1,6 @@
 {
     "name": "invoicing-hu",
-    "version": "2.6.0",
+    "version": "2.7.0",
     "description": "Hungarian invoice country profile: mandatory content, first-release scope, legal texts and template for the own invoicer.",
     "requires": {
         "core": "^2.0",
@@ -21,6 +21,10 @@
         "invoicing-hu.nav-production": {
             "description": "Tenant switch for reporting invoices to the NAV Online Számla production host. It takes effect only when the INVOICING_HU_NAV_PRODUCTION_ENABLED switch is on; otherwise reporting uses the NAV test host.",
             "since": "2.3.0"
+        },
+        "invoicing-hu.foreign-currency": {
+            "description": "Foreign-currency Hungarian invoices for the tenant: exchange rate basis declaration, the exchange rate on the document and the VAT in forints.",
+            "since": "2.7.0"
         }
     },
     "providers": [

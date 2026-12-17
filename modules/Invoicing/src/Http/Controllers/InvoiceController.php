@@ -316,7 +316,7 @@ final readonly class InvoiceController
             );
         } catch (InvalidInvoice $exception) {
             throw ValidationException::withMessages([
-                $this->errorField($exception->reason) => $this->errorMessage($exception->reason),
+                $this->errorField($exception->reason) => $this->errorMessage($exception->reason, $exception->reference),
             ]);
         }
 
@@ -347,7 +347,7 @@ final readonly class InvoiceController
             );
         } catch (InvalidInvoice $exception) {
             throw ValidationException::withMessages([
-                $this->errorField($exception->reason) => $this->errorMessage($exception->reason),
+                $this->errorField($exception->reason) => $this->errorMessage($exception->reason, $exception->reference),
             ]);
         }
 
@@ -495,7 +495,7 @@ final readonly class InvoiceController
             );
         } catch (InvalidInvoice $exception) {
             throw ValidationException::withMessages([
-                $this->errorField($exception->reason) => $this->errorMessage($exception->reason),
+                $this->errorField($exception->reason) => $this->errorMessage($exception->reason, $exception->reference),
             ]);
         }
 
@@ -516,7 +516,7 @@ final readonly class InvoiceController
             $data = $this->invoices->createStorno($invoice, $this->actorId($request));
         } catch (InvalidInvoice $exception) {
             throw ValidationException::withMessages([
-                'invoice' => $this->errorMessage($exception->reason),
+                'invoice' => $this->errorMessage($exception->reason, $exception->reference),
             ]);
         }
 
@@ -648,6 +648,10 @@ final readonly class InvoiceController
             'net_total_formatted' => $money($invoice->netTotal),
             'vat_total_formatted' => $money($invoice->vatTotal),
             'gross_total_formatted' => $money($invoice->grossTotal),
+            'exchange_rate' => $invoice->exchangeRate,
+            'exchange_rate_source' => $invoice->exchangeRateSource,
+            'exchange_rate_date' => $invoice->exchangeRateDate?->toDateString(),
+            'tax_total_tax_currency' => $invoice->taxTotalTaxCurrency,
             'note' => $invoice->note,
             'created_at' => $invoice->createdAt->toIso8601String(),
             'lines' => array_map(static fn (InvoiceLineData $line): array => [
@@ -700,6 +704,10 @@ final readonly class InvoiceController
             'language_code',
             'appearance',
             'cash_accounting',
+            'currency_code',
+            'exchange_rate',
+            'exchange_rate_source',
+            'exchange_rate_date',
         ]));
     }
 
@@ -708,6 +716,18 @@ final readonly class InvoiceController
         return match ($reason) {
             'empty_lines', 'invalid_line', 'amount_out_of_range' => 'lines',
             default => 'invoice',
+        };
+    }
+
+    private function exchangeRateCause(?string $cause): string
+    {
+        return match ($cause) {
+            'currency_not_enabled' => __('invoicing::invoicing.errors.exchange_rate_causes.currency_not_enabled'),
+            'basis_not_declared' => __('invoicing::invoicing.errors.exchange_rate_causes.basis_not_declared'),
+            'rate_not_published' => __('invoicing::invoicing.errors.exchange_rate_causes.rate_not_published'),
+            'manual_rate_required' => __('invoicing::invoicing.errors.exchange_rate_causes.manual_rate_required'),
+            'manual_rate_invalid' => __('invoicing::invoicing.errors.exchange_rate_causes.manual_rate_invalid'),
+            default => __('invoicing::invoicing.errors.exchange_rate_causes.unknown'),
         };
     }
 
@@ -726,6 +746,8 @@ final readonly class InvoiceController
             'correction_in_progress' => __('invoicing::invoicing.errors.correction_in_progress'),
             'missing_seller_profile' => __('invoicing::invoicing.errors.missing_seller_profile'),
             'provider_unavailable' => __('invoicing::invoicing.errors.provider_unavailable'),
+            'foreign_currency_unavailable' => __('invoicing::invoicing.errors.foreign_currency_unavailable'),
+            'exchange_rate_unavailable' => __('invoicing::invoicing.errors.exchange_rate_unavailable', ['cause' => $this->exchangeRateCause($reference)]),
             'legacy_provider_retired' => __('invoicing::invoicing.errors.legacy_provider_retired'),
             'not_uncertain' => __('invoicing::invoicing.errors.not_uncertain'),
             'provider_rejected' => __('invoicing::invoicing.errors.provider_rejected', ['reference' => $reference ?? '-']),

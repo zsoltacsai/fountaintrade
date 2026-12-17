@@ -56,6 +56,7 @@ final class InvoiceProviderRejectionTest extends TestCase
         FakeInvoiceProvider::$ready = true;
         FakeInvoiceProvider::$issueResult = null;
         FakeInvoiceProvider::$issueFailure = null;
+        FakeInvoiceProvider::$whileIssuing = null;
         FakeInvoiceProvider::$reconcileFailure = null;
         FakeInvoiceProvider::$stornoFailure = null;
         FakeInvoiceProvider::$derivedResult = null;

@@ -6,11 +6,18 @@ namespace FountainTrade\InvoicingHu\Providers;
 
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
+use FountainTrade\Invoicing\Contracts\Country\ExchangeRateResolver;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfile;
+use FountainTrade\InvoicingHu\Console\ImportExchangeRatesCommand;
 use FountainTrade\InvoicingHu\Console\MeasureNavCommand;
 use FountainTrade\InvoicingHu\Console\NavStatusCommand;
 use FountainTrade\InvoicingHu\Console\ProbeNavCommand;
+use FountainTrade\InvoicingHu\ExchangeRates\ExchangeRateImporter;
+use FountainTrade\InvoicingHu\ExchangeRates\ExchangeRateSettings;
+use FountainTrade\InvoicingHu\ExchangeRates\ForeignCurrencyRules;
+use FountainTrade\InvoicingHu\ExchangeRates\HungarianExchangeRateResolver;
 use FountainTrade\InvoicingHu\Keys\NavKeyManager;
+use FountainTrade\InvoicingHu\Lifecycle\ExchangeRateSettingPurger;
 use FountainTrade\InvoicingHu\Lifecycle\NavPendingCredentialPurger;
 use FountainTrade\InvoicingHu\Nav\NavClient;
 use FountainTrade\InvoicingHu\Nav\NavSoftware;
@@ -18,6 +25,7 @@ use FountainTrade\InvoicingHu\Profile\HungarianInvoiceProfile;
 use FountainTrade\InvoicingHu\Profile\HungarianIssuanceAdvisor;
 use FountainTrade\InvoicingHu\Reporting\NavInvoiceReporter;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -33,13 +41,19 @@ final class InvoicingHuServiceProvider extends ServiceProvider
         $this->app->scoped(self::PROFILE_BINDING, static fn (Application $app): HungarianInvoiceProfile => new HungarianInvoiceProfile(
             $app->make(FeatureFlags::class),
             static fn (): NavInvoiceReporter => $app->make(NavInvoiceReporter::class),
+            static fn (): ForeignCurrencyRules => $app->make(ForeignCurrencyRules::class),
         ));
+        $this->app->scoped(HungarianInvoiceProfile::class, static fn (Application $app): HungarianInvoiceProfile => $app->make(self::PROFILE_BINDING));
+        $this->app->scoped(ForeignCurrencyRules::class);
+        $this->app->scoped(ExchangeRateSettings::class);
+        $this->app->scoped(ExchangeRateResolver::class, HungarianExchangeRateResolver::class);
+        $this->app->bind(ExchangeRateImporter::class);
         $this->app->scoped(HungarianIssuanceAdvisor::class);
         $this->app->bind(NavSoftware::class, static fn (): NavSoftware => NavSoftware::fromConfig());
         $this->app->scoped(NavClient::class);
         $this->app->scoped(NavInvoiceReporter::class);
         $this->app->scoped(NavKeyManager::class);
-        $this->app->tag([NavPendingCredentialPurger::class], TenantDataPurger::TAG);
+        $this->app->tag([NavPendingCredentialPurger::class, ExchangeRateSettingPurger::class], TenantDataPurger::TAG);
 
         if (config('invoicing-hu.profile_enabled') === true) {
             $this->app->tag([self::PROFILE_BINDING], InvoiceCountryProfile::TAG);
@@ -54,8 +68,14 @@ final class InvoicingHuServiceProvider extends ServiceProvider
         ]);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ProbeNavCommand::class, MeasureNavCommand::class, NavStatusCommand::class]);
+            $this->commands([ProbeNavCommand::class, MeasureNavCommand::class, NavStatusCommand::class, ImportExchangeRatesCommand::class]);
         }
+
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            if (config('invoicing-hu.exchange_rates.import_enabled') === true) {
+                $schedule->command('ft:invoicing-hu:import-rates')->dailyAt('17:30')->timezone('Europe/Budapest')->withoutOverlapping()->onOneServer();
+            }
+        });
 
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');

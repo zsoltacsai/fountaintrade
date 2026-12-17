@@ -14,6 +14,11 @@ use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Vat\VatCalculator;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
+use FountainTrade\Invoicing\Contracts\Country\ExchangeRateResolver;
+use FountainTrade\Invoicing\Contracts\Country\ExchangeRateUnavailable;
+use FountainTrade\Invoicing\Contracts\Country\ManualExchangeRate;
+use FountainTrade\Invoicing\Contracts\Country\TaxCurrencyConverter;
+use FountainTrade\Invoicing\Contracts\Country\VatSummaryLine;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
@@ -52,13 +57,21 @@ final readonly class DraftInvoices
         ?int $originalInvoiceId = null,
         array $documentTerms = [],
     ): InvoiceData {
-        $currency = $this->currencyCode();
         $rateDate = CarbonImmutable::parse($documentTerms['invoice_date'] ?? $this->today());
+        $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
+        $original = $type !== InvoiceType::Normal && $originalInvoiceId !== null ? Invoice::query()->where('tenant_id', $tenantId)->find($originalInvoiceId) : null;
+
+        if ($type !== InvoiceType::Normal && $original === null) {
+            throw InvalidInvoice::originalNotIssued();
+        }
+
+        $currency = $original instanceof Invoice ? $original->currency_code : $this->requestedCurrency($documentTerms);
+        $exchange = $original === null ? $this->exchangeAttributes($currency, $documentTerms) : [];
         $prepared = $this->prepareLines($lines, $currency, $buyer['buyer_country_code'], $rateDate);
         $totals = $this->totals($prepared, $currency);
         $connection = DB::connection();
 
-        $invoice = $connection->transaction(function () use ($connection, $buyer, $prepared, $totals, $currency, $note, $actorId, $type, $originalInvoiceId, $documentTerms): Invoice {
+        $invoice = $connection->transaction(function () use ($connection, $buyer, $prepared, $totals, $currency, $exchange, $note, $actorId, $type, $originalInvoiceId, $documentTerms, $tenantId): Invoice {
             $original = null;
 
             if ($type === InvoiceType::Normal && $originalInvoiceId !== null) {
@@ -66,9 +79,7 @@ final readonly class DraftInvoices
             }
 
             if ($type !== InvoiceType::Normal) {
-                $original = $originalInvoiceId === null
-                    ? null
-                    : Invoice::query()->lockForUpdate()->find($originalInvoiceId);
+                $original = Invoice::query()->where('tenant_id', $tenantId)->lockForUpdate()->find($originalInvoiceId);
 
                 if ($original === null || $original->status !== InvoiceStatus::Issued || $original->invoice_type === InvoiceType::Storno) {
                     throw InvalidInvoice::originalNotIssued();
@@ -85,6 +96,7 @@ final readonly class DraftInvoices
                 'provider_code' => $original?->provider_code,
                 'seller_snapshot' => $original?->seller_snapshot,
                 ...$this->documentTermAttributes($documentTerms, $original),
+                ...$exchange,
                 'currency_code' => $currency,
                 'net_total' => $totals['net']->minorAmount(),
                 'vat_total' => $totals['vat']->minorAmount(),
@@ -94,6 +106,7 @@ final readonly class DraftInvoices
             ]);
 
             $this->writeLines($invoice, $prepared);
+            $this->storeTaxCurrencyTotal($invoice);
 
             $connection->afterCommit(static fn () => event(new InvoiceDrafted(
                 tenantId: $invoice->tenant_id,
@@ -147,7 +160,7 @@ final readonly class DraftInvoices
         $connection = DB::connection();
 
         $storno = $connection->transaction(function () use ($connection, $original, $actorId): Invoice {
-            $original = Invoice::query()->with('lines')->lockForUpdate()->findOrFail($original->id);
+            $original = Invoice::query()->where('tenant_id', (int) ($this->tenantContext->currentTenantId() ?? 0))->with('lines')->lockForUpdate()->findOrFail($original->id);
 
             if ($original->status !== InvoiceStatus::Issued || $original->invoice_type === InvoiceType::Storno) {
                 throw InvalidInvoice::originalNotIssued();
@@ -180,6 +193,7 @@ final readonly class DraftInvoices
                 'exchange_rate' => $original->exchange_rate,
                 'exchange_rate_source' => $original->exchange_rate_source,
                 'exchange_rate_date' => $original->exchange_rate_date,
+                'tax_total_tax_currency' => $original->tax_total_tax_currency === null ? null : -$original->tax_total_tax_currency,
                 'buyer_name' => $original->buyer_name,
                 'buyer_tax_number' => $original->buyer_tax_number,
                 'buyer_country_code' => $original->buyer_country_code,
@@ -240,13 +254,15 @@ final readonly class DraftInvoices
      */
     public function update(Invoice $invoice, array $buyer, array $lines, ?string $note, ?int $actorId, array $documentTerms = []): InvoiceData
     {
-        $currency = $this->currencyCode();
         $rateDate = CarbonImmutable::parse($documentTerms['invoice_date'] ?? $invoice->invoice_date ?? $this->today());
+        $corrective = $invoice->original_invoice_id !== null;
+        $currency = $corrective ? $invoice->currency_code : $this->requestedCurrency($documentTerms);
+        $exchange = $corrective ? [] : $this->exchangeAttributes($currency, [...$documentTerms, 'fulfillment_date' => $documentTerms['fulfillment_date'] ?? $invoice->fulfillment_date?->toDateString()]);
         $prepared = $this->prepareLines($lines, $currency, $buyer['buyer_country_code'], $rateDate);
         $totals = $this->totals($prepared, $currency);
         $connection = DB::connection();
 
-        $updated = $connection->transaction(function () use ($connection, $invoice, $buyer, $prepared, $totals, $currency, $note, $actorId, $documentTerms): Invoice {
+        $updated = $connection->transaction(function () use ($connection, $invoice, $buyer, $prepared, $totals, $currency, $exchange, $note, $actorId, $documentTerms): Invoice {
             $invoice = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
 
             if ($invoice->status !== InvoiceStatus::Draft) {
@@ -265,11 +281,13 @@ final readonly class DraftInvoices
                 'gross_total' => $totals['gross']->minorAmount(),
                 'note' => $note,
                 ...$this->documentTermAttributes($documentTerms, $invoice),
+                ...$exchange,
             ]);
             $invoice->save();
 
             $invoice->lines()->delete();
             $this->writeLines($invoice, $prepared);
+            $this->storeTaxCurrencyTotal($invoice);
 
             $connection->afterCommit(static fn () => event(new InvoiceUpdated(
                 tenantId: $invoice->tenant_id,
@@ -484,6 +502,68 @@ final readonly class DraftInvoices
                 'gross_total' => $line['gross']->minorAmount(),
             ]);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $terms
+     */
+    private function requestedCurrency(array $terms): string
+    {
+        $tenantCurrency = $this->currencyCode();
+        $requested = isset($terms['currency_code']) && is_string($terms['currency_code']) ? strtoupper(trim($terms['currency_code'])) : '';
+
+        return $requested === '' ? $tenantCurrency : $requested;
+    }
+
+    /**
+     * @param  array<string, mixed>  $terms
+     * @return array<string, mixed>
+     */
+    private function exchangeAttributes(string $currency, array $terms): array
+    {
+        $none = ['exchange_rate' => null, 'exchange_rate_source' => null, 'exchange_rate_date' => null];
+        $resolver = app()->bound(ExchangeRateResolver::class) ? app(ExchangeRateResolver::class) : null;
+        $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
+
+        $supported = $resolver !== null && $currency !== $resolver->taxCurrency() && $resolver->supports($tenantId, $currency);
+
+        if (! $supported && $currency === $this->currencyCode()) {
+            return $none;
+        }
+
+        if ($resolver === null || ! $supported) {
+            throw InvalidInvoice::foreignCurrencyUnavailable();
+        }
+
+        $on = CarbonImmutable::parse($terms['fulfillment_date'] ?? $terms['invoice_date'] ?? $this->today());
+        $manual = isset($terms['exchange_rate']) && is_string($terms['exchange_rate']) && $terms['exchange_rate'] !== ''
+            ? new ManualExchangeRate(
+                $terms['exchange_rate'],
+                is_string($terms['exchange_rate_source'] ?? null) ? $terms['exchange_rate_source'] : '',
+                CarbonImmutable::parse(is_string($terms['exchange_rate_date'] ?? null) ? $terms['exchange_rate_date'] : $on->toDateString()),
+            )
+            : null;
+
+        try {
+            $rate = $resolver->resolve($tenantId, $currency, $on, $manual);
+        } catch (ExchangeRateUnavailable $unavailable) {
+            throw InvalidInvoice::exchangeRateUnavailable($unavailable->reason);
+        }
+
+        return ['exchange_rate' => $rate->rate, 'exchange_rate_source' => $rate->source, 'exchange_rate_date' => $rate->date->toDateString()];
+    }
+
+    private function storeTaxCurrencyTotal(Invoice $invoice): void
+    {
+        $resolver = app()->bound(ExchangeRateResolver::class) ? app(ExchangeRateResolver::class) : null;
+        $total = null;
+
+        if ($invoice->exchange_rate !== null && $resolver !== null && $invoice->currency_code !== $resolver->taxCurrency()) {
+            $lines = $invoice->load('lines')->toData()->lines;
+            $total = (new TaxCurrencyConverter($invoice->currency_code, $resolver->taxCurrency(), $invoice->exchange_rate))->vatTotal(VatSummaryLine::group($lines));
+        }
+
+        $invoice->forceFill(['tax_total_tax_currency' => $total])->save();
     }
 
     private function currencyCode(): string

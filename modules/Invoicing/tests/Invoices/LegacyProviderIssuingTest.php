@@ -56,6 +56,7 @@ final class LegacyProviderIssuingTest extends TestCase
         FakeInvoiceProvider::$ready = true;
         FakeInvoiceProvider::$issueResult = null;
         FakeInvoiceProvider::$issueFailure = null;
+        FakeInvoiceProvider::$whileIssuing = null;
         FakeInvoiceProvider::$stornoFailure = null;
         FakeInvoiceProvider::$issueCalls = 0;
         config([

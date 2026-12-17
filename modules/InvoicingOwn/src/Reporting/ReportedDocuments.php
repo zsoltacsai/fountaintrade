@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\BuyerTaxpayerStatus;
 use FountainTrade\Invoicing\Contracts\Country\DocumentBuyer;
 use FountainTrade\Invoicing\Contracts\Country\DocumentDraft;
+use FountainTrade\Invoicing\Contracts\Country\DocumentExchangeRate;
 use FountainTrade\Invoicing\Contracts\Country\IssuedDocumentData;
 use FountainTrade\Invoicing\Contracts\Country\VatSummaryLine;
 use FountainTrade\Invoicing\Contracts\InvoiceAppearance;
@@ -115,7 +116,9 @@ final readonly class ReportedDocuments
                 houseNumber: $buyer['house_number'],
             ),
             currencyCode: $document->currency_code,
-            exchangeRate: null,
+            exchangeRate: isset($payload['exchange_rate']) && is_array($payload['exchange_rate'])
+                ? new DocumentExchangeRate((string) $payload['exchange_rate']['rate'], (string) $payload['exchange_rate']['source'], CarbonImmutable::parse((string) $payload['exchange_rate']['date']))
+                : null,
             netTotal: $document->net_total,
             vatTotal: $document->tax_total,
             grossTotal: $document->gross_total,

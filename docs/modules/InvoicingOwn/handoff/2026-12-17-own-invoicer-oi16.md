@@ -1,0 +1,3 @@
+### 2026-12-17, Invoicing szál, InvoicingOwn: árfolyam a bizonylaton, a PDF-en és az adatszolgáltatásban (OI16)
+- Részletek a [közös átadásban](../../../handoff/entries/2026-12-17-own-invoicer-oi16.md); a modul szabályai a [`details.md`](../details.md) „Külföldi pénznem a bizonylaton, a PDF-en és az adatszolgáltatásban (OI16, 2.7.0)” szakaszában.
+- InvoicingOwn 2.7.0: a payload az árfolyamot, a forrást, a napot és a forintos ÁFÁt is tartalmazza (forintos bizonylatnál változatlan), a PDF az árfolyam sorát és a forintos ÁFA oszlopot, a `ReportedDocuments` ezekből építi vissza az adatszolgáltatást.
