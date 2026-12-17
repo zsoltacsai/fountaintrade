@@ -16,6 +16,7 @@ use FountainTrade\Channels\Console\PollOrdersCommand;
 use FountainTrade\Channels\Console\PruneChannelsCommand;
 use FountainTrade\Channels\Console\PruneWebhookSecretsCommand;
 use FountainTrade\Channels\Console\ReconcileCommand;
+use FountainTrade\Channels\Console\RehashBuyerEmailsCommand;
 use FountainTrade\Channels\Console\ResumeConnectionCommand;
 use FountainTrade\Channels\Console\SendConnectionAlertsCommand;
 use FountainTrade\Channels\Contracts\ChannelOrderDirectory;
@@ -36,6 +37,7 @@ use FountainTrade\Channels\Listeners\MarkProductForPublish;
 use FountainTrade\Channels\Listeners\MarkStockForOutbound;
 use FountainTrade\Channels\Listeners\RecordChannelsAudit;
 use FountainTrade\Channels\Privacy\ChannelsRetentionRules;
+use FountainTrade\Channels\Privacy\ChannelOrderPersonalDataSource;
 use FountainTrade\Channels\Privacy\ChannelsTenantData;
 use FountainTrade\Channels\Privacy\ExpiredOrderAnonymizer;
 use FountainTrade\Channels\Security\HostResolver;
@@ -50,6 +52,7 @@ use FountainTrade\Channels\Services\OpenOrderDeductions;
 use FountainTrade\Channels\Services\OrderDeductions;
 use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
 use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Core\Contracts\Privacy\RetentionRuleSource;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
@@ -85,6 +88,7 @@ final class ChannelsServiceProvider extends ServiceProvider
         $this->app->tag([ChannelsRetentionRules::class], RetentionRuleSource::TAG);
         $this->app->tag([ExpiredOrderAnonymizer::class], ExpiredRecordAnonymizer::TAG);
         $this->app->tag([ChannelsTenantData::class], TenantPersonalDataSource::SOURCE_TAG);
+        $this->app->tag([ChannelOrderPersonalDataSource::class], PersonalDataSource::TAG);
         $this->app->tag([ChannelsTenantData::class], TenantDataEraser::ERASER_TAG);
         $this->app->tag([ProductLinkReferenceGuard::class], ImportRevertGuard::TAG);
     }
@@ -105,7 +109,7 @@ final class ChannelsServiceProvider extends ServiceProvider
         Event::listen(ProductArchived::class, ExcludeLinksOfRemovedProducts::class);
         Event::listen(ProductDeleted::class, ExcludeLinksOfRemovedProducts::class);
 
-        $this->commands([DispatchOutboundCommand::class, DoctorCommand::class, MaintainInboundLogCommand::class, PauseConnectionCommand::class, PollOrdersCommand::class, PruneChannelsCommand::class, ReconcileCommand::class, PruneWebhookSecretsCommand::class, ResumeConnectionCommand::class, SendConnectionAlertsCommand::class]);
+        $this->commands([DispatchOutboundCommand::class, DoctorCommand::class, MaintainInboundLogCommand::class, PauseConnectionCommand::class, PollOrdersCommand::class, PruneChannelsCommand::class, ReconcileCommand::class, RehashBuyerEmailsCommand::class, PruneWebhookSecretsCommand::class, ResumeConnectionCommand::class, SendConnectionAlertsCommand::class]);
 
         RateLimiter::for('channels-webhooks', static fn (Request $request): array => [
             Limit::perMinute(600)->by('ip:'.$request->ip()),

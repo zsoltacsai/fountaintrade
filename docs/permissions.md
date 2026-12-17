@@ -132,6 +132,7 @@ A ReceiptData modul (NAV eNyugta napi adatszolgáltatás) nem vezet be saját jo
 | `channels.sync.manage` | ✓ | ✓ | – | – | újrapróbálás, kézi szinkron és egyeztetés indítása |
 | `channels.orders.view` | ✓ | ✓ | – | ✓ | webshop-rendelések megtekintése és exportja |
 | `channels.orders.approve` | ✓ | ✓ | – | – | webshop-rendelések jóváhagyása és elutasítása |
+| `channels.orders.documents` | ✓ | ✓ | – | – | jóváhagyott webshop-rendelés vevőjének összekötése a vevőtörzzsel és számlapiszkozat készítése |
 
 ## purchasing
 

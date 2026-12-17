@@ -1,0 +1,1 @@
+- Vevő-összekötés és számlapiszkozat jóváhagyott rendelésből (`channels.order-documents`, `channels.orders.documents` jog, C13): `OrderDocuments`, `customer_id`, `invoice_id` és `buyer_email_hash` oszlopok, érintetti export e-mail-kivonat szerint, `ft:channels:rehash-buyer-emails`; a modul a `customers` és az `invoicing` modultól függ (csak `Contracts`).

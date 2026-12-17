@@ -45,6 +45,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $reject_reason
  * @property string|null $operation_key
  * @property int|null $fulfilment_site_id
+ * @property string|null $buyer_email_hash
+ * @property int|null $customer_id
+ * @property int|null $invoice_id
  */
 final class Order extends Model
 {

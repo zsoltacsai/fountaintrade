@@ -56,6 +56,12 @@ final readonly class ChannelsErrorRenderer
         'invalid_batch' => 'channels::channels.errors.invalid_batch',
         'reconcile_not_halted' => 'channels::channels.errors.reconcile_not_halted',
         'publish_unsupported' => 'channels::channels.errors.publish_unsupported',
+        'customer_rejected' => 'channels::channels.errors.customer_rejected',
+        'order_not_documentable' => 'channels::channels.errors.order_not_documentable',
+        'buyer_incomplete' => 'channels::channels.errors.buyer_incomplete',
+        'draft_rejected' => 'channels::channels.errors.draft_rejected',
+        'draft_totals_mismatch' => 'channels::channels.errors.draft_totals_mismatch',
+        'invoicing_unavailable' => 'channels::channels.errors.invoicing_unavailable',
     ];
 
     public function __construct(private ExceptionHandler $handler) {}

@@ -52,7 +52,7 @@ Kapcsolatonként a `channels_connections.settings` mezőben: forrás-telephelyek
 | `channels.price-sync` | ár kiküldése | C7 |
 | `channels.orders` | webhook, lekérdezés, rendelés-tár, jóváhagyás | C8–C10 |
 | `channels.product-publish` | termék közzététele a boltban | C12 |
-| `channels.order-documents` | vevő-összekötés és számlapiszkozat | C13 |
+| `channels.order-documents` | vevő-összekötés és számlapiszkozat (megvalósítva, C13) | C13 |
 | `channels.plugin-pairing` | saját csatlakozó-bővítmény párosítása | C15 |
 | `ai.tools` | eszköz-réteg | C21 |
 | `ai.mcp-server` | MCP-belépő és tokenek | C23 |
@@ -78,3 +78,12 @@ Titkosított (`APP_KEY`-függő) mezők, amelyeket a megvalósításkor a [`app-
 
 - A [`design.md`](design.md) 17. pontjának ellenőrizendő tételei (WooCommerce: a C2 mérése; a tár: a megvalósító szeletek; AI: a C23 és a C28 első lépése).
 - A flagek törlésének tervezett kiadása akkor kerül ide, amikor egy funkció minden bérlőn él (`ft-feature-flags`).
+
+## Vevő-összekötés és számlapiszkozat (C13)
+
+- `Services\OrderDocuments` (`channels.order-documents` flag, `channels.orders.documents` jog, a `channels` csomag-jogosultság és a `channels.orders` flag a `ChannelsGate`-en át): `linkCustomer(orderId)` és `createInvoiceDraft(orderId)`; csak **jóváhagyott** rendelésre (`order_not_documentable`), a rendelés sorának zárolásával, tenant- és kapcsolat-szűréssel (idegen rendelés `order_not_found`). A csatorna nem állít ki számlát: a piszkozat kiállítása a meglévő Invoicing kapukon megy.
+- **Vevő:** a számlázási adatokból (`billing_*`) a `Customers\Contracts\CustomerResolver` (SZ5) keres vagy hoz létre vevőt `channels` forrásjelöléssel (`source_reference = order:<id>`); a találat a rendelés `customer_id` oszlopára kerül, ismételt hívás ugyanazt adja; azonos e-mail-címmel másik rendelés ugyanahhoz a vevőhöz köt. Hiányzó név vagy ország `buyer_incomplete`, a vevőtörzs elutasítása `customer_rejected`.
+- **Számlapiszkozat:** az `Invoicing\Contracts\ExternalDraftInvoices` (SZ6) `channels` forrással és `order-<id>` hivatkozással; előbb `find`, így a rendelés elvesztett mutatója esetén a meglévő piszkozatot veszi át, második nem készül; a rendelés `invoice_id` oszlopa a mutató. Sorok: a rendelés termék- és díjsorai (a nullás mennyiségűek kimaradnak), az egységár a sor nettójának pontos hányadosa, különben mennyiség 1 és a mennyiség a megnevezésben; a szállítás külön sor (a rendelés nettó és ÁFA összegéből képzett kulccsal). Az elvárt összegek (`net`, `vat`, `gross`) a rendelés összegei: eltérésnél `draft_totals_mismatch`, piszkozat nélkül. Ismeretlen vagy nulla ÁFA-kulcs, 2-nél több tizedesjegyű pénznem vagy érvénytelen bemenet `draft_rejected`; az Invoicing flagje vagy csomagja hiányában `invoicing_unavailable`. A nulla kulcsú sorok (ÁFA-kód kell) még nem támogatottak.
+- **HTTP:** `POST /app/channels/orders/{order}/customer` és `.../invoice-draft` (`feature:channels.order-documents`), JSON-t adnak (`order_id`, `customer_id`, `invoice_id`, `created`); a rendelés részletezője a két azonosítót mutatja. Vue-felület nincs (a rendelés-oldalak egyelőre JSON-ok).
+- **E-mail-kivonat:** `channels_orders.buyer_email_hash` (HMAC-SHA256, kulcsa az `APP_KEY`-ből és a bérlő azonosítójából képzett, kisbetűsített, vágott `billing_email`/`shipping_email`); az érintetti export (`ChannelOrderPersonalDataSource`, `customer` alany) a vevő azonosítója vagy a vevő e-mail-címének kivonata szerint találja a rendeléseket. Az `APP_KEY` forgatása után a kivonatot újra kell számolni: `ft:channels:rehash-buyer-emails` (a C13 előtt átvett rendelések kitöltésére is). A lejárati anonimizálás és a bérlői törlés a kivonatot és a `customer_id`-t is nullázza; az `invoice_id` marad (a számla megőrzött bizonylat).
+- Bővítő migráció: `2027_01_01_130000_add_channels_order_document_columns` (`buyer_email_hash`, `customer_id`, `invoice_id`, indexek; üres `down()`).

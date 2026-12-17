@@ -85,6 +85,8 @@ final class OrderIngestTest extends TestCase
         $this->assertSame(1, $order->version);
         $this->assertSame($this->productId, OrderLine::query()->value('product_id'));
         $this->assertSame('canary-buyer@example.invalid', $order->buyer['billing_email']);
+        $this->assertSame(64, strlen((string) $order->buyer_email_hash));
+        $this->assertStringNotContainsString('canary-buyer', (string) $order->buyer_email_hash);
         $raw = (string) DB::table('channels_orders')->value('buyer');
         $this->assertStringNotContainsString('canary-buyer', $raw);
         $this->assertStringNotContainsString('canary-buyer', (string) json_encode(DB::table('channels_orders')->first()));

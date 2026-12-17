@@ -219,11 +219,21 @@ return [
             'dismissed' => 'A találat kihagyva.',
         ],
     ],
+    'documents' => [
+        'shipping' => 'Szállítási díj',
+    ],
+
     'errors' => [
         'generic' => 'A művelet nem hajtható végre.',
         'reject_reason_required' => 'Adj meg legfeljebb 500 karakteres indokot. Ne írj bele a vevő személyes adatát.',
         'invalid_batch' => 'Válassz 1 és 50 közötti számú rendelést.',
         'reconcile_not_halted' => 'Nincs megállított egyeztetés, amit meg lehetne erősíteni.',
+        'customer_rejected' => 'A vevőt nem sikerült vevőtörzs-rekordhoz kötni.',
+        'order_not_documentable' => 'Bizonylat csak jóváhagyott rendeléshez készíthető.',
+        'buyer_incomplete' => 'A rendelésben nincs használható vevőnév vagy ország.',
+        'draft_rejected' => 'A rendelésből nem hozható létre számlapiszkozat.',
+        'draft_totals_mismatch' => 'A számlapiszkozat összegei eltérnek a rendelés összegeitől, ezért nem jött létre piszkozat.',
+        'invoicing_unavailable' => 'A számlapiszkozat ehhez a fiókhoz nem érhető el.',
         'publish_unsupported' => 'Ez a kapcsolat nem támogatja a termékek közzétételét, mert a bolt nem tud saját azonosítót tárolni a terméken.',
         'order_not_approvable' => 'Ez a rendelés a jelenlegi állapotában nem hagyható jóvá.',
         'order_not_rejectable' => 'Ez a rendelés a jelenlegi állapotában nem utasítható el.',
