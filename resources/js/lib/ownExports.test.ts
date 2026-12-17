@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+    checkDownload,
     createExport,
     downloadUrl,
     isActive,
     listExports,
     typesFor,
     validateRange,
+    withExpiry,
 } from '@/lib/ownExports';
 import type { OwnExport } from '@/lib/ownExports';
 
@@ -21,6 +23,7 @@ const row: OwnExport = {
     bytes: null,
     sha256: null,
     error_code: null,
+    include_private_buyer_data: null,
     created_at: '2026-12-17T10:00:00Z',
     completed_at: null,
     expires_at: null,
@@ -79,7 +82,25 @@ describe('listExports', () => {
     it('returns the rows', async () => {
         const result = await listExports(respond(200, { data: [row] }));
 
-        expect(result).toEqual({ kind: 'ok', exports: [row] });
+        expect(result).toEqual({
+            kind: 'ok',
+            exports: [row],
+            includePrivateBuyerDataDefault: true,
+        });
+    });
+
+    it('reads the default of the buyer data switch from the meta', async () => {
+        const result = await listExports(
+            respond(200, {
+                data: [],
+                meta: { include_private_buyer_data_default: false },
+            }),
+        );
+
+        expect(result).toMatchObject({
+            kind: 'ok',
+            includePrivateBuyerDataDefault: false,
+        });
     });
 
     it('reports unavailable for 403 and 404', async () => {
@@ -171,6 +192,67 @@ describe('createExport', () => {
             kind: 'forbidden',
         });
         expect(await createExport(payload, '', respond(500))).toEqual({
+            kind: 'error',
+        });
+    });
+});
+
+describe('withExpiry', () => {
+    it('marks a ready export that can no longer be downloaded as expired', () => {
+        expect(withExpiry({ ...row, status: 'ready' }).status).toBe('expired');
+        expect(
+            withExpiry({ ...row, status: 'ready', downloadable: true }).status,
+        ).toBe('ready');
+        expect(withExpiry({ ...row, status: 'failed' }).status).toBe('failed');
+    });
+});
+
+describe('checkDownload', () => {
+    const ready = { ...row, status: 'ready' as const, downloadable: true };
+
+    it('allows a downloadable export', async () => {
+        const impl = respond(200, { data: ready });
+
+        expect(await checkDownload(5, impl)).toEqual({ kind: 'ok' });
+        const call = (impl as unknown as ReturnType<typeof vi.fn>).mock
+            .calls[0] as [string];
+        expect(call[0]).toBe('/app/invoicing/own/exports/5');
+    });
+
+    it('reports an export that is no longer downloadable as expired', async () => {
+        expect(
+            await checkDownload(
+                5,
+                respond(200, { data: { ...ready, downloadable: false } }),
+            ),
+        ).toEqual({ kind: 'expired' });
+    });
+
+    it('reports an export that is still being prepared as not ready', async () => {
+        expect(
+            await checkDownload(
+                5,
+                respond(200, {
+                    data: { ...row, status: 'running', downloadable: false },
+                }),
+            ),
+        ).toEqual({ kind: 'not_ready' });
+    });
+
+    it('maps the statuses of the server', async () => {
+        expect(await checkDownload(5, respond(410))).toEqual({
+            kind: 'expired',
+        });
+        expect(await checkDownload(5, respond(409))).toEqual({
+            kind: 'not_ready',
+        });
+        expect(await checkDownload(5, respond(404))).toEqual({
+            kind: 'unavailable',
+        });
+        expect(await checkDownload(5, respond(403))).toEqual({
+            kind: 'unavailable',
+        });
+        expect(await checkDownload(5, respond(500))).toEqual({
             kind: 'error',
         });
     });

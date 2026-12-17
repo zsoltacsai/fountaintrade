@@ -24,6 +24,7 @@ return [
             'from_number' => 'Kezdő sorszám',
             'to_number' => 'Záró sorszám',
             'submit' => 'Export indítása',
+            'private_data' => 'Magánszemély vevők nevét és címét is tartalmazza',
         ],
         'type' => [
             'tax_audit' => 'Adóhatósági ellenőrzési adatexport',
@@ -37,7 +38,9 @@ return [
         'confirm' => [
             'title' => 'Biztosan elindítod az exportot?',
             'body' => ':type, tartomány: :from – :to.',
-            'privacy' => 'A csomag a vevők adatait (név, cím, adószám) tartalmazza. Csak arra használd, akinek jogosan átadhatod; a letöltési hivatkozás 7 napig él.',
+            'privacy_audit_with' => 'A csomag a vevők adatait, a magánszemély vevők nevét és címét is tartalmazza. Csak arra használd, akinek jogosan átadhatod; a letöltési hivatkozás 7 napig él.',
+            'privacy_audit_without' => 'A csomag a vevők adatait tartalmazza, a magánszemély vevők neve és címe nélkül. Csak arra használd, akinek jogosan átadhatod; a letöltési hivatkozás 7 napig él.',
+            'privacy_pdf' => 'A PDF-ek a vevők adatait (név, cím, adószám) tartalmazzák. Csak arra használd, akinek jogosan átadhatod; a letöltési hivatkozás 7 napig él.',
             'cancel' => 'Mégse',
             'accept' => 'Export indítása',
         ],
@@ -59,6 +62,11 @@ return [
             'ready' => 'Kész',
             'failed' => 'Sikertelen',
             'expired' => 'Lejárt',
+        ],
+        'download' => [
+            'expired' => 'Ez az export közben lejárt, már nem tölthető le. Indíts újat.',
+            'not_ready' => 'Az export még nem kész; próbáld újra, ha kész lett.',
+            'failed' => 'A letöltés most nem indítható; próbáld újra később.',
         ],
         'error' => [
             'too_many_documents' => 'A tartományban túl sok bizonylat van; szűkítsd a tartományt.',

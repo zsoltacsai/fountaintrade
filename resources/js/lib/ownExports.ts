@@ -21,6 +21,7 @@ export type OwnExport = {
     bytes: number | null;
     sha256: string | null;
     error_code: string | null;
+    include_private_buyer_data: boolean | null;
     created_at: string | null;
     completed_at: string | null;
     expires_at: string | null;
@@ -32,10 +33,15 @@ export type ExportRequest = {
     range_kind: RangeKind;
     from: string;
     to: string;
+    include_private_buyer_data?: boolean;
 };
 
 export type ExportListResult =
-    | { kind: 'ok'; exports: OwnExport[] }
+    | {
+          kind: 'ok';
+          exports: OwnExport[];
+          includePrivateBuyerDataDefault: boolean;
+      }
     | { kind: 'unavailable' }
     | { kind: 'error' };
 
@@ -44,6 +50,13 @@ export type ExportCreateResult =
     | { kind: 'invalid'; message: string | null }
     | { kind: 'throttled' }
     | { kind: 'forbidden' }
+    | { kind: 'error' };
+
+export type DownloadCheck =
+    | { kind: 'ok' }
+    | { kind: 'expired' }
+    | { kind: 'not_ready' }
+    | { kind: 'unavailable' }
     | { kind: 'error' };
 
 export type RangeProblem = 'incomplete' | 'order' | 'format';
@@ -97,6 +110,12 @@ export function validateRange(
     return null;
 }
 
+export function withExpiry(item: OwnExport): OwnExport {
+    return item.status === 'ready' && !item.downloadable
+        ? { ...item, status: 'expired' }
+        : item;
+}
+
 export function typesFor(permissions: {
     audit: boolean;
     pdf: boolean;
@@ -141,9 +160,17 @@ export async function listExports(
             return { kind: 'error' };
         }
 
-        const body = (await response.json()) as { data: OwnExport[] };
+        const body = (await response.json()) as {
+            data: OwnExport[];
+            meta?: { include_private_buyer_data_default?: boolean };
+        };
 
-        return { kind: 'ok', exports: body.data };
+        return {
+            kind: 'ok',
+            exports: body.data,
+            includePrivateBuyerDataDefault:
+                body.meta?.include_private_buyer_data_default ?? true,
+        };
     } catch {
         return { kind: 'error' };
     }
@@ -208,4 +235,54 @@ function firstError(
     const preferred = errors.export ?? Object.values(errors)[0];
 
     return preferred?.[0] ?? null;
+}
+
+export async function checkDownload(
+    id: number,
+    fetchImpl: FetchLike = fetch,
+): Promise<DownloadCheck> {
+    try {
+        const response = await fetchImpl(`${exportsUrl}/${id}`, {
+            headers: jsonHeaders(),
+            credentials: 'same-origin',
+        });
+
+        if (response.status === 410) {
+            return { kind: 'expired' };
+        }
+
+        if (response.status === 409) {
+            return { kind: 'not_ready' };
+        }
+
+        if (response.status === 403 || response.status === 404) {
+            return { kind: 'unavailable' };
+        }
+
+        if (!response.ok) {
+            return { kind: 'error' };
+        }
+
+        const body = (await response.json()) as { data: OwnExport };
+
+        if (body.data.downloadable) {
+            return { kind: 'ok' };
+        }
+
+        return body.data.status === 'ready' || body.data.status === 'expired'
+            ? { kind: 'expired' }
+            : { kind: 'not_ready' };
+    } catch {
+        return { kind: 'error' };
+    }
+}
+
+export function startDownload(id: number): void {
+    const link = document.createElement('a');
+    link.href = downloadUrl(id);
+    link.download = '';
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
 }

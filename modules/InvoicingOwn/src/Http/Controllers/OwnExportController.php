@@ -27,7 +27,10 @@ final readonly class OwnExportController
             $this->fail($refused);
         }
 
-        return response()->json(['data' => array_map(self::present(...), $recent)]);
+        return response()->json([
+            'data' => array_map(self::present(...), $recent),
+            'meta' => ['include_private_buyer_data_default' => $this->exports->privateBuyerDataDefault()],
+        ]);
     }
 
     public function store(RequestOwnExportRequest $request): JsonResponse
@@ -43,6 +46,7 @@ final readonly class OwnExportController
                 (string) $request->validated('to'),
                 $request->ip(),
                 $request->userAgent(),
+                $request->has('include_private_buyer_data') ? $request->boolean('include_private_buyer_data') : null,
             );
         } catch (ExportRefused $refused) {
             $this->fail($refused);
@@ -99,6 +103,7 @@ final readonly class OwnExportController
             'bytes' => $export->file_bytes,
             'sha256' => $export->file_sha256,
             'error_code' => $export->error_code,
+            'include_private_buyer_data' => $export->include_private_buyer_data,
             'created_at' => $export->created_at->toIso8601String(),
             'completed_at' => $export->completed_at?->toIso8601String(),
             'expires_at' => $export->expires_at?->toIso8601String(),

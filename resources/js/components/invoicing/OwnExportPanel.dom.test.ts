@@ -28,6 +28,7 @@ function row(overrides: Partial<OwnExport> = {}): OwnExport {
         bytes: 2048,
         sha256: 'abc',
         error_code: null,
+        include_private_buyer_data: null,
         created_at: '2026-12-17T10:00:00Z',
         completed_at: '2026-12-17T10:01:00Z',
         expires_at: '2026-12-24T10:01:00Z',
@@ -45,6 +46,7 @@ type Reply = { status: number; body?: unknown };
 const calls: { url: string; init?: RequestInit }[] = [];
 let listReplies: Reply[] = [];
 let createReply: Reply = { status: 202, body: { data: row({ id: 99 }) } };
+let showReply: Reply = { status: 200, body: { data: row() } };
 
 function reply(value: Reply): Response {
     return {
@@ -61,6 +63,10 @@ const fetchStub = vi.fn(async (url: string, init?: RequestInit) => {
         return reply(createReply);
     }
 
+    if (/\/exports\/\d+$/.test(url)) {
+        return reply(showReply);
+    }
+
     const next = listReplies.length > 1 ? listReplies.shift()! : listReplies[0];
 
     return reply(next);
@@ -72,6 +78,7 @@ beforeEach(() => {
     calls.length = 0;
     listReplies = [{ status: 200, body: { data: [] } }];
     createReply = { status: 202, body: { data: row({ id: 99 }) } };
+    showReply = { status: 200, body: { data: row() } };
     document.cookie = 'XSRF-TOKEN=token-1';
     vi.stubGlobal('fetch', fetchStub);
 });
@@ -129,6 +136,20 @@ async function choose(name: string, value: string): Promise<void> {
     const select = el<HTMLSelectElement>(name)!;
     select.value = value;
     select.dispatchEvent(new Event('change'));
+    await settle();
+}
+
+async function toggle(name: string): Promise<void> {
+    const box = el<HTMLInputElement>(name)!;
+    box.checked = !box.checked;
+    box.dispatchEvent(new Event('change'));
+    await settle();
+}
+
+async function follow(name: string): Promise<void> {
+    el(name)?.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true }),
+    );
     await settle();
 }
 
@@ -286,6 +307,7 @@ describe('own export panel', () => {
             range_kind: 'date',
             from: '2026-01-01',
             to: '2026-01-31',
+            include_private_buyer_data: true,
         });
         const headers = (post.init ?? {}).headers as Record<string, string>;
         expect(headers['X-XSRF-TOKEN']).toBe('token-1');
@@ -351,6 +373,167 @@ describe('own export panel', () => {
         expect(el('own-export-error')?.textContent).toContain(
             'invoicing-own::exports.ui.error.throttled',
         );
+    });
+
+    it('starts with the switch of the backend default', async () => {
+        listReplies = [
+            {
+                status: 200,
+                body: {
+                    data: [],
+                    meta: { include_private_buyer_data_default: false },
+                },
+            },
+        ];
+
+        await mountPanel();
+
+        expect(el<HTMLInputElement>('own-export-private')?.checked).toBe(false);
+    });
+
+    it('sends the switch on and confirms with the matching text', async () => {
+        await mountPanel();
+        await fillRange();
+
+        expect(el<HTMLInputElement>('own-export-private')?.checked).toBe(true);
+        await click('own-export-submit');
+        expect(el('own-export-confirm-privacy')?.textContent?.trim()).toBe(
+            'invoicing-own::exports.ui.confirm.privacy_audit_with',
+        );
+        await click('own-export-confirm-submit');
+
+        expect(
+            JSON.parse(posts()[0].init?.body as string)
+                .include_private_buyer_data,
+        ).toBe(true);
+    });
+
+    it('sends the switch off and confirms with the matching text', async () => {
+        await mountPanel();
+        await fillRange();
+
+        await toggle('own-export-private');
+        await click('own-export-submit');
+
+        expect(el('own-export-confirm-privacy')?.textContent?.trim()).toBe(
+            'invoicing-own::exports.ui.confirm.privacy_audit_without',
+        );
+        await click('own-export-confirm-submit');
+
+        expect(
+            JSON.parse(posts()[0].init?.body as string)
+                .include_private_buyer_data,
+        ).toBe(false);
+    });
+
+    it('does not offer the switch for a pdf bundle and sends no choice', async () => {
+        await mountPanel();
+        await choose('own-export-type', 'pdf_bundle');
+
+        expect(el('own-export-private')).toBeNull();
+
+        await fillRange();
+        await click('own-export-submit');
+        expect(el('own-export-confirm-privacy')?.textContent?.trim()).toBe(
+            'invoicing-own::exports.ui.confirm.privacy_pdf',
+        );
+        await click('own-export-confirm-submit');
+
+        expect(JSON.parse(posts()[0].init?.body as string)).not.toHaveProperty(
+            'include_private_buyer_data',
+        );
+    });
+
+    it('downloads a package that is still available after a check', async () => {
+        listReplies = [{ status: 200, body: { data: [row({ id: 7 })] } }];
+        showReply = { status: 200, body: { data: row({ id: 7 }) } };
+        const click$ = vi
+            .spyOn(HTMLAnchorElement.prototype, 'click')
+            .mockImplementation(() => undefined);
+
+        await mountPanel();
+        await follow('own-export-download');
+
+        expect(calls.map((call) => call.url)).toContain(
+            '/app/invoicing/own/exports/7',
+        );
+        expect(click$).toHaveBeenCalledTimes(1);
+        expect(
+            (click$.mock.contexts[0] as HTMLAnchorElement).getAttribute('href'),
+        ).toBe('/app/invoicing/own/exports/7/download');
+        expect(el('own-export-error')).toBeNull();
+        click$.mockRestore();
+    });
+
+    it('does not navigate to an export that expired meanwhile (410)', async () => {
+        listReplies = [
+            { status: 200, body: { data: [row({ id: 7 })] } },
+            {
+                status: 200,
+                body: {
+                    data: [
+                        row({ id: 7, status: 'ready', downloadable: false }),
+                    ],
+                },
+            },
+        ];
+        showReply = { status: 410 };
+        const click$ = vi
+            .spyOn(HTMLAnchorElement.prototype, 'click')
+            .mockImplementation(() => undefined);
+
+        await mountPanel();
+        await follow('own-export-download');
+
+        expect(click$).not.toHaveBeenCalled();
+        expect(el('own-export-error')?.textContent).toContain(
+            'invoicing-own::exports.ui.download.expired',
+        );
+        expect(el('own-export-download')).toBeNull();
+        expect(el('own-export-status')?.textContent).toContain(
+            'invoicing-own::exports.ui.status.expired',
+        );
+        click$.mockRestore();
+    });
+
+    it('treats an export that is no longer downloadable as expired', async () => {
+        listReplies = [{ status: 200, body: { data: [row({ id: 7 })] } }];
+        showReply = {
+            status: 200,
+            body: {
+                data: row({ id: 7, status: 'ready', downloadable: false }),
+            },
+        };
+        const click$ = vi
+            .spyOn(HTMLAnchorElement.prototype, 'click')
+            .mockImplementation(() => undefined);
+
+        await mountPanel();
+        await follow('own-export-download');
+
+        expect(click$).not.toHaveBeenCalled();
+        expect(el('own-export-error')?.textContent).toContain(
+            'invoicing-own::exports.ui.download.expired',
+        );
+        expect(el('own-export-download')).toBeNull();
+        click$.mockRestore();
+    });
+
+    it('reports a failed download check', async () => {
+        listReplies = [{ status: 200, body: { data: [row({ id: 7 })] } }];
+        showReply = { status: 500 };
+        const click$ = vi
+            .spyOn(HTMLAnchorElement.prototype, 'click')
+            .mockImplementation(() => undefined);
+
+        await mountPanel();
+        await follow('own-export-download');
+
+        expect(click$).not.toHaveBeenCalled();
+        expect(el('own-export-error')?.textContent).toContain(
+            'invoicing-own::exports.ui.download.failed',
+        );
+        click$.mockRestore();
     });
 
     it('polls while an export is running and stops when it is done', async () => {

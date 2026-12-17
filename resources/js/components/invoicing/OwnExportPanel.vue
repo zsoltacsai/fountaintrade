@@ -16,13 +16,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useI18n } from '@/composables/useI18n';
 import {
+    checkDownload,
     createExport,
     downloadUrl,
     guideUrl,
     isActive,
     listExports,
+    startDownload,
     typesFor,
     validateRange,
+    withExpiry,
 } from '@/lib/ownExports';
 import type {
     ExportStatus,
@@ -52,6 +55,8 @@ const types = computed(() =>
 );
 const type = ref<ExportType>(types.value[0] ?? 'pdf_bundle');
 const rangeKind = ref<RangeKind>('date');
+const includePrivate = ref(true);
+let defaultsApplied = false;
 const from = ref('');
 const to = ref('');
 const problem = ref<RangeProblem | null>(null);
@@ -80,6 +85,18 @@ const problemLabels = computed<Record<RangeProblem, string>>(() => ({
     order: t('invoicing-own::exports.ui.problem.order'),
     format: t('invoicing-own::exports.ui.problem.format'),
 }));
+
+const isAudit = computed(() => type.value === 'tax_audit');
+
+const privacyText = computed(() => {
+    if (!isAudit.value) {
+        return t('invoicing-own::exports.ui.confirm.privacy_pdf');
+    }
+
+    return includePrivate.value
+        ? t('invoicing-own::exports.ui.confirm.privacy_audit_with')
+        : t('invoicing-own::exports.ui.confirm.privacy_audit_without');
+});
 
 const messageClass = computed(() =>
     messageIsError.value ? 'text-destructive' : 'text-muted-foreground',
@@ -142,7 +159,12 @@ async function refresh(): Promise<void> {
     if (result.kind === 'ok') {
         available.value = true;
         loadFailed.value = false;
-        rows.value = result.exports;
+        rows.value = result.exports.map(withExpiry);
+
+        if (!defaultsApplied) {
+            includePrivate.value = result.includePrivateBuyerDataDefault;
+            defaultsApplied = true;
+        }
     } else if (result.kind === 'unavailable') {
         available.value = false;
     } else if (!available.value) {
@@ -185,6 +207,34 @@ function setMessage(text: string, isError: boolean): void {
     messageIsError.value = isError;
 }
 
+async function download(item: OwnExport): Promise<void> {
+    const check = await checkDownload(item.id);
+
+    if (check.kind === 'ok') {
+        message.value = null;
+        startDownload(item.id);
+
+        return;
+    }
+
+    if (check.kind === 'expired') {
+        rows.value = rows.value.map((row) =>
+            row.id === item.id
+                ? { ...row, status: 'expired' as const, downloadable: false }
+                : row,
+        );
+        setMessage(t('invoicing-own::exports.ui.download.expired'), true);
+    } else if (check.kind === 'not_ready') {
+        setMessage(t('invoicing-own::exports.ui.download.not_ready'), true);
+    } else if (check.kind === 'unavailable') {
+        setMessage(t('invoicing-own::exports.ui.error.forbidden'), true);
+    } else {
+        setMessage(t('invoicing-own::exports.ui.download.failed'), true);
+    }
+
+    await refresh();
+}
+
 async function submit(): Promise<void> {
     submitting.value = true;
 
@@ -194,6 +244,9 @@ async function submit(): Promise<void> {
             range_kind: rangeKind.value,
             from: from.value.trim(),
             to: to.value.trim(),
+            ...(isAudit.value
+                ? { include_private_buyer_data: includePrivate.value }
+                : {}),
         },
         document.cookie,
     );
@@ -203,7 +256,7 @@ async function submit(): Promise<void> {
 
     if (result.kind === 'ok') {
         rows.value = [
-            result.export,
+            withExpiry(result.export),
             ...rows.value.filter((item) => item.id !== result.export.id),
         ];
         setMessage(t('invoicing-own::exports.ui.notice.created'), false);
@@ -253,6 +306,17 @@ async function submit(): Promise<void> {
                 t('invoicing-own::exports.ui.error.load')
             }}</AlertDescription>
         </Alert>
+
+        <p
+            v-if="message !== null"
+            class="text-sm"
+            :class="messageClass"
+            :data-test="
+                messageIsError ? 'own-export-error' : 'own-export-notice'
+            "
+        >
+            {{ message }}
+        </p>
 
         <form
             v-if="types.length > 0"
@@ -325,23 +389,25 @@ async function submit(): Promise<void> {
                 />
             </div>
 
+            <div v-if="isAudit" class="flex items-center gap-2 sm:col-span-2">
+                <input
+                    id="own-export-private"
+                    v-model="includePrivate"
+                    type="checkbox"
+                    class="size-4"
+                    data-test="own-export-private"
+                />
+                <Label for="own-export-private">{{
+                    t('invoicing-own::exports.ui.form.private_data')
+                }}</Label>
+            </div>
+
             <p
                 v-if="problem !== null"
                 class="text-sm text-destructive sm:col-span-2"
                 data-test="own-export-problem"
             >
                 {{ problemLabels[problem] }}
-            </p>
-
-            <p
-                v-if="message !== null"
-                class="text-sm sm:col-span-2"
-                :class="messageClass"
-                :data-test="
-                    messageIsError ? 'own-export-error' : 'own-export-notice'
-                "
-            >
-                {{ message }}
             </p>
 
             <div class="sm:col-span-2">
@@ -410,6 +476,7 @@ async function submit(): Promise<void> {
                         class="font-medium underline underline-offset-4"
                         data-test="own-export-download"
                         download
+                        @click.prevent="download(item)"
                     >
                         {{ t('invoicing-own::exports.ui.list.download') }}
                     </a>
@@ -435,7 +502,7 @@ async function submit(): Promise<void> {
                     }}</DialogDescription>
                 </DialogHeader>
                 <p class="text-sm" data-test="own-export-confirm-privacy">
-                    {{ t('invoicing-own::exports.ui.confirm.privacy') }}
+                    {{ privacyText }}
                 </p>
                 <DialogFooter class="gap-2">
                     <Button

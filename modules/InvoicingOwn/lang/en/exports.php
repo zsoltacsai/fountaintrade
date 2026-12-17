@@ -24,6 +24,7 @@ return [
             'from_number' => 'First number',
             'to_number' => 'Last number',
             'submit' => 'Start export',
+            'private_data' => 'Include the name and address of private-person buyers',
         ],
         'type' => [
             'tax_audit' => 'Tax authority audit data export',
@@ -37,7 +38,9 @@ return [
         'confirm' => [
             'title' => 'Start the export?',
             'body' => ':type, range: :from – :to.',
-            'privacy' => 'The package contains buyer data (name, address, tax number). Only share it with someone entitled to receive it; the download link stays valid for 7 days.',
+            'privacy_audit_with' => 'The package contains buyer data, including the name and address of private-person buyers. Only share it with someone entitled to receive it; the download link stays valid for 7 days.',
+            'privacy_audit_without' => 'The package contains buyer data without the name and address of private-person buyers. Only share it with someone entitled to receive it; the download link stays valid for 7 days.',
+            'privacy_pdf' => 'The PDFs contain buyer data (name, address, tax number). Only share them with someone entitled to receive them; the download link stays valid for 7 days.',
             'cancel' => 'Cancel',
             'accept' => 'Start export',
         ],
@@ -59,6 +62,11 @@ return [
             'ready' => 'Ready',
             'failed' => 'Failed',
             'expired' => 'Expired',
+        ],
+        'download' => [
+            'expired' => 'This export has expired in the meantime and can no longer be downloaded. Start a new one.',
+            'not_ready' => 'The export is not ready yet; try again when it is done.',
+            'failed' => 'The download cannot be started right now; try again later.',
         ],
         'error' => [
             'too_many_documents' => 'There are too many documents in the range; narrow it down.',
