@@ -229,7 +229,7 @@ final class SyncMonitorTest extends TestCase
         $failed = $this->item($this->linkIds[1], 'stock', OutboundItem::FAILED, error: 'store_rejected', attempts: 2);
         $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => ''];
 
-        $this->get(route('channels.sync.show', $this->connectionId), $headers)
+        $this->get(route('channels.sync.show', $this->connectionId))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('channels/sync/Show')
