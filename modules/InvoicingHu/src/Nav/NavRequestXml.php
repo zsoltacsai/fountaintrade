@@ -15,6 +15,9 @@ final class NavRequestXml
 
     private const string COMMON_NAMESPACE = 'http://schemas.nav.gov.hu/NTCA/1.0/common';
 
+    /**
+     * @param  list<array{operation: string, content: string}>  $signedInvoices
+     */
     public static function build(
         string $rootElement,
         NavTechnicalUserCredentials $credentials,
@@ -22,6 +25,7 @@ final class NavRequestXml
         string $requestId,
         DateTimeImmutable $timestamp,
         ?Closure $body = null,
+        array $signedInvoices = [],
     ): string {
         $writer = new XMLWriter;
         $writer->openMemory();
@@ -39,7 +43,7 @@ final class NavRequestXml
         $writer->writeElement('common:login', (string) $credentials->secret('login'));
         self::crypto($writer, 'common:passwordHash', NavRequestSigner::passwordHash((string) $credentials->secret('password')), 'SHA-512');
         $writer->writeElement('common:taxNumber', (string) $credentials->secret('tax_number'));
-        self::crypto($writer, 'common:requestSignature', NavRequestSigner::requestSignature($requestId, $timestamp, (string) $credentials->secret('signing_key')), 'SHA3-512');
+        self::crypto($writer, 'common:requestSignature', NavRequestSigner::requestSignature($requestId, $timestamp, (string) $credentials->secret('signing_key'), $signedInvoices), 'SHA3-512');
         $writer->endElement();
         self::software($writer, $software);
 

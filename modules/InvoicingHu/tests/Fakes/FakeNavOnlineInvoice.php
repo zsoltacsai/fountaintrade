@@ -34,6 +34,24 @@ final class FakeNavOnlineInvoice
     public ?Closure $beforeResponse = null;
 
     /**
+     * @var array<string, array{requestId: string, insDate: int, items: list<array{index: int, operation: string, content: string}>}>
+     */
+    public array $transactions = [];
+
+    /**
+     * @var list<array{status: string, messages: list<array{level: string, code: string, tag: string, line: int}>}>
+     */
+    public array $statusScript = [];
+
+    public bool $loseResponseAfterProcessing = false;
+
+    public bool $loseRequest = false;
+
+    public int $listPageSize = 100;
+
+    private int $sequence = 0;
+
+    /**
      * @param  array<string, array{password: string, signing_key: string, exchange_key: string, tax_number: string}>  $accounts
      */
     public function __construct(private readonly array $accounts) {}
@@ -103,7 +121,13 @@ final class FakeNavOnlineInvoice
 
         $timestamp = $this->first($document, 'timestamp');
         $compact = preg_replace('/[-:T]/', '', substr($timestamp, 0, 19));
-        $expected = strtoupper(hash('sha3-512', $requestId.$compact.$account['signing_key']));
+        $invoiceHashes = '';
+
+        foreach ($document->xpath('//*[local-name()="invoiceOperation"][*[local-name()="invoiceData"]]') ?: [] as $item) {
+            $invoiceHashes .= strtoupper(hash('sha3-512', $this->childText($item, 'invoiceOperation').$this->childText($item, 'invoiceData')));
+        }
+
+        $expected = strtoupper(hash('sha3-512', $requestId.$compact.$account['signing_key'].$invoiceHashes));
 
         if ($expected !== $this->first($document, 'requestSignature')) {
             return $this->error('INVALID_REQUEST_SIGNATURE', 401);
@@ -116,6 +140,10 @@ final class FakeNavOnlineInvoice
         return match ($operation) {
             'tokenExchange' => $this->tokenResponse($account['exchange_key'], $requestId),
             'queryTaxpayer' => $this->taxpayerResponse($requestId),
+            'manageInvoice' => $this->manageInvoiceResponse($document, $requestId),
+            'queryTransactionStatus' => $this->statusResponse($document, $requestId),
+            'queryTransactionList' => $this->listResponse($document, $requestId),
+            'queryInvoiceCheck' => $this->checkResponse($document, $requestId),
             default => $this->error('INVALID_REQUEST', 400),
         };
     }
@@ -130,6 +158,108 @@ final class FakeNavOnlineInvoice
     private function taxpayerResponse(string $requestId): mixed
     {
         return $this->ok('QueryTaxpayerResponse', $requestId, '<infoDate>2026-12-16T10:00:00.000Z</infoDate><taxpayerValidity>true</taxpayerValidity><taxpayerData><taxpayerName>Minta Kereskedelmi Kft.</taxpayerName><taxNumberDetail><taxpayerId>12345678</taxpayerId></taxNumberDetail></taxpayerData>');
+    }
+
+    private function manageInvoiceResponse(SimpleXMLElement $document, string $requestId): mixed
+    {
+        if ($this->first($document, 'exchangeToken') !== self::TOKEN) {
+            return $this->error('INVALID_EXCHANGE_TOKEN', 400);
+        }
+
+        if ($this->loseRequest) {
+            throw new ConnectionException('operation timed out');
+        }
+
+        $items = [];
+
+        foreach ($document->xpath('//*[local-name()="invoiceOperation"][*[local-name()="invoiceData"]]') ?: [] as $item) {
+            $items[] = [
+                'index' => (int) $this->childText($item, 'index'),
+                'operation' => $this->childText($item, 'invoiceOperation'),
+                'content' => (string) base64_decode($this->childText($item, 'invoiceData'), true),
+            ];
+        }
+
+        $transactionId = 'TRX'.str_pad((string) ++$this->sequence, 6, '0', STR_PAD_LEFT);
+        $this->transactions[$transactionId] = ['requestId' => $requestId, 'insDate' => now()->getTimestamp(), 'items' => $items];
+
+        if ($this->loseResponseAfterProcessing) {
+            throw new ConnectionException('operation timed out');
+        }
+
+        return $this->ok('ManageInvoiceResponse', $requestId, '<transactionId>'.$transactionId.'</transactionId>');
+    }
+
+    private function statusResponse(SimpleXMLElement $document, string $requestId): mixed
+    {
+        $transactionId = $this->first($document, 'transactionId');
+        $transaction = $this->transactions[$transactionId] ?? null;
+
+        if ($transaction === null) {
+            return $this->error('INVALID_REQUEST', 400);
+        }
+
+        $script = array_shift($this->statusScript) ?? ['status' => 'DONE', 'messages' => []];
+        $withOriginal = $this->first($document, 'returnOriginalRequest') === 'true';
+        $results = '';
+
+        foreach ($transaction['items'] as $item) {
+            $messages = '';
+
+            foreach ($script['messages'] as $message) {
+                $messages .= '<businessValidationMessages><validationResultCode>'.$message['level'].'</validationResultCode><validationErrorCode>'.$message['code'].'</validationErrorCode><message>Buyer Kiss Anna, Titkos utca 9. rejected</message><pointer><tag>'.$message['tag'].'</tag><value>Kiss Anna</value><line>'.$message['line'].'</line></pointer></businessValidationMessages>';
+            }
+
+            $results .= '<processingResult><index>'.$item['index'].'</index><invoiceStatus>'.$script['status'].'</invoiceStatus>'.$messages.'<compressedContentIndicator>false</compressedContentIndicator>'
+                .($withOriginal ? '<originalRequest>'.base64_encode($item['content']).'</originalRequest>' : '').'</processingResult>';
+        }
+
+        return $this->ok('QueryTransactionStatusResponse', $requestId, '<processingResults>'.$results.'<originalRequestVersion>3.0</originalRequestVersion></processingResults>');
+    }
+
+    private function listResponse(SimpleXMLElement $document, string $requestId): mixed
+    {
+        $from = strtotime($this->first($document, 'dateTimeFrom'));
+        $to = strtotime($this->first($document, 'dateTimeTo'));
+        $page = max(1, (int) $this->first($document, 'page'));
+        $inRange = [];
+
+        foreach ($this->transactions as $id => $transaction) {
+            if ($transaction['insDate'] >= $from && $transaction['insDate'] <= $to) {
+                $inRange[$id] = $transaction;
+            }
+        }
+
+        $pages = max(1, (int) ceil(count($inRange) / $this->listPageSize));
+        $slice = array_slice($inRange, ($page - 1) * $this->listPageSize, $this->listPageSize, true);
+        $rows = '';
+
+        foreach ($slice as $id => $transaction) {
+            $rows .= '<transaction><insDate>'.gmdate('Y-m-d\TH:i:s', $transaction['insDate']).'.000Z</insDate><insCusUser>techuser</insCusUser><source>MGM</source><transactionId>'.$id.'</transactionId><requestStatus>FINISHED</requestStatus><technicalAnnulment>false</technicalAnnulment><originalRequestVersion>3.0</originalRequestVersion><itemCount>'.count($transaction['items']).'</itemCount></transaction>';
+        }
+
+        return $this->ok('QueryTransactionListResponse', $requestId, '<transactionListResult><currentPage>'.$page.'</currentPage><availablePage>'.$pages.'</availablePage>'.$rows.'</transactionListResult>');
+    }
+
+    private function checkResponse(SimpleXMLElement $document, string $requestId): mixed
+    {
+        $number = $this->first($document, 'invoiceNumber');
+        $exists = false;
+
+        foreach ($this->transactions as $transaction) {
+            foreach ($transaction['items'] as $item) {
+                $exists = $exists || str_contains($item['content'], '<invoiceNumber>'.$number.'</invoiceNumber>');
+            }
+        }
+
+        return $this->ok('QueryInvoiceCheckResponse', $requestId, '<invoiceCheckResult>'.($exists ? 'true' : 'false').'</invoiceCheckResult>');
+    }
+
+    private function childText(SimpleXMLElement $node, string $name): string
+    {
+        $nodes = $node->xpath('./*[local-name()="'.$name.'"]');
+
+        return is_array($nodes) && $nodes !== [] ? trim((string) $nodes[0]) : '';
     }
 
     private function ok(string $root, string $requestId, string $payload): mixed

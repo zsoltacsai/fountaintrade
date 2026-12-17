@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingHu\Profile;
 
+use Closure;
 use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Invoicing\Contracts\BuyerTaxpayerStatus;
@@ -49,7 +50,7 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile
         self::EXEMPT_CODE => 0,
     ];
 
-    public function __construct(private FeatureFlags $features) {}
+    public function __construct(private FeatureFlags $features, private ?Closure $reporter = null) {}
 
     public function countryCode(): string
     {
@@ -139,7 +140,7 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile
 
     public function reporter(): TaxAuthorityReporter
     {
-        return new UnavailableTaxAuthorityReporter;
+        return $this->reporter === null ? new UnavailableTaxAuthorityReporter : ($this->reporter)();
     }
 
     public function disclosure(): CountryDisclosure

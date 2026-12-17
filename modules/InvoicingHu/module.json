@@ -1,6 +1,6 @@
 {
     "name": "invoicing-hu",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "description": "Hungarian invoice country profile: mandatory content, first-release scope, legal texts and template for the own invoicer.",
     "requires": {
         "core": "^2.0",
@@ -17,6 +17,10 @@
         "invoicing-hu.nav-reporting": {
             "description": "NAV Online Számla technical user key management for the tenant. The production environment additionally needs the INVOICING_HU_NAV_PRODUCTION_ENABLED switch.",
             "since": "2.1.0"
+        },
+        "invoicing-hu.nav-production": {
+            "description": "Tenant switch for reporting invoices to the NAV Online Számla production host. It takes effect only when the INVOICING_HU_NAV_PRODUCTION_ENABLED switch is on; otherwise reporting uses the NAV test host.",
+            "since": "2.3.0"
         }
     },
     "providers": [

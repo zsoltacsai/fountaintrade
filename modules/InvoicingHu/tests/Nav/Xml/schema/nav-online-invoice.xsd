@@ -3,4 +3,5 @@
     <xs:import namespace="http://schemas.nav.gov.hu/NTCA/1.0/common" schemaLocation="common.xsd"/>
     <xs:import namespace="http://schemas.nav.gov.hu/OSA/3.0/base" schemaLocation="invoiceBase.xsd"/>
     <xs:import namespace="http://schemas.nav.gov.hu/OSA/3.0/data" schemaLocation="invoiceData.xsd"/>
+    <xs:import namespace="http://schemas.nav.gov.hu/OSA/3.0/api" schemaLocation="invoiceApi.xsd"/>
 </xs:schema>

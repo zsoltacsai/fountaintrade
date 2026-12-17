@@ -11,6 +11,8 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfileRegistry;
 use FountainTrade\Invoicing\Contracts\Country\TaxAuthorityReporter;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportingState;
+use FountainTrade\Invoicing\Contracts\Country\TaxReportNotSent;
+use FountainTrade\Invoicing\Contracts\Country\TaxReportNotSentReason;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportOutcome;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportOutcomeKind;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportReceipt;
@@ -216,6 +218,10 @@ final readonly class TaxReportProcessor
 
         try {
             $receipt = $reporter->submit($data);
+        } catch (TaxReportNotSent $notSent) {
+            $this->notSent($claim, $notSent);
+
+            return;
         } catch (Throwable $failure) {
             Log::warning('invoicing-own.tax_report.submit_failed', ['report_id' => $claim->reportId, 'exception' => $failure::class]);
             $this->settle($claim, TaxReportingState::Submitting, function (OwnTaxReport $report): void {
@@ -232,6 +238,38 @@ final readonly class TaxReportProcessor
 
         $this->settle($claim, TaxReportingState::Submitting, function (OwnTaxReport $report) use ($receipt): void {
             $this->sent($report, $receipt);
+        });
+    }
+
+    private function notSent(TaxReportClaim $claim, TaxReportNotSent $notSent): void
+    {
+        $code = $this->code($notSent->reasonCode) ?? 'not_sent';
+
+        $this->settle($claim, TaxReportingState::Submitting, function (OwnTaxReport $report) use ($notSent, $code): void {
+            $attempts = max(0, $report->attempts - 1);
+
+            if ($notSent->reason === TaxReportNotSentReason::Halted) {
+                $report->forceFill(['attempts' => $attempts]);
+                $this->halt($report, $code, TaxReportingState::Pending);
+
+                return;
+            }
+
+            if ($notSent->reason === TaxReportNotSentReason::Rejected) {
+                $report->forceFill(['attempts' => $attempts]);
+                $this->reject($report, $code);
+
+                return;
+            }
+
+            $streak = $report->checks + 1;
+            $report->forceFill([
+                'status' => TaxReportingState::RetryLater,
+                'attempts' => $attempts,
+                'checks' => $streak,
+                'last_outcome_code' => $code,
+                'next_attempt_at' => now()->addSeconds(TaxReportSchedule::resubmitDelay($streak)),
+            ])->save();
         });
     }
 
@@ -273,6 +311,30 @@ final readonly class TaxReportProcessor
 
         try {
             $receipt = $data === null ? null : $reporter->recover($data, $sentAt);
+        } catch (TaxReportNotSent $notSent) {
+            $this->settle($claim, null, function (OwnTaxReport $report) use ($notSent): void {
+                $code = $this->code($notSent->reasonCode) ?? 'not_sent';
+
+                if ($notSent->reason === TaxReportNotSentReason::Halted) {
+                    $this->halt($report, $code, TaxReportingState::Unknown);
+
+                    return;
+                }
+
+                if ($notSent->reason === TaxReportNotSentReason::Rejected) {
+                    $this->reject($report, $code);
+
+                    return;
+                }
+
+                $report->forceFill([
+                    'status' => TaxReportingState::Unknown,
+                    'last_outcome_code' => $code,
+                    'next_attempt_at' => now()->addSeconds(TaxReportSchedule::UNAVAILABLE_WAIT_SECONDS),
+                ])->save();
+            });
+
+            return;
         } catch (Throwable $failure) {
             Log::warning('invoicing-own.tax_report.recover_failed', ['report_id' => $claim->reportId, 'exception' => $failure::class]);
             $this->settle($claim, null, function (OwnTaxReport $report): void {

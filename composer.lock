@@ -1438,7 +1438,7 @@
         },
         {
             "name": "fountaintrade/module-invoicing",
-            "version": "2.3.0",
+            "version": "2.4.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Invoicing",
@@ -1492,7 +1492,7 @@
         },
         {
             "name": "fountaintrade/module-invoicing-hu",
-            "version": "2.2.0",
+            "version": "2.3.0",
             "dist": {
                 "type": "path",
                 "url": "modules/InvoicingHu",
@@ -1548,7 +1548,7 @@
         },
         {
             "name": "fountaintrade/module-invoicing-own",
-            "version": "2.2.0",
+            "version": "2.3.0",
             "dist": {
                 "type": "path",
                 "url": "modules/InvoicingOwn",
