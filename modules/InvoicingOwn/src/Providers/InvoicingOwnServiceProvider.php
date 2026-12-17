@@ -10,6 +10,7 @@ use FountainTrade\Invoicing\Events\NavTechnicalUserCredentialsChanged;
 use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
 use FountainTrade\InvoicingOwn\Console\CompleteOwnPdfs;
 use FountainTrade\InvoicingOwn\Console\ProcessTaxReports;
+use FountainTrade\InvoicingOwn\Console\PruneOwnExports;
 use FountainTrade\InvoicingOwn\Console\VerifyOwnDocuments;
 use FountainTrade\InvoicingOwn\Documents\IssueOwnDocument;
 use FountainTrade\InvoicingOwn\Documents\OwnDocumentWriter;
@@ -57,18 +58,24 @@ final class InvoicingOwnServiceProvider extends ServiceProvider
             Limit::perMinute(60)->by('ip:'.$request->ip()),
         ]);
 
+        RateLimiter::for('invoicing-own-export', static fn (Request $request): array => [
+            Limit::perMinute(10)->by('user:'.($request->user()?->getAuthIdentifier() ?? 'guest').'|'.$request->ip()),
+            Limit::perMinute(60)->by('ip:'.$request->ip()),
+        ]);
+
         RateLimiter::for('invoicing-own-preview', static fn (Request $request): array => [
             Limit::perMinute(20)->by('user:'.($request->user()?->getAuthIdentifier() ?? 'guest').'|'.$request->ip()),
             Limit::perMinute(120)->by('ip:'.$request->ip()),
         ]);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([VerifyOwnDocuments::class, CompleteOwnPdfs::class, ProcessTaxReports::class]);
+            $this->commands([VerifyOwnDocuments::class, CompleteOwnPdfs::class, ProcessTaxReports::class, PruneOwnExports::class]);
         }
 
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(CompleteOwnPdfs::NAME)->everyFiveMinutes()->withoutOverlapping(10);
             $schedule->command(ProcessTaxReports::NAME)->everyMinute()->withoutOverlapping(5);
+            $schedule->command(PruneOwnExports::NAME)->dailyAt('03:30')->withoutOverlapping(30);
         });
 
         Event::listen(NavTechnicalUserCredentialsChanged::class, ReleaseHaltedTaxReports::class);

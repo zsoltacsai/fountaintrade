@@ -86,23 +86,23 @@ final readonly class InvoiceDataBuilder
     /**
      * @throws InvoiceDataUnbuildable
      */
-    public function build(DocumentDraft $draft, string $documentNumber): string
+    public function build(DocumentDraft $draft, string $documentNumber, bool $includePrivateBuyerData = false): string
     {
-        return $this->render($draft, $documentNumber, null, null);
+        return $this->render($draft, $documentNumber, null, null, $includePrivateBuyerData);
     }
 
     /**
      * @throws InvoiceDataUnbuildable
      */
-    public function buildCorrection(DocumentDraft $draft, string $documentNumber, string $originalDocumentNumber, DocumentCorrection $correction): string
+    public function buildCorrection(DocumentDraft $draft, string $documentNumber, string $originalDocumentNumber, DocumentCorrection $correction, bool $includePrivateBuyerData = false): string
     {
-        return $this->render($draft, $documentNumber, $originalDocumentNumber, $correction);
+        return $this->render($draft, $documentNumber, $originalDocumentNumber, $correction, $includePrivateBuyerData);
     }
 
     /**
      * @throws InvoiceDataUnbuildable
      */
-    private function render(DocumentDraft $draft, string $documentNumber, ?string $originalDocumentNumber, ?DocumentCorrection $correction): string
+    private function render(DocumentDraft $draft, string $documentNumber, ?string $originalDocumentNumber, ?DocumentCorrection $correction, bool $includePrivateBuyerData): string
     {
         $violations = $this->profile->validate($draft);
 
@@ -141,7 +141,7 @@ final readonly class InvoiceDataBuilder
 
         $writer->startElement('invoiceHead');
         $this->supplier($writer, $draft->seller, $problems);
-        $this->customer($writer, $draft->buyer, $problems);
+        $this->customer($writer, $draft->buyer, $includePrivateBuyerData, $problems);
         $this->detail($writer, $draft, $problems);
         $writer->endElement();
 
@@ -353,12 +353,18 @@ final readonly class InvoiceDataBuilder
     /**
      * @param  list<string>  $problems
      */
-    private function customer(XMLWriter $writer, DocumentBuyer $buyer, array &$problems): void
+    private function customer(XMLWriter $writer, DocumentBuyer $buyer, bool $includePrivateBuyerData, array &$problems): void
     {
         $writer->startElement('customerInfo');
 
         if ($buyer->taxpayerStatus === BuyerTaxpayerStatus::PrivatePerson) {
             $writer->writeElement('customerVatStatus', 'PRIVATE_PERSON');
+
+            if ($includePrivateBuyerData) {
+                $writer->writeElement('customerName', $this->text($buyer->name, 512, 'buyer.name', $problems));
+                $this->customerAddress($writer, $buyer, $problems);
+            }
+
             $writer->endElement();
 
             return;
@@ -376,12 +382,20 @@ final readonly class InvoiceDataBuilder
         $this->taxNumber($writer, 'customerTaxNumber', (string) $buyer->taxNumber, 'buyer.tax_number', $problems);
         $writer->endElement();
         $writer->writeElement('customerName', $this->text($buyer->name, 512, 'buyer.name', $problems));
+        $this->customerAddress($writer, $buyer, $problems);
+        $writer->endElement();
+    }
+
+    /**
+     * @param  list<string>  $problems
+     */
+    private function customerAddress(XMLWriter $writer, DocumentBuyer $buyer, array &$problems): void
+    {
         $writer->startElement('customerAddress');
         $writer->startElement('base:simpleAddress');
         $this->addressHead($writer, $buyer->countryCode, (string) $buyer->postalCode, (string) $buyer->city, 'buyer', $problems);
         $line = NavText::clean((string) $buyer->addressLine);
         $writer->writeElement('base:additionalAddressDetail', $this->text($line !== '' ? $line : trim((string) $buyer->street.' '.(string) $buyer->houseNumber), 255, 'buyer.address', $problems));
-        $writer->endElement();
         $writer->endElement();
         $writer->endElement();
     }

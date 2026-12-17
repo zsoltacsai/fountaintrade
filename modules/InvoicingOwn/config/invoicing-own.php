@@ -26,6 +26,19 @@ return [
         'pending_alert_minutes' => 15,
         'pending_min_age_seconds' => 60,
     ],
+    'program' => [
+        'name' => 'Vendolum Számlázó',
+        'identifier' => 'vendolum-own-invoicer',
+    ],
+    'documentation_version' => '1.0.0',
+    'exports' => [
+        'disk' => 's3',
+        'chunk_size' => 100,
+        'max_documents' => 20000,
+        'retention_days' => 7,
+        'include_private_buyer_data' => true,
+        'work_directory' => storage_path('app/own-export/work'),
+    ],
     'branding' => [
         'footer_max_length' => 500,
         'logo_max_upload_bytes' => 1_048_576,

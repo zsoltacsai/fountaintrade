@@ -112,8 +112,10 @@ final readonly class OwnInvoicerActivation
 
         $version = (string) config('invoicing-own.declarations_version');
         $now = now();
+        $program = ProgramIdentity::current();
+        $taxNumber = $this->sellerProfiles->current()?->taxNumber;
 
-        $setting = DB::transaction(function () use ($tenantId, $actor, $accepted, $profile, $version, $now): OwnInvoicingSetting {
+        $setting = DB::transaction(function () use ($tenantId, $actor, $accepted, $profile, $version, $now, $program, $taxNumber): OwnInvoicingSetting {
             DB::table('tenants')->where('id', $tenantId)->lockForUpdate()->value('id');
             $setting = OwnInvoicingSetting::query()->first() ?? new OwnInvoicingSetting;
             $setting->fill([
@@ -135,6 +137,10 @@ final readonly class OwnInvoicerActivation
                 'profile_version' => $profile->version(),
                 'declarations_version' => $version,
                 'declarations' => json_encode($accepted, JSON_THROW_ON_ERROR),
+                'program_name' => $program->name,
+                'program_identifier' => $program->identifier,
+                'program_version' => $program->version,
+                'tenant_tax_number' => $taxNumber,
                 'occurred_at' => $now,
                 'created_at' => $now,
             ]);
@@ -153,6 +159,8 @@ final readonly class OwnInvoicerActivation
                 'profile_version' => $profile->version(),
                 'declarations_version' => $version,
                 'declarations' => $accepted,
+                'program_identifier' => $program->identifier,
+                'program_version' => $program->version,
             ],
             ip: $ip,
             userAgent: $userAgent,

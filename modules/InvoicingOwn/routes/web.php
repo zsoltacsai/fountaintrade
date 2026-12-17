@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use FountainTrade\InvoicingOwn\Http\Controllers\OwnBrandingController;
+use FountainTrade\InvoicingOwn\Http\Controllers\OwnExportController;
+use FountainTrade\InvoicingOwn\Http\Controllers\OwnGuideController;
 use FountainTrade\InvoicingOwn\Http\Controllers\OwnInvoicerController;
 use FountainTrade\InvoicingOwn\Http\Controllers\OwnPreviewController;
 use FountainTrade\InvoicingOwn\Http\Controllers\OwnSeriesController;
@@ -28,4 +30,15 @@ Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:invoicing-own.p
     ->name('invoicing.own.')
     ->group(function (): void {
         Route::get('preview/{invoice}', [OwnPreviewController::class, 'show'])->whereNumber('invoice')->name('preview');
+        Route::get('guide', [OwnGuideController::class, 'download'])->name('guide.download');
+    });
+
+Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:invoicing-own.provider', 'throttle:invoicing-own-export'])
+    ->prefix('app/invoicing/own/exports')
+    ->name('invoicing.own.exports.')
+    ->group(function (): void {
+        Route::get('/', [OwnExportController::class, 'index'])->name('index');
+        Route::post('/', [OwnExportController::class, 'store'])->name('store');
+        Route::get('{export}', [OwnExportController::class, 'show'])->whereNumber('export')->name('show');
+        Route::get('{export}/download', [OwnExportController::class, 'download'])->whereNumber('export')->name('download');
     });

@@ -35,6 +35,22 @@ final readonly class ReportedDocuments
             return null;
         }
 
+        return $this->assemble($document, $file);
+    }
+
+    /**
+     * @throws UnreadableDocument
+     */
+    public function forAudit(OwnDocument $document): IssuedDocumentData
+    {
+        return $this->assemble($document, null);
+    }
+
+    /**
+     * @throws UnreadableDocument
+     */
+    private function assemble(OwnDocument $document, ?OwnDocumentFile $file): IssuedDocumentData
+    {
         $original = $document->original_document_id === null
             ? null
             : OwnDocument::query()->where('tenant_id', $document->tenant_id)->whereKey($document->original_document_id)->first();
@@ -58,8 +74,8 @@ final readonly class ReportedDocuments
             profileVersion: $document->profile_version,
             payloadSha256: $document->payload_sha256,
             originalDocumentNumber: $original?->document_number,
-            pdfSha256: $file->sha256,
-            pdfSha3512: $file->sha3_512,
+            pdfSha256: $file?->sha256,
+            pdfSha3512: $file?->sha3_512,
             correction: $correction,
         );
     }
