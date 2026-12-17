@@ -62,6 +62,13 @@ A rövid, kötelező rész: [`modules/InvoicingHu/AGENTS.md`](../../../modules/I
 - **Nem része:** több számlát módosító okirat, az eredeti nélküli módosítás (`modifyWithoutMaster`), a vevőadat-változás külön jelölése, az ÁFA-kulcs szerinti kerekítési különbségek mérése (M4).
 - **Tesztek:** `InvoiceCorrectionDataTest` (séma-érvényesség, számozás, előjelek, `modificationIndex` 2, `CREATE` hivatkozás, nem kifejezhető sor, elutasítások), `NavInvoiceReporterCorrectionTest` (`STORNO` és `MODIFY` művelet a hamis NAV-on, hiányzó javítási adat vagy eredeti szám, kifejezhetetlen okirat).
 
+## Ellenőrzési adatexport forrása (OI12)
+
+- A `HungarianInvoiceProfile` megvalósítja a `Invoicing\Contracts\Country\TaxAuditDataSource` opcionális felületet: `auditXml(IssuedDocumentData, bool $includePrivateBuyerData)` ugyanazzal az `InvoiceDataBuilder`-rel építi az `InvoiceData` XML-t, mint a NAV-beküldés (normál bizonylat: `build`, javító okirat: `buildCorrection`; javítási adat nélküli javító okirat és a kifejezhetetlen bizonylat `TaxAuditDocumentUnbuildable`).
+- Az építő új, utolsó `includePrivateBuyerData` paramétere alapból `false`: a NAV-beküldés útja változatlan (magánszemély vevő neve és címe nincs benne). `true` esetén a `customerName` és a `customerAddress` is kerül az XML-be; a kimenet a rögzített XSD-vel továbbra is érvényes.
+- **Nincs kipróbálva:** a NAV az exportált csomagot nem látta; a formátum a TD19 műszaki javaslata.
+- **Teszt:** `HungarianAuditDataTest`.
+
 ## Nincs kipróbálva / nem része
 
 - A beküldés (OI10) csak hamis NAV-val volt tesztelve (nincs valódi NAV-hívás, nincs mérés; az `originalRequest` formája, a `queryTransactionList` időzítése és a NAV tényleges hibakódjai az OI11-ben mérendők); a módosító és sztornó XML (OI13) is csak hamis NAV-val és a rögzített sémával volt ellenőrizve (a NAV tényleges viselkedése az OI11 M7 mérésében derül ki) és beküldés (OI13), nincs kötegelés (OI20) és technikai érvénytelenítés; a számla-XML-t a NAV nem látta (valódi NAV-hívás nem volt), csak a rögzített hivatalos XSD-vel ellenőrzött; a NAV üzleti ellenőrzései (ÁFA-kerekítés, M4; adókód esetek, M5) az OI11-ben mérendők; nincs külföldi pénznem és a 6.2 elutasított ágai. A NAV-kliens (OI7) csak a specifikáció alapján készült hamis NAV-val volt tesztelve, valódi NAV tesztkörnyezettel nem (TD10); a hibabesorolás a specifikáció szövegéből jön, nem mérésből.

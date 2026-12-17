@@ -1,6 +1,6 @@
 {
     "name": "invoicing",
-    "version": "2.5.0",
+    "version": "2.6.0",
     "description": "Tenant-scoped draft and issued invoices with a frozen buyer snapshot and invoice lines.",
     "requires": {
         "core": "^2.0",

@@ -12,16 +12,21 @@ use FountainTrade\Invoicing\Contracts\Country\CountryAssurance;
 use FountainTrade\Invoicing\Contracts\Country\CountryDisclosure;
 use FountainTrade\Invoicing\Contracts\Country\DocumentDraft;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfile;
+use FountainTrade\Invoicing\Contracts\Country\IssuedDocumentData;
 use FountainTrade\Invoicing\Contracts\Country\LegalText;
 use FountainTrade\Invoicing\Contracts\Country\NumberingRules;
 use FountainTrade\Invoicing\Contracts\Country\PdfTemplate;
 use FountainTrade\Invoicing\Contracts\Country\ProfileViolation;
 use FountainTrade\Invoicing\Contracts\Country\ReadinessIssue;
+use FountainTrade\Invoicing\Contracts\Country\TaxAuditDataSource;
+use FountainTrade\Invoicing\Contracts\Country\TaxAuditDocumentUnbuildable;
 use FountainTrade\Invoicing\Contracts\Country\TaxAuthorityReporter;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
+use FountainTrade\InvoicingHu\Nav\Xml\InvoiceDataBuilder;
+use FountainTrade\InvoicingHu\Nav\Xml\InvoiceDataUnbuildable;
 
-final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile
+final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile, TaxAuditDataSource
 {
     public const string FLAG = 'invoicing-hu.profile';
 
@@ -136,6 +141,25 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile
         $issues[] = new ReadinessIssue(self::REPORTING_UNAVAILABLE, 'invoicing-hu::readiness.reporting_not_available');
 
         return $issues;
+    }
+
+    public function auditXml(IssuedDocumentData $document, bool $includePrivateBuyerData): string
+    {
+        $builder = new InvoiceDataBuilder($this);
+
+        try {
+            if ($document->document->type === InvoiceType::Normal) {
+                return $builder->build($document->document, $document->documentNumber, $includePrivateBuyerData);
+            }
+
+            if ($document->correction === null || $document->originalDocumentNumber === null) {
+                throw new TaxAuditDocumentUnbuildable(['correction: missing']);
+            }
+
+            return $builder->buildCorrection($document->document, $document->documentNumber, $document->originalDocumentNumber, $document->correction, $includePrivateBuyerData);
+        } catch (InvoiceDataUnbuildable $unbuildable) {
+            throw new TaxAuditDocumentUnbuildable($unbuildable->problems);
+        }
     }
 
     public function reporter(): TaxAuthorityReporter
