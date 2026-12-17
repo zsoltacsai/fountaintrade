@@ -1,0 +1,1 @@
+- Termék közzététele a boltban foglalással és bolti oldali kulccsal (`channels.product-publish`), mezőfrissítés a közzétett termékekre, `product_dirty_at` oszlop; kép nélkül.

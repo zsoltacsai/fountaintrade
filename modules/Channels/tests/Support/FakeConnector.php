@@ -12,6 +12,7 @@ use FountainTrade\Channels\Contracts\ConnectorFailure;
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\FieldGroup;
 use FountainTrade\Channels\Contracts\InboundNotice;
+use FountainTrade\Channels\Contracts\OutboundProduct;
 use FountainTrade\Channels\Contracts\PriceBasis;
 use FountainTrade\Channels\Contracts\PushItemResult;
 use FountainTrade\Channels\Contracts\PushResult;
@@ -73,6 +74,11 @@ final class FakeConnector implements ChannelConnector
      * @var list<list<string>>
      */
     public array $pushedBatches = [];
+
+    /**
+     * @var list<OutboundProduct>
+     */
+    public array $upserted = [];
 
     private int $created = 0;
 
@@ -198,6 +204,10 @@ final class FakeConnector implements ChannelConnector
         $results = [];
 
         foreach ($items as $item) {
+            $this->upserted[] = $item;
+        }
+
+        foreach ($items as $item) {
             $externalId = $item->externalId ?? $this->findByPublishKey($item->publishKey);
 
             if ($item->externalId === null && $externalId !== null && ($this->products[$externalId]->sku ?? $item->sku) !== $item->sku) {
@@ -207,6 +217,14 @@ final class FakeConnector implements ChannelConnector
             }
 
             if ($externalId === null) {
+                $holders = $this->holdersOfSku($item->sku, null);
+
+                if ($holders !== []) {
+                    $results[] = PushItemResult::rejected($item->publishKey, count($holders) > 1 ? 'sku_ambiguous' : 'sku_taken');
+
+                    continue;
+                }
+
                 $externalId = 'p'.(++$this->created);
                 $this->products[$externalId] = new RemoteProduct($externalId, null, $item->sku, $item->name, true, $item->stockQuantity, $item->priceMinor);
                 $this->extras[$externalId] = ['price' => $item->priceMinor, 'publishKey' => $item->publishKey];
@@ -219,6 +237,13 @@ final class FakeConnector implements ChannelConnector
                 }
             } elseif (isset($this->products[$externalId])) {
                 $existing = $this->products[$externalId];
+
+                if ($existing->sku !== $item->sku && $this->holdersOfSku($item->sku, $externalId) !== []) {
+                    $results[] = PushItemResult::rejected($item->publishKey, 'sku_conflict');
+
+                    continue;
+                }
+
                 $this->products[$externalId] = new RemoteProduct($externalId, $existing->externalParentId, $item->sku, $item->name, $existing->stockManaged, $item->stockQuantity ?? $existing->stockQuantity);
                 $this->extras[$externalId]['price'] = $item->priceMinor;
             } else {
@@ -411,6 +436,22 @@ final class FakeConnector implements ChannelConnector
         }
 
         return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function holdersOfSku(string $sku, ?string $except): array
+    {
+        $holders = [];
+
+        foreach ($this->products as $externalId => $product) {
+            if ((string) $externalId !== $except && $product->sku === $sku) {
+                $holders[] = (string) $externalId;
+            }
+        }
+
+        return $holders;
     }
 
     private function findByPublishKey(string $publishKey): ?string

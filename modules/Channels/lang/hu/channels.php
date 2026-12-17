@@ -224,6 +224,7 @@ return [
         'reject_reason_required' => 'Adj meg legfeljebb 500 karakteres indokot. Ne írj bele a vevő személyes adatát.',
         'invalid_batch' => 'Válassz 1 és 50 közötti számú rendelést.',
         'reconcile_not_halted' => 'Nincs megállított egyeztetés, amit meg lehetne erősíteni.',
+        'publish_unsupported' => 'Ez a kapcsolat nem támogatja a termékek közzétételét, mert a bolt nem tud saját azonosítót tárolni a terméken.',
         'order_not_approvable' => 'Ez a rendelés a jelenlegi állapotában nem hagyható jóvá.',
         'order_not_rejectable' => 'Ez a rendelés a jelenlegi állapotában nem utasítható el.',
         'operation_key_conflict' => 'Ez a műveleti kulcs már egy másik művelethez tartozik.',
