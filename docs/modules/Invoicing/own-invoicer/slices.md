@@ -30,7 +30,7 @@
 | OI8 | NAV számla-XML (új számla) sémaellenőrzéssel | InvoicingHu | u.a. | OI7 | L |
 | OI9 | Adatszolgáltatási kimenő sor és állapotgép (hamis adóhatósággal; beolvadt, PR #329) | InvoicingOwn | – | OI2 | M |
 | OI10 | NAV-beküldés: `manageInvoice`, eredménylekérdezés, elveszett tranzakció, hibabesorolás (elkészült és beolvadt, #332) | InvoicingHu | `invoicing-hu.nav-reporting` | OI8, OI9; TD16 | L |
-| OI11 | NAV tesztkörnyezeti mérés és a hamis NAV frissítése | InvoicingHu | – | OI10; TD10 (blokkoló: a regisztráció még nincs meg) | M |
+| OI11 | NAV tesztkörnyezeti mérés és a hamis NAV frissítése (a mérés lefutott 2026-12-17; az M7 az OI13 hibáját találta, javítva) | InvoicingHu | – | OI10; TD10 | M |
 | OI12 | Megfelelés: ellenőrzési adatexport, tömeges PDF-export, felhasználói dokumentáció (beolvadt, PR #337; a Súgó oldali felület külön PR-ban) | InvoicingHu, InvoicingOwn | a meglévők | OI8, OI10; TD14, TD19, TD29 | M |
 | OI13 | NAV-beküldés módosítóra és sztornóra (hamis NAV-val; beolvadt, PR #335; az M7 mérés az OI11-re vár) | InvoicingHu | u.a. | OI5, OI10 | M |
 | OI14 | Architekt: Core levél-szerződés kézbesítési állapottal, Resend-webhook (elkészült, a PR a jelzésre nyílik; valódi Resend-fiókkal nincs kipróbálva) | Core, `app/` | – | – | M |
