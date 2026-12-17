@@ -8,12 +8,13 @@ use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
+use FountainTrade\Invoicing\Contracts\LegacyProviderPolicy;
 use FountainTrade\Invoicing\Models\InvoiceProviderSetting;
 use SensitiveParameter;
 
 final readonly class EloquentInvoiceProviderSettingsDirectory implements InvoiceProviderSettingsDirectory
 {
-    public function __construct(private InvoiceProviderRegistry $providers) {}
+    public function __construct(private InvoiceProviderRegistry $providers, private LegacyProviderPolicy $legacy) {}
 
     public function currentProviderCode(): ?string
     {
@@ -38,7 +39,7 @@ final readonly class EloquentInvoiceProviderSettingsDirectory implements Invoice
         string $providerCode,
         #[SensitiveParameter] array $credentials,
     ): void {
-        if ($this->providers->find($providerCode) === null) {
+        if ($this->providers->find($providerCode) === null || ! $this->legacy->selectable($providerCode)) {
             throw InvalidInvoice::providerUnavailable();
         }
 

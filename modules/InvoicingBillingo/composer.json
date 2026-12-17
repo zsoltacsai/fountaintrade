@@ -2,7 +2,7 @@
     "name": "fountaintrade/module-invoicing-billingo",
     "description": "FountainTrade Billingo invoice provider adapter.",
     "type": "library",
-    "version": "2.1.0",
+    "version": "2.1.1",
     "license": "proprietary",
     "require": {
         "php": "^8.5",

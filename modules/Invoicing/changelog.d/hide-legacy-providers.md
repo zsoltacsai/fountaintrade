@@ -1,0 +1,1 @@
+- A Billingo és a Számlázz.hu elrejtése a saját számlázó platform-szintű élesítésekor (`invoicing.own-invoicer-live`; főadmini felülbírálat: `invoicing.legacy-providers-visible`, platformra vagy bérlői kivételként): `LegacyProviderPolicy`, szerveroldali tiltás az új kapcsolatra és a választásra, rejtett menü; a meglévő kapcsolat működése, a kód és az adatok változatlanok.

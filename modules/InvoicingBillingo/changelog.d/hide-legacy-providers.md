@@ -1,0 +1,1 @@
+- Az útvonalai a `invoicing.provider-visible:billingo` middleware mögé kerültek: a saját számlázó platform-szintű élesítése után 404 (a főadmin `invoicing.legacy-providers-visible` felülbírálatáig); a kód, a tesztek és az adatok változatlanok.
