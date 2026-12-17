@@ -1,0 +1,1 @@
+- OI12 felület: a `invoicing-own::exports.ui.*` hu/en szövegek az export-űrlaphoz, a megerősítő párbeszédablakhoz, az exportlistához és a felhasználói dokumentáció letöltéséhez (a Súgó oldalon); háttér-változás nincs.
