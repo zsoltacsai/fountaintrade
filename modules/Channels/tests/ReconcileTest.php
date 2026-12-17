@@ -541,15 +541,21 @@ final class ReconcileTest extends TestCase
         $this->assertSame(0, $scheduler->dispatchDue());
     }
 
-    public function test_the_command_queues_one_connection_or_the_due_ones(): void
+    public function test_the_command_queues_the_due_connections(): void
     {
         $this->world();
 
         $this->assertSame(0, Artisan::call('ft:channels:reconcile'));
+
         Queue::assertPushed(ReconcileConnection::class, 1);
+    }
+
+    public function test_the_command_queues_one_connection_even_with_force(): void
+    {
+        $this->world();
 
         $this->assertSame(0, Artisan::call('ft:channels:reconcile', ['--connection' => (string) $this->connectionId, '--force' => true]));
-        Queue::assertPushed(ReconcileConnection::class, fn (ReconcileConnection $job): bool => $job->force);
+        Queue::assertPushed(ReconcileConnection::class, fn (ReconcileConnection $job): bool => $job->force && $job->connectionId === $this->connectionId);
 
         $this->assertSame(1, Artisan::call('ft:channels:reconcile', ['--connection' => '999999']));
     }

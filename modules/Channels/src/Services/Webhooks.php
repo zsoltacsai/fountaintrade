@@ -269,7 +269,7 @@ final readonly class Webhooks
                 continue;
             }
 
-            if (in_array(hash('sha256', substr($hook->deliveryUrl, strlen($prefix))), $keyHashes, true)) {
+            if (in_array(hash('sha256', basename($hook->deliveryUrl)), $keyHashes, true)) {
                 $owned[] = $hook->externalId;
             }
         }
