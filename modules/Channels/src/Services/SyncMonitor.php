@@ -23,7 +23,7 @@ final readonly class SyncMonitor
 
     public const int MAX_PER_PAGE = 100;
 
-    public function __construct(private ChannelsGate $gate) {}
+    public function __construct(private ChannelsGate $gate, private UnlinkedProducts $unlinked) {}
 
     /**
      * @return array<string, mixed>
@@ -50,6 +50,7 @@ final readonly class SyncMonitor
                 OutboundItem::KIND_STOCK => $this->group($connection, OutboundItem::KIND_STOCK, 'stock_synced_at'),
                 OutboundItem::KIND_PRICE => $this->group($connection, OutboundItem::KIND_PRICE, 'price_synced_at'),
             ],
+            'unlinked_products' => $this->unlinked->count($connection->id),
             'last_webhook_at' => $this->iso(InboundEvent::query()->where('connection_id', $connection->id)->max('received_at')),
             'last_poll_at' => $this->iso(DB::table('channels_sync_cursors')->where('tenant_id', $connection->tenant_id)->where('connection_id', $connection->id)->where('stream', OrderPoller::STREAM)->value('updated_at')),
             'links' => ProductLink::query()->where('connection_id', $connection->id)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')->map(static fn (mixed $total): int => (int) $total)->all(),
@@ -64,6 +65,7 @@ final readonly class SyncMonitor
                 'items_total' => $run->items_total,
                 'items_failed' => $run->items_failed,
                 'error_code' => $run->error_code,
+                'summary' => $run->summary,
             ])->all(),
         ];
     }

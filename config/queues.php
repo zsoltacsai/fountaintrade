@@ -17,6 +17,7 @@ return [
         \FountainTrade\Channels\Jobs\PollOrders::class,
         \FountainTrade\Channels\Jobs\ProcessInboundEvent::class,
         \FountainTrade\Channels\Jobs\ProcessLinkWizardPage::class,
+        \FountainTrade\Channels\Jobs\ReconcileConnection::class,
         \FountainTrade\Core\Jobs\BuildTenantExport::class,
         \FountainTrade\Import\Jobs\ProcessImportRun::class,
         \FountainTrade\InvoicingOwn\Jobs\ProcessTaxReport::class,

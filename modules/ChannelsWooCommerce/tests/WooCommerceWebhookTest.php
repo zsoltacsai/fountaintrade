@@ -77,6 +77,24 @@ final class WooCommerceWebhookTest extends TestCase
         }
     }
 
+    public function test_it_lists_the_webhooks_with_their_state_and_delivery_url(): void
+    {
+        $connector = $this->connector(fn () => Factory::response([
+            ['id' => 12, 'topic' => 'order.created', 'status' => 'active', 'delivery_url' => 'https://app.example/api/channels/v1/hooks/abc'],
+            ['id' => 13, 'topic' => 'order.updated', 'status' => 'disabled', 'delivery_url' => 'https://app.example/api/channels/v1/hooks/abc'],
+            ['id' => '../x', 'topic' => 'order.deleted', 'status' => 'active'],
+            'garbage',
+        ]));
+
+        $hooks = $connector->listWebhooks($this->access());
+
+        $this->assertCount(2, $hooks);
+        $this->assertSame(['12', 'order.created', true], [$hooks[0]->externalId, $hooks[0]->topic, $hooks[0]->active]);
+        $this->assertSame(['13', false, 'https://app.example/api/channels/v1/hooks/abc'], [$hooks[1]->externalId, $hooks[1]->active, $hooks[1]->deliveryUrl]);
+        $this->assertSame('GET', $this->sent[0]->method());
+        $this->assertStringContainsString('/wp-json/wc/v3/webhooks', $this->sent[0]->url());
+    }
+
     public function test_a_webhook_that_is_already_gone_is_not_an_error(): void
     {
         $connector = $this->connector(fn () => Factory::response(['code' => 'woocommerce_rest_webhook_invalid_id'], 404));

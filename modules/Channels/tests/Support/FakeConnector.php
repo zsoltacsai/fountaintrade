@@ -76,6 +76,8 @@ final class FakeConnector implements ChannelConnector
 
     private int $created = 0;
 
+    private int $webhookSequence = 0;
+
     private bool $createResponseLost;
 
     public function __construct(private StoreScenario $scenario = new StoreScenario)
@@ -238,12 +240,31 @@ final class FakeConnector implements ChannelConnector
         $this->registrations[] = ['url' => $callbackUrl, 'secret' => $secret];
 
         foreach (['order.created', 'order.updated', 'order.deleted'] as $topic) {
-            $webhook = new RemoteWebhook('w'.(count($this->webhooks) + 1), $topic, true);
+            $webhook = new RemoteWebhook('w'.(++$this->webhookSequence), $topic, true, $callbackUrl);
             $this->webhooks[$webhook->externalId] = $webhook;
             $registered[] = $webhook;
         }
 
         return $registered;
+    }
+
+    public function listWebhooks(ConnectionAccess $access): array
+    {
+        $this->enter('listWebhooks');
+
+        return array_values($this->webhooks);
+    }
+
+    public function hideWebhookUrl(string $externalId): void
+    {
+        $hook = $this->webhooks[$externalId];
+        $this->webhooks[$externalId] = new RemoteWebhook($hook->externalId, $hook->topic, $hook->active, null);
+    }
+
+    public function deactivateWebhook(string $externalId): void
+    {
+        $hook = $this->webhooks[$externalId];
+        $this->webhooks[$externalId] = new RemoteWebhook($hook->externalId, $hook->topic, false, $hook->deliveryUrl);
     }
 
     public function removeWebhooks(ConnectionAccess $access, array $externalIds): void
@@ -314,6 +335,20 @@ final class FakeConnector implements ChannelConnector
     public function useOrders(array $orders): void
     {
         $this->scenario = new StoreScenario($this->scenario->products, $orders);
+    }
+
+    /**
+     * @param  list<RemoteProduct>  $products
+     */
+    public function useProducts(array $products): void
+    {
+        $this->products = [];
+        $this->extras = [];
+
+        foreach ($products as $product) {
+            $this->products[$product->externalId] = $product;
+            $this->extras[$product->externalId] = ['price' => $product->priceMinor, 'publishKey' => $product->publishKey];
+        }
     }
 
     public function calls(string $operation): int

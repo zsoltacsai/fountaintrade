@@ -79,6 +79,7 @@ Route::middleware(['web', 'feature:channels.connections', 'auth', 'verified', 't
             Route::post('outbound/live', [OutboundController::class, 'live'])->middleware(['feature:channels.stock-sync', 'password.confirm'])->name('outbound.live');
             Route::get('sync', [SyncMonitorController::class, 'show'])->name('sync.show');
             Route::get('sync/failures', [SyncMonitorController::class, 'failures'])->name('sync.failures');
+            Route::post('sync/reconcile', [SyncMonitorController::class, 'reconcile'])->name('sync.reconcile');
             Route::post('sync/failures/retry', [SyncMonitorController::class, 'retryAll'])->name('sync.retry-all');
             Route::post('sync/failures/{item}/retry', [SyncMonitorController::class, 'retry'])->whereNumber('item')->name('sync.retry');
             Route::post('sync/failures/{item}/exclude', [SyncMonitorController::class, 'exclude'])->whereNumber('item')->name('sync.exclude');

@@ -54,6 +54,7 @@ final readonly class ChannelsErrorRenderer
         'fulfilment_location_missing' => 'channels::channels.errors.fulfilment_location_missing',
         'reject_reason_required' => 'channels::channels.errors.reject_reason_required',
         'invalid_batch' => 'channels::channels.errors.invalid_batch',
+        'reconcile_not_halted' => 'channels::channels.errors.reconcile_not_halted',
     ];
 
     public function __construct(private ExceptionHandler $handler) {}

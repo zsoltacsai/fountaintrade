@@ -62,6 +62,11 @@ final readonly class StubConnector implements ChannelConnector
         throw new LogicException('stub');
     }
 
+    public function listWebhooks(ConnectionAccess $access): array
+    {
+        throw new LogicException('stub');
+    }
+
     public function removeWebhooks(ConnectionAccess $access, array $externalIds): void
     {
         throw new LogicException('stub');
