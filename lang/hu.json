@@ -86,6 +86,8 @@
     "auth.register.email": "E-mail-cím",
     "auth.register.password": "Jelszó",
     "auth.register.confirm_password": "Jelszó megerősítése",
+    "auth.password.show": "Jelszó megjelenítése",
+    "auth.password.hide": "Jelszó elrejtése",
     "auth.register.submit": "Fiók létrehozása",
     "auth.register.has_account": "Már van fiókod?",
     "Reset your password": "Jelszó visszaállítása",

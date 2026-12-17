@@ -86,6 +86,8 @@
     "auth.register.email": "Email address",
     "auth.register.password": "Password",
     "auth.register.confirm_password": "Confirm password",
+    "auth.password.show": "Show password",
+    "auth.password.hide": "Hide password",
     "auth.register.submit": "Create account",
     "auth.register.has_account": "Already have an account?",
     "Reset your password": "Reset your password",
