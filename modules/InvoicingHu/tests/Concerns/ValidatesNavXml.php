@@ -14,6 +14,11 @@ trait ValidatesNavXml
         return __DIR__.'/../Nav/Xml/schema/nav-online-invoice.xsd';
     }
 
+    protected function assertValidNavXml(string $xml): void
+    {
+        $this->assertValidInvoiceData($xml);
+    }
+
     protected function assertValidInvoiceData(string $xml): void
     {
         $messages = $this->schemaErrors($xml);

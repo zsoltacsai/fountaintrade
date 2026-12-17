@@ -14,6 +14,7 @@ final class NavSchemaPinTest extends TestCase
     private const array PINNED = [
         'invoiceData.xsd' => 'e9053b21904c406adb8fce87cb83361f888247e6cd6409eac4aa651de7a86c1d',
         'invoiceBase.xsd' => '49362a6ede64afcfeba1c5c3726f6216e3a8cd1dbad0c071b85811759ad4acc9',
+        'invoiceApi.xsd' => '268c923298fea89832699c509d57fbe3b28d1b2956322294cffc9840dd78e656',
         'common.xsd' => '0ad7a99292d9b5c967d0cf1f37ceafd9945ac456b534963c7c72a6e7bb42971c',
     ];
 

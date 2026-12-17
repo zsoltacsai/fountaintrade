@@ -8,6 +8,9 @@ use Carbon\CarbonImmutable;
 
 interface TaxAuthorityReporter
 {
+    /**
+     * @throws TaxReportNotSent when the request certainly did not reach the authority
+     */
     public function submit(IssuedDocumentData $document): TaxReportReceipt;
 
     public function check(TaxReportReceipt $receipt): TaxReportOutcome;

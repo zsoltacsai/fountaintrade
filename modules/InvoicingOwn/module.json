@@ -1,6 +1,6 @@
 {
     "name": "invoicing-own",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "description": "Own invoice issuer provider: tenant activation, country profile selection and the own invoice provider adapter.",
     "requires": {
         "core": "^2.0",

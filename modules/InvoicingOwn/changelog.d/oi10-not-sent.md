@@ -1,0 +1,1 @@
+- OI10: a `TaxReportProcessor` kezeli a `TaxReportNotSent` kivételt: `submit()` után `retry_later` a próbálkozás elhasználása nélkül (1 perc, 5 perc, 15 perc, majd óránként), `halted` vagy `rejected`; `recover()` közben a kivétel várakozás (15 perc, hibaszámlálás nélkül) vagy leállítás.

@@ -23,7 +23,7 @@ final readonly class NavClient
 
     private const int MAX_RESPONSE_BYTES = 1048576;
 
-    public function __construct(private NavSoftware $software) {}
+    public function __construct(private NavSoftware $software, private NavThrottle $throttle) {}
 
     public function tokenExchange(NavEnvironment $environment, NavTechnicalUserCredentials $credentials): NavTokenResult
     {
@@ -33,13 +33,7 @@ final readonly class NavClient
             return new NavTokenResult($this->missing($requestId));
         }
 
-        $xml = $this->send($environment, 'tokenExchange', 'TokenExchangeRequest', $credentials, $requestId);
-
-        if ($xml === null) {
-            return new NavTokenResult($this->unreachable($requestId));
-        }
-
-        [$call, $document] = $xml;
+        [$call, $document] = $this->send($environment, 'tokenExchange', 'TokenExchangeRequest', $credentials, $requestId);
 
         if (! $call->succeeded() || $document === null) {
             return new NavTokenResult($call);
@@ -62,7 +56,7 @@ final readonly class NavClient
             return new NavTaxpayerResult($this->missing($requestId));
         }
 
-        $xml = $this->send(
+        [$call, $document] = $this->send(
             $environment,
             'queryTaxpayer',
             'QueryTaxpayerRequest',
@@ -72,12 +66,6 @@ final readonly class NavClient
                 $writer->writeElement('taxNumber', $taxNumber);
             },
         );
-
-        if ($xml === null) {
-            return new NavTaxpayerResult($this->unreachable($requestId));
-        }
-
-        [$call, $document] = $xml;
 
         if (! $call->succeeded() || $document === null) {
             return new NavTaxpayerResult($call);
@@ -94,7 +82,247 @@ final readonly class NavClient
     }
 
     /**
-     * @return array{0: NavCallResult, 1: SimpleXMLElement|null}|null
+     * @param  list<NavInvoiceOperation>  $operations
+     */
+    public function manageInvoice(
+        NavEnvironment $environment,
+        NavTechnicalUserCredentials $credentials,
+        NavExchangeToken $token,
+        array $operations,
+        string $requestId,
+    ): NavTransactionResult {
+        if (! $credentials->configured()) {
+            return new NavTransactionResult($this->missing($requestId));
+        }
+
+        $signed = array_map(static fn (NavInvoiceOperation $operation): array => ['operation' => $operation->operation, 'content' => $operation->encoded()], $operations);
+
+        [$call, $document] = $this->send(
+            $environment,
+            'manageInvoice',
+            'ManageInvoiceRequest',
+            $credentials,
+            $requestId,
+            static function (XMLWriter $writer) use ($token, $operations): void {
+                $writer->writeElement('exchangeToken', $token->value());
+                $writer->startElement('invoiceOperations');
+                $writer->writeElement('compressedContent', 'false');
+
+                foreach ($operations as $position => $operation) {
+                    $writer->startElement('invoiceOperation');
+                    $writer->writeElement('index', (string) ($position + 1));
+                    $writer->writeElement('invoiceOperation', $operation->operation);
+                    $writer->writeElement('invoiceData', $operation->encoded());
+
+                    if ($operation->electronicInvoiceHash !== null) {
+                        $writer->startElement('electronicInvoiceHash');
+                        $writer->writeAttribute('cryptoType', 'SHA3-512');
+                        $writer->text($operation->electronicInvoiceHash);
+                        $writer->endElement();
+                    }
+
+                    $writer->endElement();
+                }
+
+                $writer->endElement();
+            },
+            $signed,
+        );
+
+        if (! $call->succeeded() || $document === null) {
+            return new NavTransactionResult($call);
+        }
+
+        $transactionId = $this->first($document, 'transactionId');
+
+        if ($transactionId === null || preg_match('/^[+a-zA-Z0-9_]{1,30}$/D', $transactionId) !== 1) {
+            return new NavTransactionResult(new NavCallResult(NavCallOutcome::Rejected, $requestId, 'INVALID_TRANSACTION_ID', $call->httpStatus));
+        }
+
+        return new NavTransactionResult($call, $transactionId);
+    }
+
+    public function queryTransactionStatus(
+        NavEnvironment $environment,
+        NavTechnicalUserCredentials $credentials,
+        string $transactionId,
+        bool $returnOriginalRequest = false,
+    ): NavStatusResult {
+        $requestId = NavRequestSigner::requestId();
+
+        if (! $credentials->configured()) {
+            return new NavStatusResult($this->missing($requestId));
+        }
+
+        [$call, $document] = $this->send(
+            $environment,
+            'queryTransactionStatus',
+            'QueryTransactionStatusRequest',
+            $credentials,
+            $requestId,
+            static function (XMLWriter $writer) use ($transactionId, $returnOriginalRequest): void {
+                $writer->writeElement('transactionId', $transactionId);
+
+                if ($returnOriginalRequest) {
+                    $writer->writeElement('returnOriginalRequest', 'true');
+                }
+            },
+        );
+
+        if (! $call->succeeded() || $document === null) {
+            return new NavStatusResult($call);
+        }
+
+        return new NavStatusResult($call, $this->processingResults($document));
+    }
+
+    public function queryTransactionList(
+        NavEnvironment $environment,
+        NavTechnicalUserCredentials $credentials,
+        DateTimeImmutable $from,
+        DateTimeImmutable $to,
+        int $page = 1,
+    ): NavTransactionListResult {
+        $requestId = NavRequestSigner::requestId();
+
+        if (! $credentials->configured()) {
+            return new NavTransactionListResult($this->missing($requestId));
+        }
+
+        [$call, $document] = $this->send(
+            $environment,
+            'queryTransactionList',
+            'QueryTransactionListRequest',
+            $credentials,
+            $requestId,
+            static function (XMLWriter $writer) use ($from, $to, $page): void {
+                $writer->writeElement('page', (string) max(1, $page));
+                $writer->startElement('insDate');
+                $writer->writeElement('dateTimeFrom', NavRequestSigner::headerTimestamp($from));
+                $writer->writeElement('dateTimeTo', NavRequestSigner::headerTimestamp($to));
+                $writer->endElement();
+            },
+        );
+
+        if (! $call->succeeded() || $document === null) {
+            return new NavTransactionListResult($call);
+        }
+
+        $transactions = [];
+
+        foreach ($document->xpath('//*[local-name()="transaction"]') ?: [] as $node) {
+            $id = $this->child($node, 'transactionId');
+
+            if ($id === null || preg_match('/^[+a-zA-Z0-9_]{1,30}$/D', $id) !== 1) {
+                continue;
+            }
+
+            $transactions[] = new NavListedTransaction($id, (string) $this->child($node, 'requestStatus'), $this->integer($this->child($node, 'itemCount')));
+        }
+
+        return new NavTransactionListResult(
+            $call,
+            $transactions,
+            max(1, $this->integer($this->first($document, 'currentPage'))),
+            max(1, $this->integer($this->first($document, 'availablePage'))),
+        );
+    }
+
+    public function queryInvoiceCheck(NavEnvironment $environment, NavTechnicalUserCredentials $credentials, string $invoiceNumber): NavInvoiceCheckResult
+    {
+        $requestId = NavRequestSigner::requestId();
+
+        if (! $credentials->configured()) {
+            return new NavInvoiceCheckResult($this->missing($requestId));
+        }
+
+        [$call, $document] = $this->send(
+            $environment,
+            'queryInvoiceCheck',
+            'QueryInvoiceCheckRequest',
+            $credentials,
+            $requestId,
+            static function (XMLWriter $writer) use ($invoiceNumber): void {
+                $writer->startElement('invoiceNumberQuery');
+                $writer->writeElement('invoiceNumber', $invoiceNumber);
+                $writer->writeElement('invoiceDirection', 'OUTBOUND');
+                $writer->endElement();
+            },
+        );
+
+        if (! $call->succeeded() || $document === null) {
+            return new NavInvoiceCheckResult($call);
+        }
+
+        $result = $this->first($document, 'invoiceCheckResult');
+
+        return new NavInvoiceCheckResult($call, $result === null ? null : $result === 'true');
+    }
+
+    /**
+     * @return list<NavProcessingResult>
+     */
+    private function processingResults(SimpleXMLElement $document): array
+    {
+        $results = [];
+
+        foreach ($document->xpath('//*[local-name()="processingResult"]') ?: [] as $node) {
+            $original = $this->child($node, 'originalRequest');
+            $results[] = new NavProcessingResult(
+                $this->integer($this->child($node, 'index')),
+                (string) $this->child($node, 'invoiceStatus'),
+                $this->validationMessages($node),
+                $original === null || $original === '' ? null : $original,
+            );
+        }
+
+        return $results;
+    }
+
+    /**
+     * @return list<NavValidationMessage>
+     */
+    private function validationMessages(SimpleXMLElement $result): array
+    {
+        $messages = [];
+
+        foreach ($result->xpath('./*[local-name()="technicalValidationMessages" or local-name()="businessValidationMessages"]') ?: [] as $node) {
+            $level = $this->child($node, 'validationResultCode');
+            $code = $this->child($node, 'validationErrorCode');
+            $pointer = $node->xpath('./*[local-name()="pointer"]');
+            $tag = is_array($pointer) && $pointer !== [] ? $this->child($pointer[0], 'tag') : null;
+            $line = is_array($pointer) && $pointer !== [] ? $this->child($pointer[0], 'line') : null;
+
+            $messages[] = new NavValidationMessage(
+                in_array($level, [NavValidationMessage::ERROR, NavValidationMessage::WARN, NavValidationMessage::INFO], true) ? $level : NavValidationMessage::ERROR,
+                $code !== null && preg_match('/^[A-Za-z0-9_.:\-]{1,64}$/D', $code) === 1 ? $code : null,
+                $tag !== null && preg_match('/^[A-Za-z0-9_.:\/\[\]\-]{1,128}$/D', $tag) === 1 ? $tag : null,
+                $line !== null && ctype_digit($line) ? (int) $line : null,
+            );
+        }
+
+        return $messages;
+    }
+
+    private function child(SimpleXMLElement $node, string $name): ?string
+    {
+        $nodes = $node->xpath('./*[local-name()="'.$name.'"]');
+
+        if (! is_array($nodes) || $nodes === []) {
+            return null;
+        }
+
+        return trim((string) $nodes[0]);
+    }
+
+    private function integer(?string $value): int
+    {
+        return $value !== null && ctype_digit($value) ? (int) $value : 0;
+    }
+
+    /**
+     * @param  list<array{operation: string, content: string}>  $signedInvoices
+     * @return array{0: NavCallResult, 1: SimpleXMLElement|null}
      */
     private function send(
         NavEnvironment $environment,
@@ -103,10 +331,16 @@ final readonly class NavClient
         NavTechnicalUserCredentials $credentials,
         string $requestId,
         ?Closure $body = null,
-    ): ?array {
+        array $signedInvoices = [],
+    ): array {
         $endpoint = NavEndpoint::for($environment);
         $url = $endpoint->url($operation);
         $this->software->assertUsable($environment);
+
+        if (! $this->throttle->attempt($environment, $operation)) {
+            return [new NavCallResult(NavCallOutcome::RetryLater, $requestId, 'THROTTLED'), null];
+        }
+
         $payload = NavRequestXml::build(
             $rootElement,
             $credentials,
@@ -114,6 +348,7 @@ final readonly class NavClient
             $requestId,
             new DateTimeImmutable('now', new DateTimeZone('UTC')),
             $body,
+            $signedInvoices,
         );
 
         try {
@@ -124,7 +359,7 @@ final readonly class NavClient
                 ->timeout(self::TIMEOUT_SECONDS)
                 ->post($url);
         } catch (Throwable) {
-            return null;
+            return [$this->unreachable($requestId), null];
         }
 
         return $this->interpret($response, $requestId);
@@ -205,6 +440,6 @@ final readonly class NavClient
 
     private function unreachable(string $requestId): NavCallResult
     {
-        return new NavCallResult(NavCallOutcome::RetryLater, $requestId, 'UNREACHABLE');
+        return new NavCallResult(NavCallOutcome::RetryLater, $requestId, 'UNREACHABLE', null, true);
     }
 }

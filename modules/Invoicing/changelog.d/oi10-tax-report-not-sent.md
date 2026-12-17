@@ -1,0 +1,1 @@
+- OI10: a `TaxAuthorityReporter::submit()` új, kompatibilis kivétel-szerződése: `TaxReportNotSent` (`TaxReportNotSentReason`: `RetryLater`, `Halted`, `Rejected`) jelzi, hogy a kérés biztosan nem ment el; más megvalósítóra nincs hatása.

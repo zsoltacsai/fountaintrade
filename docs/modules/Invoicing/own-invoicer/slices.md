@@ -28,8 +28,8 @@
 | OI6 | `invoicing-hu` modulváz és a magyar profil (adattartalom, szövegek, sablon) | InvoicingHu | `invoicing-hu.profile` | OI4; TD8 (elfogadva), TD21 | L |
 | OI7 | NAV-kliens alapja: aláírás, token, hoszt-őr, kulcskezelés és rotáció, hamis NAV | InvoicingHu | `invoicing-hu.nav-reporting` | OI0b, OI6; TD11, TD12 (blokkoló: a konkrét `softwareId` és a postafiók megerősítése), TD34 (nincs 1.x kód) | L |
 | OI8 | NAV számla-XML (új számla) sémaellenőrzéssel | InvoicingHu | u.a. | OI7 | L |
-| OI9 | Adatszolgáltatási kimenő sor és állapotgép (hamis adóhatósággal) | InvoicingOwn | – | OI2 | M |
-| OI10 | NAV-beküldés: `manageInvoice`, eredménylekérdezés, elveszett tranzakció, hibabesorolás | InvoicingHu | `invoicing-hu.nav-reporting` | OI8, OI9; TD16 | L |
+| OI9 | Adatszolgáltatási kimenő sor és állapotgép (hamis adóhatósággal; beolvadt, PR #329) | InvoicingOwn | – | OI2 | M |
+| OI10 | NAV-beküldés: `manageInvoice`, eredménylekérdezés, elveszett tranzakció, hibabesorolás (elkészült, a PR átnézésre vár) | InvoicingHu | `invoicing-hu.nav-reporting` | OI8, OI9; TD16 | L |
 | OI11 | NAV tesztkörnyezeti mérés és a hamis NAV frissítése | InvoicingHu | – | OI10; TD10 (blokkoló: a regisztráció még nincs meg) | M |
 | OI12 | Megfelelés: ellenőrzési adatexport, tömeges PDF-export, felhasználói dokumentáció | InvoicingHu, InvoicingOwn | a meglévők | OI8, OI10; TD14, TD19, TD29 | M |
 | OI13 | NAV-beküldés módosítóra és sztornóra | InvoicingHu | u.a. | OI5, OI10 | M |
