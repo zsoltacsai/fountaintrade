@@ -44,6 +44,10 @@ final readonly class ReconcileScheduler
 
     public function isDue(Connection $connection): bool
     {
+        if ($connection->throttled_until !== null && $connection->throttled_until->isAfter(now())) {
+            return false;
+        }
+
         $latest = SyncRun::query()
             ->where('connection_id', $connection->id)
             ->where('stream', Reconciler::STREAM)

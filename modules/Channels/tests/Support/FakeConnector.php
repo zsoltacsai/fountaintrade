@@ -255,6 +255,12 @@ final class FakeConnector implements ChannelConnector
         return array_values($this->webhooks);
     }
 
+    public function hideWebhookUrl(string $externalId): void
+    {
+        $hook = $this->webhooks[$externalId];
+        $this->webhooks[$externalId] = new RemoteWebhook($hook->externalId, $hook->topic, $hook->active, null);
+    }
+
     public function deactivateWebhook(string $externalId): void
     {
         $hook = $this->webhooks[$externalId];

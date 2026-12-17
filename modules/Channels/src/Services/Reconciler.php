@@ -13,6 +13,7 @@ use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Channels\Contracts\ConnectionMode;
 use FountainTrade\Channels\Contracts\ConnectionStatus;
 use FountainTrade\Channels\Contracts\ConnectorFailure;
+use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\FieldGroup;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Contracts\LinkStatus;
@@ -73,11 +74,19 @@ final readonly class Reconciler
      */
     public function run(int $connectionId, string $trigger, bool $force = false): ?SyncRun
     {
-        $this->gate->assert(SyncMonitor::FLAG);
+        if (Auth::check()) {
+            $this->gate->authorize(SyncMonitor::FLAG, SyncFailures::MANAGE);
+        } else {
+            $this->gate->assert(SyncMonitor::FLAG);
+        }
 
         $connection = Connection::query()->find($connectionId) ?? throw InvalidChannelOperation::because('connection_not_found');
 
         if (! in_array($connection->status, [ConnectionStatus::Active, ConnectionStatus::Degraded], true)) {
+            return null;
+        }
+
+        if ($connection->throttled_until !== null && $connection->throttled_until->isAfter(now())) {
             return null;
         }
 
@@ -110,6 +119,8 @@ final readonly class Reconciler
 
             return $this->finish($run, $halted ? SyncRun::READY : SyncRun::CLOSED, null, $summary, $findings->items);
         } catch (ConnectorFailure $failure) {
+            $this->throttle($connection, $failure);
+
             return $this->finish($run, SyncRun::FAILED, $failure->reason->value, []);
         } catch (InvalidChannelOperation $exception) {
             return $this->finish($run, SyncRun::FAILED, $exception->reason, []);
@@ -125,6 +136,16 @@ final readonly class Reconciler
             ->first();
 
         return $latest !== null && $latest->status === SyncRun::READY && ($latest->summary['halted'] ?? 0) === 1;
+    }
+
+    private function throttle(Connection $connection, ConnectorFailure $failure): void
+    {
+        if ($failure->reason !== ConnectorFailureReason::RateLimited) {
+            return;
+        }
+
+        $delay = max(30, min($failure->retryAfterSeconds ?? 60, 3600));
+        Connection::query()->whereKey($connection->id)->update(['throttled_until' => now()->addSeconds($delay)]);
     }
 
     private function open(Connection $connection, string $trigger): ?SyncRun
@@ -352,7 +373,9 @@ final readonly class Reconciler
 
         try {
             $remote = collect($session->connector->listWebhooks($session->access))->keyBy(static fn (RemoteWebhook $hook): string => $hook->externalId);
-        } catch (ConnectorFailure) {
+        } catch (ConnectorFailure $failure) {
+            $this->throttle($connection, $failure);
+
             return ['webhook_check_failed' => 1];
         }
 
@@ -362,7 +385,7 @@ final readonly class Reconciler
         foreach ($stored as $id) {
             $hook = $remote->get($id);
 
-            if (! $hook instanceof RemoteWebhook || ! $hook->active || ($hook->deliveryUrl !== null && ! str_starts_with($hook->deliveryUrl, $prefix))) {
+            if (! $hook instanceof RemoteWebhook || ! $hook->active || $hook->deliveryUrl === null || ! str_starts_with($hook->deliveryUrl, $prefix)) {
                 $healthy = false;
             }
         }

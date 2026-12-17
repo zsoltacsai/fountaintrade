@@ -132,7 +132,11 @@ final readonly class Webhooks
 
     public function repair(int $connectionId): bool
     {
-        $this->gate->assert(self::FLAG);
+        if (Auth::check()) {
+            $this->gate->authorize(self::FLAG, Connections::MANAGE);
+        } else {
+            $this->gate->assert(self::FLAG);
+        }
 
         try {
             $this->rotateNow($connectionId);
@@ -163,6 +167,7 @@ final readonly class Webhooks
 
             $saved = [
                 'key_hash' => $locked->webhook_key_hash,
+                'previous_hash' => $locked->webhook_previous_key_hash,
                 'secrets' => $stored,
                 'ids' => $this->idsOf($locked),
             ];
@@ -181,6 +186,7 @@ final readonly class Webhooks
         });
 
         $connection = Connection::query()->findOrFail($connectionId);
+        $owned = $this->ownedIds($connection, array_values(array_filter([$saved['key_hash'], $saved['previous_hash']], static fn (mixed $hash): bool => is_string($hash) && $hash !== '')));
 
         try {
             $hooks = $this->register($connection, $key, $secret);
@@ -196,7 +202,7 @@ final readonly class Webhooks
             throw InvalidChannelOperation::because('webhook_rotation_failed');
         }
 
-        $stale = $this->removeQuietly($connection, $saved['ids']);
+        $stale = $this->removeQuietly($connection, array_values(array_unique([...$saved['ids'], ...$owned])));
         $this->remember($connectionId, $hooks, rotated: true, stale: $stale);
         $this->announce($connection, 'webhooks_rotated');
     }
@@ -237,6 +243,38 @@ final readonly class Webhooks
             url('/api/channels/v1/hooks/'.$key),
             $secret,
         );
+    }
+
+    /**
+     * @param  list<string>  $keyHashes
+     * @return list<string>
+     */
+    private function ownedIds(Connection $connection, array $keyHashes): array
+    {
+        if ($keyHashes === []) {
+            return [];
+        }
+
+        try {
+            $remote = $this->registry->get($connection->connector)->listWebhooks($connection->access($this->urls->target($connection->base_url)));
+        } catch (ConnectorFailure|InvalidChannelOperation) {
+            return [];
+        }
+
+        $prefix = url('/api/channels/v1/hooks/');
+        $owned = [];
+
+        foreach ($remote as $hook) {
+            if ($hook->deliveryUrl === null || ! str_starts_with($hook->deliveryUrl, $prefix)) {
+                continue;
+            }
+
+            if (in_array(hash('sha256', substr($hook->deliveryUrl, strlen($prefix))), $keyHashes, true)) {
+                $owned[] = $hook->externalId;
+            }
+        }
+
+        return $owned;
     }
 
     /**

@@ -30,6 +30,8 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Entitlements\PlanSlug;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
@@ -373,6 +375,133 @@ final class ReconcileTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_a_remaining_webhook_with_a_lost_identifier_is_replaced_not_duplicated(): void
+    {
+        $this->world();
+        $this->app->make(Webhooks::class)->enable($this->connectionId);
+        $this->connector->registerWebhooks($this->access(), 'https://other.example/api/channels/v1/hooks/foreign-key', 'foreign-secret');
+        $connection = Connection::query()->findOrFail($this->connectionId);
+        $connection->forceFill(['settings' => [...($connection->settings ?? []), 'webhooks' => ['ids' => [], 'stale_ids' => [], 'registered_at' => now()->toIso8601String(), 'rotated_at' => null, 'warning' => null]]])->save();
+
+        $run = $this->reconcile();
+
+        $this->assertSame(1, $run->summary['webhooks_repaired']);
+        $ours = array_values(array_filter($this->connector->registeredWebhooks(), static fn ($hook): bool => str_contains((string) $hook->deliveryUrl, '/api/channels/v1/hooks/') && ! str_contains((string) $hook->deliveryUrl, 'foreign-key')));
+        $this->assertCount(3, $ours);
+        $this->assertSame(['w7', 'w8', 'w9'], array_map(static fn ($hook): string => $hook->externalId, $ours));
+        $this->assertCount(3, array_filter($this->connector->registeredWebhooks(), static fn ($hook): bool => str_contains((string) $hook->deliveryUrl, 'foreign-key')));
+    }
+
+    public function test_a_webhook_without_a_delivery_url_is_not_healthy(): void
+    {
+        $this->world();
+        $this->app->make(Webhooks::class)->enable($this->connectionId);
+        $this->connector->hideWebhookUrl('w1');
+
+        $this->assertSame(1, $this->reconcile()->summary['webhooks_repaired']);
+    }
+
+    public function test_a_rate_limited_store_postpones_the_reconcile_by_its_retry_after(): void
+    {
+        $this->world();
+        $this->connector->failure = ConnectorFailureReason::RateLimited;
+        $this->connector->failureRetryAfter = 120;
+
+        $run = $this->reconcile();
+
+        $this->assertSame(SyncRun::FAILED, $run->status);
+        $this->assertSame('rate_limited', $run->error_code);
+        $until = Connection::query()->findOrFail($this->connectionId)->throttled_until;
+        $this->assertNotNull($until);
+        $this->assertEqualsWithDelta(120, now()->diffInSeconds($until, false), 5);
+
+        $this->connector->failure = null;
+        $calls = $this->connector->calls('listProducts');
+
+        $this->assertNull($this->app->make(Reconciler::class)->run($this->connectionId, 'schedule'));
+        $this->assertSame($calls, $this->connector->calls('listProducts'));
+        $this->assertFalse($this->app->make(ReconcileScheduler::class)->isDue(Connection::query()->findOrFail($this->connectionId)));
+
+        $this->travel(121)->seconds();
+        $this->assertInstanceOf(SyncRun::class, $this->app->make(Reconciler::class)->run($this->connectionId, 'schedule'));
+    }
+
+    public function test_the_retry_after_is_kept_between_thirty_seconds_and_an_hour(): void
+    {
+        $this->world();
+        $this->connector->failure = ConnectorFailureReason::RateLimited;
+
+        foreach ([[5, 30], [99999, 3600]] as [$retryAfter, $expected]) {
+            Connection::query()->whereKey($this->connectionId)->update(['throttled_until' => null]);
+            $this->connector->failureRetryAfter = $retryAfter;
+            $this->reconcile();
+
+            $until = Connection::query()->findOrFail($this->connectionId)->throttled_until;
+            $this->assertNotNull($until);
+            $this->assertEqualsWithDelta($expected, now()->diffInSeconds($until, false), 5);
+        }
+    }
+
+    public function test_the_run_and_the_repair_need_the_permission_of_a_logged_in_user_but_not_of_the_system(): void
+    {
+        $this->world();
+        $this->app->make(Webhooks::class)->enable($this->connectionId);
+        $this->actingAs($this->addMember($this->tenantId, SystemRole::Cashier));
+
+        foreach ([
+            fn () => $this->app->make(Reconciler::class)->run($this->connectionId, 'manual'),
+            fn () => $this->app->make(Webhooks::class)->repair($this->connectionId),
+        ] as $call) {
+            try {
+                $call();
+                $this->fail('A cashier reached a reconcile entry point.');
+            } catch (AuthorizationException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        $this->assertSame(0, SyncRun::query()->count());
+        $this->assertCount(1, $this->connector->registrations);
+
+        Auth::forgetGuards();
+
+        $this->assertInstanceOf(SyncRun::class, $this->app->make(Reconciler::class)->run($this->connectionId, 'schedule'));
+        $this->assertTrue($this->app->make(Webhooks::class)->repair($this->connectionId));
+    }
+
+    public function test_the_entry_points_check_the_flag_and_the_plan(): void
+    {
+        $this->world();
+        $this->app->make(Webhooks::class)->enable($this->connectionId);
+        Auth::forgetGuards();
+
+        $this->disableFeature('channels.connections');
+        $this->assertReason('feature_disabled', fn () => $this->app->make(Reconciler::class)->run($this->connectionId, 'schedule'));
+        $this->enableFeature('channels.connections');
+
+        $this->disableFeature('channels.orders');
+        $this->assertReason('feature_disabled', fn () => $this->app->make(Webhooks::class)->repair($this->connectionId));
+        $this->enableFeature('channels.orders');
+
+        [$start] = $this->tenantWithMember(SystemRole::Owner, PlanSlug::Start);
+        $this->actAsTenant($start);
+        $this->assertReason('module_not_entitled', fn () => $this->app->make(Reconciler::class)->run($this->connectionId, 'schedule'));
+        $this->assertReason('module_not_entitled', fn () => $this->app->make(Webhooks::class)->repair($this->connectionId));
+    }
+
+    public function test_a_connection_of_another_tenant_cannot_be_reached_by_the_system_entry_points(): void
+    {
+        $this->world();
+        $this->app->make(Webhooks::class)->enable($this->connectionId);
+        Auth::forgetGuards();
+        [$other] = $this->tenantWithMember();
+        $this->actAsTenant($other);
+
+        $this->assertReason('connection_not_found', fn () => $this->app->make(Reconciler::class)->run($this->connectionId, 'schedule'));
+        $this->assertFalse($this->app->make(Webhooks::class)->repair($this->connectionId));
+        $this->assertCount(1, $this->connector->registrations);
+    }
+
     public function test_the_http_request_queues_the_run_and_hides_other_tenants(): void
     {
         $this->world();
@@ -416,13 +545,13 @@ final class ReconcileTest extends TestCase
     {
         $this->world();
 
-        $this->artisan('ft:channels:reconcile')->assertSuccessful();
+        $this->assertSame(0, Artisan::call('ft:channels:reconcile'));
         Queue::assertPushed(ReconcileConnection::class, 1);
 
-        $this->artisan('ft:channels:reconcile', ['--connection' => (string) $this->connectionId, '--force' => true])->assertSuccessful();
+        $this->assertSame(0, Artisan::call('ft:channels:reconcile', ['--connection' => (string) $this->connectionId, '--force' => true]));
         Queue::assertPushed(ReconcileConnection::class, fn (ReconcileConnection $job): bool => $job->force);
 
-        $this->artisan('ft:channels:reconcile', ['--connection' => '999999'])->assertFailed();
+        $this->assertSame(1, Artisan::call('ft:channels:reconcile', ['--connection' => '999999']));
     }
 
     public function test_the_monitor_counts_the_products_that_are_not_linked_yet(): void
