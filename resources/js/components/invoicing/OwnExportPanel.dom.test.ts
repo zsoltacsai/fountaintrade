@@ -497,7 +497,11 @@ describe('own export panel', () => {
     });
 
     it('treats an export that is no longer downloadable as expired', async () => {
-        listReplies = [{ status: 200, body: { data: [row({ id: 7 })] } }];
+        const lapsed = row({ id: 7, status: 'ready', downloadable: false });
+        listReplies = [
+            { status: 200, body: { data: [row({ id: 7 })] } },
+            { status: 200, body: { data: [lapsed] } },
+        ];
         showReply = {
             status: 200,
             body: {
