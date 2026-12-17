@@ -1492,7 +1492,7 @@
         },
         {
             "name": "fountaintrade/module-invoicing-hu",
-            "version": "2.5.0",
+            "version": "2.6.0",
             "dist": {
                 "type": "path",
                 "url": "modules/InvoicingHu",
