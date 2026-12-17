@@ -169,6 +169,16 @@ return [
             'enforced_by' => 'ft:private-api:prune-calls',
         ],
         [
+            'id' => 'invoicing.deliveries',
+            'module' => 'Invoicing',
+            'data' => 'Invoice e-mail delivery log (recipient address, message, delivery events)',
+            'period' => ['kind' => 'days', 'config' => 'invoicing.delivery.retention_days', 'default' => 730],
+            'basis' => 'legitimate_interest',
+            'action' => 'anonymize',
+            'enforced_by' => 'ft:invoicing:prune-deliveries',
+            'note' => 'The recipient address and the message are cleared; the delivery status and timestamps stay.',
+        ],
+        [
             'id' => 'pos.sales',
             'module' => 'Pos',
             'data' => 'Sales, returns, receipts and daily closings (cashier reference)',

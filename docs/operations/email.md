@@ -88,6 +88,13 @@ docker compose ... exec -T app-<szín> php artisan queue:failed
 - **Kézi próba (a kulcs és a végpont élesítése után, nincs kipróbálva):** a Resend felületén a webhook „Send test event” gombbal küldj `email.delivered` eseményt; a válasz a Resend naplójában `200`, a `core_mail_events` táblában egy sor jelenik meg. Hibás titokkal ugyanez 400-at ad. Követett levélnél (a számla e-mail-kézbesítése az OI15-ben) a levél `reference` címkéjét az eseményben ellenőrizd.
 - **Nyitott:** az események táblájának takarítása (megőrzési idő) még nincs; a `Deferred` állapotú (a sorból később kiküldött) levél azonosítóját csak az első esemény hozza.
 
+## Számlalevelek (OI15)
+
+- A számla e-mailes küldése (`invoicing.delivery-email` flag, alapból ki) a követett levélküldőn át megy: a feladó a platform címe a bérlő nevével, a `Reply-To` a bérlő kapcsolattartó címe; a levél a `mail` soron fut. A kézbesítési állapotot a webhook hozza (fenti szakasz); a visszapattant és a panaszt jelentő cím a bérlő tiltólistájára kerül.
+- **Hibakeresés:** a kézbesítés állapota a `invoicing_deliveries` táblában (`status`, `failure_code`), az események az `invoicing_delivery_events` táblában; a cím titkosított, a naplóban és az auditban csak kivonat szerepel. `failure_code`: `send_failed` (a szolgáltató hibát adott a próbák után), `pdf_missing`, `recipient_unavailable`, `suppressed`, illetve a szolgáltatói esemény neve (`bounced`, `complained`, `failed`, `suppressed`).
+- **Megőrzés:** 2 év után a `ft:invoicing:prune-deliveries` törli a címet; kézi próba: `--dry-run`.
+- Nincs kipróbálva valódi Resend-fiókkal.
+
 ## Amit nem fed le
 
 - A **rendszerlevelek** kézbesítési állapotát (visszapattanás, panasz, kézbesítve) a rendszer nem követi, mert ezek hivatkozás nélkül mennek (a webhook az eseményt rögzíti és a tiltólistát frissíti, de nincs hova párosítani). A követett küldés (`TrackedMailSender`) az első használója a számla e-mail-kézbesítése lesz; a Resend felületén (Emails, Logs) minden levél látszik.

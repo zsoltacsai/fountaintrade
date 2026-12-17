@@ -75,7 +75,23 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 ## Figyelt események
 
 - A saját négy eseményét a `RecordInvoiceAudit` naplózza (`invoicing.invoice.drafted` / `.updated` / `.deleted` / `.issued`, subject `invoicing_invoice`).
+- `Core\Events\MailDeliveryStatusChanged` → `ApplyMailDeliveryStatus` (OI15): a `invd-` hivatkozású levelek állapotát a kézbesítési naplóba írja, tiltólistát vezet.
 - `NavTechnicalUserCredentialsChanged` → `RecordNavCredentialsAudit` (`invoicing.nav_credentials.changed`, subject `nav_technical_user`, a bérlő azonosítójával): csak a mezők neve szerepel `set` / `changed` / `removed` bontásban.
+
+## Számla e-mailes kézbesítése (OI15, 2.7.0)
+
+- Flag: `invoicing.delivery-email` (alapból ki); kapuk minden belépési ponton (`Delivery\InvoiceDeliveries`): flag (404), `invoicing` modul-jogosultság (403), `invoicing.invoices.send` (küldés, újraküldés) vagy `invoicing.invoices.view` (előzmény), a számla a bérlő sajátja.
+- Végpontok (JSON): `POST app/invoicing/{invoice}/deliveries` (`recipients` 1–3 cím, `message` opcionális sima szöveg ≤ 1000 karakter), `GET .../deliveries` (előzmény, a cím maszkolva: `j***@példa.hu`), `POST .../deliveries/{delivery}/resend`. Sebességkorlát: kérésenként (10/perc felhasználónként) és óránként számlánként (6) és bérlőnként (120) (`invoicing.delivery.*` konfiguráció).
+- Csak kiállított (`issued`) számla küldhető, tárolt, nem törölt PDF-fel; a csatolmány a tárolt PDF bájtra azonos másolata, legfeljebb 10 MB (`invoicing.delivery.max_pdf_bytes`). A saját és a külső szolgáltatói (pl. Billingo) PDF ugyanúgy küldhető, mert az `InvoicePdfArchive`-ból jön.
+- Címzett: legfeljebb 3, érvényes cím (nincs vezérlőkarakter, szóköz, vessző, pontosvessző), kisbetű-azonos címek összevonva. Üzenet: csak sima szöveg; `<`, `>`, hivatkozás (`http(s)://`, `www.`, `mailto:`…), e-mail-cím és vezérlőkarakter esetén 422. A levél tartalma rögzített és fordított (hu/en a számla nyelve szerint; szám, kiállító, összeg, határidő) + az üzenet.
+- Feladó: a platform címe, a feladó neve a bérlő neve (egy sorra tisztítva); `Reply-To`: a bérlő kapcsolattartó e-mail-címe. Szinkron küldés a `mail` soron (`Jobs\SendInvoiceDeliveryMail`, `TenantAware`, 3 próba), a `Core\Contracts\Mail\TrackedMailSender`-en át; a hivatkozás `invd-{kézbesítés azonosítója}`, a `Message-ID` determinisztikus (`invd-{id}.{bérlő}@{feladó-domain}`), így az újrapróbálás a Resendnél idempotens.
+- Táblák: `invoicing_deliveries` (cím és üzenet `encrypted`, a cím kulcsos kivonata, állapot, követés, időpontok, `attempt_of_delivery_id`), `invoicing_delivery_events` (a szolgáltatói események, `provider_event_id` egyedi), `invoicing_delivery_blocks` (bérlői tiltólista a visszapattant és a panaszt jelentő cím kivonatával); mind a bérlő törlésekor törlődik (`InvoicingTenantData::ERASED_TABLES`).
+- Állapotgép (`Delivery\DeliveryStatus`): `queued` → `sent` → `delayed` / `delivered` / `failed` / `suppressed` / `bounced` / `complained`; a `MailDeliveryStatusChanged` figyelője (`ApplyMailDeliveryStatus`) a `invd-` hivatkozás alapján keresi a sort, az eseményt `provider_event_id` szerint egyszer alkalmazza, az állapot csak előre lép (rang szerint). Végleges visszapattanás és panasz tiltólistára teszi a címet: arra a bérlő nem küldhet újra, amíg a címet ki nem javítja (más címet ad meg). Nem Resend levelezőnél a kézbesítés `sent` marad, `tracking = untracked`.
+- Újraküldés: új sor `attempt_of_delivery_id`-vel, a régi megmarad; nem küldhető újra a folyamatban lévő és a megőrzési idő miatt törölt címzettű sor, a tiltólistás cím.
+- Havi levélkeret (TD25, a javaslat szerint): az `invoice_emails_per_month` kulcs fölött a küldés **nem tiltott**, a válasz `over_quota` jelzést és szöveges figyelmeztetést ad, és `invoicing.invoice.delivery_quota_exceeded` audit készül. A TD25 nyitott.
+- Audit (cím nélkül, csak kivonattal): `invoicing.invoice.send_requested`, `.sent`, `.delivery_failed`, `.delivery_quota_exceeded`; a PDF-letöltés auditja (`invoicing.invoice.pdf_downloaded`, az OI4c kapu előkészítése) az `InvoiceController::pdf`-ben; a `attachment` letöltési fejléc és a `invoicing-own.pdf_download_hardened` flag az OI4c dolga marad.
+- Megőrzés (TD28): 2 év (`invoicing.delivery.retention_days`), utána a `ft:invoicing:prune-deliveries` (napi) törli a címet, a kivonatot és az üzenetet, az állapot és az időpontok maradnak; a tiltólista-sorok és az esemény-részletek ugyanekkor törlődnek; a `core_retention` `invoicing.deliveries` szabálya.
+- Nincs kipróbálva valódi Resend-fiókkal; a felület (küldő űrlap és előzmény a számla oldalán) külön szelet, ebben a PR-ban csak a JSON végpontok vannak.
 
 ## Táblák
 

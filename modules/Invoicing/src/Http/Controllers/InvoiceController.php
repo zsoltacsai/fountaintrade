@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\Http\Controllers;
 
 use App\Models\User;
+use FountainTrade\Core\Contracts\Audit\AuditEntry;
+use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
@@ -110,6 +112,7 @@ final readonly class InvoiceController
         private ReconcileInvoiceProviderOperation $reconciler,
         private FeatureFlags $features,
         private PersonalDataAccessLog $accessLog,
+        private AuditLog $audit,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -374,7 +377,7 @@ final readonly class InvoiceController
         return redirect()->route('invoicing.index');
     }
 
-    public function pdf(Invoice $invoice): Response
+    public function pdf(Request $request, Invoice $invoice): Response
     {
         Gate::authorize('invoicing.invoices.view');
 
@@ -389,6 +392,17 @@ final readonly class InvoiceController
             count: 1,
             purpose: 'invoice_management',
             fields: ['identity', 'address', 'tax_id'],
+        ));
+
+        $this->audit->record(new AuditEntry(
+            action: 'invoicing.invoice.pdf_downloaded',
+            tenantId: $invoice->tenant_id,
+            actorId: $this->actorId($request),
+            subjectType: 'invoicing_invoice',
+            subjectId: $invoice->id,
+            context: ['invoice_number' => $invoice->invoice_number],
+            ip: $request->ip(),
+            userAgent: $request->userAgent(),
         ));
 
         return response($contents, 200, [

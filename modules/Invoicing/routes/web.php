@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use FountainTrade\Invoicing\Http\Controllers\HelpController;
 use FountainTrade\Invoicing\Http\Controllers\InvoiceController;
+use FountainTrade\Invoicing\Http\Controllers\InvoiceDeliveryController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'verified', 'tenant'])
@@ -19,6 +20,17 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::get('{invoice}/pdf', [InvoiceController::class, 'pdf'])
             ->whereNumber('invoice')
             ->name('pdf');
+        Route::get('{invoice}/deliveries', [InvoiceDeliveryController::class, 'index'])
+            ->whereNumber('invoice')
+            ->name('deliveries.index');
+        Route::post('{invoice}/deliveries', [InvoiceDeliveryController::class, 'store'])
+            ->whereNumber('invoice')
+            ->middleware('throttle:invoicing-delivery')
+            ->name('deliveries.store');
+        Route::post('{invoice}/deliveries/{delivery}/resend', [InvoiceDeliveryController::class, 'resend'])
+            ->whereNumber(['invoice', 'delivery'])
+            ->middleware('throttle:invoicing-delivery')
+            ->name('deliveries.resend');
         Route::post('/', [InvoiceController::class, 'store'])
             ->name('store');
         Route::post('{invoice}/issue', [InvoiceController::class, 'issue'])

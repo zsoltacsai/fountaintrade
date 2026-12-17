@@ -34,7 +34,7 @@
 | OI12 | Megfelelés: ellenőrzési adatexport, tömeges PDF-export, felhasználói dokumentáció (beolvadt, PR #337; a Súgó oldali felület külön PR-ban) | InvoicingHu, InvoicingOwn | a meglévők | OI8, OI10; TD14, TD19, TD29 | M |
 | OI13 | NAV-beküldés módosítóra és sztornóra (hamis NAV-val; beolvadt, PR #335; az M7 mérés az OI11-re vár) | InvoicingHu | u.a. | OI5, OI10 | M |
 | OI14 | Architekt: Core levél-szerződés kézbesítési állapottal, Resend-webhook (elkészült, a PR a jelzésre nyílik; valódi Resend-fiókkal nincs kipróbálva) | Core, `app/` | – | – | M |
-| OI15 | Számla e-mail-kézbesítése: küldés, napló, állapot, újraküldés | Invoicing | `invoicing.delivery-email` | OI0a, OI14; TD26, TD27, TD28, TD33 (mind döntve, 2026-12-17) | L |
+| OI15 | Számla e-mail-kézbesítése: küldés, napló, állapot, újraküldés (a háttér elkészült, a PR a jelzésre nyílik; a felület külön) | Invoicing | `invoicing.delivery-email` | OI0a, OI14; TD26, TD27, TD28, TD33 (mind döntve, 2026-12-17) | L |
 | OI16 | Külföldi pénznem, árfolyam és forintos ÁFA | InvoicingOwn, InvoicingHu | `invoicing-hu.foreign-currency` | OI10; SZ10, TD18 (blokkoló) | L |
 | OI17 | `invoicing-us` országprofil | InvoicingUs | `invoicing-us.profile` | OI4; TD4, TD23 (blokkoló) | M |
 | OI17b | `invoicing-uk` országprofil | InvoicingUk | `invoicing-uk.profile` | OI17; TD4 (döntve: HU, US, UK, EU), TD46 (éles előtt) | M |

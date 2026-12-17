@@ -1,6 +1,6 @@
 {
     "name": "invoicing",
-    "version": "2.6.0",
+    "version": "2.7.0",
     "description": "Tenant-scoped draft and issued invoices with a frozen buyer snapshot and invoice lines.",
     "requires": {
         "core": "^2.0",
@@ -47,6 +47,10 @@
         "invoicing.external-drafts": {
             "description": "Create invoice drafts from external documents, such as store orders, through the module contract.",
             "since": "2.6.0"
+        },
+        "invoicing.delivery-email": {
+            "description": "Send issued invoices to the buyer by e-mail with the PDF attached, with a delivery log, status tracking and resending.",
+            "since": "2.7.0"
         }
     },
     "providers": [

@@ -99,7 +99,7 @@ A modul elérése három feltételhez kötött: a `cash-management.sessions` fea
 | `invoicing.invoices.view` | ✓ | ✓ | – | ✓ | számlák listájának és adatainak megtekintése |
 | `invoicing.invoices.manage` | ✓ | ✓ | – | – | piszkozat-számla létrehozása, módosítása és törlése |
 | `invoicing.invoices.issue` | ✓ | ✓ | – | – | számla kiállítása, egyeztetése (`reconcile`), módosító és sztornó bizonylat; a privát API `invoices:issue` hatóköre is ezt kéri |
-| `invoicing.invoices.send` | ✓ | ✓ | – | – | a kiállított számla e-mailben küldése és újraküldése (a küldés végpontja a saját számlázóval jön) |
+| `invoicing.invoices.send` | ✓ | ✓ | – | – | a kiállított számla e-mailben küldése és újraküldése (`POST /app/invoicing/{invoice}/deliveries`, `.../deliveries/{delivery}/resend`; OI15, a `invoicing.delivery-email` flag mögött); a kézbesítési előzményt (`GET .../deliveries`) a `invoicing.invoices.view` jogosultság olvashatja |
 | `invoicing.tax-reporting.view` | ✓ | ✓ | – | ✓ | az adóhatósági beküldés állapota, a hatósági üzenetek és az ellenőrzési export (a felület a saját számlázóval jön) |
 | `invoicing.own.manage` | ✓ | – | – | – | a saját számlázó aktiválása, számlatömb és arculat (a felület az OI1–OI5 szeletekkel jön; megerősített jelszóval) |
 | `invoicing.nav-credentials.manage` | ✓ | – | – | – | a NAV technikai felhasználó kulcsainak mentése, igazolása, cseréje és visszavonása (OI7; megerősített jelszóval és kétfaktoros belépéssel); az `invoicing.own.manage` ehhez nem elég |
