@@ -28,20 +28,33 @@ final readonly class ResendEventMapper
         return is_array($payload) && is_string($payload['type'] ?? null) ? $payload['type'] : null;
     }
 
-    public function map(string $providerEventId, string $body, CarbonImmutable $receivedAt): ?MailProviderEvent
+    public function knows(string $type): bool
+    {
+        return array_key_exists($type, self::STATUSES);
+    }
+
+    /**
+     * @throws InvalidWebhookPayload
+     */
+    public function map(string $providerEventId, string $body, CarbonImmutable $receivedAt): MailProviderEvent
     {
         $payload = json_decode($body, true);
 
-        if (! is_array($payload) || ! is_string($payload['type'] ?? null) || ! is_array($payload['data'] ?? null)) {
-            return null;
+        if (! is_array($payload) || ! is_string($payload['type'] ?? null) || ! array_key_exists($payload['type'], self::STATUSES)) {
+            throw InvalidWebhookPayload::because('unknown_type');
         }
 
-        $status = self::STATUSES[$payload['type']] ?? null;
-        $data = $payload['data'];
+        $status = self::STATUSES[$payload['type']];
+        $data = $payload['data'] ?? null;
+
+        if (! is_array($data)) {
+            throw InvalidWebhookPayload::because('missing_data');
+        }
+
         $messageId = $data['email_id'] ?? null;
 
-        if ($status === null || ! is_string($messageId) || $messageId === '') {
-            return null;
+        if (! is_string($messageId) || $messageId === '' || strlen($messageId) > 128 || strlen($providerEventId) > 128) {
+            throw InvalidWebhookPayload::because('missing_email_id');
         }
 
         $bounce = is_array($data['bounce'] ?? null) ? $data['bounce'] : [];

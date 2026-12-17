@@ -129,6 +129,7 @@ use FountainTrade\Core\Listeners\LogFeatureFlagChange;
 use FountainTrade\Core\Listeners\RecordAuditEvent;
 use FountainTrade\Core\Listeners\RecordAuthenticationEvent;
 use FountainTrade\Core\Listeners\SendTenantWelcomeNotification;
+use FountainTrade\Core\Mail\MailAddressHasher;
 use FountainTrade\Core\Mail\MailDeliveryRecorder;
 use FountainTrade\Core\Models\Addon;
 use FountainTrade\Core\Models\Country;
@@ -275,6 +276,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(LegalDocuments::class, MarkdownLegalDocuments::class);
         $this->app->singleton(TenantDirectory::class, EloquentTenantDirectory::class);
         $this->app->singleton(TenantDataPurge::class, TaggedTenantDataPurge::class);
+        $this->app->singleton(MailAddressHasher::class);
         $this->app->singleton(MailDeliveryRecorder::class);
         $this->app->singleton(MailDeliveryEvents::class, MailDeliveryRecorder::class);
         $this->app->singleton(MailSuppressions::class, MailDeliveryRecorder::class);

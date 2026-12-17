@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Mail\Resend\InvalidWebhookPayload;
 use App\Mail\Resend\InvalidWebhookSignature;
 use App\Mail\Resend\ResendEventMapper;
 use App\Mail\Resend\ResendWebhookVerifier;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Mail\MailDeliveryEvents;
+use FountainTrade\Core\Contracts\Mail\MailEventOutcome;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Psr\Log\LoggerInterface;
@@ -54,24 +56,33 @@ final readonly class ResendWebhookController
             return response()->json(['status' => 'rejected'], 400);
         }
 
-        $event = $this->mapper->map((string) $id, $body, CarbonImmutable::now());
+        $type = $this->mapper->type($body);
 
-        if ($event === null) {
-            return $this->ignored($this->mapper->type($body));
-        }
-
-        return response()->json(['status' => $this->events->record($event) ? 'recorded' : 'duplicate']);
-    }
-
-    private function ignored(?string $type): JsonResponse
-    {
         if ($type === null) {
+            $this->logger->warning('mail.webhook.malformed');
+
             return response()->json(['status' => 'malformed'], 400);
         }
 
-        $this->logger->info('mail.webhook.ignored', ['type' => preg_match('/^[a-z0-9._]{1,64}$/', $type) === 1 ? $type : 'invalid']);
+        if (! $this->mapper->knows($type)) {
+            $this->logger->info('mail.webhook.ignored', ['type' => preg_match('/^[a-z0-9._]{1,64}$/', $type) === 1 ? $type : 'invalid']);
 
-        return response()->json(['status' => 'ignored']);
+            return response()->json(['status' => 'ignored']);
+        }
+
+        try {
+            $event = $this->mapper->map((string) $id, $body, CarbonImmutable::now());
+        } catch (InvalidWebhookPayload $invalid) {
+            $this->logger->warning('mail.webhook.invalid_payload', ['type' => $type, 'reason' => $invalid->reason]);
+
+            return response()->json(['status' => 'invalid_payload'], 422);
+        }
+
+        return response()->json(['status' => match ($this->events->record($event)) {
+            MailEventOutcome::Applied => 'recorded',
+            MailEventOutcome::Stale => 'stale',
+            MailEventOutcome::Duplicate => 'duplicate',
+        }]);
     }
 
     private function header(Request $request, string $name): ?string

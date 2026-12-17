@@ -7,15 +7,27 @@ namespace FountainTrade\Core\Contracts\Mail;
 enum MailDeliveryStatus: string
 {
     case Sent = 'sent';
-    case Delivered = 'delivered';
     case Delayed = 'delayed';
-    case Bounced = 'bounced';
-    case Complained = 'complained';
+    case Delivered = 'delivered';
     case Failed = 'failed';
     case Suppressed = 'suppressed';
+    case Bounced = 'bounced';
+    case Complained = 'complained';
+
+    public function rank(): int
+    {
+        return match ($this) {
+            self::Sent => 1,
+            self::Delayed => 2,
+            self::Delivered => 3,
+            self::Failed, self::Suppressed => 4,
+            self::Bounced => 5,
+            self::Complained => 6,
+        };
+    }
 
     public function isFinal(): bool
     {
-        return in_array($this, [self::Delivered, self::Bounced, self::Complained, self::Failed, self::Suppressed], true);
+        return $this->rank() >= self::Delivered->rank();
     }
 }

@@ -6,6 +6,7 @@ namespace FountainTrade\Core\Mail;
 
 use FountainTrade\Core\Contracts\Mail\MailDeliveryEvents;
 use FountainTrade\Core\Contracts\Mail\MailDeliveryStatus;
+use FountainTrade\Core\Contracts\Mail\MailEventOutcome;
 use FountainTrade\Core\Contracts\Mail\MailProviderEvent;
 use FountainTrade\Core\Contracts\Mail\MailSuppressions;
 use FountainTrade\Core\Events\MailDeliveryStatusChanged;
@@ -16,14 +17,16 @@ use SensitiveParameter;
 
 final readonly class MailDeliveryRecorder implements MailDeliveryEvents, MailSuppressions
 {
-    public function __construct(private Dispatcher $events) {}
+    public function __construct(private Dispatcher $events, private MailAddressHasher $hasher) {}
 
-    public function record(MailProviderEvent $event): bool
+    public function record(MailProviderEvent $event): MailEventOutcome
     {
         $hashes = array_values(array_unique(array_map($this->addressHash(...), $event->recipients)));
 
         try {
-            DB::transaction(function () use ($event, $hashes): void {
+            $outcome = DB::transaction(function () use ($event, $hashes): MailEventOutcome {
+                $highest = $this->highestRank($event->providerMessageId);
+
                 DB::table('core_mail_events')->insert([
                     'provider_event_id' => $event->providerEventId,
                     'provider_message_id' => $event->providerMessageId,
@@ -43,33 +46,48 @@ final readonly class MailDeliveryRecorder implements MailDeliveryEvents, MailSup
                         ]);
                     }
                 }
+
+                return $event->status->rank() > $highest ? MailEventOutcome::Applied : MailEventOutcome::Stale;
             });
         } catch (UniqueConstraintViolationException) {
-            return false;
+            return MailEventOutcome::Duplicate;
         }
 
-        $this->events->dispatch(new MailDeliveryStatusChanged(
-            $event->providerEventId,
-            $event->providerMessageId,
-            $event->reference,
-            $event->status,
-            $hashes,
-            $event->permanent,
-            $event->detail,
-            $event->occurredAt,
-        ));
+        if ($outcome === MailEventOutcome::Applied) {
+            $this->events->dispatch(new MailDeliveryStatusChanged(
+                $event->providerEventId,
+                $event->providerMessageId,
+                $event->reference,
+                $event->status,
+                $hashes,
+                $event->permanent,
+                $event->detail,
+                $event->occurredAt,
+            ));
+        }
 
-        return true;
+        return $outcome;
     }
 
     public function isSuppressed(#[SensitiveParameter] string $address): bool
     {
-        return DB::table('core_mail_suppressions')->where('address_hash', $this->addressHash($address))->exists();
+        return DB::table('core_mail_suppressions')->whereIn('address_hash', $this->hasher->allHashes($address))->exists();
     }
 
     public function addressHash(#[SensitiveParameter] string $address): string
     {
-        return hash('sha256', mb_strtolower(trim($address)));
+        return $this->hasher->hash($address);
+    }
+
+    private function highestRank(string $providerMessageId): int
+    {
+        $ranks = DB::table('core_mail_events')
+            ->where('provider_message_id', $providerMessageId)
+            ->pluck('status')
+            ->map(static fn (mixed $status): int => MailDeliveryStatus::tryFrom((string) $status)?->rank() ?? 0)
+            ->all();
+
+        return $ranks === [] ? 0 : max($ranks);
     }
 
     private function suppresses(MailProviderEvent $event): bool

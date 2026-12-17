@@ -45,7 +45,7 @@ final class ResendWebhookTest extends TestCase
             && $event->reference === 'delivery-17'
             && $event->status === MailDeliveryStatus::Delivered
             && $event->providerEventId === 'msg_evt_1'
-            && $event->recipientHashes === [hash('sha256', 'guest@example.org')]);
+            && $event->recipientHashes === [$this->app->make(MailSuppressions::class)->addressHash('guest@example.org')]);
         $this->assertSame(1, DB::table('core_mail_events')->where('provider_event_id', 'msg_evt_1')->count());
     }
 
@@ -153,6 +153,42 @@ final class ResendWebhookTest extends TestCase
     {
         $this->deliver('not json', 'msg_evt_junk')->assertStatus(400);
         $this->assertSame(0, DB::table('core_mail_events')->count());
+    }
+
+    public function test_a_late_delivered_event_after_a_bounce_does_not_move_the_status_back(): void
+    {
+        Event::fake([MailDeliveryStatusChanged::class]);
+
+        $this->deliver($this->body('email.bounced', ['bounce' => ['type' => 'Permanent', 'subType' => 'General']]), 'msg_evt_order_1')->assertOk()->assertJson(['status' => 'recorded']);
+        $this->deliver($this->body('email.delivered'), 'msg_evt_order_2')->assertOk()->assertJson(['status' => 'stale']);
+
+        Event::assertDispatchedTimes(MailDeliveryStatusChanged::class, 1);
+        Event::assertDispatched(MailDeliveryStatusChanged::class, fn (MailDeliveryStatusChanged $event): bool => $event->status === MailDeliveryStatus::Bounced);
+        $this->assertSame(2, DB::table('core_mail_events')->count());
+    }
+
+    public function test_a_known_event_type_with_a_broken_payload_is_rejected_so_that_the_provider_retries(): void
+    {
+        Event::fake([MailDeliveryStatusChanged::class]);
+        $now = now()->toIso8601String();
+
+        foreach ([
+            'no data' => json_encode(['type' => 'email.delivered', 'created_at' => $now], JSON_THROW_ON_ERROR),
+            'data is not an object' => json_encode(['type' => 'email.bounced', 'data' => 'oops'], JSON_THROW_ON_ERROR),
+            'no email id' => json_encode(['type' => 'email.delivered', 'data' => ['to' => ['guest@example.org']]], JSON_THROW_ON_ERROR),
+            'empty email id' => json_encode(['type' => 'email.complained', 'data' => ['email_id' => '']], JSON_THROW_ON_ERROR),
+            'email id is not a string' => json_encode(['type' => 'email.sent', 'data' => ['email_id' => 7]], JSON_THROW_ON_ERROR),
+        ] as $case => $body) {
+            $this->deliver($body, 'msg_evt_broken_'.md5($case))->assertStatus(422)->assertJson(['status' => 'invalid_payload']);
+        }
+
+        Event::assertNotDispatched(MailDeliveryStatusChanged::class);
+        $this->assertSame(0, DB::table('core_mail_events')->count());
+    }
+
+    public function test_an_unknown_event_type_stays_ignorable_whatever_its_payload_looks_like(): void
+    {
+        $this->deliver(json_encode(['type' => 'email.clicked', 'data' => 'anything'], JSON_THROW_ON_ERROR), 'msg_evt_unknown')->assertOk()->assertJson(['status' => 'ignored']);
     }
 
     public function test_the_endpoint_answers_503_while_the_secret_is_not_configured(): void
