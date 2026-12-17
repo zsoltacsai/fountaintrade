@@ -117,6 +117,7 @@ final class SensitiveDataRedactorBoundsTest extends TestCase
         ini_set('pcre.backtrack_limit', '1');
 
         try {
+            $probe = @preg_match('/(a+)+b/', str_repeat('a', 30));
             $secret = str_repeat('x', 300);
             $redacted = $this->redactor()->redactString('Token '.$secret.' api_key=live-123');
         } finally {
@@ -124,8 +125,100 @@ final class SensitiveDataRedactorBoundsTest extends TestCase
             ini_set('pcre.jit', (string) $previousJit);
         }
 
-        $this->assertStringNotContainsString($secret, $redacted);
-        $this->assertStringNotContainsString('live-123', $redacted);
+        if ($probe !== false) {
+            $this->markTestSkipped('The PCRE match limit cannot be lowered in this environment.');
+        }
+
+        $this->assertSame(SensitiveDataRedactor::UNPROCESSABLE, $redacted);
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function secretsAtTheCut(): iterable
+    {
+        yield 'jwt' => ['eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl', ['eyJ', 'c2lnbm', 'IxMjMi']];
+        yield 'bearer header' => ['Authorization: Bearer SECRETTOKENVALUE0123456789', ['SECRET', 'TOKENVALUE']];
+        yield 'password pair' => ['password=hunter2-hunter2', ['hunter']];
+        yield 'json password' => ['{"password":"hunter2-hunter2"}', ['hunter']];
+        yield 'long token after keyword' => ['Token '.str_repeat('Zq9', 3000), ['Zq9Zq9']];
+        yield 'bare long token' => [str_repeat('Zq9', 3000), ['Zq9Zq9']];
+        yield 'url credentials' => ['redis://default:p4ss-word@redis:6379', ['p4ss']];
+        yield 'bcrypt hash' => ['$2y$04$abcdefghijklmnopqrstuuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0', ['abcdefghij']];
+    }
+
+    /**
+     * @param  list<string>  $forbidden
+     */
+    #[DataProvider('secretsAtTheCut')]
+    public function test_a_secret_around_the_cut_never_leaves_a_readable_part(string $secret, array $forbidden): void
+    {
+        foreach ([-40, -20, -1, 0, 1, 40] as $delta) {
+            $position = SensitiveDataRedactor::MAX_STRING_BYTES + $delta;
+            $text = str_repeat('x ', intdiv($position, 2)).($position % 2 === 1 ? ' ' : '').$secret.' '.str_repeat('z ', 1000);
+
+            $redacted = $this->redactor()->redactString($text);
+
+            foreach ($forbidden as $fragment) {
+                $this->assertStringNotContainsString($fragment, $redacted, 'delta '.$delta);
+            }
+
+            $this->assertTrue(mb_check_encoding($redacted, 'UTF-8'), 'delta '.$delta);
+            $this->assertStringContainsString('[TRUNCATED', $redacted, 'delta '.$delta);
+        }
+    }
+
+    public function test_a_secret_next_to_multibyte_text_at_the_cut_stays_valid_and_hidden(): void
+    {
+        foreach ([-3, -2, -1, 0, 1, 2, 3] as $delta) {
+            $position = SensitiveDataRedactor::MAX_STRING_BYTES + $delta;
+            $text = str_repeat('é ', intdiv($position, 3)).'password=hunter2-hunter2 '.str_repeat('é ', 1000);
+
+            $redacted = $this->redactor()->redactString($text);
+
+            $this->assertTrue(mb_check_encoding($redacted, 'UTF-8'), 'delta '.$delta);
+            $this->assertStringNotContainsString('hunter', $redacted, 'delta '.$delta);
+        }
+    }
+
+    public function test_a_flat_array_with_a_million_items_is_cut_within_bounded_time_and_memory(): void
+    {
+        $data = array_fill(0, 1_000_000, 'value');
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
+        $started = microtime(true);
+
+        $redacted = $this->redactor()->redactArray($data);
+
+        $this->assertLessThan(2.0, microtime(true) - $started);
+        $this->assertLessThan(8 * 1024 * 1024, memory_get_peak_usage() - $before);
+        $this->assertCount(1001, $redacted);
+        $this->assertSame('[TRUNCATED 999000 items]', $redacted['_truncated']);
+        $this->assertSame('value', $redacted[0]);
+    }
+
+    public function test_the_total_number_of_items_is_bounded_across_nested_arrays(): void
+    {
+        $data = array_fill(0, 40, array_fill(0, 900, 'value'));
+
+        $redacted = $this->redactor()->redactArray($data);
+
+        $leaves = 0;
+        array_walk_recursive($redacted, static function () use (&$leaves): void {
+            $leaves++;
+        });
+
+        $this->assertLessThanOrEqual(10_000 + 40, $leaves);
+        $this->assertArrayHasKey('_truncated', $redacted);
+    }
+
+    public function test_the_total_size_of_the_strings_in_one_context_is_bounded(): void
+    {
+        $redacted = $this->redactor()->redactArray(array_fill(0, 40, str_repeat('a', 50_000)));
+
+        $this->assertSame(str_repeat('a', 50_000), $redacted[0]);
+        $this->assertSame('[TRUNCATED]', $redacted[39]);
+        $this->assertLessThan(2 * 1024 * 1024, strlen((string) json_encode($redacted)));
     }
 
     public function test_very_deep_context_is_cut_instead_of_recursing_without_bound(): void

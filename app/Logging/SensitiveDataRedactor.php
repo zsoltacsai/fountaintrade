@@ -18,6 +18,14 @@ final class SensitiveDataRedactor
 
     private const int MAX_DEPTH = 32;
 
+    private const int MAX_ITEMS_PER_ARRAY = 1000;
+
+    private const int MAX_TOTAL_ITEMS = 10000;
+
+    private const int MAX_TOTAL_STRING_BYTES = 1048576;
+
+    private const string SEPARATORS = " \t\r\n\f\v\"',;&}]";
+
     private const int MAX_KEY_BYTES = 256;
 
     private const int UTF8_MARGIN = 4;
@@ -60,26 +68,67 @@ final class SensitiveDataRedactor
      */
     public function redactArray(array $data, int $depth = 0): array
     {
+        $budget = ['items' => self::MAX_TOTAL_ITEMS, 'bytes' => self::MAX_TOTAL_STRING_BYTES];
+
+        return $this->redactArrayWithin($data, $depth, $budget);
+    }
+
+    public function redactValue(mixed $value, int $depth = 0): mixed
+    {
+        $budget = ['items' => self::MAX_TOTAL_ITEMS, 'bytes' => self::MAX_TOTAL_STRING_BYTES];
+
+        return $this->redactValueWithin($value, $depth, $budget);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     * @param  array{items: int, bytes: int}  $budget
+     * @return array<array-key, mixed>
+     */
+    private function redactArrayWithin(array $data, int $depth, array &$budget): array
+    {
         if ($depth >= self::MAX_DEPTH) {
             return ['_truncated' => self::MASK];
         }
 
         $redacted = [];
+        $handled = 0;
 
         foreach ($data as $key => $value) {
+            if ($handled >= self::MAX_ITEMS_PER_ARRAY || $budget['items'] <= 0) {
+                $redacted['_truncated'] = '[TRUNCATED '.(count($data) - $handled).' items]';
+
+                break;
+            }
+
+            $handled++;
+            $budget['items']--;
+
             $redacted[$key] = $this->isSensitiveKey($key) && $value !== null && $value !== ''
                 ? self::MASK
-                : $this->redactValue($value, $depth + 1);
+                : $this->redactValueWithin($value, $depth + 1, $budget);
         }
 
         return $redacted;
     }
 
-    public function redactValue(mixed $value, int $depth = 0): mixed
+    /**
+     * @param  array{items: int, bytes: int}  $budget
+     */
+    private function redactValueWithin(mixed $value, int $depth, array &$budget): mixed
     {
+        if (is_string($value)) {
+            if ($budget['bytes'] <= 0) {
+                return '[TRUNCATED]';
+            }
+
+            $budget['bytes'] -= min(strlen($value), self::MAX_STRING_BYTES);
+
+            return $this->redactString($value);
+        }
+
         return match (true) {
-            is_string($value) => $this->redactString($value),
-            is_array($value) => $this->redactArray($value, $depth),
+            is_array($value) => $this->redactArrayWithin($value, $depth, $budget),
             $value instanceof Throwable => $this->redactThrowable($value),
             default => $value,
         };
@@ -154,8 +203,24 @@ final class SensitiveDataRedactor
         }
 
         $kept = mb_strcut($text, 0, self::MAX_STRING_BYTES, 'UTF-8');
+        $kept = $this->withoutOpenToken($kept, substr($text, strlen($kept), 1));
 
         return [$kept, max(1, $length - strlen($kept))];
+    }
+
+    private function withoutOpenToken(string $kept, string $next): string
+    {
+        if ($next === '' || str_contains(self::SEPARATORS, $next)) {
+            return $kept;
+        }
+
+        $end = strlen($kept);
+
+        while ($end > 0 && ! str_contains(self::SEPARATORS, $kept[$end - 1])) {
+            $end--;
+        }
+
+        return substr($kept, 0, $end);
     }
 
     /**
