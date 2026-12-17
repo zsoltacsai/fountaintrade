@@ -11,7 +11,6 @@ use FountainTrade\Channels\Contracts\RemoteOrder;
 use FountainTrade\Channels\Contracts\RemoteOrderLine;
 use FountainTrade\Channels\Contracts\RemoteProduct;
 use FountainTrade\Channels\Contracts\Testing\StoreScenario;
-use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Models\Order;
 use FountainTrade\Channels\Services\OrderPoller;
 use FountainTrade\Channels\Services\OutboundDispatcher;
