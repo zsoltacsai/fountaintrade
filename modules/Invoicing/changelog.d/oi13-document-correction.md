@@ -1,0 +1,1 @@
+- OI13: kompatibilis szerződésbővítés a javító okirat adatszolgáltatásához: `Contracts\Country\DocumentCorrection`, `CorrectionLine`, `CorrectionLineOperation`, és az `IssuedDocumentData` új, nem kötelező `correction` mezője (alapérték `null`).
