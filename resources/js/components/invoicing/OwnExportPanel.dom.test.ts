@@ -62,8 +62,7 @@ const fetchStub = vi.fn(async (url: string, init?: RequestInit) => {
         return reply(createReply);
     }
 
-    const next =
-        listReplies.length > 1 ? listReplies.shift()! : listReplies[0];
+    const next = listReplies.length > 1 ? listReplies.shift()! : listReplies[0];
 
     return reply(next);
 });
@@ -380,9 +379,7 @@ describe('own export panel', () => {
     });
 
     it('stops polling when it is unmounted', async () => {
-        listReplies = [
-            { status: 200, body: { data: [pending('queued')] } },
-        ];
+        listReplies = [{ status: 200, body: { data: [pending('queued')] } }];
 
         await mountPanel();
         app?.unmount();

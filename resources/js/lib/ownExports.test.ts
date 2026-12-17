@@ -62,9 +62,7 @@ describe('own export helpers', () => {
         expect(validateRange('date', '2026-01-01', '2026-01-31')).toBeNull();
         expect(validateRange('date', '2026-01-31', '2026-01-31')).toBeNull();
         expect(validateRange('date', '', '2026-01-31')).toBe('incomplete');
-        expect(validateRange('date', '2026-02-01', '2026-01-31')).toBe(
-            'order',
-        );
+        expect(validateRange('date', '2026-02-01', '2026-01-31')).toBe('order');
         expect(validateRange('date', '2026-1-1', '2026-01-31')).toBe('format');
         expect(validateRange('date', '2026-02-30', '2026-03-01')).toBe(
             'format',
