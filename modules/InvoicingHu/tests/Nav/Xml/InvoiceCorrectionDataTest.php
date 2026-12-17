@@ -27,7 +27,7 @@ final class InvoiceCorrectionDataTest extends TestCase
     use BuildsHungarianDrafts;
     use ValidatesNavXml;
 
-    public function test_a_storno_continues_the_line_numbering_of_the_original_with_opposite_signs(): void
+    public function test_a_storno_numbers_its_lines_from_one_and_references_the_continued_chain_numbers_with_opposite_signs(): void
     {
         $xml = $this->builder()->buildCorrection($this->stornoDraft(), 'FT-2026/00002', 'FT-2026/00001', $this->stornoCorrection());
         $xpath = $this->xpath($xml);
@@ -37,9 +37,9 @@ final class InvoiceCorrectionDataTest extends TestCase
         $this->assertSame('FT-2026/00001', $xpath->evaluate('string(//d:invoiceReference/d:originalInvoiceNumber)'));
         $this->assertSame('false', $xpath->evaluate('string(//d:invoiceReference/d:modifyWithoutMaster)'));
         $this->assertSame('1', $xpath->evaluate('string(//d:invoiceReference/d:modificationIndex)'));
-        $this->assertSame(['3', '4'], $this->texts($xpath, '//d:line/d:lineNumber'));
-        $this->assertSame(['1', '2'], $this->texts($xpath, '//d:line/d:lineModificationReference/d:lineNumberReference'));
-        $this->assertSame(['MODIFY', 'MODIFY'], $this->texts($xpath, '//d:line/d:lineModificationReference/d:lineOperation'));
+        $this->assertSame(['1', '2'], $this->texts($xpath, '//d:line/d:lineNumber'));
+        $this->assertSame(['3', '4'], $this->texts($xpath, '//d:line/d:lineModificationReference/d:lineNumberReference'));
+        $this->assertSame(['CREATE', 'CREATE'], $this->texts($xpath, '//d:line/d:lineModificationReference/d:lineOperation'));
         $this->assertSame(['-1', '-1'], $this->texts($xpath, '//d:line/d:quantity'));
         $this->assertSame(['true', 'true'], $this->texts($xpath, '//d:line/d:lineExpressionIndicator'));
         $this->assertSame(['-1000.00', '-2000.00'], $this->texts($xpath, '//d:line//d:lineNetAmount'));
@@ -49,7 +49,7 @@ final class InvoiceCorrectionDataTest extends TestCase
         $this->assertSame(2, $this->xpathInt($xpath, 'count(//d:summaryByVatRate)'));
     }
 
-    public function test_the_second_modification_carries_index_two_and_a_created_line_refers_to_its_own_number(): void
+    public function test_the_second_modification_carries_index_two_and_numbers_its_lines_from_one_with_chain_references(): void
     {
         $correction = new DocumentCorrection(2, [
             new CorrectionLine(4, 1, CorrectionLineOperation::Modify, new InvoiceLineData(4, 'Consulting', '2', 1000, 2700, 2000, 540, 2540, 'db', 'standard', VatTreatment::Standard)),
@@ -61,9 +61,9 @@ final class InvoiceCorrectionDataTest extends TestCase
 
         $this->assertValidInvoiceData($xml);
         $this->assertSame('2', $xpath->evaluate('string(//d:invoiceReference/d:modificationIndex)'));
-        $this->assertSame(['4', '5'], $this->texts($xpath, '//d:line/d:lineNumber'));
-        $this->assertSame(['1', '5'], $this->texts($xpath, '//d:line/d:lineModificationReference/d:lineNumberReference'));
-        $this->assertSame(['MODIFY', 'CREATE'], $this->texts($xpath, '//d:line/d:lineModificationReference/d:lineOperation'));
+        $this->assertSame(['1', '2'], $this->texts($xpath, '//d:line/d:lineNumber'));
+        $this->assertSame(['4', '5'], $this->texts($xpath, '//d:line/d:lineModificationReference/d:lineNumberReference'));
+        $this->assertSame(['CREATE', 'CREATE'], $this->texts($xpath, '//d:line/d:lineModificationReference/d:lineOperation'));
         $this->assertSame('2500.00', $xpath->evaluate('string(//d:summaryNormal/d:invoiceNetAmount)'));
         $this->assertSame('675.00', $xpath->evaluate('string(//d:summaryNormal/d:invoiceVatAmount)'));
     }

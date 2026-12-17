@@ -53,8 +53,9 @@ final class NavInvoiceReporterCorrectionTest extends TestCase
         $xpath = $this->xpath($sent['content']);
         $this->assertSame('FT-2026/00001', $xpath->evaluate('string(//d:invoiceReference/d:originalInvoiceNumber)'));
         $this->assertSame('1', $xpath->evaluate('string(//d:invoiceReference/d:modificationIndex)'));
-        $this->assertSame('2', $xpath->evaluate('string(//d:line/d:lineNumber)'));
-        $this->assertSame('1', $xpath->evaluate('string(//d:line/d:lineModificationReference/d:lineNumberReference)'));
+        $this->assertSame('1', $xpath->evaluate('string(//d:line/d:lineNumber)'));
+        $this->assertSame('2', $xpath->evaluate('string(//d:line/d:lineModificationReference/d:lineNumberReference)'));
+        $this->assertSame('CREATE', $xpath->evaluate('string(//d:line/d:lineModificationReference/d:lineOperation)'));
 
         foreach ($fake->requests as $request) {
             $this->assertValidNavXml($request['body']);
