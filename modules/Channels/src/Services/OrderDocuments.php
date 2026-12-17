@@ -69,8 +69,8 @@ final readonly class OrderDocuments
                     city: $buyer['city'],
                     addressLine: $buyer['address'],
                 ));
-            } catch (ExternalCustomerRejected) {
-                throw InvalidChannelOperation::because('customer_rejected');
+            } catch (ExternalCustomerRejected $rejected) {
+                throw InvalidChannelOperation::because($rejected->reason === 'module_not_entitled' ? 'customers_unavailable' : 'customer_rejected');
             }
 
             $order->forceFill(['customer_id' => $resolution->customer->id])->save();

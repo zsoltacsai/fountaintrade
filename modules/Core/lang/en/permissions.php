@@ -128,6 +128,7 @@ return [
             'orders' => [
                 'view' => 'View and export channel orders',
                 'approve' => 'Approve and reject channel orders',
+                'documents' => 'Link the buyer of an approved order to a customer and create an invoice draft from it',
             ],
         ],
         'manufacturing' => [

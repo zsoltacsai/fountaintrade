@@ -228,6 +228,7 @@ return [
         'reject_reason_required' => 'Adj meg legfeljebb 500 karakteres indokot. Ne írj bele a vevő személyes adatát.',
         'invalid_batch' => 'Válassz 1 és 50 közötti számú rendelést.',
         'reconcile_not_halted' => 'Nincs megállított egyeztetés, amit meg lehetne erősíteni.',
+        'customers_unavailable' => 'A vevőtörzs ehhez a fiókhoz nem érhető el.',
         'customer_rejected' => 'A vevőt nem sikerült vevőtörzs-rekordhoz kötni.',
         'order_not_documentable' => 'Bizonylat csak jóváhagyott rendeléshez készíthető.',
         'buyer_incomplete' => 'A rendelésben nincs használható vevőnév vagy ország.',

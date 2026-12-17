@@ -43,6 +43,8 @@ final class OrderDocumentsTest extends TestCase
         $this->enableFeature('channels.order-documents');
         $this->enableFeature('invoicing.external-drafts');
         [$this->tenantId, $owner] = $this->tenantWithMember();
+        $this->app->make(Entitlements::class)->enableModuleForTenant($this->tenantId, 'customers');
+        $this->app->make(Entitlements::class)->enableModuleForTenant($this->tenantId, 'invoicing');
         $this->actAsTenant($this->tenantId);
         $this->actingAs($owner);
         $this->connectionId = $this->connectionIn(ConnectionStatus::Active)->id;
@@ -146,6 +148,16 @@ final class OrderDocumentsTest extends TestCase
 
         $this->assertReason('draft_rejected', fn () => $this->documents->createInvoiceDraft($id));
         $this->assertSame(0, DB::table('invoicing_invoices')->count());
+    }
+
+    public function test_a_tenant_without_the_customers_module_is_refused_and_nothing_is_stored(): void
+    {
+        $id = $this->order('1');
+        $this->app->make(Entitlements::class)->disableModuleForTenant($this->tenantId, 'customers');
+
+        $this->assertReason('customers_unavailable', fn () => $this->documents->linkCustomer($id));
+        $this->assertNull(Order::query()->findOrFail($id)->customer_id);
+        $this->assertSame(0, DB::table('customers_customers')->count());
     }
 
     public function test_the_disabled_flags_and_missing_entitlement_refuse_everything(): void

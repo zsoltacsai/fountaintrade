@@ -228,6 +228,7 @@ return [
         'reject_reason_required' => 'Give a reason of at most 500 characters. Do not write personal data of the buyer into it.',
         'invalid_batch' => 'Select between 1 and 50 orders.',
         'reconcile_not_halted' => 'There is no halted reconcile to confirm.',
+        'customers_unavailable' => 'Customer records are not available for this workspace.',
         'customer_rejected' => 'The buyer could not be linked to a customer record.',
         'order_not_documentable' => 'Documents can only be created for approved orders.',
         'buyer_incomplete' => 'The order has no usable buyer name or country.',

@@ -128,6 +128,7 @@ return [
             'orders' => [
                 'view' => 'Webshop-rendelések megtekintése és exportja',
                 'approve' => 'Webshop-rendelések jóváhagyása és elutasítása',
+                'documents' => 'Jóváhagyott rendelés vevőjének összekötése a vevőtörzzsel és számlapiszkozat készítése',
             ],
         ],
         'manufacturing' => [
