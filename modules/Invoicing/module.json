@@ -1,6 +1,6 @@
 {
     "name": "invoicing",
-    "version": "2.7.0",
+    "version": "2.8.0",
     "description": "Tenant-scoped draft and issued invoices with a frozen buyer snapshot and invoice lines.",
     "requires": {
         "core": "^2.0",
@@ -47,6 +47,16 @@
         "invoicing.external-drafts": {
             "description": "Create invoice drafts from external documents, such as store orders, through the module contract.",
             "since": "2.6.0"
+        },
+        "invoicing.own-invoicer-live": {
+            "description": "Platform-wide switch for the launch of the own invoicer: from then on the Billingo and Szamlazz.hu providers are hidden everywhere and cannot be connected or selected anew, unless the platform administrator overrides it.",
+            "since": "2.8.0",
+            "hidden": true
+        },
+        "invoicing.legacy-providers-visible": {
+            "description": "Platform administrator override that keeps the Billingo and Szamlazz.hu providers visible and selectable after the own invoicer launch, for the whole platform or as an exception for a tenant.",
+            "since": "2.8.0",
+            "hidden": true
         },
         "invoicing.delivery-email": {
             "description": "Send issued invoices to the buyer by e-mail with the PDF attached, with a delivery log, status tracking and resending.",

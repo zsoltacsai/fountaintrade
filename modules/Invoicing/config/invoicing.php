@@ -6,6 +6,7 @@ use FountainTrade\Invoicing\Contracts\NavSoftwareIdentifier;
 
 return [
     'providers' => [],
+    'legacy_provider_codes' => ['billingo', 'szamlazz'],
     'rejection_grace_seconds' => 900,
     'pdf' => [
         'disk' => config('filesystems.app_files', 's3'),

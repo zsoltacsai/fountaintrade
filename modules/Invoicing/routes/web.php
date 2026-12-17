@@ -5,6 +5,7 @@ declare(strict_types=1);
 use FountainTrade\Invoicing\Http\Controllers\HelpController;
 use FountainTrade\Invoicing\Http\Controllers\InvoiceController;
 use FountainTrade\Invoicing\Http\Controllers\InvoiceDeliveryController;
+use FountainTrade\Invoicing\Http\Controllers\LegacyProviderOverrideController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'verified', 'tenant'])
@@ -57,4 +58,14 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
             ->name('destroy');
         Route::get('help', [HelpController::class, 'show'])
             ->name('help');
+    });
+
+Route::middleware(['web', 'auth', 'verified', 'platform', 'platform.2fa'])
+    ->prefix('admin/invoicing')
+    ->name('invoicing.admin.')
+    ->group(function (): void {
+        Route::put('legacy-providers', [LegacyProviderOverrideController::class, 'grant'])
+            ->name('legacy-providers.grant');
+        Route::delete('legacy-providers', [LegacyProviderOverrideController::class, 'revoke'])
+            ->name('legacy-providers.revoke');
     });

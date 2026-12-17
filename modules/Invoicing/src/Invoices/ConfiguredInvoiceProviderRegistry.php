@@ -7,10 +7,13 @@ namespace FountainTrade\Invoicing\Invoices;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderAvailability;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
+use FountainTrade\Invoicing\Contracts\LegacyProviderPolicy;
 use LogicException;
 
 final readonly class ConfiguredInvoiceProviderRegistry implements InvoiceProviderRegistry
 {
+    public function __construct(private LegacyProviderPolicy $legacy) {}
+
     /**
      * @return list<string>
      */
@@ -25,7 +28,7 @@ final readonly class ConfiguredInvoiceProviderRegistry implements InvoiceProvide
 
             $provider = $this->find($code);
 
-            if ($provider !== null && $this->availableForTenant($provider)) {
+            if ($provider !== null && $this->availableForTenant($provider) && $this->legacy->selectable($code)) {
                 $codes[] = $code;
             }
         }

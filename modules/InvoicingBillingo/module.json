@@ -1,6 +1,6 @@
 {
     "name": "invoicing-billingo",
-    "version": "2.1.0",
+    "version": "2.1.1",
     "description": "Billingo API v3 invoice provider integration.",
     "requires": {
         "core": "^2.0",

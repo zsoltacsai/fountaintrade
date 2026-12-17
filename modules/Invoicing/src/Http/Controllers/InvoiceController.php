@@ -24,6 +24,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
+use FountainTrade\Invoicing\Contracts\LegacyProviderPolicy;
 use FountainTrade\Invoicing\Events\InvoiceProviderSelected;
 use FountainTrade\Invoicing\Http\Requests\StoreInvoiceRequest;
 use FountainTrade\Invoicing\Http\Requests\UpdateInvoiceRequest;
@@ -109,6 +110,7 @@ final readonly class InvoiceController
         private InvoicePdfArchive $pdfArchive,
         private InvoiceProviderRegistry $providers,
         private InvoiceProviderSettingsDirectory $providerSettings,
+        private LegacyProviderPolicy $legacyProviders,
         private ReconcileInvoiceProviderOperation $reconciler,
         private FeatureFlags $features,
         private PersonalDataAccessLog $accessLog,
@@ -165,7 +167,7 @@ final readonly class InvoiceController
             'canManage' => Gate::allows('invoicing.invoices.manage'),
             'canIssue' => Gate::allows('invoicing.invoices.issue'),
             'canSend' => Gate::allows('invoicing.invoices.send'),
-            'billingoSettingsUrl' => Route::has('invoicing.billingo.settings')
+            'billingoSettingsUrl' => Route::has('invoicing.billingo.settings') && $this->legacyProviders->selectable('billingo')
                 ? route('invoicing.billingo.settings')
                 : null,
             'navIncomingSettingsUrl' => $tenant?->summary->countryCode === 'HU' && Route::has('invoicing.nav-incoming.settings')
@@ -224,7 +226,10 @@ final readonly class InvoiceController
         return response()->json([
             'available_providers' => $this->providers->availableCodes(),
             'active_provider' => $this->providerSettings->currentProviderCode(),
-            'configured_providers' => $this->providerSettings->configuredProviderCodes(),
+            'configured_providers' => array_values(array_filter(
+                $this->providerSettings->configuredProviderCodes(),
+                $this->legacyProviders->selectable(...),
+            )),
         ]);
     }
 
@@ -237,7 +242,7 @@ final readonly class InvoiceController
         ]);
         $provider = $this->providers->find($validated['provider_code']);
 
-        if ($provider === null || ! $this->providers->availableForTenant($provider)) {
+        if ($provider === null || ! $this->providers->availableForTenant($provider) || ! $this->legacyProviders->selectable($provider->code())) {
             throw ValidationException::withMessages([
                 'provider_code' => __('invoicing::invoicing.errors.provider_unavailable'),
             ]);
@@ -721,6 +726,7 @@ final readonly class InvoiceController
             'correction_in_progress' => __('invoicing::invoicing.errors.correction_in_progress'),
             'missing_seller_profile' => __('invoicing::invoicing.errors.missing_seller_profile'),
             'provider_unavailable' => __('invoicing::invoicing.errors.provider_unavailable'),
+            'legacy_provider_retired' => __('invoicing::invoicing.errors.legacy_provider_retired'),
             'not_uncertain' => __('invoicing::invoicing.errors.not_uncertain'),
             'provider_rejected' => __('invoicing::invoicing.errors.provider_rejected', ['reference' => $reference ?? '-']),
             'invalid_pdf' => __('invoicing::invoicing.errors.invalid_pdf'),

@@ -63,6 +63,11 @@ final class InvalidInvoice extends RuntimeException
         return new self('provider_unavailable');
     }
 
+    public static function legacyProviderRetired(): self
+    {
+        return new self('legacy_provider_retired');
+    }
+
     public static function invalidPdf(): self
     {
         return new self('invalid_pdf');

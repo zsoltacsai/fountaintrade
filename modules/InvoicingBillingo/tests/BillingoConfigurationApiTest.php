@@ -6,6 +6,7 @@ namespace FountainTrade\InvoicingBillingo\Tests;
 
 use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Features\FeatureScope;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\InvoicingBillingo\Providers\BillingoInvoiceProvider;
 use FountainTrade\InvoicingBillingo\Tests\Concerns\InteractsWithBillingoTenants;
@@ -48,6 +49,29 @@ final class BillingoConfigurationApiTest extends TestCase
         $this->actingAs($managerB)->getJson(route('invoicing.billingo.settings'))
             ->assertOk()->assertJsonPath('settings.invoice_block_id', '101')
             ->assertJsonPath('settings.seller_bank_account_id', '202');
+    }
+
+    public function test_after_the_own_invoicer_launch_every_billingo_entry_point_is_hidden_unless_the_platform_administrator_overrides_it(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->createInvoice($tenantId, $manager);
+        $this->enableFeature('invoicing.own-invoicer-live');
+
+        $this->actingAs($manager)->getJson(route('invoicing.billingo.settings'))->assertNotFound();
+        $this->actingAs($manager)->putJson(route('invoicing.billingo.settings.save'), ['invoice_block_id' => '1', 'seller_bank_account_id' => '2'])->assertNotFound();
+        $this->actingAs($manager)->getJson(route('invoicing.billingo.catalog'))->assertNotFound();
+        $this->actingAs($manager)->getJson(route('invoicing.billingo.vat-mappings'))->assertNotFound();
+        $this->actingAs($manager)->postJson(route('invoicing.billingo.settings.verify-seller'))->assertNotFound();
+        $this->actingAs($manager)->get(route('invoicing.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page->where('billingoSettingsUrl', null));
+
+        $this->enableFeature('invoicing.legacy-providers-visible', FeatureScope::tenant((string) $tenantId));
+
+        $this->actingAs($manager)->getJson(route('invoicing.billingo.settings'))->assertOk();
+        $this->actingAs($manager)->get(route('invoicing.index'))
+            ->assertInertia(fn (Assert $page): Assert => $page->where('billingoSettingsUrl', route('invoicing.billingo.settings')));
     }
 
     public function test_manager_can_open_the_configuration_page_and_save_settings_with_inertia(): void

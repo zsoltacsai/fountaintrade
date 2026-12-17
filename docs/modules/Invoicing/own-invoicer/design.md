@@ -31,7 +31,7 @@ Jelölések: **ellenőrzött** = a tár adott fájljában vagy a megnevezett hiv
 ### 2.2 Nem-célok
 
 - **Nyugta, eNyugta, pénztárgép:** a nyugtázás a POS és a `ReceiptData` modul dolga (a döntés: egyszerű nyugtázás, nincs e-pénztárgép); a saját számlázó nyugtát nem állít ki.
-- **A Billingo- és a Számlázz.hu-adapter kiváltása:** mindkettő marad választható külső szolgáltatóként; a bérlő választ.
+- **A Billingo- és a Számlázz.hu-adapter kiváltása (a Tulajdonos döntése, 2026-12-17):** a saját számlázó mérföldkő platform-szintű élesítésével (`invoicing.own-invoicer-live`) mindkettő mindenhol teljesen rejtett a felhasználói felületen, és új kapcsolatot sem lehet létrehozni vagy választani (szerveroldali tiltás). Csak a platform admin bírálhatja felül (`invoicing.legacy-providers-visible`, platformra vagy bérlői kivételként); bérlői admin nem. A kód, a modulok, a tesztek és az adatok maradnak; a meglévő kapcsolat kiállítása, sztornója és PDF-je nem törik el. Részletek: `docs/modules/Invoicing/details.md`, „Régi szolgáltatók elrejtése”.
 - **Bejövő számlák:** az `invoicing-nav-incoming` modul dolga, változatlan.
 - **Adómotor:** a rendszer nem számol amerikai forgalmi adót joghatóság szerint, nem dönt adókötelezettségről (nexus), és nem ad adótanácsot; az USA-profilban az adó mértékét a bérlő adja meg.
 - **Kötelező e-számlázási (clearance) rendszerek** (pl. IT SDI, PL KSeF, RO e-Factura): a szerződés úgy készül, hogy később ráilleszthető legyen, de ez a terv nem tartalmazza.

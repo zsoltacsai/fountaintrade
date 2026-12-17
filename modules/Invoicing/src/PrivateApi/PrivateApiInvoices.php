@@ -298,6 +298,10 @@ final readonly class PrivateApiInvoices
         try {
             $data = $this->issuer->issue($invoice, $operationKey, $principal->userId);
         } catch (InvalidInvoice $exception) {
+            if ($exception->reason === 'legacy_provider_retired') {
+                return ApiOutcome::error(409, 'legacy_provider_retired', 'The configured invoice provider can no longer issue new invoices.', ['invoice_id' => $invoice->id], invoiceId: $invoice->id);
+            }
+
             $details = ['invoice_id' => $invoice->id];
 
             if ($exception->reference !== null) {
