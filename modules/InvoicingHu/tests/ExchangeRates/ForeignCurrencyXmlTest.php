@@ -16,10 +16,12 @@ use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingHu\Nav\Xml\InvoiceDataBuilder;
 use FountainTrade\InvoicingHu\Nav\Xml\InvoiceDataUnbuildable;
+use FountainTrade\InvoicingHu\Nav\Xml\NavAmounts;
 use FountainTrade\InvoicingHu\Providers\InvoicingHuServiceProvider;
 use FountainTrade\InvoicingHu\Tests\Concerns\BuildsHungarianDrafts;
 use FountainTrade\InvoicingHu\Tests\Concerns\PreparesForeignCurrency;
 use FountainTrade\InvoicingHu\Tests\Concerns\ValidatesNavXml;
+use FountainTrade\InvoicingHu\Tests\Fakes\FakeNavOnlineInvoice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -91,6 +93,84 @@ final class ForeignCurrencyXmlTest extends TestCase
         $this->builder()->build($this->euroDraft($tenantId), 'FT-2026/00013');
     }
 
+    public function test_the_forint_amounts_of_many_small_lines_add_up_exactly_to_the_rate_summaries_and_the_totals(): void
+    {
+        $lines = [];
+
+        for ($id = 1; $id <= 9; $id++) {
+            $standard = $id % 3 !== 0;
+            $net = 5 + $id;
+            $vat = $standard ? (int) round($net * 0.27) : (int) round($net * 0.05);
+            $lines[] = new InvoiceLineData($id, 'Item '.$id, '1', $net, $standard ? 2700 : 500, $net, $vat, $net + $vat, 'db', $standard ? 'standard' : 'reduced_2', $standard ? VatTreatment::Standard : VatTreatment::Reduced);
+        }
+
+        $draft = $this->draft([
+            'tenantId' => $this->tenant(),
+            'currencyCode' => 'EUR',
+            'exchangeRate' => new DocumentExchangeRate('366.200000', 'mnb', CarbonImmutable::parse('2026-12-14')),
+            'netTotal' => array_sum(array_map(static fn (InvoiceLineData $line): int => $line->netTotal, $lines)),
+            'vatTotal' => array_sum(array_map(static fn (InvoiceLineData $line): int => $line->vatTotal, $lines)),
+            'grossTotal' => array_sum(array_map(static fn (InvoiceLineData $line): int => $line->grossTotal, $lines)),
+            'lines' => $lines,
+            'vatSummary' => VatSummaryLine::group($lines),
+        ]);
+
+        $xml = $this->builder()->build($draft, 'FT-2026/00020');
+        $xpath = $this->xpath($xml);
+
+        $this->assertValidInvoiceData($xml);
+        $lineNet = array_sum(array_map('floatval', $this->texts($xpath, '//d:line//d:lineNetAmountHUF')));
+        $lineVat = array_sum(array_map('floatval', $this->texts($xpath, '//d:line//d:lineVatAmountHUF')));
+        $this->assertEqualsWithDelta($lineNet, array_sum(array_map('floatval', $this->texts($xpath, '//d:summaryByVatRate//d:vatRateNetAmountHUF'))), 0.001);
+        $this->assertEqualsWithDelta($lineVat, array_sum(array_map('floatval', $this->texts($xpath, '//d:summaryByVatRate//d:vatRateVatAmountHUF'))), 0.001);
+        $this->assertEqualsWithDelta($lineNet, (float) $xpath->evaluate('string(//d:summaryNormal/d:invoiceNetAmountHUF)'), 0.001);
+        $this->assertEqualsWithDelta($lineVat, (float) $xpath->evaluate('string(//d:summaryNormal/d:invoiceVatAmountHUF)'), 0.001);
+        $this->assertEqualsWithDelta($lineNet + $lineVat, (float) $xpath->evaluate('string(//d:summaryGrossData/d:invoiceGrossAmountHUF)'), 0.001);
+
+        $expectedVat = 0;
+
+        foreach (['standard', 'reduced_2'] as $code) {
+            $expectedVat += (int) round(array_sum(array_map(static fn (InvoiceLineData $line): int => $line->vatRateCode === $code ? $line->vatTotal : 0, $lines)) * 3.662);
+        }
+
+        $this->assertEqualsWithDelta($expectedVat, $lineVat, 0.001);
+    }
+
+    public function test_the_fake_nav_accepts_consistent_forint_amounts_and_aborts_amounts_that_do_not_add_up(): void
+    {
+        $xml = $this->builder()->build($this->euroDraft($this->tenant()), 'FT-2026/00022');
+
+        $this->assertSame([], FakeNavOnlineInvoice::forintAmountViolations($xml));
+        $this->assertSame([], FakeNavOnlineInvoice::forintAmountViolations($this->builder()->build($this->draft(['tenantId' => $this->tenant()]), 'FT-2026/00023')));
+
+        $lineTampered = str_replace('<lineNetAmountHUF>366200.00</lineNetAmountHUF>', '<lineNetAmountHUF>366201.00</lineNetAmountHUF>', $xml);
+        $totalTampered = str_replace('<invoiceVatAmountHUF>102536.00</invoiceVatAmountHUF>', '<invoiceVatAmountHUF>102537.00</invoiceVatAmountHUF>', $xml);
+
+        $this->assertNotSame($xml, $lineTampered);
+        $this->assertNotSame($xml, $totalTampered);
+        $this->assertNotSame([], FakeNavOnlineInvoice::forintAmountViolations($lineTampered));
+        $this->assertNotSame([], FakeNavOnlineInvoice::forintAmountViolations($totalTampered));
+    }
+
+    public function test_a_non_forint_invoice_without_a_usable_rate_is_refused_and_never_gets_a_default_of_one(): void
+    {
+        $tenant = $this->tenant();
+        $withoutRate = $this->euroDraft($tenant, overrides: ['exchangeRate' => null]);
+        $zeroRate = $this->euroDraft($tenant, overrides: ['exchangeRate' => new DocumentExchangeRate('0.000000', 'mnb', CarbonImmutable::parse('2026-12-14'))]);
+
+        foreach ([$withoutRate, $zeroRate] as $broken) {
+            try {
+                NavAmounts::for($broken, $broken->lines);
+                $this->fail('A non-forint draft needs a usable rate.');
+            } catch (InvoiceDataUnbuildable $unbuildable) {
+                $this->assertContains($broken === $withoutRate ? 'exchange_rate: required' : 'exchange_rate: invalid', $unbuildable->problems);
+            }
+        }
+
+        $this->expectException(InvoiceDataUnbuildable::class);
+        $this->builder()->build($withoutRate, 'FT-2026/00021');
+    }
+
     private function tenant(): int
     {
         [$tenantId] = $this->foreignTenant();
@@ -99,11 +179,14 @@ final class ForeignCurrencyXmlTest extends TestCase
         return $tenantId;
     }
 
-    private function euroDraft(int $tenantId, InvoiceType $type = InvoiceType::Normal): DocumentDraft
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function euroDraft(int $tenantId, InvoiceType $type = InvoiceType::Normal, array $overrides = []): DocumentDraft
     {
         $sign = $type === InvoiceType::Normal ? 1 : -1;
 
-        return $this->draft([
+        return $this->draft([...[
             'tenantId' => $tenantId,
             'type' => $type,
             'originalInvoiceId' => $type === InvoiceType::Normal ? null : 5,
@@ -120,7 +203,7 @@ final class ForeignCurrencyXmlTest extends TestCase
                 new VatSummaryLine(2700, 'standard', 100000 * $sign, 27000 * $sign, 127000 * $sign),
                 new VatSummaryLine(500, 'reduced_2', 20000 * $sign, 1000 * $sign, 21000 * $sign),
             ],
-        ]);
+        ], ...$overrides]);
     }
 
     /**

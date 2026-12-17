@@ -58,14 +58,20 @@ final readonly class DraftInvoices
         array $documentTerms = [],
     ): InvoiceData {
         $rateDate = CarbonImmutable::parse($documentTerms['invoice_date'] ?? $this->today());
-        $original = $type !== InvoiceType::Normal && $originalInvoiceId !== null ? Invoice::query()->find($originalInvoiceId) : null;
+        $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
+        $original = $type !== InvoiceType::Normal && $originalInvoiceId !== null ? Invoice::query()->where('tenant_id', $tenantId)->find($originalInvoiceId) : null;
+
+        if ($type !== InvoiceType::Normal && $original === null) {
+            throw InvalidInvoice::originalNotIssued();
+        }
+
         $currency = $original instanceof Invoice ? $original->currency_code : $this->requestedCurrency($documentTerms);
         $exchange = $original === null ? $this->exchangeAttributes($currency, $documentTerms) : [];
         $prepared = $this->prepareLines($lines, $currency, $buyer['buyer_country_code'], $rateDate);
         $totals = $this->totals($prepared, $currency);
         $connection = DB::connection();
 
-        $invoice = $connection->transaction(function () use ($connection, $buyer, $prepared, $totals, $currency, $exchange, $note, $actorId, $type, $originalInvoiceId, $documentTerms): Invoice {
+        $invoice = $connection->transaction(function () use ($connection, $buyer, $prepared, $totals, $currency, $exchange, $note, $actorId, $type, $originalInvoiceId, $documentTerms, $tenantId): Invoice {
             $original = null;
 
             if ($type === InvoiceType::Normal && $originalInvoiceId !== null) {
@@ -73,9 +79,7 @@ final readonly class DraftInvoices
             }
 
             if ($type !== InvoiceType::Normal) {
-                $original = $originalInvoiceId === null
-                    ? null
-                    : Invoice::query()->lockForUpdate()->find($originalInvoiceId);
+                $original = Invoice::query()->where('tenant_id', $tenantId)->lockForUpdate()->find($originalInvoiceId);
 
                 if ($original === null || $original->status !== InvoiceStatus::Issued || $original->invoice_type === InvoiceType::Storno) {
                     throw InvalidInvoice::originalNotIssued();
@@ -156,7 +160,7 @@ final readonly class DraftInvoices
         $connection = DB::connection();
 
         $storno = $connection->transaction(function () use ($connection, $original, $actorId): Invoice {
-            $original = Invoice::query()->with('lines')->lockForUpdate()->findOrFail($original->id);
+            $original = Invoice::query()->where('tenant_id', (int) ($this->tenantContext->currentTenantId() ?? 0))->with('lines')->lockForUpdate()->findOrFail($original->id);
 
             if ($original->status !== InvoiceStatus::Issued || $original->invoice_type === InvoiceType::Storno) {
                 throw InvalidInvoice::originalNotIssued();

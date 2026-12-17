@@ -208,7 +208,7 @@ final class FakeNavOnlineInvoice
 
         foreach ($transaction['items'] as $item) {
             $messages = '';
-            $violations = $this->scriptConsumed ? [] : $this->measuredRuleViolations($transactionId, $item);
+            $violations = $this->scriptConsumed ? [] : [...$this->measuredRuleViolations($transactionId, $item), ...self::forintAmountViolations($item['content'])];
 
             foreach ($violations as $violation) {
                 $messages .= '<businessValidationMessages><validationResultCode>ERROR</validationResultCode><validationErrorCode>'.$violation['code'].'</validationErrorCode><message>'.$violation['message'].'</message><pointer><tag>'.$violation['tag'].'</tag></pointer></businessValidationMessages>';
@@ -223,6 +223,72 @@ final class FakeNavOnlineInvoice
         }
 
         return $this->ok('QueryTransactionStatusResponse', $requestId, '<processingResults>'.$results.'<originalRequestVersion>3.0</originalRequestVersion></processingResults>');
+    }
+
+    /**
+     * Internal consistency guard of the fake, not a measured NAV rule: the forint amounts of the lines, the VAT rate summaries and the invoice totals must add up exactly.
+     *
+     * @return list<array{code: string, tag: string, message: string}>
+     */
+    public static function forintAmountViolations(string $content): array
+    {
+        $document = simplexml_load_string($content);
+
+        if ($document === false) {
+            return [];
+        }
+
+        $violations = [];
+        $mismatch = static function (string $tag, string $message) use (&$violations): void {
+            $violations[] = ['code' => 'FAKE_FORINT_AMOUNTS_DO_NOT_ADD_UP', 'tag' => $tag, 'message' => $message];
+        };
+        $value = static fn (SimpleXMLElement $node, string $path): string => trim((string) (($node->xpath($path) ?: [null])[0] ?? '0'));
+        $equal = static fn (string $left, string $right): bool => abs((float) $left - (float) $right) < 0.005;
+        $lineSums = [];
+        $netSum = 0.0;
+        $vatSum = 0.0;
+
+        foreach ($document->xpath('//*[local-name()="invoiceLines"]/*[local-name()="line"]') ?: [] as $line) {
+            $net = $value($line, './/*[local-name()="lineNetAmountHUF"]');
+            $vat = $value($line, './/*[local-name()="lineVatAmountHUF"]');
+            $gross = $value($line, './/*[local-name()="lineGrossAmountNormalHUF"]');
+            $rate = $value($line, './/*[local-name()="lineVatRate"]/*[local-name()="vatPercentage"]').'|'.count($line->xpath('.//*[local-name()="lineVatRate"]/*[local-name()="vatExemption"]') ?: []);
+
+            if (! $equal((string) ((float) $net + (float) $vat), $gross)) {
+                $mismatch('InvoiceData/invoiceMain/invoice/invoiceLines/line/lineAmountsNormal/lineGrossAmountData/lineGrossAmountNormalHUF', 'The gross forint amount of a line is not its net plus VAT.');
+            }
+
+            $lineSums[$rate] = [(($lineSums[$rate][0] ?? 0.0) + (float) $net), (($lineSums[$rate][1] ?? 0.0) + (float) $vat)];
+            $netSum += (float) $net;
+            $vatSum += (float) $vat;
+        }
+
+        foreach ($document->xpath('//*[local-name()="summaryByVatRate"]') ?: [] as $summary) {
+            $rate = $value($summary, './/*[local-name()="vatRate"]/*[local-name()="vatPercentage"]').'|'.count($summary->xpath('.//*[local-name()="vatRate"]/*[local-name()="vatExemption"]') ?: []);
+            $net = $value($summary, './/*[local-name()="vatRateNetAmountHUF"]');
+            $vat = $value($summary, './/*[local-name()="vatRateVatAmountHUF"]');
+
+            if (! $equal((string) ($lineSums[$rate][0] ?? 0.0), $net) || ! $equal((string) ($lineSums[$rate][1] ?? 0.0), $vat)) {
+                $mismatch('InvoiceData/invoiceMain/invoice/invoiceSummary/summaryNormal/summaryByVatRate', 'The forint amounts of the lines do not add up to the VAT rate summary.');
+            }
+
+            if (! $equal((string) ((float) $net + (float) $vat), $value($summary, './/*[local-name()="vatRateGrossAmountHUF"]'))) {
+                $mismatch('InvoiceData/invoiceMain/invoice/invoiceSummary/summaryNormal/summaryByVatRate/vatRateGrossData/vatRateGrossAmountHUF', 'The gross forint amount of a VAT rate is not its net plus VAT.');
+            }
+        }
+
+        $invoiceNet = $value($document, '//*[local-name()="invoiceNetAmountHUF"]');
+        $invoiceVat = $value($document, '//*[local-name()="invoiceVatAmountHUF"]');
+
+        if (! $equal((string) $netSum, $invoiceNet) || ! $equal((string) $vatSum, $invoiceVat)) {
+            $mismatch('InvoiceData/invoiceMain/invoice/invoiceSummary/summaryNormal/invoiceNetAmountHUF', 'The forint amounts of the lines do not add up to the invoice totals.');
+        }
+
+        if (! $equal((string) ((float) $invoiceNet + (float) $invoiceVat), $value($document, '//*[local-name()="invoiceGrossAmountHUF"]'))) {
+            $mismatch('InvoiceData/invoiceMain/invoice/invoiceSummary/summaryGrossData/invoiceGrossAmountHUF', 'The gross forint total is not the net plus VAT.');
+        }
+
+        return $violations;
     }
 
     /**
