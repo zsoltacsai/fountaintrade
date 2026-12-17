@@ -644,6 +644,16 @@ final class GoLivePreflightTest extends TestCase
         $this->assertSame(array_sum($report['counts']), count($report['checks']));
     }
 
+    public function test_the_channels_checks_are_part_of_the_report_and_pass_on_an_empty_platform(): void
+    {
+        [, $report] = $this->preflight();
+
+        $channels = array_values(array_filter($report['checks'], static fn (array $check): bool => str_starts_with($check['id'], 'channels-')));
+
+        $this->assertSame(['channels-connections', 'channels-auth', 'channels-degraded'], array_column($channels, 'id'));
+        $this->assertSame(['ok'], array_values(array_unique(array_column($channels, 'status'))));
+    }
+
     /**
      * @param  array<string, bool|string>  $options
      * @return array{int, array{passed: bool, counts: array<string, int>, checks: list<array{id: string, status: string, message: string}>}}
