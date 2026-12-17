@@ -6,7 +6,7 @@
 
 ## Cél
 
-A magyar országprofil (`invoice-country-profile`) a saját számlázóhoz: kötelező adattartalom (Áfa tv. 169. §), az első kiadás hatóköre (TD8), kötelező szövegek, sablon-címkék és a kiállítás előtti ellenőrzés. A NAV-kliens alapja (OI7: aláírás, hoszt-őr, `tokenExchange`, `queryTaxpayer`, kulcskezelés) és a számla-XML építése (OI8: `InvoiceDataBuilder`, a rögzített hivatalos XSD-vel ellenőrizve) megvan, a beküldés nem (OI9–OI11): a profil `reporter()`-e olyan megvalósítás, amely minden műveletre `ReportingUnavailable`-t dob, a `readiness()` pedig mindig jelzi, hogy az adatszolgáltatás nem elérhető, ezért magyar számla nem állítható ki (fail-closed) az OI11-ig.
+A magyar országprofil (`invoice-country-profile`) a saját számlázóhoz: kötelező adattartalom (Áfa tv. 169. §), az első kiadás hatóköre (TD8), kötelező szövegek, sablon-címkék és a kiállítás előtti ellenőrzés. A NAV-kliens alapja (OI7: aláírás, hoszt-őr, `tokenExchange`, `queryTaxpayer`, kulcskezelés) és a számla-XML építése (OI8: `InvoiceDataBuilder`, a rögzített hivatalos XSD-vel ellenőrizve) megvan, a beküldés (OI10: `NavInvoiceReporter`: `manageInvoice`, eredménylekérdezés, elveszett tranzakció keresése, hibabesorolás, platformszintű limiter és megszakító) hamis NAV-val kész, de valódi NAV-mérés nincs (OI11): a `readiness()` ezért továbbra is mindig jelzi, hogy az adatszolgáltatás nem elérhető, és magyar számla nem állítható ki (fail-closed) az OI11-ig.
 
 ## Szabályok
 
