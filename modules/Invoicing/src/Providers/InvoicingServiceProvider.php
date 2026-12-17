@@ -78,8 +78,8 @@ final class InvoicingServiceProvider extends ServiceProvider
         $this->app->singleton(InvoiceDirectory::class, EloquentInvoiceDirectory::class);
         $this->app->singleton(InvoiceReportSource::class, EloquentInvoiceReportSource::class);
         $this->app->bind(ExternalDraftInvoices::class, EloquentExternalDraftInvoices::class);
-        $this->app->singleton(LegacyProviderPolicy::class, FeatureLegacyProviderPolicy::class);
-        $this->app->singleton(InvoiceProviderRegistry::class, ConfiguredInvoiceProviderRegistry::class);
+        $this->app->scoped(LegacyProviderPolicy::class, FeatureLegacyProviderPolicy::class);
+        $this->app->scoped(InvoiceProviderRegistry::class, ConfiguredInvoiceProviderRegistry::class);
         $this->app->singleton(InvoiceCountryProfileRegistry::class, TaggedInvoiceCountryProfileRegistry::class);
         $this->app->singleton(VatTreatmentCatalog::class, ResolverVatTreatmentCatalog::class);
         $this->app->bind(InvoicePdfStore::class, ArchivedInvoicePdfStore::class);
