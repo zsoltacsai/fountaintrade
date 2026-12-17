@@ -109,6 +109,7 @@ final class ChannelsScaleTest extends TestCase
             throw new LogicException('The fake connector is not the registered one.');
         }
     }
+
     protected function tearDown(): void
     {
         CarbonImmutable::setTestNow();
