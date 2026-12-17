@@ -1,6 +1,6 @@
 {
     "name": "core",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "description": "Tenants, users, roles, authentication, entitlements, audit, notifications and money.",
     "requires": {},
     "provides": [],

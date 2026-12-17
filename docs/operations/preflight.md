@@ -47,6 +47,7 @@ docker compose ... exec -T app-<szín> php artisan ft:preflight --json
 | `mail-smtp-host`, `mail-smtp-port`, `mail-smtp-credentials` | SMTP esetén: távoli gazda (nem `mailpit`, `localhost`), érvényes port, felhasználó és jelszó | gazda, port: `FAIL`; hitelesítés hiánya: `WARN` |
 | `mail-resend-key` | `MAIL_MAILER=resend` esetén a `RESEND_API_KEY` megvan (az értéket nem írja ki; más levelezőnél az ellenőrzés nem fut) | `FAIL` |
 | `mail-resend-key-format` | a `RESEND_API_KEY` `re_` előtagú (üres kulcsnál nem fut) | `WARN` |
+| `mail-resend-webhook-secret` | `MAIL_MAILER=resend` esetén a `RESEND_WEBHOOK_SECRET` `whsec_` előtagú (az értéket nem írja ki); nélküle a követett levelek kézbesítési állapota nem érkezik meg | `WARN` |
 | `mail-resend-endpoint` | a `RESEND_BASE_URL` `https` címre mutat | `FAIL` |
 | `mail-resend-from-domain` | a `MAIL_FROM_ADDRESS`-nek van feladó-domainje és nem a közös `resend.dev` teszt-domain (arra csak a Resend-fiók tulajdonosának lehet küldeni) | `FAIL` |
 | `mail-from` | a `MAIL_FROM_ADDRESS` érvényes cím, nem fenntartott teszt-domain és nem `example.*` helyőrző (a keretrendszer alapértéke, `hello@example.com`, is ilyen) | `FAIL` |
