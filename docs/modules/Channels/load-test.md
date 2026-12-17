@@ -21,7 +21,7 @@ Helyben a forgatókönyv nem futott (nincs PHP és Docker a fejlesztői gépen);
 |---|---|---|
 | `stock-storm` | jelölés (9 000 esemény): idő, lekérdezés / esemény | 25,2 s, 6 lekérdezés / esemény (54 001 összesen; ebben a teszt saját készletfrissítése is benne van; az előző futás: 34,2 s) |
 | `stock-storm` | kiürítés (3 000 tétel): idő, `pushStock` hívások | 3,7 s, 30 hívás (kötegméret 100), 6 371 lekérdezés, 2 `run` (az előző futás: 5,2 s) |
-| `orders` | 1 000 rendelés: idő, lekérdezés / rendelés | 6,5 s, 10 lekérdezés / rendelés (10 030 összesen), 1 lapozott `run`; a második, változatlan futás 1 217 lekérdezés (a lapok újraolvasása, nincs írás) |
+| `orders` | 1 000 rendelés: idő, lekérdezés / rendelés | 6,5 s, 10 lekérdezés / rendelés (10 030 összesen), 1 lapozott `run`; a második, változatlan futás 1 217 lekérdezés (a rendelések és a verziók nem változtak; a lekérdezések összetételét nem vizsgáltam) |
 
 ## Korlátok
 
