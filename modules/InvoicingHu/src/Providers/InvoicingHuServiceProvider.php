@@ -7,6 +7,7 @@ namespace FountainTrade\InvoicingHu\Providers;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfile;
+use FountainTrade\InvoicingHu\Console\MeasureNavCommand;
 use FountainTrade\InvoicingHu\Console\NavStatusCommand;
 use FountainTrade\InvoicingHu\Console\ProbeNavCommand;
 use FountainTrade\InvoicingHu\Keys\NavKeyManager;
@@ -53,7 +54,7 @@ final class InvoicingHuServiceProvider extends ServiceProvider
         ]);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ProbeNavCommand::class, NavStatusCommand::class]);
+            $this->commands([ProbeNavCommand::class, MeasureNavCommand::class, NavStatusCommand::class]);
         }
 
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');

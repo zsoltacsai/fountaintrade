@@ -480,8 +480,8 @@ final readonly class InvoiceDataBuilder
         $writer->startElement('invoiceLines');
         $writer->writeElement('mergedItemIndicator', 'false');
 
-        foreach ($correction->lines as $entry) {
-            $this->correctionLine($writer, $entry, $problems);
+        foreach ($correction->lines as $position => $entry) {
+            $this->correctionLine($writer, $entry, $position + 1, $problems);
         }
 
         $writer->endElement();
@@ -490,7 +490,7 @@ final readonly class InvoiceDataBuilder
     /**
      * @param  list<string>  $problems
      */
-    private function correctionLine(XMLWriter $writer, CorrectionLine $entry, array &$problems): void
+    private function correctionLine(XMLWriter $writer, CorrectionLine $entry, int $position, array &$problems): void
     {
         $line = $entry->line;
         $prefix = 'correction.'.$entry->number;
@@ -498,10 +498,10 @@ final readonly class InvoiceDataBuilder
         $expressed = $quantity !== null && $this->roundedNet($quantity, $line->unitPriceNet) === (string) $line->netTotal;
 
         $writer->startElement('line');
-        $writer->writeElement('lineNumber', (string) $entry->number);
+        $writer->writeElement('lineNumber', (string) $position);
         $writer->startElement('lineModificationReference');
-        $writer->writeElement('lineNumberReference', (string) $entry->referenceNumber);
-        $writer->writeElement('lineOperation', $entry->operation === CorrectionLineOperation::Create ? 'CREATE' : 'MODIFY');
+        $writer->writeElement('lineNumberReference', (string) $entry->number);
+        $writer->writeElement('lineOperation', 'CREATE');
         $writer->endElement();
         $writer->writeElement('lineExpressionIndicator', $expressed ? 'true' : 'false');
         $writer->writeElement('lineDescription', $this->text($line->description, 512, $prefix.'.description', $problems));

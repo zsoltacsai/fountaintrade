@@ -51,6 +51,8 @@ final class FakeNavOnlineInvoice
 
     private int $sequence = 0;
 
+    private bool $scriptConsumed = false;
+
     /**
      * @param  array<string, array{password: string, signing_key: string, exchange_key: string, tax_number: string}>  $accounts
      */
@@ -199,22 +201,114 @@ final class FakeNavOnlineInvoice
             return $this->error('INVALID_REQUEST', 400);
         }
 
+        $this->scriptConsumed = $this->statusScript !== [];
         $script = array_shift($this->statusScript) ?? ['status' => 'DONE', 'messages' => []];
         $withOriginal = $this->first($document, 'returnOriginalRequest') === 'true';
         $results = '';
 
         foreach ($transaction['items'] as $item) {
             $messages = '';
+            $violations = $this->scriptConsumed ? [] : $this->measuredRuleViolations($transactionId, $item);
+
+            foreach ($violations as $violation) {
+                $messages .= '<businessValidationMessages><validationResultCode>ERROR</validationResultCode><validationErrorCode>'.$violation['code'].'</validationErrorCode><message>'.$violation['message'].'</message><pointer><tag>'.$violation['tag'].'</tag></pointer></businessValidationMessages>';
+            }
 
             foreach ($script['messages'] as $message) {
                 $messages .= '<businessValidationMessages><validationResultCode>'.$message['level'].'</validationResultCode><validationErrorCode>'.$message['code'].'</validationErrorCode><message>Buyer Kiss Anna, Titkos utca 9. rejected</message><pointer><tag>'.$message['tag'].'</tag><value>Kiss Anna</value><line>'.$message['line'].'</line></pointer></businessValidationMessages>';
             }
 
-            $results .= '<processingResult><index>'.$item['index'].'</index><invoiceStatus>'.$script['status'].'</invoiceStatus>'.$messages.'<compressedContentIndicator>false</compressedContentIndicator>'
+            $results .= '<processingResult><index>'.$item['index'].'</index><invoiceStatus>'.($violations === [] ? $script['status'] : 'ABORTED').'</invoiceStatus>'.$messages.'<compressedContentIndicator>false</compressedContentIndicator>'
                 .($withOriginal ? '<originalRequest>'.base64_encode($item['content']).'</originalRequest>' : '').'</processingResult>';
         }
 
         return $this->ok('QueryTransactionStatusResponse', $requestId, '<processingResults>'.$results.'<originalRequestVersion>3.0</originalRequestVersion></processingResults>');
+    }
+
+    /**
+     * @param  array{index: int, operation: string, content: string}  $item
+     * @return list<array{code: string, tag: string, message: string}>
+     */
+    private function measuredRuleViolations(string $transactionId, array $item): array
+    {
+        if (! in_array($item['operation'], ['MODIFY', 'STORNO'], true)) {
+            return [];
+        }
+
+        $document = simplexml_load_string($item['content']);
+
+        if ($document === false) {
+            return [];
+        }
+
+        $violations = [];
+        $numbers = [];
+        $references = [];
+
+        foreach ($document->xpath('//*[local-name()="line"]') ?: [] as $line) {
+            $numbers[] = (int) $this->childText($line, 'lineNumber');
+
+            foreach ($line->xpath('./*[local-name()="lineModificationReference"]/*[local-name()="lineNumberReference"]') ?: [] as $reference) {
+                $references[] = (int) trim((string) $reference);
+            }
+
+            foreach ($line->xpath('./*[local-name()="lineModificationReference"]/*[local-name()="lineOperation"]') ?: [] as $operation) {
+                if (trim((string) $operation) !== 'CREATE') {
+                    $violations[] = ['code' => 'INVALID_LINE_OPERATION', 'tag' => 'InvoiceData/invoiceMain/invoice/invoiceLines/line/lineModificationReference/lineOperation', 'message' => 'Módosító vagy érvénytelenítő számláról beküldött adatszolgáltatásban a lineOperation elem értéknek minden esetben „CREATE”-nek kell lennie.'];
+                }
+            }
+        }
+
+        if ($numbers !== [] && $numbers !== range(1, count($numbers))) {
+            $violations[] = ['code' => 'LINE_NUMBER_NOT_SEQUENTIAL', 'tag' => 'InvoiceData/invoiceMain/invoice/invoiceLines/line/lineNumber', 'message' => 'A számla tételeinek sorszámozása nem monoton növekvő.'];
+        }
+
+        $used = $this->chainNumbers($this->first($document, 'originalInvoiceNumber'), $transactionId);
+
+        foreach ($references as $reference) {
+            if (in_array($reference, $used, true)) {
+                $violations[] = ['code' => 'INVOICE_LINE_ALREADY_EXISTS', 'tag' => 'InvoiceData/invoiceMain/invoice/invoiceLines/line/lineModificationReference/lineNumberReference', 'message' => 'A megadott sorszámmal már létezik tétel a számlaláncban.'];
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function chainNumbers(string $original, string $before): array
+    {
+        $used = [];
+
+        foreach ($this->transactions as $id => $transaction) {
+            if ($id === $before) {
+                break;
+            }
+
+            foreach ($transaction['items'] as $item) {
+                $document = simplexml_load_string($item['content']);
+
+                if ($document === false) {
+                    continue;
+                }
+
+                if ($item['operation'] === 'CREATE' && $this->first($document, 'invoiceNumber') === $original) {
+                    $count = count($document->xpath('//*[local-name()="line"]') ?: []);
+                    $used = [...$used, ...($count > 0 ? range(1, $count) : [])];
+
+                    continue;
+                }
+
+                if (in_array($item['operation'], ['MODIFY', 'STORNO'], true) && $this->first($document, 'originalInvoiceNumber') === $original && $this->measuredRuleViolations($id, $item) === []) {
+                    foreach ($document->xpath('//*[local-name()="lineNumberReference"]') ?: [] as $reference) {
+                        $used[] = (int) trim((string) $reference);
+                    }
+                }
+            }
+        }
+
+        return $used;
     }
 
     private function listResponse(SimpleXMLElement $document, string $requestId): mixed
