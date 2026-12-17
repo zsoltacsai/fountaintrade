@@ -191,3 +191,9 @@ A javaslat indoklása:
 - Az adatszolgáltatás sora (OI9) és a NAV-beküldés hamis NAV-val (OI10, InvoicingHu) kész; hátra: a NAV tesztkörnyezeti mérés (OI11), a határidő-figyelő (OI18), a tömeges export (OI12), a számlatömb-választó.
 - A nyilatkozatok szövege jogi átnézésre vár (D5).
 - A saját számlázó csomag-jogosultsága (modul a csomagokban) külön döntés.
+
+## Az amerikai profil PDF-je és közlése (OI17, 2.8.0)
+
+- A PDF a profil sablonjának `tax_name` címkéjét opt-in jelzésnek veszi: az összesítő első oszlopa (a fejléc a címke szövege) a sor adónevét és mértékét nyomtatja (`vat_rate_code` → „Sales tax 8.25%”); a címke nélküli (magyar) sablon változatlan. Az állammal rendelkező eladó címe „utca, város, állam irányítószám” sorrendű.
+- A felhasználói útmutató 1.0.2 (a 7. pontban az amerikai profil közlése); a `documentation_version` ennek megfelelően 1.0.2.
+- Teszt: `OwnUnitedStatesProfileTest` (az `invoicing-us.profile` kötésen át, az `InvoicingUs` osztályai nélkül): aktiválás flag nélkül elutasítva, a közlés a beállítási oldalon, vegyes kulcsú bizonylat (a kulcsonkénti összesítő és a végösszeg), nincs sor az `invoicing_own_tax_reports` táblában, a PDF szövegében nincs „VAT”, „ÁFA”, „NAV”, elutasítás hiányzó adónévvel.

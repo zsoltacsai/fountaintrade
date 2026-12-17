@@ -194,7 +194,7 @@ table.items tr { page-break-inside: avoid; }
 <table class="items" style="width: 70%;">
 <thead>
 <tr>
-<th>{{ $labels['vat_rate'] }}</th>
+<th>{{ $summaryRateLabel }}</th>
 <th>{{ $labels['net'] }}</th>
 <th>{{ $labels['vat'] }}</th>
 <th>{{ $labels['gross'] }}</th>

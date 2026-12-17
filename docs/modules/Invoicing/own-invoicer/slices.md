@@ -36,7 +36,7 @@
 | OI14 | Architekt: Core levél-szerződés kézbesítési állapottal, Resend-webhook (elkészült, a PR a jelzésre nyílik; valódi Resend-fiókkal nincs kipróbálva) | Core, `app/` | – | – | M |
 | OI15 | Számla e-mail-kézbesítése: küldés, napló, állapot, újraküldés (a háttér elkészült, a PR a jelzésre nyílik; a felület külön) | Invoicing | `invoicing.delivery-email` | OI0a, OI14; TD26, TD27, TD28, TD33 (mind döntve, 2026-12-17) | L |
 | OI16 | Külföldi pénznem, árfolyam és forintos ÁFA (elkészült 2026-12-17, hamis NAV-val és az M14 méréssel; a könyvelői megerősítés az éles előtt nyitott; a bérlői felület külön) | Invoicing, InvoicingOwn, InvoicingHu | `invoicing-hu.foreign-currency` | OI10; SZ10, TD18 (blokkoló) | L |
-| OI17 | `invoicing-us` országprofil | InvoicingUs | `invoicing-us.profile` | OI4; TD4, TD23 (blokkoló) | M |
+| OI17 | `invoicing-us` országprofil (elkészült 2026-12-17, a flag mögött; a TD23 megerősítése az éles előtt nyitott) | InvoicingUs, Invoicing, InvoicingOwn | `invoicing-us.profile` | OI4; TD4, TD23 (blokkoló) | M |
 | OI17b | `invoicing-uk` országprofil | InvoicingUk | `invoicing-uk.profile` | OI17; TD4 (döntve: HU, US, UK, EU), TD46 (éles előtt) | M |
 | OI18 | Határidő-figyelő, értesítések, kiállítás-tiltás | InvoicingOwn, InvoicingHu | a meglévők | OI10; TD13 | M |
 | OI19 | Megfigyelhetőség, preflight, platform admin nézet, runbook, go-live pontok | több | – | OI18; TD17 | M |

@@ -1,0 +1,3 @@
+### 2026-12-17, Invoicing szál, Invoicing: bérlő által megadott adókulcs az országprofilnál (OI17)
+- Részletek a [közös átadásban](../../../handoff/entries/2026-12-17-own-invoicer-oi17.md).
+- Invoicing 2.10.0: új `TenantSuppliedTaxRates` jelölő-interfész (`Contracts\Country`); az `IssueInvoice` az eladó országa regisztrált profiljának jelölése esetén kihagyja a Core ÁFA-törzs szerinti sorellenőrzést (a profil `validate()`-je ellenőriz), egyébként változatlan. A `DocumentDraft::taxCurrencyConverter()` `?string` adópénznemet fogad (az amerikai profilnak nincs). Új `TenantSuppliedTaxRatesIssuingTest` (jelölővel kiállítható, nélküle és más ország jelölőjével elutasított, a piszkozat összege kulcsonként számolt).

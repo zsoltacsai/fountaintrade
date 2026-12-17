@@ -86,9 +86,9 @@ final readonly class DocumentDraft
         );
     }
 
-    public function taxCurrencyConverter(string $taxCurrency): ?TaxCurrencyConverter
+    public function taxCurrencyConverter(?string $taxCurrency): ?TaxCurrencyConverter
     {
-        if ($this->exchangeRate === null || $this->currencyCode === $taxCurrency) {
+        if ($taxCurrency === null || $this->exchangeRate === null || $this->currencyCode === $taxCurrency) {
             return null;
         }
 

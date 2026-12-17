@@ -7,6 +7,8 @@ namespace FountainTrade\Invoicing\Invoices;
 use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
+use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfileRegistry;
+use FountainTrade\Invoicing\Contracts\Country\TenantSuppliedTaxRates;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
@@ -35,6 +37,7 @@ final readonly class IssueInvoice
         private RevertRejectedInvoice $revertRejected,
         private ProviderFailureLog $failures,
         private RecordInvoiceProviderResult $recorder,
+        private InvoiceCountryProfileRegistry $countryProfiles,
     ) {}
 
     public function issue(Invoice $invoice, string $operationKey, ?int $actorId): InvoiceData
@@ -285,6 +288,10 @@ final readonly class IssueInvoice
         }
 
         $seller = InvoiceSellerSnapshot::fromArray($sellerSnapshot);
+
+        if ($this->countryProfiles->find($seller->countryCode) instanceof TenantSuppliedTaxRates) {
+            return;
+        }
 
         foreach ($invoice->lines as $line) {
             if ($line->vat_rate_code === null) {

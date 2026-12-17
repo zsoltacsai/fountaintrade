@@ -30,7 +30,7 @@ return [
         'name' => 'Vendolum Számlázó',
         'identifier' => 'vendolum-own-invoicer',
     ],
-    'documentation_version' => '1.0.1',
+    'documentation_version' => '1.0.2',
     'exports' => [
         'disk' => 's3',
         'chunk_size' => 100,
