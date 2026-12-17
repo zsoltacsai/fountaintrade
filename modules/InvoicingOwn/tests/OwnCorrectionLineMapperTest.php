@@ -83,7 +83,7 @@ final class OwnCorrectionLineMapperTest extends TestCase
 
         $this->correct($tenantId, $first, InvoiceType::Storno, $negated, [-20, -6, -26], 'map-storno-2');
 
-        $correction = $this->mapped('storno');
+        $correction = $this->mapped('storno', 2);
 
         $this->assertSame(2, $correction->modificationIndex);
         $this->assertSame([
