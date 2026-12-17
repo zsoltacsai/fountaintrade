@@ -16,7 +16,7 @@ use FountainTrade\Invoicing\Contracts\Country\TaxAuthorityReporter;
 
 final readonly class StubCountryProfile implements InvoiceCountryProfile
 {
-    public function __construct(private string $country = 'HU') {}
+    public function __construct(private string $country = 'HU', private ?TaxAuthorityReporter $reporter = null, private bool $assuresReporting = false) {}
 
     public function countryCode(): string
     {
@@ -30,7 +30,7 @@ final readonly class StubCountryProfile implements InvoiceCountryProfile
 
     public function assurance(): CountryAssurance
     {
-        return CountryAssurance::DocumentOnly;
+        return $this->reporter === null && ! $this->assuresReporting ? CountryAssurance::DocumentOnly : CountryAssurance::TaxAuthorityReporting;
     }
 
     public function currencies(): array
@@ -80,7 +80,7 @@ final readonly class StubCountryProfile implements InvoiceCountryProfile
 
     public function reporter(): ?TaxAuthorityReporter
     {
-        return null;
+        return $this->reporter;
     }
 
     public function disclosure(): CountryDisclosure

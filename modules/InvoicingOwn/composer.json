@@ -2,7 +2,7 @@
     "name": "fountaintrade/module-invoicing-own",
     "description": "FountainTrade own invoice issuer provider.",
     "type": "library",
-    "version": "2.1.1",
+    "version": "2.2.0",
     "license": "proprietary",
     "require": {
         "php": "^8.5",

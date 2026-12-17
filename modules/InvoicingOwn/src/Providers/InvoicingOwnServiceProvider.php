@@ -5,21 +5,27 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingOwn\Providers;
 
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
+use FountainTrade\Invoicing\Contracts\Country\TaxReportingStatusDirectory;
+use FountainTrade\Invoicing\Events\NavTechnicalUserCredentialsChanged;
 use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
 use FountainTrade\InvoicingOwn\Console\CompleteOwnPdfs;
+use FountainTrade\InvoicingOwn\Console\ProcessTaxReports;
 use FountainTrade\InvoicingOwn\Console\VerifyOwnDocuments;
 use FountainTrade\InvoicingOwn\Documents\IssueOwnDocument;
 use FountainTrade\InvoicingOwn\Documents\OwnDocumentWriter;
 use FountainTrade\InvoicingOwn\Lifecycle\OwnInvoicingDataPurger;
+use FountainTrade\InvoicingOwn\Listeners\ReleaseHaltedTaxReports;
 use FountainTrade\InvoicingOwn\Numbering\OwnSeriesManager;
 use FountainTrade\InvoicingOwn\Pdf\DompdfRenderer;
 use FountainTrade\InvoicingOwn\Pdf\PdfRenderer;
 use FountainTrade\InvoicingOwn\Quota\EloquentIssuedDocumentCounter;
 use FountainTrade\InvoicingOwn\Quota\IssuedDocumentCounter;
 use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuota;
+use FountainTrade\InvoicingOwn\Reporting\EloquentTaxReportingStatusDirectory;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -36,6 +42,7 @@ final class InvoicingOwnServiceProvider extends ServiceProvider
         $this->app->scoped(IssueOwnDocument::class);
         $this->app->bind(IssuedDocumentCounter::class, EloquentIssuedDocumentCounter::class);
         $this->app->bind(PdfRenderer::class, DompdfRenderer::class);
+        $this->app->bind(TaxReportingStatusDirectory::class, EloquentTaxReportingStatusDirectory::class);
         $this->app->tag([OwnInvoicingDataPurger::class], TenantDataPurger::TAG);
     }
 
@@ -56,12 +63,15 @@ final class InvoicingOwnServiceProvider extends ServiceProvider
         ]);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([VerifyOwnDocuments::class, CompleteOwnPdfs::class]);
+            $this->commands([VerifyOwnDocuments::class, CompleteOwnPdfs::class, ProcessTaxReports::class]);
         }
 
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(CompleteOwnPdfs::NAME)->everyFiveMinutes()->withoutOverlapping(10);
+            $schedule->command(ProcessTaxReports::NAME)->everyMinute()->withoutOverlapping(5);
         });
+
+        Event::listen(NavTechnicalUserCredentialsChanged::class, ReleaseHaltedTaxReports::class);
 
         $this->loadViewsFrom(dirname(__DIR__, 2).'/resources/views', 'invoicing-own');
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
