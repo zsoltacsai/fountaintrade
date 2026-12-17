@@ -46,7 +46,7 @@ Részletek: [`design.md`](design.md) 4.4 és 4.6 pont.
 |---|---|
 | `invoicing-own` | `invoicing_own_settings`, `invoicing_own_series`, `invoicing_own_documents`, `invoicing_own_document_files`, `invoicing_own_tax_reports` |
 | `invoicing-hu` | `invoicing_hu_nav_transactions`, `invoicing_hu_nav_transaction_items` |
-| `invoicing` (mag) | `invoicing_deliveries`, `invoicing_delivery_events`; bővítő oszlopok az `invoicing_invoices` táblán (SZ2) és a NAV-kulcsok tábláján (SZ5) |
+| `invoicing` (mag) | `invoicingmail_deliveries`, `invoicingmail_events`; bővítő oszlopok az `invoicing_invoices` táblán (SZ2) és a NAV-kulcsok tábláján (SZ5) |
 
 Részletek: [`design.md`](design.md) 5.1, 7.5 és 8.4 pont.
 

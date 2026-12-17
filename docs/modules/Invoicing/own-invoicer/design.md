@@ -78,9 +78,10 @@ Jelölések: **ellenőrzött** = a tár adott fájljában vagy a megnevezett hiv
 | `invoicing-own` (új) | `modules/InvoicingOwn`, `fountaintrade/module-invoicing-own` | a saját kibocsátó: számlatömb, sorszám, változtathatatlan bizonylat, PDF-motor, adatszolgáltatási kimenő sor (outbox), beállítás és aktiválás | `invoice-provider` |
 | `invoicing-hu` (új) | `modules/InvoicingHu`, `fountaintrade/module-invoicing-hu` | magyar országprofil: kötelező adattartalom, sablon, NAV Online Számla kliens és XML, ellenőrzési adatexport, árfolyamszabály | `invoice-country-profile` |
 | `invoicing-us` (új) | `modules/InvoicingUs`, `fountaintrade/module-invoicing-us` | amerikai országprofil: sablon, mezők, forgalmi adó megjelenítése; adatszolgáltatás nincs | `invoice-country-profile` |
+| `invoicing-uk` (új) | `modules/InvoicingUk`, `fountaintrade/module-invoicing-uk` | brit országprofil: sablon, mezők, ÁFA megjelenítése; adatszolgáltatás nincs (TD4, 2026-12-17: HU, US, UK, EU) | `invoice-country-profile` |
 | `invoicing-billingo`, `invoicing-szamlazz` (meglévő) | változatlan | külső szolgáltató | `invoice-provider` |
 
-Táblaelőtagok: `invoicing_own_`, `invoicing_hu_`; az `invoicing-us` modulnak nincs táblája.
+Táblaelőtagok: `invoicing_own_`, `invoicing_hu_`; az `invoicing-us` és az `invoicing-uk` modulnak nincs táblája.
 
 ### 4.2 Mi Core, mi mag, mi országmodul
 
@@ -453,7 +454,7 @@ Szabályok: a PDF a bizonylat `payload`-jából készül, nem a piszkozatból; *
 
 ### 8.4 E-mail-kézbesítés (Invoicing mag, szolgáltatófüggetlen)
 
-Új táblák a magban: `invoicing_deliveries` (`tenant_id`, `invoice_id`, `channel` = `email`, `recipient` (titkosítva), `recipient_hash`, `mode` = `attachment` | `link`, `status`, `provider_message_id`, `subject`, `locale`, `actor_id`, `attempt_of_delivery_id`, `queued_at`, `sent_at`, `delivered_at`, `failed_at`, `failure_code`) és `invoicing_delivery_events` (`delivery_id`, `type`, `occurred_at`, `provider_event_id` egyedi).
+Új táblák a magban: `invoicingmail_deliveries` (`tenant_id`, `invoice_id`, `channel` = `email`, `recipient` (titkosítva), `recipient_hash`, `mode` = `attachment` | `link`, `status`, `provider_message_id`, `subject`, `locale`, `actor_id`, `attempt_of_delivery_id`, `queued_at`, `sent_at`, `delivered_at`, `failed_at`, `failure_code`) és `invoicingmail_events` (`delivery_id`, `type`, `occurred_at`, `provider_event_id` egyedi).
 
 - **Ki küldhet:** `invoicing.invoices.send` (javaslat: Tulajdonos, Vezető). Csak **kiállított** számla küldhető, amelynek van tárolt PDF-je; piszkozat és `uncertain` nem.
 - **Címzett:** alapból a vevő e-mail-címe (SZ2; a Customers modulból előtöltve, a számlán szerkeszthető), legfeljebb 3 cím egy küldésben; a cím formai ellenőrzése a szerveren.
@@ -512,6 +513,7 @@ A keret kimerülése **nem akadályozhatja a jogszabályi kötelezettséget**: s
 | `INVOICING_HU_NAV_PRODUCTION_ENABLED` (konfiguráció) + `invoicing-hu.nav-production` | platform + bérlő | az **éles** NAV-hoszt; a hoszt-őr (`NavReceiptEndpoint` mintája) enélkül az éles címet elutasítja; **csak tulajdonosi jóváhagyással** |
 | `invoicing-hu.foreign-currency` | bérlő | külföldi pénznemű magyar számla (OI16) |
 | `invoicing-us.profile` | bérlő | az amerikai profil |
+| `invoicing-uk.profile` | bérlő | a brit profil |
 | `invoicing.delivery-email` | bérlő | e-mail-küldés |
 | `invoicing.delivery-link` | bérlő | hivatkozásos kézbesítés (későbbi szelet) |
 

@@ -20,6 +20,9 @@ final readonly class InvoicingTenantData implements TenantDataEraser, TenantPers
         'invoicing_provider_settings',
         'invoicing_nav_technical_user_settings',
         'invoicing_nav_production_credentials',
+        'invoicingmail_deliveries',
+        'invoicingmail_events',
+        'invoicingmail_blocks',
     ];
 
     public const array RETAINED_TABLES = [

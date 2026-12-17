@@ -24,6 +24,7 @@ return [
         \FountainTrade\InvoicingOwn\Jobs\GenerateOwnExport::class,
         \FountainTrade\InvoicingOwn\Jobs\ProcessTaxReport::class,
         \FountainTrade\Invoicing\Jobs\ArchiveInvoicePdf::class,
+        \FountainTrade\Invoicing\Jobs\SendInvoiceDeliveryMail::class,
         \FountainTrade\Pos\Receipts\ReceiptMail::class,
         \FountainTrade\ReceiptData\Jobs\SubmitReceiptData::class,
     ],

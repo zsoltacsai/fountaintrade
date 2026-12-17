@@ -10,11 +10,14 @@ use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
+use FountainTrade\Core\Events\MailDeliveryStatusChanged;
 use FountainTrade\Invoicing\Console\ArchiveMissingInvoicePdfs;
 use FountainTrade\Invoicing\Console\BackfillInvoiceMoney;
 use FountainTrade\Invoicing\Console\ExportTenantInvoicePdfs;
 use FountainTrade\Invoicing\Console\PruneExpiredInvoicePdfs;
 use FountainTrade\Invoicing\Console\PruneExpiredTenantInvoicePdfs;
+use FountainTrade\Invoicing\Console\PruneInvoiceDeliveries;
+use FountainTrade\Invoicing\Console\ReconcileInvoiceDeliveries;
 use FountainTrade\Invoicing\Console\ResolveUncertainInvoiceCommand;
 use FountainTrade\Invoicing\Console\SetInvoiceLegalHold;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfileRegistry;
@@ -42,6 +45,7 @@ use FountainTrade\Invoicing\Invoices\EloquentInvoiceReportSource;
 use FountainTrade\Invoicing\Invoices\EloquentNavTechnicalUserSettingsDirectory;
 use FountainTrade\Invoicing\Invoices\ResolverVatTreatmentCatalog;
 use FountainTrade\Invoicing\Invoices\TaggedInvoiceCountryProfileRegistry;
+use FountainTrade\Invoicing\Listeners\ApplyMailDeliveryStatus;
 use FountainTrade\Invoicing\Listeners\RecordInvoiceAudit;
 use FountainTrade\Invoicing\Listeners\RecordNavCredentialsAudit;
 use FountainTrade\Invoicing\Listeners\RecordProviderSelectionAudit;
@@ -93,11 +97,17 @@ final class InvoicingServiceProvider extends ServiceProvider
             Limit::perMinute(120)->by('ip:'.$request->ip()),
         ]);
 
+        RateLimiter::for('invoicing-delivery', static fn (Request $request): array => [
+            Limit::perMinute(10)->by('user:'.($request->user()?->getAuthIdentifier() ?? 'guest').'|'.$request->ip()),
+            Limit::perMinute(60)->by('ip:'.$request->ip()),
+        ]);
+
         $this->app->booted(static fn (Application $app): array => $app->make(InvoiceCountryProfileRegistry::class)->all());
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/private-api.php');
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'invoicing');
+        $this->loadViewsFrom(dirname(__DIR__, 2).'/resources/views', 'invoicing');
 
         Event::listen([
             InvoiceDrafted::class,
@@ -106,6 +116,7 @@ final class InvoicingServiceProvider extends ServiceProvider
             InvoiceDeleted::class,
         ], RecordInvoiceAudit::class);
         Event::listen(InvoiceProviderSelected::class, RecordProviderSelectionAudit::class);
+        Event::listen(MailDeliveryStatusChanged::class, ApplyMailDeliveryStatus::class);
         Event::listen(NavTechnicalUserCredentialsChanged::class, RecordNavCredentialsAudit::class);
 
         $this->commands([
@@ -119,11 +130,15 @@ final class InvoicingServiceProvider extends ServiceProvider
             BackfillInvoiceMoney::class,
             ArchiveMissingInvoicePdfs::class,
             ResolveUncertainInvoiceCommand::class,
+            PruneInvoiceDeliveries::class,
+            ReconcileInvoiceDeliveries::class,
         ]);
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(PrunePrivateApiCalls::NAME)->daily();
             $schedule->command(PruneExpiredInvoicePdfs::NAME)->daily();
             $schedule->command(PruneExpiredTenantInvoicePdfs::NAME)->daily();
+            $schedule->command(PruneInvoiceDeliveries::NAME)->daily();
+            $schedule->command(ReconcileInvoiceDeliveries::NAME)->everyFiveMinutes()->withoutOverlapping();
             $schedule->command(ArchiveMissingInvoicePdfs::NAME)->everyFifteenMinutes()->withoutOverlapping();
         });
     }

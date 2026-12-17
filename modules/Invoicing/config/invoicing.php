@@ -31,6 +31,17 @@ return [
             'tax_number' => null,
         ],
     ],
+    'delivery' => [
+        'max_recipients' => 3,
+        'max_message_characters' => 1000,
+        'max_pdf_bytes' => 10485760,
+        'retention_days' => 730,
+        'per_invoice_per_hour' => 6,
+        'per_tenant_per_hour' => 120,
+        'redispatch_after_minutes' => 10,
+        'sending_unconfirmed_after_minutes' => 30,
+        'queued_expires_after_hours' => 24,
+    ],
     'development_issuer' => [
         'enabled' => false,
     ],
