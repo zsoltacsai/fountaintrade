@@ -309,6 +309,18 @@ return [
             'title' => 'An approved order changed in the store',
             'body' => 'The order :number changed in the store after it was approved. Review it and correct the stock by hand if needed.',
         ],
+        'connection_auth_failed' => [
+            'title' => 'The store refused the connection',
+            'body' => 'The store rejected the credentials of the connection ":name". Pair the connection again to resume the sync.',
+        ],
+        'connection_degraded' => [
+            'title' => 'The connection has been degraded for a long time',
+            'body' => 'The connection ":name" has been failing for more than :hours hours. Check the store and the sync monitor.',
+        ],
+        'outbound_failed_items' => [
+            'title' => 'Some values could not be sent to the store',
+            'body' => ':count item(s) of the connection ":name" failed to send. Retry or exclude them on the sync monitor.',
+        ],
         'webhook_rotation_failed' => [
             'title' => 'Webhook secret rotation failed',
             'body' => 'The store did not accept the new webhooks of the connection ":name". The previous secret stays in use.',

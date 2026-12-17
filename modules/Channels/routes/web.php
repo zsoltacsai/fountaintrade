@@ -9,6 +9,7 @@ use FountainTrade\Channels\Http\Controllers\OrderController;
 use FountainTrade\Channels\Http\Controllers\OutboundController;
 use FountainTrade\Channels\Http\Controllers\OverviewController;
 use FountainTrade\Channels\Http\Controllers\ProductLinkController;
+use FountainTrade\Channels\Http\Controllers\SyncMonitorController;
 use FountainTrade\Channels\Http\Controllers\WizardController;
 use Illuminate\Support\Facades\Route;
 
@@ -76,6 +77,11 @@ Route::middleware(['web', 'feature:channels.connections', 'auth', 'verified', 't
             Route::get('outbound', [OutboundController::class, 'show'])->middleware('feature:channels.stock-sync')->name('outbound.show');
             Route::put('outbound', [OutboundController::class, 'update'])->middleware('feature:channels.stock-sync')->name('outbound.update');
             Route::post('outbound/live', [OutboundController::class, 'live'])->middleware(['feature:channels.stock-sync', 'password.confirm'])->name('outbound.live');
+            Route::get('sync', [SyncMonitorController::class, 'show'])->name('sync.show');
+            Route::get('sync/failures', [SyncMonitorController::class, 'failures'])->name('sync.failures');
+            Route::post('sync/failures/retry', [SyncMonitorController::class, 'retryAll'])->name('sync.retry-all');
+            Route::post('sync/failures/{item}/retry', [SyncMonitorController::class, 'retry'])->whereNumber('item')->name('sync.retry');
+            Route::post('sync/failures/{item}/exclude', [SyncMonitorController::class, 'exclude'])->whereNumber('item')->name('sync.exclude');
             Route::get('wizard', [WizardController::class, 'show'])->name('wizard.show');
             Route::post('wizard/start', [WizardController::class, 'start'])->name('wizard.start');
             Route::post('wizard/{run}/resume', [WizardController::class, 'resume'])->whereNumber('run')->name('wizard.resume');

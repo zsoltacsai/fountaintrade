@@ -12,8 +12,10 @@ use FountainTrade\Channels\Console\DoctorCommand;
 use FountainTrade\Channels\Console\MaintainInboundLogCommand;
 use FountainTrade\Channels\Console\PauseConnectionCommand;
 use FountainTrade\Channels\Console\PollOrdersCommand;
+use FountainTrade\Channels\Console\PruneChannelsCommand;
 use FountainTrade\Channels\Console\PruneWebhookSecretsCommand;
 use FountainTrade\Channels\Console\ResumeConnectionCommand;
+use FountainTrade\Channels\Console\SendConnectionAlertsCommand;
 use FountainTrade\Channels\Contracts\ChannelOrderDirectory;
 use FountainTrade\Channels\Contracts\ChannelOrderReportSource;
 use FountainTrade\Channels\Contracts\ConnectionDirectory;
@@ -99,7 +101,7 @@ final class ChannelsServiceProvider extends ServiceProvider
         Event::listen(ProductArchived::class, ExcludeLinksOfRemovedProducts::class);
         Event::listen(ProductDeleted::class, ExcludeLinksOfRemovedProducts::class);
 
-        $this->commands([DispatchOutboundCommand::class, DoctorCommand::class, MaintainInboundLogCommand::class, PauseConnectionCommand::class, PollOrdersCommand::class, PruneWebhookSecretsCommand::class, ResumeConnectionCommand::class]);
+        $this->commands([DispatchOutboundCommand::class, DoctorCommand::class, MaintainInboundLogCommand::class, PauseConnectionCommand::class, PollOrdersCommand::class, PruneChannelsCommand::class, PruneWebhookSecretsCommand::class, ResumeConnectionCommand::class, SendConnectionAlertsCommand::class]);
 
         RateLimiter::for('channels-webhooks', static fn (Request $request): array => [
             Limit::perMinute(600)->by('ip:'.$request->ip()),
@@ -109,6 +111,8 @@ final class ChannelsServiceProvider extends ServiceProvider
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(DispatchOutboundCommand::NAME)->everyMinute()->withoutOverlapping();
             $schedule->command(PollOrdersCommand::NAME)->everyMinute()->withoutOverlapping();
+            $schedule->command(SendConnectionAlertsCommand::NAME)->everyTenMinutes()->withoutOverlapping();
+            $schedule->command(PruneChannelsCommand::NAME)->dailyAt('03:30')->withoutOverlapping();
             $schedule->command(PruneWebhookSecretsCommand::NAME)->hourly()->withoutOverlapping();
             $schedule->command(MaintainInboundLogCommand::NAME)->everyFiveMinutes()->withoutOverlapping();
         });

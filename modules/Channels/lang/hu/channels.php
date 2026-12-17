@@ -309,6 +309,18 @@ return [
             'title' => 'Egy jóváhagyott rendelés megváltozott a boltban',
             'body' => 'A(z) :number rendelés a jóváhagyás után megváltozott a boltban. Nézd át, és szükség esetén igazítsd a készletet kézzel.',
         ],
+        'connection_auth_failed' => [
+            'title' => 'A bolt elutasította a kapcsolatot',
+            'body' => 'A bolt elutasította a(z) „:name” kapcsolat hozzáférését. Párosítsd újra a kapcsolatot a szinkron folytatásához.',
+        ],
+        'connection_degraded' => [
+            'title' => 'A kapcsolat régóta zavart',
+            'body' => 'A(z) „:name” kapcsolat több mint :hours órája hibázik. Nézd meg a boltot és a szinkron-monitort.',
+        ],
+        'outbound_failed_items' => [
+            'title' => 'Egyes értékek nem mentek ki a boltba',
+            'body' => 'A(z) „:name” kapcsolat :count tétele nem ment ki. Próbáld újra vagy zárd ki őket a szinkron-monitoron.',
+        ],
         'webhook_rotation_failed' => [
             'title' => 'A webhook-titok cseréje nem sikerült',
             'body' => 'A bolt nem fogadta el a(z) „:name” kapcsolat új webhookjait. Az előző titok marad használatban.',

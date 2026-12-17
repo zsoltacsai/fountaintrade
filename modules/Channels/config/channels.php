@@ -7,4 +7,7 @@ return [
     'inbound_requeue_after_seconds' => 120,
     'orders_per_hour' => 2000,
     'orders_initial_days' => 1,
+    'sync_run_retention_days' => 90,
+    'alert_interval_minutes' => 60,
+    'degraded_alert_after_hours' => 24,
 ];

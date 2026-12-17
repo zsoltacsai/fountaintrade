@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $not_before
  * @property int $attempts
  * @property string|null $last_error_code
+ * @property CarbonImmutable|null $last_attempt_at
  * @property string|null $claimed_by
  * @property string|null $computed_quantity
  * @property CarbonImmutable|null $computed_at

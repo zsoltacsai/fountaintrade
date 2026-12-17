@@ -20,7 +20,7 @@ final readonly class NoticeSender
     /**
      * @param  array<string, string>  $replace
      */
-    public function send(int $tenantId, int $connectionId, string $kind, array $replace = []): void
+    public function send(int $tenantId, int $connectionId, string $kind, array $replace = []): bool
     {
         try {
             foreach ($this->owners->of($tenantId) as $owner) {
@@ -28,6 +28,10 @@ final readonly class NoticeSender
             }
         } catch (Throwable $exception) {
             $this->logger->error('channels.notice_failed', ['tenant_id' => $tenantId, 'kind' => $kind, 'error' => $exception::class]);
+
+            return false;
         }
+
+        return true;
     }
 }

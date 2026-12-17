@@ -16,6 +16,9 @@ final class ChannelsNotice extends Notification
         'webhook_registration_failed' => ['channels::channels.notifications.webhook_registration_failed.title', 'channels::channels.notifications.webhook_registration_failed.body'],
         'webhook_rotation_failed' => ['channels::channels.notifications.webhook_rotation_failed.title', 'channels::channels.notifications.webhook_rotation_failed.body'],
         'order_changed_after_approval' => ['channels::channels.notifications.order_changed_after_approval.title', 'channels::channels.notifications.order_changed_after_approval.body'],
+        'connection_auth_failed' => ['channels::channels.notifications.connection_auth_failed.title', 'channels::channels.notifications.connection_auth_failed.body'],
+        'connection_degraded' => ['channels::channels.notifications.connection_degraded.title', 'channels::channels.notifications.connection_degraded.body'],
+        'outbound_failed_items' => ['channels::channels.notifications.outbound_failed_items.title', 'channels::channels.notifications.outbound_failed_items.body'],
     ];
 
     /**
