@@ -15,13 +15,13 @@ Minden forgatókönyv egy `CHANNELS-SCALE <név> {json}` sort ír a hibakimenetr
 
 ## Mért értékek
 
-Helyben a forgatókönyv nem futott (nincs PHP és Docker a fejlesztői gépen). A mért értékek a PR CI-naplójából kerülnek ide.
+Helyben a forgatókönyv nem futott (nincs PHP és Docker a fejlesztői gépen); az értékek a PR CI-futásából (GitHub-hosztolt futtató, egy MariaDB-kapcsolat, a `tests` job egyik shardja) származnak, egyetlen futásból, szórás nélkül.
 
 | Forgatókönyv | Mérőszám | Érték |
 |---|---|---|
-| `stock-storm` | jelölés, lekérdezés / esemény | _a CI-naplóból_ |
-| `stock-storm` | kiürítés ideje, `pushStock` hívások | _a CI-naplóból_ |
-| `orders` | idő, lekérdezés / rendelés | _a CI-naplóból_ |
+| `stock-storm` | jelölés (9 000 esemény): idő, lekérdezés / esemény | 34,2 s, 6 lekérdezés / esemény (54 001 összesen; ebben a teszt saját készletfrissítése is benne van) |
+| `stock-storm` | kiürítés (3 000 tétel): idő, `pushStock` hívások | 5,2 s, 30 hívás (kötegméret 100), 6 371 lekérdezés, 2 `run` |
+| `orders` | idő, lekérdezés / rendelés | _a következő CI-futásból (az első futás hibás leállási feltétellel 100 újraolvasást mért: 95 s, 125 498 lekérdezés, ez nem érvényes érték)_ |
 
 ## Korlátok
 

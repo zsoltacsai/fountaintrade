@@ -170,9 +170,9 @@ final class ChannelsScaleTest extends TestCase
         $runs = 0;
 
         do {
-            $imported = $this->app->make(OrderPoller::class)->run($this->connectionId);
+            $this->app->make(OrderPoller::class)->run($this->connectionId);
             $runs++;
-        } while ($imported > 0 && $runs < 100);
+        } while (Order::query()->count() < $count && $runs < 100);
 
         $seconds = microtime(true) - $started;
         $queries = $this->queries;
