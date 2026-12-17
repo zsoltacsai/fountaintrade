@@ -119,6 +119,7 @@ final readonly class OwnExports
             ->orderByDesc('id')
             ->limit(20)
             ->get()
+            ->values()
             ->all();
     }
 

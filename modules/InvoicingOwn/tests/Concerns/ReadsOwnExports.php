@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingOwn\Tests\Concerns;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\InvoicingOwn\Exports\OwnExportBuilder;
 use FountainTrade\InvoicingOwn\Exports\OwnExports;
@@ -28,10 +29,11 @@ trait ReadsOwnExports
         $numbers = [];
 
         foreach ($dates as $index => $date) {
+            $this->travelTo(CarbonImmutable::parse($date.' 12:00:00', 'Europe/Budapest'));
             $this->issueInvoice($tenantId, $prefix.'-'.$index);
+            $this->travelBack();
             $document = OwnDocument::query()->orderByDesc('id')->firstOrFail();
-            DB::table('invoicing_own_documents')->where('id', $document->id)->update(['invoice_date' => $date]);
-            $this->app->make(OwnDocumentPdf::class)->attempt(OwnDocument::query()->findOrFail($document->id));
+            $this->app->make(OwnDocumentPdf::class)->attempt($document);
             $numbers[] = $document->document_number;
         }
 

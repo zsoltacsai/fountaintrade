@@ -7,7 +7,6 @@ namespace FountainTrade\InvoicingOwn\Tests;
 use FountainTrade\InvoicingOwn\Documentation\UserGuide;
 use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Tests\TestCase;
 
@@ -54,6 +53,12 @@ final class OwnUserGuideTest extends TestCase
         $this->assertStringContainsString('attachment', (string) $response->headers->get('Content-Disposition'));
         $this->assertStringContainsString($guide->fileName(), (string) $response->headers->get('Content-Disposition'));
         $this->assertSame($guide->contents(), $response->getContent());
+    }
+
+    public function test_the_guide_needs_a_signed_in_user(): void
+    {
+        $this->readyTenant();
+
         $this->get(route('invoicing.own.guide.download'))->assertRedirect();
     }
 
@@ -65,7 +70,7 @@ final class OwnUserGuideTest extends TestCase
         $names = [];
 
         foreach (RouteFacade::getRoutes()->getRoutes() as $route) {
-            $name = $route instanceof Route ? $route->getName() : null;
+            $name = $route->getName();
 
             if (is_string($name) && str_starts_with($name, 'invoicing.own.')) {
                 $names[] = $name;

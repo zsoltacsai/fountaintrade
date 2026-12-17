@@ -97,7 +97,7 @@ final class OwnExportTest extends TestCase
     {
         [$tenantId, , $owner] = $this->reportingTenant();
         $this->issueDatedInvoices($tenantId, 'exp-tamper', ['2026-12-01']);
-        DB::table('invoicing_own_document_files')->update(['sha256' => str_repeat('a', 64)]);
+        Storage::disk('s3')->put((string) DB::table('invoicing_invoices')->whereNotNull('pdf_path')->value('pdf_path'), 'tampered');
 
         $export = $this->buildExport($this->exports()->request($owner, OwnExport::TYPE_PDF_BUNDLE, 'date', '2026-12-01', '2026-12-01', null, null));
         $rows = array_slice($this->manifestRows($this->zipEntries($export)['manifest.csv']), 1);
