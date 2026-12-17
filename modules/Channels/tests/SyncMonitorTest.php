@@ -28,6 +28,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
+use Inertia\Testing\AssertableInertia as Assert;
 use Mockery;
 use RuntimeException;
 use Tests\TestCase;
@@ -221,6 +222,28 @@ final class SyncMonitorTest extends TestCase
 
         $this->getJson(route('channels.sync.show', $this->connectionId))->assertNotFound();
         $this->postJson(route('channels.sync.retry-all', $this->connectionId))->assertNotFound();
+    }
+
+    public function test_the_monitor_page_renders_for_the_browser_and_the_actions_redirect_back(): void
+    {
+        $failed = $this->item($this->linkIds[1], 'stock', OutboundItem::FAILED, error: 'store_rejected', attempts: 2);
+        $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => ''];
+
+        $this->get(route('channels.sync.show', $this->connectionId), $headers)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('channels/sync/Show')
+                ->where('can_manage', true)
+                ->where('reconcile_halted', false)
+                ->where('failures.total', 1)
+                ->where('overview.groups.stock.failed', 1)
+                ->where('overview.unlinked_products.count', 0));
+
+        $this->post(route('channels.sync.retry', [$this->connectionId, $failed]), [], $headers)->assertRedirect();
+        $this->assertSame('dirty', DB::table('channels_outbound_items')->where('id', $failed)->value('status'));
+
+        $this->post(route('channels.sync.reconcile', $this->connectionId), [], $headers)->assertRedirect();
+        $this->post(route('channels.sync.retry-all', $this->connectionId), [], $headers)->assertRedirect();
     }
 
     public function test_alerts_go_out_once_per_interval_for_the_states_that_need_attention(): void
