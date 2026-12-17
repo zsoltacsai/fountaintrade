@@ -7,10 +7,12 @@ namespace FountainTrade\Channels\Tests;
 use Carbon\CarbonImmutable;
 use FountainTrade\Channels\Contracts\ConnectionMode;
 use FountainTrade\Channels\Contracts\ConnectionStatus;
+use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\RemoteOrder;
 use FountainTrade\Channels\Contracts\RemoteOrderLine;
 use FountainTrade\Channels\Contracts\RemoteProduct;
 use FountainTrade\Channels\Contracts\Testing\StoreScenario;
+use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Models\Order;
 use FountainTrade\Channels\Services\OrderPoller;
 use FountainTrade\Channels\Services\OutboundDispatcher;
@@ -19,9 +21,12 @@ use FountainTrade\Channels\Tests\Concerns\InteractsWithConnections;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Inventory\Events\StockChanged;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\StrayRequestException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
+use LogicException;
 use Tests\TestCase;
 
 final class ChannelsScaleTest extends TestCase
@@ -43,30 +48,108 @@ final class ChannelsScaleTest extends TestCase
      */
     private array $productIds = [];
 
+    private const array CAPS = ['PRODUCTS' => 50000, 'STORM_PRODUCTS' => 20000, 'STORM_ROUNDS' => 10, 'ORDERS' => 5000];
+
+    private const array FULL = ['PRODUCTS' => 20000, 'STORM_PRODUCTS' => 3000, 'STORM_ROUNDS' => 3, 'ORDERS' => 1000];
+
+    private const array SMALL = ['PRODUCTS' => 2000, 'STORM_PRODUCTS' => 300, 'STORM_ROUNDS' => 3, 'ORDERS' => 100];
+
+    private const int TIME_BUDGET_SECONDS = 600;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::preventStrayRequests();
+    }
+
+    private function scale(string $name): int
+    {
+        $override = getenv('CHANNELS_SCALE_'.$name);
+
+        if ($override !== false && $override !== '') {
+            return max(1, min(self::CAPS[$name], (int) $override));
+        }
+
+        return getenv('CHANNELS_SCALE_PROFILE') === 'full' ? self::FULL[$name] : self::SMALL[$name];
+    }
+
     private function products(): int
     {
-        return (int) (getenv('CHANNELS_SCALE_PRODUCTS') ?: 20000);
+        return $this->scale('PRODUCTS');
     }
 
     private function stormProducts(): int
     {
-        return (int) (getenv('CHANNELS_SCALE_STORM_PRODUCTS') ?: 3000);
+        return $this->scale('STORM_PRODUCTS');
     }
 
     private function stormRounds(): int
     {
-        return (int) (getenv('CHANNELS_SCALE_STORM_ROUNDS') ?: 3);
+        return $this->scale('STORM_ROUNDS');
     }
 
     private function orders(): int
     {
-        return (int) (getenv('CHANNELS_SCALE_ORDERS') ?: 1000);
+        return $this->scale('ORDERS');
     }
 
+    private function guardSandbox(string $environment, Connection $connection): void
+    {
+        if ($environment !== 'testing') {
+            throw new LogicException('The channels scale scenarios run only in the testing environment.');
+        }
+
+        $host = (string) parse_url((string) $connection->base_url, PHP_URL_HOST);
+
+        if ($connection->connector !== 'fake' || ! str_ends_with($host, '.example.com')) {
+            throw new LogicException('The channels scale scenarios accept only the fake connector and a reserved example host.');
+        }
+
+        if ($this->app->make(ConnectorRegistry::class)->get('fake') !== $this->connector) {
+            throw new LogicException('The fake connector is not the registered one.');
+        }
+    }
     protected function tearDown(): void
     {
         CarbonImmutable::setTestNow();
         parent::tearDown();
+    }
+
+    public function test_the_live_mode_scenarios_refuse_anything_but_the_fake_connector_in_the_testing_environment(): void
+    {
+        $this->prepareConnections();
+        [$this->tenantId, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($this->tenantId);
+        $this->actingAs($owner);
+        $connection = $this->connectionIn(ConnectionStatus::Active);
+
+        $this->guardSandbox('testing', $connection);
+        $this->assertSame('testing', $this->app->environment());
+
+        try {
+            $this->guardSandbox('production', $connection);
+            $this->fail('The guard accepted a production environment.');
+        } catch (LogicException) {
+        }
+
+        $connection->forceFill(['connector' => 'woocommerce']);
+
+        try {
+            $this->guardSandbox('testing', $connection);
+            $this->fail('The guard accepted a real connector.');
+        } catch (LogicException) {
+        }
+
+        $connection->forceFill(['connector' => 'fake', 'base_url' => 'https://shop.real-store.hu']);
+
+        try {
+            $this->guardSandbox('testing', $connection);
+            $this->fail('The guard accepted a real host.');
+        } catch (LogicException) {
+        }
+
+        $this->expectException(StrayRequestException::class);
+        Http::get('https://shop.real-store.hu/wp-json/wc/v3/products');
     }
 
     public function test_a_stock_change_storm_collapses_into_one_item_per_product_and_drains_in_full_batches(): void
@@ -92,6 +175,7 @@ final class ChannelsScaleTest extends TestCase
         $markSeconds = microtime(true) - $started;
         $markQueries = $this->queries;
 
+        $this->assertLessThan(self::TIME_BUDGET_SECONDS, $markSeconds);
         $this->assertSame($storm, DB::table('channels_outbound_items')->where('connection_id', $this->connectionId)->count());
 
         $this->queries = 0;
@@ -112,6 +196,7 @@ final class ChannelsScaleTest extends TestCase
         $batches = $this->connector->calls('pushStock');
         $batchSize = $this->connector->capabilities()->batchSize;
 
+        $this->assertLessThan(self::TIME_BUDGET_SECONDS, $drainSeconds);
         $this->assertSame((int) ceil($storm / $batchSize), $batches);
         $this->assertSame(0, DB::table('channels_outbound_items')->where('connection_id', $this->connectionId)->count());
 
@@ -177,6 +262,7 @@ final class ChannelsScaleTest extends TestCase
         $seconds = microtime(true) - $started;
         $queries = $this->queries;
 
+        $this->assertLessThan(self::TIME_BUDGET_SECONDS, $seconds);
         $this->assertSame($count, Order::query()->count());
         $this->assertSame($count, Order::query()->distinct()->count('external_id'));
         $this->assertSame(0, Order::query()->where('version', '!=', 1)->count());
@@ -214,6 +300,7 @@ final class ChannelsScaleTest extends TestCase
         Queue::fake();
 
         $connection = $this->connectionIn(ConnectionStatus::Active);
+        $this->guardSandbox($this->app->environment(), $connection);
         $connection->forceFill([
             'mode' => ConnectionMode::Live,
             'settings' => ['outbound' => ['delay' => 0, 'rate_limit' => 300]],

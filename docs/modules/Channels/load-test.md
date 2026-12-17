@@ -9,13 +9,15 @@ A forgatókönyv a `channels` motor tényleges kódját futtatja a hamis bolttal
 | `stock-storm` | 20 000 összerendelt termék és készletsor; 3 000 termék készlete 3 körben változik (9 000 `StockChanged` esemény) | termékenként egyetlen kimenő tétel marad; a kiürítés pontosan `ceil(3000 / kötegméret)` `pushStock` hívás; minden termékhez a legutolsó érték megy ki; a sor a végén üres |
 | `orders` | 1 000 rendelés a hamis bolt lekérdezésében, lapozva | pontosan 1 000 rendelés, külön külső azonosítóval, mind `version` 1; a második futás nem hoz létre és nem módosít semmit |
 
-A méretek környezeti változóval állíthatók (`CHANNELS_SCALE_PRODUCTS`, `CHANNELS_SCALE_STORM_PRODUCTS`, `CHANNELS_SCALE_STORM_ROUNDS`, `CHANNELS_SCALE_ORDERS`); nagyobb mérethez: `docker compose run --rm -e CHANNELS_SCALE_PRODUCTS=50000 test php artisan test --filter=ChannelsScaleTest`.
+A CI alapból a kis, gyors méretet futtatja (2 000 termék, 300 termék 3 körben, 100 rendelés); a teljes méret (20 000 termék, 3 000 termék 3 körben, 1 000 rendelés) opt-in: `CHANNELS_SCALE_PROFILE=full`. Egyedi méret: `CHANNELS_SCALE_PRODUCTS`, `CHANNELS_SCALE_STORM_PRODUCTS`, `CHANNELS_SCALE_STORM_ROUNDS`, `CHANNELS_SCALE_ORDERS`; a felső korlátok 50 000, 20 000, 10 és 5 000 (a túllépő érték a korlátra vágódik), minden forgatókönyv időkerete 600 s. Teljes méretű helyi futás: `docker compose run --rm -e CHANNELS_SCALE_PROFILE=full test php artisan test --filter=ChannelsScaleTest`.
+
+A forgatókönyv a kapcsolatot `live` módba állítja, hogy a kimenő küldés ténylegesen lefusson; ezt védőfeltétel előzi meg: csak `testing` környezetben, csak a `fake` csatlakozóval, a regisztrált `FakeConnector` példánnyal és `*.example.com` címmel indul (egyébként `LogicException`), és a `Http::preventStrayRequests()` minden hálózati kérést megtilt. A védőfeltételnek külön teszt jár (éles környezet, valódi csatlakozó, valódi cím és kóbor HTTP-kérés elutasítása).
 
 Minden forgatókönyv egy `CHANNELS-SCALE <név> {json}` sort ír a hibakimenetre: időtartam, lekérdezésszám (eseményenként / rendelésenként), hívásszám, memóriacsúcs.
 
 ## Mért értékek
 
-Helyben a forgatókönyv nem futott (nincs PHP és Docker a fejlesztői gépen); az értékek a PR CI-futásából (GitHub-hosztolt futtató, egy MariaDB-kapcsolat, a `tests` job egyik shardja) származnak, egyetlen futásból, szórás nélkül.
+Helyben a forgatókönyv nem futott (nincs PHP és Docker a fejlesztői gépen). Az értékek a PR egy korábbi CI-futásából származnak, a teljes méretből (20 000 termék, 9 000 esemény, 1 000 rendelés), a GitHub-hosztolt futtatón, egy MariaDB-kapcsolaton, egyetlen futásból, szórás nélkül; a CI azóta alapból a kis méretet futtatja, a teljes opt-in.
 
 | Forgatókönyv | Mérőszám | Érték |
 |---|---|---|
