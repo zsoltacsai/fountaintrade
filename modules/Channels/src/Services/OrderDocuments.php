@@ -22,6 +22,7 @@ use FountainTrade\Invoicing\Contracts\ExternalDraftInvoices;
 use FountainTrade\Invoicing\Contracts\ExternalDraftRejected;
 use FountainTrade\Invoicing\Contracts\ExternalInvoiceDraft;
 use FountainTrade\Invoicing\Contracts\ExternalInvoiceLine;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 final readonly class OrderDocuments
@@ -121,7 +122,14 @@ final readonly class OrderDocuments
     private function authorize(): void
     {
         $this->gate->assert(OrderIngest::FLAG);
-        $this->gate->authorize(self::FLAG, self::PERMISSION);
+
+        if (Auth::check()) {
+            $this->gate->authorize(self::FLAG, self::PERMISSION);
+
+            return;
+        }
+
+        $this->gate->assert(self::FLAG);
     }
 
     private function lock(int $orderId, ?int $connectionId): Order

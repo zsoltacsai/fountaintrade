@@ -20,6 +20,7 @@ use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -196,6 +197,28 @@ final class OrderDocumentsTest extends TestCase
         } finally {
             $this->assertSame(0, DB::table('invoicing_invoices')->count());
         }
+    }
+
+    public function test_the_system_context_without_an_actor_runs_and_still_enforces_flag_and_entitlement(): void
+    {
+        $id = $this->order('1');
+        $this->app->make('auth')->forgetGuards();
+        $this->assertFalse(Auth::check());
+
+        $linked = $this->documents->linkCustomer($id);
+        $draft = $this->documents->createInvoiceDraft($id);
+
+        $this->assertTrue($linked->created);
+        $this->assertTrue($draft->created);
+        $this->assertNull(DB::table('invoicing_invoices')->where('id', $draft->invoiceId)->value('actor_id'));
+
+        $second = $this->order('2');
+        $this->disableFeature('channels.order-documents');
+        $this->assertReason('feature_disabled', fn () => $this->documents->createInvoiceDraft($second));
+        $this->enableFeature('channels.order-documents');
+        $this->app->make(Entitlements::class)->disableModuleForTenant($this->tenantId, 'channels');
+        $this->assertReason('module_not_entitled', fn () => $this->documents->linkCustomer($second));
+        $this->assertSame(1, DB::table('invoicing_invoices')->count());
     }
 
     public function test_an_order_of_another_tenant_is_not_found(): void
