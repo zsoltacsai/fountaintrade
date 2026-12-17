@@ -228,7 +228,6 @@ return [
         'operation_key_conflict' => 'This operation key was already used for another operation.',
         'invalid_operation_key' => 'The operation key is not valid.',
         'fulfilment_location_missing' => 'Set the fulfilment location of the connection before approving orders.',
-        'item_not_found' => 'This item is no longer in the failure queue.',
         'invalid_transition' => 'This action is not possible in the current state of the connection.',
         'blocked_address' => 'This store address cannot be used. Enter the public https:// address of the store.',
         'store_unauthorized' => 'The store refused the credentials. Check the key and its permissions.',

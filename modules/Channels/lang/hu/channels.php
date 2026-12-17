@@ -228,7 +228,6 @@ return [
         'operation_key_conflict' => 'Ez a műveleti kulcs már egy másik művelethez tartozik.',
         'invalid_operation_key' => 'A műveleti kulcs nem érvényes.',
         'fulfilment_location_missing' => 'Jóváhagyás előtt add meg a kapcsolat teljesítő telephelyét.',
-        'item_not_found' => 'Ez a tétel már nincs a hibasorban.',
         'invalid_transition' => 'Ez a művelet a kapcsolat jelenlegi állapotában nem lehetséges.',
         'blocked_address' => 'Ez a bolt-cím nem használható. Add meg a bolt nyilvános https:// címét.',
         'store_unauthorized' => 'A bolt elutasította a hozzáférést. Ellenőrizd a kulcsot és a jogosultságát.',
