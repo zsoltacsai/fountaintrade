@@ -19,6 +19,7 @@ use FountainTrade\Core\Contracts\Privacy\PersonalDataSubject;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -243,7 +244,7 @@ final class OrderDocumentsTest extends TestCase
         $expected = Order::query()->findOrFail($id)->buyer_email_hash;
         Order::query()->whereKey($id)->update(['buyer_email_hash' => null]);
 
-        $this->artisan('ft:channels:rehash-buyer-emails')->assertSuccessful();
+        $this->assertSame(0, Artisan::call('ft:channels:rehash-buyer-emails'));
 
         $this->assertSame($expected, Order::query()->findOrFail($id)->buyer_email_hash);
     }

@@ -31,7 +31,7 @@ final readonly class ChannelOrderPersonalDataSource implements PersonalDataSourc
     {
         $hash = $this->emailHash->for($subject->tenantId, $this->customers->find($subject->id)?->email);
 
-        $records = Order::query()
+        $orders = Order::query()
             ->withoutGlobalScopes()
             ->where('tenant_id', $subject->tenantId)
             ->where(static function ($query) use ($subject, $hash): void {
@@ -42,8 +42,12 @@ final readonly class ChannelOrderPersonalDataSource implements PersonalDataSourc
                 }
             })
             ->orderBy('id')
-            ->get()
-            ->map(static fn (Order $order): array => [
+            ->get();
+
+        $records = [];
+
+        foreach ($orders as $order) {
+            $records[] = [
                 'id' => $order->id,
                 'connection_id' => $order->connection_id,
                 'number' => $order->number,
@@ -53,9 +57,8 @@ final readonly class ChannelOrderPersonalDataSource implements PersonalDataSourc
                 'gross_total' => $order->gross_total,
                 'currency_code' => $order->currency_code,
                 'placed_at' => $order->placed_at->toIso8601String(),
-            ])
-            ->values()
-            ->all();
+            ];
+        }
 
         return new PersonalDataExport('channels_orders', $records, 'matched_by_customer_or_email');
     }

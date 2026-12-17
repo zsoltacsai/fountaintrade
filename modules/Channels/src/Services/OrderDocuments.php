@@ -238,7 +238,7 @@ final readonly class OrderDocuments
         }
 
         try {
-            $qty = BigDecimal::of($quantity)->stripTrailingZeros();
+            $qty = BigDecimal::of(str_contains($quantity, '.') ? rtrim(rtrim($quantity, '0'), '.') : $quantity);
         } catch (MathException) {
             throw InvalidChannelOperation::because('draft_rejected');
         }
@@ -248,7 +248,7 @@ final readonly class OrderDocuments
         }
 
         try {
-            $unit = BigDecimal::of($netMinor)->dividedBy($qty, 0, RoundingMode::UNNECESSARY)->toBigInteger();
+            $unit = BigDecimal::of($netMinor)->dividedBy($qty, 0, RoundingMode::Unnecessary)->toBigInteger();
             $quantityText = (string) $qty;
         } catch (RoundingNecessaryException) {
             $unit = BigInteger::of($netMinor);
