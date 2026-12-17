@@ -12,9 +12,8 @@ vi.mock('@/composables/useI18n', () => ({
     }),
 }));
 
-const { default: OwnExportPanel } = await import(
-    '@/components/invoicing/OwnExportPanel.vue'
-);
+const { default: OwnExportPanel } =
+    await import('@/components/invoicing/OwnExportPanel.vue');
 
 function row(overrides: Partial<OwnExport> = {}): OwnExport {
     return {
