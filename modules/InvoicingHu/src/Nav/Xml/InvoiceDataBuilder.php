@@ -118,6 +118,7 @@ final readonly class InvoiceDataBuilder
         }
 
         $problems = $correction === null ? $this->invariantProblems($draft) : $this->correctionProblems($draft, $correction);
+        $amounts = NavAmounts::for($draft);
 
         $writer = new XMLWriter;
         $writer->openMemory();
@@ -146,12 +147,12 @@ final readonly class InvoiceDataBuilder
         $writer->endElement();
 
         if ($correction === null) {
-            $this->lines($writer, $draft, $problems);
-            $this->summary($writer, $draft->vatSummary, $draft->netTotal, $draft->vatTotal, $draft->grossTotal);
+            $this->lines($writer, $draft, $amounts, $problems);
+            $this->summary($writer, $amounts, $draft->vatSummary, $draft->netTotal, $draft->vatTotal, $draft->grossTotal);
         } else {
-            $this->correctionLines($writer, $correction, $problems);
+            $this->correctionLines($writer, $correction, $amounts, $problems);
             [$summary, $net, $vat, $gross] = $this->correctionTotals($correction);
-            $this->summary($writer, $summary, $net, $vat, $gross);
+            $this->summary($writer, $amounts, $summary, $net, $vat, $gross);
         }
 
         $writer->endElement();
@@ -409,7 +410,7 @@ final readonly class InvoiceDataBuilder
         $writer->writeElement('invoiceCategory', 'NORMAL');
         $writer->writeElement('invoiceDeliveryDate', $this->date($draft->fulfillmentDate, 'fulfillment_date', $problems));
         $writer->writeElement('currencyCode', $draft->currencyCode);
-        $writer->writeElement('exchangeRate', '1');
+        $writer->writeElement('exchangeRate', NavAmounts::for($draft)->rate($draft->exchangeRate?->rate));
 
         $method = self::PAYMENT_METHODS[strtolower(trim((string) $draft->paymentMethod))] ?? null;
 
@@ -441,13 +442,13 @@ final readonly class InvoiceDataBuilder
     /**
      * @param  list<string>  $problems
      */
-    private function lines(XMLWriter $writer, DocumentDraft $draft, array &$problems): void
+    private function lines(XMLWriter $writer, DocumentDraft $draft, NavAmounts $amounts, array &$problems): void
     {
         $writer->startElement('invoiceLines');
         $writer->writeElement('mergedItemIndicator', 'false');
 
         foreach ($draft->lines as $index => $line) {
-            $this->line($writer, $line, $index + 1, $problems);
+            $this->line($writer, $line, $index + 1, $amounts, $problems);
         }
 
         $writer->endElement();
@@ -456,7 +457,7 @@ final readonly class InvoiceDataBuilder
     /**
      * @param  list<string>  $problems
      */
-    private function line(XMLWriter $writer, InvoiceLineData $line, int $number, array &$problems): void
+    private function line(XMLWriter $writer, InvoiceLineData $line, int $number, NavAmounts $amounts, array &$problems): void
     {
         $prefix = 'lines.'.$number;
 
@@ -466,22 +467,22 @@ final readonly class InvoiceDataBuilder
         $writer->writeElement('lineDescription', $this->text($line->description, 512, $prefix.'.description', $problems));
         $writer->writeElement('quantity', (string) $this->quantity($line));
         $this->unit($writer, (string) $line->unit, $prefix, $problems);
-        $writer->writeElement('unitPrice', (string) $line->unitPriceNet);
-        $writer->writeElement('unitPriceHUF', (string) $line->unitPriceNet);
-        $this->lineAmounts($writer, $line);
+        $writer->writeElement('unitPrice', $amounts->price($line->unitPriceNet));
+        $writer->writeElement('unitPriceHUF', $amounts->taxPrice($line->unitPriceNet));
+        $this->lineAmounts($writer, $line, $amounts);
         $writer->endElement();
     }
 
     /**
      * @param  list<string>  $problems
      */
-    private function correctionLines(XMLWriter $writer, DocumentCorrection $correction, array &$problems): void
+    private function correctionLines(XMLWriter $writer, DocumentCorrection $correction, NavAmounts $amounts, array &$problems): void
     {
         $writer->startElement('invoiceLines');
         $writer->writeElement('mergedItemIndicator', 'false');
 
         foreach ($correction->lines as $position => $entry) {
-            $this->correctionLine($writer, $entry, $position + 1, $problems);
+            $this->correctionLine($writer, $entry, $position + 1, $amounts, $problems);
         }
 
         $writer->endElement();
@@ -490,7 +491,7 @@ final readonly class InvoiceDataBuilder
     /**
      * @param  list<string>  $problems
      */
-    private function correctionLine(XMLWriter $writer, CorrectionLine $entry, int $position, array &$problems): void
+    private function correctionLine(XMLWriter $writer, CorrectionLine $entry, int $position, NavAmounts $amounts, array &$problems): void
     {
         $line = $entry->line;
         $prefix = 'correction.'.$entry->number;
@@ -509,29 +510,31 @@ final readonly class InvoiceDataBuilder
         if ($expressed) {
             $writer->writeElement('quantity', (string) $quantity);
             $this->unit($writer, (string) $line->unit, $prefix, $problems);
-            $writer->writeElement('unitPrice', (string) $line->unitPriceNet);
-            $writer->writeElement('unitPriceHUF', (string) $line->unitPriceNet);
+            $writer->writeElement('unitPrice', $amounts->price($line->unitPriceNet));
+            $writer->writeElement('unitPriceHUF', $amounts->taxPrice($line->unitPriceNet));
         }
 
-        $this->lineAmounts($writer, $line);
+        $this->lineAmounts($writer, $line, $amounts);
         $writer->endElement();
     }
 
-    private function lineAmounts(XMLWriter $writer, InvoiceLineData $line): void
+    private function lineAmounts(XMLWriter $writer, InvoiceLineData $line, NavAmounts $amounts): void
     {
+        $netHuf = $amounts->taxMinor($line->netTotal);
+        $vatHuf = $amounts->taxMinor($line->vatTotal);
         $writer->startElement('lineAmountsNormal');
         $writer->startElement('lineNetAmountData');
-        $writer->writeElement('lineNetAmount', $this->amount($line->netTotal));
-        $writer->writeElement('lineNetAmountHUF', $this->amount($line->netTotal));
+        $writer->writeElement('lineNetAmount', $amounts->currency($line->netTotal));
+        $writer->writeElement('lineNetAmountHUF', $amounts->tax($netHuf));
         $writer->endElement();
         $this->vatRate($writer, 'lineVatRate', $line->vatRateBasisPoints, (string) $line->vatRateCode);
         $writer->startElement('lineVatData');
-        $writer->writeElement('lineVatAmount', $this->amount($line->vatTotal));
-        $writer->writeElement('lineVatAmountHUF', $this->amount($line->vatTotal));
+        $writer->writeElement('lineVatAmount', $amounts->currency($line->vatTotal));
+        $writer->writeElement('lineVatAmountHUF', $amounts->tax($vatHuf));
         $writer->endElement();
         $writer->startElement('lineGrossAmountData');
-        $writer->writeElement('lineGrossAmountNormal', $this->amount($line->grossTotal));
-        $writer->writeElement('lineGrossAmountNormalHUF', $this->amount($line->grossTotal));
+        $writer->writeElement('lineGrossAmountNormal', $amounts->currency($line->grossTotal));
+        $writer->writeElement('lineGrossAmountNormalHUF', $amounts->tax($netHuf + $vatHuf));
         $writer->endElement();
         $writer->endElement();
     }
@@ -597,37 +600,44 @@ final readonly class InvoiceDataBuilder
     /**
      * @param  list<VatSummaryLine>  $vatSummary
      */
-    private function summary(XMLWriter $writer, array $vatSummary, int $netTotal, int $vatTotal, int $grossTotal): void
+    private function summary(XMLWriter $writer, NavAmounts $amounts, array $vatSummary, int $netTotal, int $vatTotal, int $grossTotal): void
     {
         $writer->startElement('invoiceSummary');
         $writer->startElement('summaryNormal');
 
+        $netHufTotal = 0;
+        $vatHufTotal = 0;
+
         foreach ($vatSummary as $summary) {
+            $netHuf = $amounts->taxMinor($summary->netTotal);
+            $vatHuf = $amounts->taxMinor($summary->vatTotal);
+            $netHufTotal += $netHuf;
+            $vatHufTotal += $vatHuf;
             $writer->startElement('summaryByVatRate');
             $this->vatRate($writer, 'vatRate', $summary->vatRateBasisPoints, (string) $summary->vatRateCode);
             $writer->startElement('vatRateNetData');
-            $writer->writeElement('vatRateNetAmount', $this->amount($summary->netTotal));
-            $writer->writeElement('vatRateNetAmountHUF', $this->amount($summary->netTotal));
+            $writer->writeElement('vatRateNetAmount', $amounts->currency($summary->netTotal));
+            $writer->writeElement('vatRateNetAmountHUF', $amounts->tax($netHuf));
             $writer->endElement();
             $writer->startElement('vatRateVatData');
-            $writer->writeElement('vatRateVatAmount', $this->amount($summary->vatTotal));
-            $writer->writeElement('vatRateVatAmountHUF', $this->amount($summary->vatTotal));
+            $writer->writeElement('vatRateVatAmount', $amounts->currency($summary->vatTotal));
+            $writer->writeElement('vatRateVatAmountHUF', $amounts->tax($vatHuf));
             $writer->endElement();
             $writer->startElement('vatRateGrossData');
-            $writer->writeElement('vatRateGrossAmount', $this->amount($summary->grossTotal));
-            $writer->writeElement('vatRateGrossAmountHUF', $this->amount($summary->grossTotal));
+            $writer->writeElement('vatRateGrossAmount', $amounts->currency($summary->grossTotal));
+            $writer->writeElement('vatRateGrossAmountHUF', $amounts->tax($netHuf + $vatHuf));
             $writer->endElement();
             $writer->endElement();
         }
 
-        $writer->writeElement('invoiceNetAmount', $this->amount($netTotal));
-        $writer->writeElement('invoiceNetAmountHUF', $this->amount($netTotal));
-        $writer->writeElement('invoiceVatAmount', $this->amount($vatTotal));
-        $writer->writeElement('invoiceVatAmountHUF', $this->amount($vatTotal));
+        $writer->writeElement('invoiceNetAmount', $amounts->currency($netTotal));
+        $writer->writeElement('invoiceNetAmountHUF', $amounts->tax($netHufTotal));
+        $writer->writeElement('invoiceVatAmount', $amounts->currency($vatTotal));
+        $writer->writeElement('invoiceVatAmountHUF', $amounts->tax($vatHufTotal));
         $writer->endElement();
         $writer->startElement('summaryGrossData');
-        $writer->writeElement('invoiceGrossAmount', $this->amount($grossTotal));
-        $writer->writeElement('invoiceGrossAmountHUF', $this->amount($grossTotal));
+        $writer->writeElement('invoiceGrossAmount', $amounts->currency($grossTotal));
+        $writer->writeElement('invoiceGrossAmountHUF', $amounts->tax($netHufTotal + $vatHufTotal));
         $writer->endElement();
         $writer->endElement();
     }
@@ -730,10 +740,5 @@ final readonly class InvoiceDataBuilder
         }
 
         return $date->format('Y-m-d');
-    }
-
-    private function amount(int $value): string
-    {
-        return sprintf('%d.00', $value);
     }
 }

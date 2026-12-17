@@ -44,6 +44,9 @@ final readonly class DocumentHtml
         $labels = $this->labels($payload, $locale);
         $currency = (string) ($payload['currency'] ?? 'HUF');
         $money = fn (mixed $minor): string => $this->intl->formatCurrencyMinor((int) $minor, $currency, $locale);
+        $taxCurrencyBlock = (array) ($payload['tax_currency'] ?? []);
+        $taxCurrency = isset($taxCurrencyBlock['code']) && is_string($taxCurrencyBlock['code']) ? $taxCurrencyBlock['code'] : null;
+        $taxMoney = fn (mixed $minor): string => $this->intl->formatCurrencyMinor((int) $minor, (string) $taxCurrency, $locale);
         $seller = (array) ($payload['seller'] ?? []);
         $buyer = (array) ($payload['buyer'] ?? []);
         $dates = (array) ($payload['dates'] ?? []);
@@ -89,7 +92,11 @@ final readonly class DocumentHtml
                 'net' => $money($row['net'] ?? 0),
                 'vat' => $money($row['tax'] ?? 0),
                 'gross' => $money($row['gross'] ?? 0),
+                'vat_tax_currency' => isset($row['tax_tax_currency']) ? $taxMoney($row['tax_tax_currency']) : null,
             ], array_values(array_filter((array) ($payload['vat_summary'] ?? []), is_array(...)))),
+            'exchangeRate' => $this->exchangeRate($payload, $currency, $locale),
+            'taxCurrency' => $taxCurrency,
+            'taxTotal' => $taxCurrency === null ? null : $taxMoney($taxCurrencyBlock['tax_total'] ?? 0),
             'totals' => ['net' => $money($totals['net'] ?? 0), 'tax' => $money($totals['tax'] ?? 0), 'gross' => $money($totals['gross'] ?? 0)],
             'note' => $this->nullableString($payload['note'] ?? null),
             'legalTexts' => $this->legalTexts($payload, $locale),
@@ -177,6 +184,9 @@ final readonly class DocumentHtml
             'change_removed' => (string) trans('invoicing-own::pdf.labels.change_removed', [], $locale),
             'change_modified' => (string) trans('invoicing-own::pdf.labels.change_modified', [], $locale),
             'difference' => (string) trans('invoicing-own::pdf.labels.difference', [], $locale),
+            'exchange_rate' => (string) trans('invoicing-own::pdf.labels.exchange_rate', [], $locale),
+            'vat_in_tax_currency' => (string) trans('invoicing-own::pdf.labels.vat_in_tax_currency', [], $locale),
+            'vat_total_in_tax_currency' => (string) trans('invoicing-own::pdf.labels.vat_total_in_tax_currency', [], $locale),
         ];
 
         foreach ((array) ($payload['template']['label_keys'] ?? []) as $name => $key) {
@@ -404,6 +414,25 @@ final readonly class DocumentHtml
         $logo = $this->branding->logo($sha256);
 
         return $logo === null ? null : 'data:'.$logo->mime.';base64,'.base64_encode($logo->contents);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function exchangeRate(array $payload, string $currency, string $locale): ?string
+    {
+        $block = $payload['exchange_rate'] ?? null;
+        $taxCurrency = $payload['tax_currency']['code'] ?? null;
+
+        if (! is_array($block) || ! is_string($taxCurrency)) {
+            return null;
+        }
+
+        $source = (string) ($block['source'] ?? '');
+        $name = str_starts_with($source, 'manual:') ? substr($source, 7) : strtoupper($source);
+        $rate = $this->intl->formatNumber((float) ($block['rate'] ?? 0), $locale, 2, 6);
+
+        return sprintf('1 %s = %s %s (%s, %s)', $currency, $rate, $taxCurrency, $name, (string) ($block['date'] ?? ''));
     }
 
     private function rate(int $basisPoints, string $locale): string

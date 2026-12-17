@@ -18,8 +18,10 @@ final class OwnDocumentPayload
     public static function body(DocumentDraft $draft, InvoiceCountryProfile $profile, Branding $branding, InvoiceAppearance $appearance): array
     {
         $template = $profile->template();
+        $converter = $draft->taxCurrencyConverter($profile->taxCurrency());
+        $taxPerRate = $converter?->vatPerRate($draft->vatSummary);
 
-        return [
+        $body = [
             'template' => ['id' => $template->identifier, 'version' => $template->version, 'label_keys' => $template->labelKeys],
             'appearance' => $appearance->value,
             'branding' => $branding->snapshot(),
@@ -41,13 +43,14 @@ final class OwnDocumentPayload
                 'tax' => $line->vatTotal,
                 'gross' => $line->grossTotal,
             ], $draft->lines),
-            'vat_summary' => array_map(static fn ($line): array => [
+            'vat_summary' => array_map(static fn ($line, int $index): array => [
                 'vat_rate_bp' => $line->vatRateBasisPoints,
                 'vat_rate_code' => $line->vatRateCode,
                 'net' => $line->netTotal,
                 'tax' => $line->vatTotal,
                 'gross' => $line->grossTotal,
-            ], $draft->vatSummary),
+                ...($taxPerRate === null ? [] : ['tax_tax_currency' => $taxPerRate[$index]]),
+            ], $draft->vatSummary, array_keys($draft->vatSummary)),
             'dates' => [
                 'fulfillment' => $draft->fulfillmentDate?->toDateString(),
                 'due' => $draft->dueDate?->toDateString(),
@@ -62,6 +65,17 @@ final class OwnDocumentPayload
                 'reference' => $text->legalReference,
             ], $profile->legalTexts($draft)),
         ];
+
+        if ($draft->exchangeRate !== null && $taxPerRate !== null) {
+            $body['exchange_rate'] = [
+                'rate' => $draft->exchangeRate->rate,
+                'source' => $draft->exchangeRate->source,
+                'date' => $draft->exchangeRate->date->toDateString(),
+            ];
+            $body['tax_currency'] = ['code' => $profile->taxCurrency(), 'tax_total' => array_sum($taxPerRate)];
+        }
+
+        return $body;
     }
 
     /**

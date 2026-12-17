@@ -1,0 +1,3 @@
+### 2026-12-17, Invoicing szál, Invoicing: külföldi pénznem és forintos ÁFA a magban (OI16)
+- Részletek a [közös átadásban](../../../handoff/entries/2026-12-17-own-invoicer-oi16.md); a működés a [`details.md`](../details.md) „Külföldi pénznem és forintos ÁFA a magban (OI16, 2.9.0)” szakaszában.
+- Invoicing 2.9.0: `ExchangeRateResolver`, `ManualExchangeRate`, `ExchangeRateUnavailable`, `TaxCurrencyConverter` szerződés; a `DraftInvoices` külföldi pénznemű piszkozata; a `tax_total_tax_currency` oszlop; a kérésmezők és a hibaüzenetek. A privát API külföldi pénznemet nem fogad. Két teszt `setUp()`-ja nullázza a `FakeInvoiceProvider::$whileIssuing` értéket (az `InvoiceProviderLifecycleTest` beállítva hagyja).

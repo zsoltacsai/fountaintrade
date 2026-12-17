@@ -63,6 +63,16 @@ final class InvalidInvoice extends RuntimeException
         return new self('provider_unavailable');
     }
 
+    public static function foreignCurrencyUnavailable(): self
+    {
+        return new self('foreign_currency_unavailable');
+    }
+
+    public static function exchangeRateUnavailable(string $cause): self
+    {
+        return new self('exchange_rate_unavailable', $cause);
+    }
+
     public static function legacyProviderRetired(): self
     {
         return new self('legacy_provider_retired');

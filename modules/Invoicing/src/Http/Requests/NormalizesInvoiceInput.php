@@ -47,6 +47,18 @@ trait NormalizesInvoiceInput
             }
         }
 
+        foreach (['currency_code', 'exchange_rate', 'exchange_rate_source', 'exchange_rate_date'] as $field) {
+            if ($this->exists($field)) {
+                $value = $this->nullableTrimmed($field);
+                $normalized[$field] = match (true) {
+                    ! is_string($value) => $value,
+                    $field === 'currency_code' => strtoupper($value),
+                    $field === 'exchange_rate' => str_replace(',', '.', $value),
+                    default => $value,
+                };
+            }
+        }
+
         if ($this->exists('language_code')) {
             $normalized['language_code'] = $languageCode === null ? null : mb_strtolower($languageCode);
         }

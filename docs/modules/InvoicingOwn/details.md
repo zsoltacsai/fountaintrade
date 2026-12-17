@@ -172,6 +172,13 @@ A javaslat indoklása:
 - A harmadik jelölt (TCPDF/FPDF) és a `B` (külön renderelő szolgáltatás) és `C` (programozott rajzolás) út nem része a mérésnek.
 - Az eredmények egy fejlesztői gépen készültek; az 5 s cél a termelési gépen az OI20 mérésében ellenőrzendő.
 
+## Külföldi pénznem a bizonylaton, a PDF-en és az adatszolgáltatásban (OI16, 2.7.0)
+
+- `OwnDocumentPayload::body` külföldi pénznemű bizonylatnál az `exchange_rate` (`rate`, `source`, `date`), a `tax_currency` (`code`, `tax_total`) blokkot és a `vat_summary[].tax_tax_currency` mezőt is a változtathatatlan payloadba írja; forintos bizonylat payloadja változatlan. A kiállítás ugyanazokat a feloldó-hibákat adja (nincs csendes alapérték), a forrásokat a magbeli piszkozat már tartalmazza.
+- A PDF (`DocumentHtml`, `document.blade.php`, hu/en `pdf.php`): az összesítő táblában forintos ÁFA oszlop, az árfolyam sora (érték, forrás, nap) és az összesített forintos ÁFA; a számok a payloadból jönnek, nem számolódnak újra.
+- A `ReportedDocuments` a payloadból építi vissza a `DocumentDraft`-ot (az árfolyammal és a forintos ÁFÁval), így az adatszolgáltatás XML-je és az audit ugyanazt az árfolyamot, forrást és napot viszi, mint a bizonylat.
+- Teszt: `OwnForeignCurrencyIssueTest` (payload, PDF-szöveg, jelentett bizonylat és audit XML, forintos payload változatlan, elutasítások).
+
 ## Nyitott feladatok
 
 - **TD9:** a számozási minta könyvelői megerősítése (a Tulajdonostól kérjük); addig élesben a sorozat-nyitás és a kiállítás tiltott.

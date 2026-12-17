@@ -198,6 +198,9 @@ table.items tr { page-break-inside: avoid; }
 <th>{{ $labels['net'] }}</th>
 <th>{{ $labels['vat'] }}</th>
 <th>{{ $labels['gross'] }}</th>
+@if ($taxCurrency !== null)
+<th>{{ $labels['vat_in_tax_currency'] }}</th>
+@endif
 </tr>
 </thead>
 <tbody>
@@ -207,12 +210,20 @@ table.items tr { page-break-inside: avoid; }
 <td class="r">{{ $row['net'] }}</td>
 <td class="r">{{ $row['vat'] }}</td>
 <td class="r">{{ $row['gross'] }}</td>
+@if ($taxCurrency !== null)
+<td class="r">{{ $row['vat_tax_currency'] }}</td>
+@endif
 </tr>
 @endforeach
 </tbody>
 </table>
 
 <p class="total">{{ $labels['total'] }}: <span class="nowrap">{{ $totals['gross'] }}</span> ({{ $currency }})</p>
+
+@if ($exchangeRate !== null)
+<p><b>{{ $labels['exchange_rate'] }}:</b> <span class="nowrap">{{ $exchangeRate }}</span></p>
+<p><b>{{ $labels['vat_total_in_tax_currency'] }}:</b> <span class="nowrap">{{ $taxTotal }}</span></p>
+@endif
 
 @if ($note !== null)
 <p><b>{{ $labels['note'] }}:</b> {{ $note }}</p>

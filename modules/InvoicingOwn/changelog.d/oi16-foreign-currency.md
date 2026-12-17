@@ -1,0 +1,1 @@
+- Külföldi pénznemű bizonylat (OI16): az árfolyam, a forrás, a nap és a forintos ÁFA a változtathatatlan payloadban, a PDF-en (forintos ÁFA oszlop, árfolyam sor) és az adatszolgáltatás újraépítésében.
