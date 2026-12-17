@@ -68,6 +68,8 @@ Route::middleware(['web', 'feature:channels.connections', 'auth', 'verified', 't
             Route::get('{order}', [OrderController::class, 'show'])->whereNumber('order')->name('show');
             Route::post('{order}/approve', [OrderController::class, 'approve'])->whereNumber('order')->name('approve');
             Route::post('{order}/reject', [OrderController::class, 'reject'])->whereNumber('order')->name('reject');
+            Route::post('{order}/customer', [OrderController::class, 'linkCustomer'])->whereNumber('order')->middleware('feature:channels.order-documents')->name('customer');
+            Route::post('{order}/invoice-draft', [OrderController::class, 'createInvoiceDraft'])->whereNumber('order')->middleware('feature:channels.order-documents')->name('invoice-draft');
         });
 
         Route::prefix('connections/{connection}')->whereNumber('connection')->group(function (): void {

@@ -219,11 +219,22 @@ return [
             'dismissed' => 'The result was skipped.',
         ],
     ],
+    'documents' => [
+        'shipping' => 'Shipping',
+    ],
+
     'errors' => [
         'generic' => 'The operation could not be completed.',
         'reject_reason_required' => 'Give a reason of at most 500 characters. Do not write personal data of the buyer into it.',
         'invalid_batch' => 'Select between 1 and 50 orders.',
         'reconcile_not_halted' => 'There is no halted reconcile to confirm.',
+        'customers_unavailable' => 'Customer records are not available for this workspace.',
+        'customer_rejected' => 'The buyer could not be linked to a customer record.',
+        'order_not_documentable' => 'Documents can only be created for approved orders.',
+        'buyer_incomplete' => 'The order has no usable buyer name or country.',
+        'draft_rejected' => 'The invoice draft could not be created from this order.',
+        'draft_totals_mismatch' => 'The invoice draft totals differ from the order totals, so no draft was created.',
+        'invoicing_unavailable' => 'Invoice drafts are not available for this workspace.',
         'publish_unsupported' => 'This connection cannot publish products because the store cannot keep an identifier of ours on a product.',
         'order_not_approvable' => 'This order cannot be approved in its current state.',
         'order_not_rejectable' => 'This order cannot be rejected in its current state.',

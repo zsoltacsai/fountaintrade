@@ -107,6 +107,7 @@ final readonly class EloquentExternalDraftInvoices implements ExternalDraftInvoi
             'due_date' => $draft->dueDate,
             'payment_method' => $draft->paymentMethod,
             'language_code' => $draft->languageCode,
+            'expected_totals' => $draft->expectedTotals,
             'lines' => array_map(static fn (ExternalInvoiceLine $line): array => [
                 'description' => $line->description,
                 'quantity' => $line->quantity,
@@ -138,6 +139,12 @@ final readonly class EloquentExternalDraftInvoices implements ExternalDraftInvoi
                     actorId: Auth::id() === null ? null : (int) Auth::id(),
                     documentTerms: $this->documentTerms($tenantId, $input),
                 );
+
+                $expected = $input['expected_totals'] ?? null;
+
+                if (is_array($expected) && ($expected['net'] !== $data->netTotal || $expected['vat'] !== $data->vatTotal || $expected['gross'] !== $data->grossTotal)) {
+                    throw ExternalDraftRejected::because('totals_mismatch', ['net' => (string) $data->netTotal, 'vat' => (string) $data->vatTotal, 'gross' => (string) $data->grossTotal]);
+                }
 
                 Invoice::query()->whereKey($data->id)->update([
                     'external_source' => $source,

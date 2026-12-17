@@ -5,7 +5,9 @@
     "requires": {
         "core": "^2.0",
         "catalog": "^2.0",
-        "inventory": "^2.0"
+        "inventory": "^2.0",
+        "customers": "^2.0",
+        "invoicing": "^2.0"
     },
     "provides": [],
     "permissions": {
@@ -52,6 +54,12 @@
         },
         "channels.orders.approve": {
             "description": "Approve and reject channel orders.",
+            "roles": [
+                "manager"
+            ]
+        },
+        "channels.orders.documents": {
+            "description": "Link the buyer of an approved channel order to a customer and create an invoice draft from it.",
             "roles": [
                 "manager"
             ]

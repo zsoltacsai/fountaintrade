@@ -61,6 +61,8 @@ final readonly class EloquentChannelOrderDirectory implements ChannelOrderDirect
             array_map(static fn (mixed $value): string => (string) $value, $order->buyer ?? []),
             $order->buyer_note,
             $order->payment_method_title,
+            $order->customer_id,
+            $order->invoice_id,
         );
     }
 

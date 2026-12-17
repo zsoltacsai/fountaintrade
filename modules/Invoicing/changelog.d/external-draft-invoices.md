@@ -1,1 +1,2 @@
 - `ExternalDraftInvoices` szerződés: számlapiszkozat létrehozása külső bizonylatból külső hivatkozás szerinti egyediséggel (SZ6); a közös piszkozat-magra épül; az egyediség a számla új `external_*` oszlopain és egyedi indexén él (bővítő migráció); `invoicing.external-drafts` flag (alapból ki) és az `invoicing` modul csomag-jogosultsága kapuzza.
+- `ExternalInvoiceDraft::$expectedTotals`: elvárt nettó, ÁFA és bruttó összeg; eltérésnél `totals_mismatch`, a piszkozat nem jön létre (C13).

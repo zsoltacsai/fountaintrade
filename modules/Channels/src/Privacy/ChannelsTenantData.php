@@ -43,7 +43,7 @@ final readonly class ChannelsTenantData implements TenantDataEraser, TenantPerso
 
     public function eraseTenant(int $tenantId): ErasureOutcome
     {
-        $cleared = DB::table('channels_orders')->where('tenant_id', $tenantId)->update(['buyer' => null, 'buyer_note' => null, 'reject_reason' => null, 'approved_by' => null, 'rejected_by' => null]);
+        $cleared = DB::table('channels_orders')->where('tenant_id', $tenantId)->update(['buyer' => null, 'buyer_note' => null, 'reject_reason' => null, 'approved_by' => null, 'rejected_by' => null, 'buyer_email_hash' => null, 'customer_id' => null]);
 
         return new ErasureOutcome('channels_orders', anonymized: $cleared);
     }

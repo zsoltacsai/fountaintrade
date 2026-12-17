@@ -14,13 +14,15 @@ use FountainTrade\Channels\Http\Requests\OrderListRequest;
 use FountainTrade\Channels\Http\Requests\RejectOrderRequest;
 use FountainTrade\Channels\Services\OrderApprovalResult;
 use FountainTrade\Channels\Services\OrderApprovals;
+use FountainTrade\Channels\Services\OrderDocumentResult;
+use FountainTrade\Channels\Services\OrderDocuments;
 use FountainTrade\Channels\Services\OrderShortage;
 use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class OrderController
 {
-    public function __construct(private ChannelOrderDirectory $orders, private OrderApprovals $approvals) {}
+    public function __construct(private ChannelOrderDirectory $orders, private OrderApprovals $approvals, private OrderDocuments $documents) {}
 
     public function index(OrderListRequest $request): JsonResponse
     {
@@ -55,6 +57,8 @@ final readonly class OrderController
                 'buyer' => $detail->buyer,
                 'buyer_note' => $detail->buyerNote,
                 'payment_method_title' => $detail->paymentMethodTitle,
+                'customer_id' => $detail->customerId,
+                'invoice_id' => $detail->invoiceId,
                 'lines' => array_map(static fn (OrderLineSummary $line): array => [
                     'kind' => $line->kind,
                     'sku' => $line->sku,
@@ -76,6 +80,16 @@ final readonly class OrderController
     public function reject(RejectOrderRequest $request, int $order): JsonResponse
     {
         return $this->respond($this->approvals->reject($order, $request->string('reason')->toString(), $request->string('operation_key')->toString()));
+    }
+
+    public function linkCustomer(int $order): JsonResponse
+    {
+        return $this->documentResponse($this->documents->linkCustomer($order));
+    }
+
+    public function createInvoiceDraft(int $order): JsonResponse
+    {
+        return $this->documentResponse($this->documents->createInvoiceDraft($order));
     }
 
     public function approveMany(ApproveOrdersRequest $request): JsonResponse
@@ -102,6 +116,16 @@ final readonly class OrderController
             $this->result($result),
             $result->succeeded() ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY,
         )->header('Cache-Control', 'no-store');
+    }
+
+    private function documentResponse(OrderDocumentResult $result): JsonResponse
+    {
+        return response()->json([
+            'order_id' => $result->orderId,
+            'customer_id' => $result->customerId,
+            'invoice_id' => $result->invoiceId,
+            'created' => $result->created,
+        ], $result->created ? Response::HTTP_CREATED : Response::HTTP_OK)->header('Cache-Control', 'no-store');
     }
 
     /**

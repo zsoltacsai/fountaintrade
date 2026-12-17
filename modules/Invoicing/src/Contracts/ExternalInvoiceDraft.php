@@ -8,6 +8,7 @@ final readonly class ExternalInvoiceDraft
 {
     /**
      * @param  list<ExternalInvoiceLine>  $lines
+     * @param  array{net: int, vat: int, gross: int}|null  $expectedTotals
      */
     public function __construct(
         public string $source,
@@ -28,5 +29,6 @@ final readonly class ExternalInvoiceDraft
         public ?string $dueDate = null,
         public ?string $paymentMethod = null,
         public ?string $languageCode = null,
+        public ?array $expectedTotals = null,
     ) {}
 }

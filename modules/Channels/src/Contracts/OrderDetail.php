@@ -20,5 +20,7 @@ final readonly class OrderDetail
         public array $buyer,
         public ?string $buyerNote,
         public ?string $paymentMethodTitle,
+        public ?int $customerId = null,
+        public ?int $invoiceId = null,
     ) {}
 }

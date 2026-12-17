@@ -18,7 +18,7 @@ final class ChannelsModuleTest extends TestCase
 
         $this->assertSame(json_decode((string) file_get_contents(dirname(__DIR__).'/module.json'), true, 32, JSON_THROW_ON_ERROR)['version'], $module->version);
         $this->assertSame([ChannelsServiceProvider::class], $module->providers);
-        $this->assertSame(['core', 'catalog', 'inventory'], array_keys($module->requires));
+        $this->assertSame(['core', 'catalog', 'inventory', 'customers', 'invoicing'], array_keys($module->requires));
         $this->assertSame(realpath(dirname(__DIR__)), realpath($module->path));
     }
 

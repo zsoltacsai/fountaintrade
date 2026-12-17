@@ -38,6 +38,7 @@ final readonly class OrderIngest
         private Repository $config,
         private LoggerInterface $logger,
         private NoticeSender $notices,
+        private BuyerEmailHash $emailHash,
     ) {}
 
     /**
@@ -233,7 +234,7 @@ final readonly class OrderIngest
             'source' => $source,
             'first_received_at' => now(),
             'version' => 1,
-            ...$this->fields($remote, $hash, $startedAt),
+            ...$this->fields($connection->tenant_id, $remote, $hash, $startedAt),
         ]);
 
         return $this->store($connection, $order, $remote, OrderOutcome::Created, []);
@@ -245,7 +246,7 @@ final readonly class OrderIngest
     private function update(Connection $connection, Order $order, RemoteOrder $remote, string $hash, CarbonImmutable $startedAt): array
     {
         $before = $order->status === Order::RECEIVED || $order->status === Order::NEEDS_ATTENTION ? $this->productIds($order) : [];
-        $order->forceFill([...$this->fields($remote, $hash, $startedAt), 'version' => $order->version + 1]);
+        $order->forceFill([...$this->fields($order->tenant_id, $remote, $hash, $startedAt), 'version' => $order->version + 1]);
 
         return $this->store($connection, $order, $remote, OrderOutcome::Updated, $before);
     }
@@ -272,7 +273,7 @@ final readonly class OrderIngest
     /**
      * @return array<string, mixed>
      */
-    private function fields(RemoteOrder $remote, string $hash, CarbonImmutable $startedAt): array
+    private function fields(int $tenantId, RemoteOrder $remote, string $hash, CarbonImmutable $startedAt): array
     {
         $buyer = [];
 
@@ -297,6 +298,7 @@ final readonly class OrderIngest
             'content_hash' => $hash,
             'last_fetched_at' => $startedAt,
             'buyer' => $buyer === [] ? null : $buyer,
+            'buyer_email_hash' => $this->emailHash->for($tenantId, $this->emailHash->emailOf($buyer)),
             'buyer_note' => $remote->buyerNote === null ? null : mb_substr($remote->buyerNote, 0, 2000),
             'payment_method_title' => $remote->paymentMethodTitle === null ? null : mb_substr($remote->paymentMethodTitle, 0, 120),
         ];

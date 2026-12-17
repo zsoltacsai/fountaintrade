@@ -178,6 +178,26 @@ final class ExternalDraftInvoicesTest extends TestCase
         $this->assertSame(0, Invoice::withoutTenantScope()->count());
     }
 
+    public function test_matching_expected_totals_are_accepted_and_a_mismatch_stores_nothing(): void
+    {
+        [$tenantId] = $this->entitledTenant(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+
+        $accepted = $this->service()->create($this->draft(expectedTotals: ['net' => 1000, 'vat' => 270, 'gross' => 1270]));
+        $this->assertTrue($accepted->created);
+
+        try {
+            $this->service()->create($this->draft(reference: 'order-2', expectedTotals: ['net' => 1000, 'vat' => 270, 'gross' => 1300]));
+            $this->fail('A totals mismatch must be refused.');
+        } catch (ExternalDraftRejected $rejected) {
+            $this->assertSame('totals_mismatch', $rejected->reason);
+            $this->assertSame('1270', $rejected->details['gross']);
+        }
+
+        $this->assertSame(1, Invoice::withoutTenantScope()->count());
+        $this->assertNull($this->service()->find('woo', 'order-2'));
+    }
+
     public function test_a_disabled_flag_refuses_an_actor_and_the_system_context_and_stores_nothing(): void
     {
         [$tenantId, $manager] = $this->entitledTenant(SystemRole::Manager);
@@ -251,6 +271,7 @@ final class ExternalDraftInvoicesTest extends TestCase
 
     /**
      * @param  list<ExternalInvoiceLine>|null  $lines
+     * @param  array{net: int, vat: int, gross: int}|null  $expectedTotals
      */
     private function draft(
         string $source = 'woo',
@@ -258,6 +279,7 @@ final class ExternalDraftInvoicesTest extends TestCase
         string $currency = 'HUF',
         string $buyerName = 'Kiss Anna',
         ?array $lines = null,
+        ?array $expectedTotals = null,
     ): ExternalInvoiceDraft {
         return new ExternalInvoiceDraft(
             source: $source,
@@ -269,6 +291,7 @@ final class ExternalDraftInvoicesTest extends TestCase
             buyerPostalCode: '1051',
             buyerCity: 'Budapest',
             buyerAddressLine: 'Fő utca 1.',
+            expectedTotals: $expectedTotals,
         );
     }
 }
