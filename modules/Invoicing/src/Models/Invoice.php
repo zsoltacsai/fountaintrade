@@ -50,6 +50,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $provider_code
  * @property string|null $provider_invoice_id
  * @property string|null $provider_message_code
+ * @property string|null $external_source
+ * @property string|null $external_reference
+ * @property string|null $external_hash
  * @property string|null $operation_key
  * @property string|null $pdf_path
  * @property string|null $pdf_sha256
