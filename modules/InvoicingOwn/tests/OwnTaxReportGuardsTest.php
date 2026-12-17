@@ -33,6 +33,7 @@ final class OwnTaxReportGuardsTest extends TestCase
         [$tenantA, $reporter] = $this->reportingTenant();
         $this->issueInvoice($tenantA, 'guard-doc-a');
         $foreignDocumentId = (int) OwnDocument::query()->value('id');
+        OwnTaxReport::query()->delete();
         [$tenantB] = $this->readyTenant('FT', [new StubCountryProfile('HU', $reporter)]);
         $report = OwnTaxReport::query()->create([
             'document_id' => $foreignDocumentId,
