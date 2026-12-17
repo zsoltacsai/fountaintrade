@@ -236,6 +236,30 @@ final class ImportCustomersFlowTest extends TestCase
         $this->assertStringContainsString($issues['4:missing_key']['message'], $issues['4:missing_key']['sentence']);
     }
 
+    public function test_the_problem_sentences_stay_in_the_language_of_the_run(): void
+    {
+        $this->user->forceFill(['locale' => 'hu'])->save();
+        $run = $this->validated($this->csv(';empty@example.com;;Győr'));
+        $run->forceFill(['locale' => 'en'])->save();
+
+        $show = $this->actingAs($this->user)->getJson(route('import.runs.show', ['run' => $run->id]))->assertOk();
+        $issue = [];
+
+        foreach ((array) $show->json('problems.data.0.issues') as $candidate) {
+            if (is_array($candidate) && ($candidate['code'] ?? null) === 'required_missing') {
+                $issue = $candidate;
+            }
+        }
+
+        $englishLabel = (string) __('customers::import.fields.name', [], 'en');
+        $hungarianLabel = (string) __('customers::import.fields.name', [], 'hu');
+
+        $this->assertNotSame([], $issue);
+        $this->assertSame(__('import::import.sentences.required_missing', ['row' => 2, 'field' => $englishLabel], 'en'), $issue['sentence']);
+        $this->assertNotSame(__('import::import.sentences.required_missing', ['row' => 2, 'field' => $hungarianLabel], 'hu'), $issue['sentence']);
+        $this->assertSame(__('import::issues.required_missing', [], 'en'), $issue['message']);
+    }
+
     public function test_the_error_report_repeats_the_original_header_and_explains_each_row(): void
     {
         $run = $this->validated($this->csv(';empty@example.com;;Győr'));

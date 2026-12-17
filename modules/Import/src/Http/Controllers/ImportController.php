@@ -552,7 +552,8 @@ final readonly class ImportController
         };
 
         $rows = $query->offset(($page - 1) * $perPage)->limit($perPage + 1)->get();
-        $labels = IssueSentences::fieldLabels($target->fields());
+        $locale = $run->locale;
+        $labels = IssueSentences::fieldLabels($target->fields(), $locale);
 
         return [
             'data' => $rows->take($perPage)->map(fn (ImportRunRow $row): array => [
@@ -560,8 +561,8 @@ final readonly class ImportController
                 'outcome' => $row->outcome,
                 'issues' => array_map(fn (array $issue): array => [
                     ...$issue,
-                    'message' => IssueMessages::message($issue['code'], $target->module()),
-                    'sentence' => IssueSentences::sentence($issue['code'], $target->module(), $row->row_number, $issue['field'] ?? null, $labels),
+                    'message' => IssueMessages::message($issue['code'], $target->module(), $locale),
+                    'sentence' => IssueSentences::sentence($issue['code'], $target->module(), $row->row_number, $issue['field'] ?? null, $labels, $locale),
                 ], $row->issues ?? []),
             ])->values()->all(),
             'page' => $page,

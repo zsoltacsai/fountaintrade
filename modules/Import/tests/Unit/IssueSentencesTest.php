@@ -6,6 +6,7 @@ namespace FountainTrade\Import\Tests\Unit;
 
 use FountainTrade\Core\Contracts\Import\ImportField;
 use FountainTrade\Import\Support\IssueSentences;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class IssueSentencesTest extends TestCase
@@ -22,6 +23,27 @@ final class IssueSentencesTest extends TestCase
         $sentence = IssueSentences::sentence('invalid_value', 'customers', 12, 'email', ['email' => 'E-mail'], 'hu');
 
         $this->assertSame('A(z) 12. sorban a(z) E-mail értéke nem érvényes.', $sentence);
+    }
+
+    /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function specificSentences(): array
+    {
+        return [
+            'value_too_long en' => ['value_too_long', 'en', 'The City value in row 9 is too long.'],
+            'value_too_long hu' => ['value_too_long', 'hu', 'A(z) 9. sorban a(z) City értéke túl hosszú.'],
+            'duplicate_key_in_file en' => ['duplicate_key_in_file', 'en', 'The City value in row 9 already appears earlier in the file.'],
+            'duplicate_key_in_file hu' => ['duplicate_key_in_file', 'hu', 'A(z) 9. sorban a(z) City értéke korábban már szerepel a fájlban.'],
+            'formula_like_value en' => ['formula_like_value', 'en', 'The City value in row 9 starts with a formula character; it is imported as text.'],
+            'formula_like_value hu' => ['formula_like_value', 'hu', 'A(z) 9. sorban a(z) City értéke képletjellel kezdődik; szövegként kerül be.'],
+        ];
+    }
+
+    #[DataProvider('specificSentences')]
+    public function test_every_specific_code_has_its_own_sentence_in_both_languages(string $code, string $locale, string $expected): void
+    {
+        $this->assertSame($expected, IssueSentences::sentence($code, 'customers', 9, 'city', ['city' => 'City'], $locale));
     }
 
     public function test_other_codes_combine_the_row_the_field_and_the_message(): void
