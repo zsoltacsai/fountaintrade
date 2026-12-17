@@ -59,7 +59,7 @@ final class OwnCorrectionLineMapperTest extends TestCase
         [$tenantId] = $this->reportingTenant();
         $original = $this->issueInvoice($tenantId, 'map-orig-3');
         $this->modify($tenantId, $original, 'map-mod-a', $this->lines(quantity: '2', net: 10, tax: 3, gross: 13), [20, 6, 26]);
-        $first = $this->head($tenantId, $original, InvoiceType::Modification);
+        $first = $this->latestOf($tenantId, $original, InvoiceType::Modification);
 
         $this->modify($tenantId, $first, 'map-mod-b', $this->lines(quantity: '3', net: 15, tax: 4, gross: 19), [25, 7, 32]);
 
@@ -74,7 +74,7 @@ final class OwnCorrectionLineMapperTest extends TestCase
         [$tenantId] = $this->reportingTenant();
         $original = $this->issueInvoice($tenantId, 'map-orig-4');
         $this->modify($tenantId, $original, 'map-mod-c', $this->lines(quantity: '2', net: 10, tax: 3, gross: 13), [20, 6, 26]);
-        $first = $this->head($tenantId, $original, InvoiceType::Modification);
+        $first = $this->latestOf($tenantId, $original, InvoiceType::Modification);
         $negated = [
             $this->line(1, 'Line one', '1', -5, -2, -7),
             $this->line(2, 'Line two', '2', -10, -3, -13),
@@ -102,7 +102,7 @@ final class OwnCorrectionLineMapperTest extends TestCase
 
         $this->assertSame([[4, 4, 'create', '1', 5, 1, 6]], $this->rows($this->mapped('modification')->lines));
 
-        $first = $this->head($tenantId, $original, InvoiceType::Modification);
+        $first = $this->latestOf($tenantId, $original, InvoiceType::Modification);
         $this->modify($tenantId, $first, 'map-mod-e', [...$this->lines(), $this->line(4, 'Line four', '2', 10, 3, 13)], [25, 7, 32]);
 
         $this->assertSame([[5, 4, 'modify', '1', 5, 2, 7]], $this->rows($this->mapped('modification', 2)->lines));
@@ -122,8 +122,8 @@ final class OwnCorrectionLineMapperTest extends TestCase
     {
         [$tenantId] = $this->reportingTenant();
         $original = $this->issueInvoice($tenantId, 'map-orig-7');
-        $lines = $this->lines();
-        $lines[1] = $this->line(2, 'Line two', '1', 5, 0, 5, 500, 'HU_REDUCED_5');
+        $unchanged = $this->lines();
+        $lines = [$unchanged[0], $this->line(2, 'Line two', '1', 5, 0, 5, 500, 'HU_REDUCED_5'), $unchanged[2]];
 
         $this->modify($tenantId, $original, 'map-mod-g', $lines, [15, 3, 18]);
 
@@ -142,15 +142,17 @@ final class OwnCorrectionLineMapperTest extends TestCase
         $storno = OwnDocument::query()->where('type', 'storno')->sole();
         $root = OwnDocument::query()->where('type', 'normal')->sole();
 
-        try {
-            $mapper->for($storno, $storno);
-            $this->fail('The storno is not part of its own chain.');
-        } catch (UnreadableDocument) {
-            $this->assertTrue(true);
+        $refused = 0;
+
+        foreach ([$storno, $root] as $document) {
+            try {
+                $mapper->for($document, $document);
+            } catch (UnreadableDocument) {
+                $refused++;
+            }
         }
 
-        $this->expectException(UnreadableDocument::class);
-        $mapper->for($root, $root);
+        $this->assertSame(2, $refused);
     }
 
     public function test_the_reader_attaches_the_correction_to_corrective_documents_only(): void
@@ -167,7 +169,7 @@ final class OwnCorrectionLineMapperTest extends TestCase
 
         $this->assertNull($normal?->correction);
         $this->assertNotNull($correction);
-        $this->assertSame(1, $correction?->modificationIndex);
+        $this->assertSame(1, $correction->modificationIndex);
         $this->assertSame($normal?->documentNumber, $storno?->originalDocumentNumber);
     }
 
@@ -241,7 +243,7 @@ final class OwnCorrectionLineMapperTest extends TestCase
         $this->ownProvider()->requestModification($invoice, $base, $credentials, $key);
     }
 
-    private function head(int $tenantId, InvoiceData $original, InvoiceType $type): InvoiceData
+    private function latestOf(int $tenantId, InvoiceData $original, InvoiceType $type): InvoiceData
     {
         $latest = OwnDocument::query()->where('type', $type->value)->orderByDesc('modification_index')->firstOrFail();
 

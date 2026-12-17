@@ -48,7 +48,7 @@ final readonly class CorrectionLineMapper
             ->orderBy('modification_index')
             ->get();
 
-        if ($chain->isEmpty() || $chain->last()?->id !== $document->id) {
+        if ($chain->isEmpty() || $chain->last()->id !== $document->id) {
             throw new UnreadableDocument('The corrective document is not the latest of the loaded chain.');
         }
 
@@ -73,7 +73,16 @@ final readonly class CorrectionLineMapper
                 $old = $state[$position] ?? null;
                 $new = $after[$position] ?? null;
 
-                if ($old === null && $new !== null) {
+                if ($new === null) {
+                    if ($old !== null) {
+                        $emitted[] = $this->entry($next++, $references[$position] ?? null, CorrectionLineOperation::Modify, $old, $this->negatedQuantity($old), $this->negatedAmounts($old));
+                        unset($references[$position]);
+                    }
+
+                    continue;
+                }
+
+                if ($old === null) {
                     $references[$position] = $next;
                     $emitted[] = $this->entry($next, $next, CorrectionLineOperation::Create, $new, (string) $new['quantity'], $new);
                     $next++;
@@ -81,14 +90,7 @@ final readonly class CorrectionLineMapper
                     continue;
                 }
 
-                if ($old !== null && $new === null) {
-                    $emitted[] = $this->entry($next++, $references[$position] ?? null, CorrectionLineOperation::Modify, $old, $this->negatedQuantity($old), $this->negatedAmounts($old));
-                    unset($references[$position]);
-
-                    continue;
-                }
-
-                if ($old === null || $new === null || $this->unchanged($old, $new)) {
+                if ($this->unchanged($old, $new)) {
                     continue;
                 }
 

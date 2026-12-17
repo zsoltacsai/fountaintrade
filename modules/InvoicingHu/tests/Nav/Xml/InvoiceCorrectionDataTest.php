@@ -178,9 +178,10 @@ final class InvoiceCorrectionDataTest extends TestCase
     private function texts(DOMXPath $xpath, string $expression): array
     {
         $texts = [];
+        $count = $this->xpathInt($xpath, 'count('.$expression.')');
 
-        foreach ($xpath->query($expression) ?: [] as $node) {
-            $texts[] = $node->textContent;
+        for ($position = 1; $position <= $count; $position++) {
+            $texts[] = (string) $xpath->evaluate('string(('.$expression.')['.$position.'])');
         }
 
         return $texts;

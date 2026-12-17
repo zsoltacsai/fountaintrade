@@ -45,8 +45,8 @@ final class OwnTaxReportCorrectionTest extends TestCase
         $this->assertNull($reporter->documents[0]->correction);
         $correction = $reporter->documents[1]->correction;
         $this->assertNotNull($correction);
-        $this->assertSame(1, $correction?->modificationIndex);
-        $this->assertCount(3, $correction?->lines ?? []);
+        $this->assertSame(1, $correction->modificationIndex);
+        $this->assertCount(3, $correction->lines);
         $this->assertSame($reporter->documents[0]->documentNumber, $reporter->documents[1]->originalDocumentNumber);
     }
 }
