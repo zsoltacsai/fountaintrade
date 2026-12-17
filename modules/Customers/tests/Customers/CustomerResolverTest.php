@@ -16,6 +16,7 @@ use FountainTrade\Customers\Events\CustomerCreated;
 use FountainTrade\Customers\Models\Customer;
 use FountainTrade\Customers\Tests\Concerns\InteractsWithCustomerTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
@@ -132,6 +133,15 @@ final class CustomerResolverTest extends TestCase
         $this->assertSame('invalid_source', $this->reason(fn () => $this->resolver()->findOrCreate(new ExternalCustomer('Anna', ''))));
         $this->assertSame('invalid_tax_number', $this->reason(fn () => $this->resolver()->findOrCreate(new ExternalCustomer('Cég', 'channels', null, CustomerType::DomesticCompany, null, null, '123', 'HU'))));
         $this->assertSame(0, Customer::query()->count());
+    }
+
+    public function test_the_resolver_lock_is_released_after_every_call_even_when_it_fails(): void
+    {
+        $this->resolver()->findOrCreate($this->buyer());
+        $this->reason(fn () => $this->resolver()->findOrCreate($this->buyer(name: '  ')));
+        $name = 'ft-customer-resolve:'.$this->tenantId.':'.sha1('anna@example.com');
+
+        $this->assertSame(1, (int) DB::selectOne('SELECT IS_FREE_LOCK(?) AS free', [$name])->free);
     }
 
     public function test_the_module_entitlement_is_required(): void

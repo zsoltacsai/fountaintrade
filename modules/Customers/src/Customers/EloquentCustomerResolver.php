@@ -30,6 +30,8 @@ final readonly class EloquentCustomerResolver implements CustomerResolver
 
     private const int MAX_REFERENCE = 64;
 
+    private const int LOCK_SECONDS = 10;
+
     public function __construct(
         private CustomerWriter $writer,
         private Entitlements $entitlements,
@@ -64,6 +66,33 @@ final readonly class EloquentCustomerResolver implements CustomerResolver
             throw ExternalCustomerRejected::because('invalid_email');
         }
 
+        return $this->serialized((string) $this->tenantContext->currentTenantId(), $email, fn (): CustomerResolution => $this->resolve($customer, $name, $email));
+    }
+
+    /**
+     * @param  callable(): CustomerResolution  $resolve
+     */
+    private function serialized(string $tenantId, ?string $email, callable $resolve): CustomerResolution
+    {
+        if ($email === null) {
+            return $resolve();
+        }
+
+        $name = 'ft-customer-resolve:'.$tenantId.':'.sha1($email);
+
+        if ((int) (DB::selectOne('SELECT GET_LOCK(?, ?) AS acquired', [$name, self::LOCK_SECONDS])->acquired ?? 0) !== 1) {
+            throw ExternalCustomerRejected::because('resolver_busy');
+        }
+
+        try {
+            return $resolve();
+        } finally {
+            DB::selectOne('SELECT RELEASE_LOCK(?) AS released', [$name]);
+        }
+    }
+
+    private function resolve(ExternalCustomer $customer, string $name, ?string $email): CustomerResolution
+    {
         $existing = $this->existing($customer->taxNumber, $email);
 
         if ($existing !== null) {

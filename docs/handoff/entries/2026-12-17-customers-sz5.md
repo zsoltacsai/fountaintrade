@@ -1,4 +1,5 @@
 ### 2026-12-17, Customers, SZ5: vevő keresése és létrehozása külső forrásból
 - Készült: `Contracts\CustomerResolver` (`findOrCreate`), `ExternalCustomer`, `CustomerResolution`, `ExternalCustomerRejected`; megvalósítás: `Customers\EloquentCustomerResolver` (adószám-kulcs, majd e-mail szerinti keresés, találatnál másolat nélkül, hozzáférés-naplóval; különben `CustomerWriter`-rel létrehozás); bővítő migráció: `customers_customers.source`, `source_reference`. Nincs új jogosultság: a hívó modul a sajátját ellenőrzi, a szolgáltatás a bérlő-kontextust és a `customers` modul jogosultságát.
 - Kipróbálva: semmi nem futott helyben (nincs PHP és Docker ezen a gépen); a `CustomerResolverTest` a CI-ban fut (létrehozás forrásjelöléssel, másolat nélküli találat e-mail és adószám szerint, kétértelmű e-mail, anonimizált vevő, másik bérlő, hibás bemenet, modul-jogosultság, bérlő-kontextus).
-- Nincs kész: a két egyidejű, azonos e-mail-című létrehozás nincs kizárva (nincs egyedi index az e-mailen); a C13 (Channels) használata külön szelet.
+- Az azonos e-mail-címmel érkező kérések bérlőnként és e-mail-kivonatonként adatbázis-zárral (`GET_LOCK`) sorosítva futnak; a párhuzamos létrehozás zárolása valódi, egyidejű kapcsolatokkal nincs tesztelve (egyetlen kapcsolatú tesztkörnyezet).
+- Nincs kész: a C13 (Channels) használata külön szelet.
