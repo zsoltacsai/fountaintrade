@@ -274,6 +274,7 @@ final class SyncMonitorTest extends TestCase
         [$other, $owner] = $this->tenantWithMember();
         $this->actAsTenant($other);
         $this->actingAs($owner);
+        $headers = $this->inertiaHeaders();
 
         $this->get(route('channels.sync.show', $this->connectionId))->assertNotFound();
         $this->post(route('channels.sync.retry', [$this->connectionId, $failed]), [], $headers)->assertNotFound();
@@ -412,9 +413,7 @@ final class SyncMonitorTest extends TestCase
      */
     private function inertiaHeaders(): array
     {
-        $version = $this->get(route('channels.sync.show', $this->connectionId))->viewData('page')['version'];
-
-        return ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) $version];
+        return ['X-Inertia' => 'true', 'X-Tenant-Selection' => (string) session('core.tenant.key')];
     }
 
     private function inboundEvent(string $delivery, string $status, mixed $receivedAt): void

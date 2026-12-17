@@ -161,6 +161,8 @@ describe('channels sync monitor page', () => {
             { confirm: false },
         ]);
 
+        (post.mock.calls[0][2] as { onFinish: () => void }).onFinish();
+        await settle();
         post.mockReset();
         await click('sync-reconcile-confirm');
         expect(post).not.toHaveBeenCalled();
