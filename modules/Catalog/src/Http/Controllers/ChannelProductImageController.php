@@ -8,14 +8,13 @@ use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Services\ProductImages;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
-use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class ChannelProductImageController
 {
     public function __construct(private ProductImages $images, private Entitlements $entitlements) {}
 
-    public function __invoke(string $tenant, string $product, string $version, string $size): StreamedResponse|Response
+    public function __invoke(string $tenant, string $product, string $version, string $size): StreamedResponse
     {
         if (strlen($tenant) > 18 || strlen($product) > 18) {
             abort(404);
