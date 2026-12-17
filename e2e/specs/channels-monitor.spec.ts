@@ -39,9 +39,11 @@ test('a manager opens the sync monitor of a connection and queues a reconcile', 
 
     if ((await rows.count()) > 0) {
         await rows.first().locator('[data-test="sync-retry"]').click();
-        await expect(page.locator('[data-test="sync-failures-empty"]')).toBeVisible({
-            timeout: 60_000,
-        }).catch(() => undefined);
+        await expect(page.locator('[data-test="sync-failures-empty"]'))
+            .toBeVisible({
+                timeout: 60_000,
+            })
+            .catch(() => undefined);
     }
 
     await page.locator('[data-test="sync-refresh"]').click();
