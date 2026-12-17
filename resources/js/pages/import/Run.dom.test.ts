@@ -110,9 +110,21 @@ const baseRun = {
     validated: false,
 };
 
+type ProblemRow = {
+    row_number: number;
+    outcome: string;
+    issues: {
+        code: string;
+        field: string | null;
+        severity: string;
+        message: string;
+        sentence: string;
+    }[];
+};
+
 async function mountRun(
     overrides: Record<string, unknown> = {},
-    problems: unknown[] = [],
+    problems: ProblemRow[] = [],
 ) {
     const host = document.createElement('div');
     document.body.appendChild(host);

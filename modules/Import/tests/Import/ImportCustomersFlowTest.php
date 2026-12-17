@@ -55,6 +55,17 @@ final class ImportCustomersFlowTest extends TestCase
         $this->actingAs($this->user)->postJson(route('import.runs.start', ['run' => $run->id]))->assertOk();
     }
 
+    private function fieldLabel(mixed $fields, string $key): string
+    {
+        foreach (is_array($fields) ? $fields : [] as $field) {
+            if (is_array($field) && ($field['key'] ?? null) === $key) {
+                return (string) ($field['label'] ?? '');
+            }
+        }
+
+        return '';
+    }
+
     private function csv(string ...$rows): string
     {
         return implode("\n", ['name;email;tax;city', ...$rows])."\n";
@@ -211,7 +222,7 @@ final class ImportCustomersFlowTest extends TestCase
         $run = $this->validated($this->csv('Jó Anna;anna@example.com;;Győr', ';empty@example.com;;Győr', 'Kulcs Nélkül;;;Győr'));
 
         $show = $this->actingAs($this->user)->getJson(route('import.runs.show', ['run' => $run->id]))->assertOk();
-        $nameLabel = (string) collect($show->json('fields'))->firstWhere('key', 'name')['label'];
+        $nameLabel = $this->fieldLabel($show->json('fields'), 'name');
         $issues = [];
 
         foreach ($show->json('problems.data') as $problem) {
@@ -229,7 +240,7 @@ final class ImportCustomersFlowTest extends TestCase
     {
         $run = $this->validated($this->csv(';empty@example.com;;Győr'));
         $show = $this->actingAs($this->user)->getJson(route('import.runs.show', ['run' => $run->id]))->assertOk();
-        $nameLabel = (string) collect($show->json('fields'))->firstWhere('key', 'name')['label'];
+        $nameLabel = $this->fieldLabel($show->json('fields'), 'name');
 
         $content = $this->actingAs($this->user)->get(route('import.runs.errors', ['run' => $run->id]))->assertOk()->streamedContent();
         $lines = array_values(array_filter(explode("\n", str_replace("\r", '', substr($content, 3)))));
