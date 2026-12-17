@@ -176,7 +176,7 @@ final readonly class ProductPublisher
             return $this->nextDueIn($connection);
         }
 
-        $products = $this->catalog->findMany($links->pluck('product_id')->map(static fn (mixed $id): int => (int) $id)->all());
+        $products = $this->catalog->findMany(array_values($links->pluck('product_id')->map(static fn (mixed $id): int => (int) $id)->all()));
         $stock = $this->quantity->forProducts($connection, array_values(array_unique($links->pluck('product_id')->map(static fn (mixed $id): int => (int) $id)->all())), $capabilities->integerStock);
         $send = [];
 

@@ -12,6 +12,7 @@ use FountainTrade\Channels\Contracts\ConnectorFailure;
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\FieldGroup;
 use FountainTrade\Channels\Contracts\InboundNotice;
+use FountainTrade\Channels\Contracts\OutboundProduct;
 use FountainTrade\Channels\Contracts\PriceBasis;
 use FountainTrade\Channels\Contracts\PushItemResult;
 use FountainTrade\Channels\Contracts\PushResult;
@@ -75,7 +76,7 @@ final class FakeConnector implements ChannelConnector
     public array $pushedBatches = [];
 
     /**
-     * @var list<\FountainTrade\Channels\Contracts\OutboundProduct>
+     * @var list<OutboundProduct>
      */
     public array $upserted = [];
 
