@@ -1,0 +1,1 @@
+- `CustomerResolver` szerződés: vevő keresése és létrehozása külső forrásból forrásjelöléssel (SZ5).

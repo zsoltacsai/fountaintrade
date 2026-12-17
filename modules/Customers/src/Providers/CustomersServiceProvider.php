@@ -13,7 +13,9 @@ use FountainTrade\Customers\Console\BackfillCustomerTaxNumberClaims;
 use FountainTrade\Customers\Console\BackfillCustomerTaxNumberKeys;
 use FountainTrade\Customers\Console\ReportCustomerTaxDuplicates;
 use FountainTrade\Customers\Contracts\CustomerDirectory;
+use FountainTrade\Customers\Contracts\CustomerResolver;
 use FountainTrade\Customers\Customers\EloquentCustomerDirectory;
+use FountainTrade\Customers\Customers\EloquentCustomerResolver;
 use FountainTrade\Customers\Events\CustomerCreated;
 use FountainTrade\Customers\Events\CustomerDeleted;
 use FountainTrade\Customers\Events\CustomerUpdated;
@@ -32,6 +34,7 @@ final class CustomersServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(CustomerDirectory::class, EloquentCustomerDirectory::class);
+        $this->app->scoped(CustomerResolver::class, EloquentCustomerResolver::class);
         $this->app->scoped(CustomerTaxKeyRepair::class);
         $this->app->scoped(CustomerImportTarget::class);
         $this->app->tag([CustomerImportTarget::class], ImportTarget::TAG);

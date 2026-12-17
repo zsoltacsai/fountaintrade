@@ -27,6 +27,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $address_line
  * @property string|null $notes
  * @property bool $active
+ * @property string|null $source
+ * @property string|null $source_reference
  * @property Carbon|null $anonymized_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
