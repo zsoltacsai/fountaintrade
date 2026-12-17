@@ -22,6 +22,8 @@ use Throwable;
 
 final readonly class ReportedDocuments
 {
+    public function __construct(private CorrectionLineMapper $corrections) {}
+
     /**
      * @throws UnreadableDocument
      */
@@ -47,6 +49,8 @@ final readonly class ReportedDocuments
             throw new UnreadableDocument('The own document payload cannot be read as a document draft.', 0, $failure);
         }
 
+        $correction = $original === null ? null : $this->corrections->for($document, $original);
+
         return new IssuedDocumentData(
             document: $draft,
             documentNumber: $document->document_number,
@@ -56,6 +60,7 @@ final readonly class ReportedDocuments
             originalDocumentNumber: $original?->document_number,
             pdfSha256: $file->sha256,
             pdfSha3512: $file->sha3_512,
+            correction: $correction,
         );
     }
 

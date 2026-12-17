@@ -6,9 +6,13 @@ namespace FountainTrade\InvoicingHu\Nav\Xml;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Invoicing\Contracts\BuyerTaxpayerStatus;
+use FountainTrade\Invoicing\Contracts\Country\CorrectionLine;
+use FountainTrade\Invoicing\Contracts\Country\CorrectionLineOperation;
 use FountainTrade\Invoicing\Contracts\Country\DocumentBuyer;
+use FountainTrade\Invoicing\Contracts\Country\DocumentCorrection;
 use FountainTrade\Invoicing\Contracts\Country\DocumentDraft;
 use FountainTrade\Invoicing\Contracts\Country\ProfileViolation;
+use FountainTrade\Invoicing\Contracts\Country\VatSummaryLine;
 use FountainTrade\Invoicing\Contracts\InvoiceAppearance;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
@@ -75,12 +79,30 @@ final readonly class InvoiceDataBuilder
 
     private const string QUANTITY = '/^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,10})?$/';
 
+    private const string SIGNED_QUANTITY = '/^-?(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,10})?$/';
+
     public function __construct(private HungarianInvoiceProfile $profile) {}
 
     /**
      * @throws InvoiceDataUnbuildable
      */
     public function build(DocumentDraft $draft, string $documentNumber): string
+    {
+        return $this->render($draft, $documentNumber, null, null);
+    }
+
+    /**
+     * @throws InvoiceDataUnbuildable
+     */
+    public function buildCorrection(DocumentDraft $draft, string $documentNumber, string $originalDocumentNumber, DocumentCorrection $correction): string
+    {
+        return $this->render($draft, $documentNumber, $originalDocumentNumber, $correction);
+    }
+
+    /**
+     * @throws InvoiceDataUnbuildable
+     */
+    private function render(DocumentDraft $draft, string $documentNumber, ?string $originalDocumentNumber, ?DocumentCorrection $correction): string
     {
         $violations = $this->profile->validate($draft);
 
@@ -91,11 +113,11 @@ final readonly class InvoiceDataBuilder
             ));
         }
 
-        if (count($draft->lines) > self::MAX_LINES) {
+        if (count($correction === null ? $draft->lines : $correction->lines) > self::MAX_LINES) {
             throw InvoiceDataUnbuildable::because(['lines: too_many']);
         }
 
-        $problems = $this->invariantProblems($draft);
+        $problems = $correction === null ? $this->invariantProblems($draft) : $this->correctionProblems($draft, $correction);
 
         $writer = new XMLWriter;
         $writer->openMemory();
@@ -108,13 +130,30 @@ final readonly class InvoiceDataBuilder
         $writer->writeElement('completenessIndicator', 'false');
         $writer->startElement('invoiceMain');
         $writer->startElement('invoice');
+
+        if ($correction !== null) {
+            $writer->startElement('invoiceReference');
+            $writer->writeElement('originalInvoiceNumber', $this->text((string) $originalDocumentNumber, 50, 'original_invoice_number', $problems));
+            $writer->writeElement('modifyWithoutMaster', 'false');
+            $writer->writeElement('modificationIndex', (string) $correction->modificationIndex);
+            $writer->endElement();
+        }
+
         $writer->startElement('invoiceHead');
         $this->supplier($writer, $draft->seller, $problems);
         $this->customer($writer, $draft->buyer, $problems);
         $this->detail($writer, $draft, $problems);
         $writer->endElement();
-        $this->lines($writer, $draft, $problems);
-        $this->summary($writer, $draft);
+
+        if ($correction === null) {
+            $this->lines($writer, $draft, $problems);
+            $this->summary($writer, $draft->vatSummary, $draft->netTotal, $draft->vatTotal, $draft->grossTotal);
+        } else {
+            $this->correctionLines($writer, $correction, $problems);
+            [$summary, $net, $vat, $gross] = $this->correctionTotals($correction);
+            $this->summary($writer, $summary, $net, $vat, $gross);
+        }
+
         $writer->endElement();
         $writer->endElement();
         $writer->endElement();
@@ -190,6 +229,83 @@ final readonly class InvoiceDataBuilder
         }
 
         return $problems;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function correctionProblems(DocumentDraft $draft, DocumentCorrection $correction): array
+    {
+        $problems = [];
+
+        if ($draft->type === InvoiceType::Normal) {
+            $problems[] = 'type: invoice_type_not_supported';
+        }
+
+        if ($correction->modificationIndex < 1) {
+            $problems[] = 'modification_index: invalid';
+        }
+
+        if ($correction->lines === []) {
+            $problems[] = 'correction.lines: required';
+        }
+
+        $previous = 0;
+
+        foreach ($correction->lines as $entry) {
+            $prefix = 'correction.'.$entry->number;
+
+            if ($entry->number <= $previous) {
+                $problems[] = $prefix.': line_number_not_increasing';
+            }
+
+            $previous = $entry->number;
+
+            if ($entry->referenceNumber < 1) {
+                $problems[] = $prefix.': reference_invalid';
+            }
+
+            if ($entry->operation === CorrectionLineOperation::Create && $entry->referenceNumber !== $entry->number) {
+                $problems[] = $prefix.': created_line_reference_mismatch';
+            }
+
+            if ($entry->line->netTotal + $entry->line->vatTotal !== $entry->line->grossTotal) {
+                $problems[] = $prefix.': amounts_do_not_add_up';
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @return array{list<VatSummaryLine>, int, int, int}
+     */
+    private function correctionTotals(DocumentCorrection $correction): array
+    {
+        $groups = [];
+        $net = 0;
+        $vat = 0;
+        $gross = 0;
+
+        foreach ($correction->lines as $entry) {
+            $line = $entry->line;
+            $key = $line->vatRateBasisPoints.'|'.$line->vatRateCode;
+            $current = $groups[$key] ?? new VatSummaryLine($line->vatRateBasisPoints, $line->vatRateCode, 0, 0, 0);
+            $groups[$key] = new VatSummaryLine(
+                $current->vatRateBasisPoints,
+                $current->vatRateCode,
+                $current->netTotal + $line->netTotal,
+                $current->vatTotal + $line->vatTotal,
+                $current->grossTotal + $line->grossTotal,
+            );
+            $net += $line->netTotal;
+            $vat += $line->vatTotal;
+            $gross += $line->grossTotal;
+        }
+
+        ksort($groups);
+
+        return [array_values($groups), $net, $vat, $gross];
     }
 
     /**
@@ -338,6 +454,57 @@ final readonly class InvoiceDataBuilder
         $this->unit($writer, (string) $line->unit, $prefix, $problems);
         $writer->writeElement('unitPrice', (string) $line->unitPriceNet);
         $writer->writeElement('unitPriceHUF', (string) $line->unitPriceNet);
+        $this->lineAmounts($writer, $line);
+        $writer->endElement();
+    }
+
+    /**
+     * @param  list<string>  $problems
+     */
+    private function correctionLines(XMLWriter $writer, DocumentCorrection $correction, array &$problems): void
+    {
+        $writer->startElement('invoiceLines');
+        $writer->writeElement('mergedItemIndicator', 'false');
+
+        foreach ($correction->lines as $entry) {
+            $this->correctionLine($writer, $entry, $problems);
+        }
+
+        $writer->endElement();
+    }
+
+    /**
+     * @param  list<string>  $problems
+     */
+    private function correctionLine(XMLWriter $writer, CorrectionLine $entry, array &$problems): void
+    {
+        $line = $entry->line;
+        $prefix = 'correction.'.$entry->number;
+        $quantity = $this->signedQuantity($line);
+        $expressed = $quantity !== null && $this->roundedNet($quantity, $line->unitPriceNet) === (string) $line->netTotal;
+
+        $writer->startElement('line');
+        $writer->writeElement('lineNumber', (string) $entry->number);
+        $writer->startElement('lineModificationReference');
+        $writer->writeElement('lineNumberReference', (string) $entry->referenceNumber);
+        $writer->writeElement('lineOperation', $entry->operation === CorrectionLineOperation::Create ? 'CREATE' : 'MODIFY');
+        $writer->endElement();
+        $writer->writeElement('lineExpressionIndicator', $expressed ? 'true' : 'false');
+        $writer->writeElement('lineDescription', $this->text($line->description, 512, $prefix.'.description', $problems));
+
+        if ($expressed) {
+            $writer->writeElement('quantity', (string) $quantity);
+            $this->unit($writer, (string) $line->unit, $prefix, $problems);
+            $writer->writeElement('unitPrice', (string) $line->unitPriceNet);
+            $writer->writeElement('unitPriceHUF', (string) $line->unitPriceNet);
+        }
+
+        $this->lineAmounts($writer, $line);
+        $writer->endElement();
+    }
+
+    private function lineAmounts(XMLWriter $writer, InvoiceLineData $line): void
+    {
         $writer->startElement('lineAmountsNormal');
         $writer->startElement('lineNetAmountData');
         $writer->writeElement('lineNetAmount', $this->amount($line->netTotal));
@@ -351,7 +518,6 @@ final readonly class InvoiceDataBuilder
         $writer->startElement('lineGrossAmountData');
         $writer->writeElement('lineGrossAmountNormal', $this->amount($line->grossTotal));
         $writer->writeElement('lineGrossAmountNormalHUF', $this->amount($line->grossTotal));
-        $writer->endElement();
         $writer->endElement();
         $writer->endElement();
     }
@@ -371,13 +537,29 @@ final readonly class InvoiceDataBuilder
     }
 
     /**
+     * @return numeric-string|null
+     */
+    private function signedQuantity(InvoiceLineData $line): ?string
+    {
+        $quantity = str_replace(',', '.', trim($line->quantity));
+
+        if (preg_match(self::SIGNED_QUANTITY, $quantity) !== 1 || ! is_numeric($quantity) || bccomp($quantity, '0', 10) === 0) {
+            return null;
+        }
+
+        return $quantity;
+    }
+
+    /**
      * @param  numeric-string  $quantity
      */
     private function roundedNet(string $quantity, int $unitPrice): string
     {
-        $rounded = bcadd(bcmul($quantity, (string) abs($unitPrice), 10), '0.5', 0);
+        $product = bcmul($quantity, (string) $unitPrice, 10);
+        $negative = bccomp($product, '0', 10) < 0;
+        $rounded = bcadd($negative ? bcmul($product, '-1', 10) : $product, '0.5', 0);
 
-        return $unitPrice < 0 && $rounded !== '0' ? '-'.$rounded : $rounded;
+        return $negative && $rounded !== '0' ? '-'.$rounded : $rounded;
     }
 
     /**
@@ -398,12 +580,15 @@ final readonly class InvoiceDataBuilder
         $writer->writeElement('unitOfMeasureOwn', $clean);
     }
 
-    private function summary(XMLWriter $writer, DocumentDraft $draft): void
+    /**
+     * @param  list<VatSummaryLine>  $vatSummary
+     */
+    private function summary(XMLWriter $writer, array $vatSummary, int $netTotal, int $vatTotal, int $grossTotal): void
     {
         $writer->startElement('invoiceSummary');
         $writer->startElement('summaryNormal');
 
-        foreach ($draft->vatSummary as $summary) {
+        foreach ($vatSummary as $summary) {
             $writer->startElement('summaryByVatRate');
             $this->vatRate($writer, 'vatRate', $summary->vatRateBasisPoints, (string) $summary->vatRateCode);
             $writer->startElement('vatRateNetData');
@@ -421,14 +606,14 @@ final readonly class InvoiceDataBuilder
             $writer->endElement();
         }
 
-        $writer->writeElement('invoiceNetAmount', $this->amount($draft->netTotal));
-        $writer->writeElement('invoiceNetAmountHUF', $this->amount($draft->netTotal));
-        $writer->writeElement('invoiceVatAmount', $this->amount($draft->vatTotal));
-        $writer->writeElement('invoiceVatAmountHUF', $this->amount($draft->vatTotal));
+        $writer->writeElement('invoiceNetAmount', $this->amount($netTotal));
+        $writer->writeElement('invoiceNetAmountHUF', $this->amount($netTotal));
+        $writer->writeElement('invoiceVatAmount', $this->amount($vatTotal));
+        $writer->writeElement('invoiceVatAmountHUF', $this->amount($vatTotal));
         $writer->endElement();
         $writer->startElement('summaryGrossData');
-        $writer->writeElement('invoiceGrossAmount', $this->amount($draft->grossTotal));
-        $writer->writeElement('invoiceGrossAmountHUF', $this->amount($draft->grossTotal));
+        $writer->writeElement('invoiceGrossAmount', $this->amount($grossTotal));
+        $writer->writeElement('invoiceGrossAmountHUF', $this->amount($grossTotal));
         $writer->endElement();
         $writer->endElement();
     }

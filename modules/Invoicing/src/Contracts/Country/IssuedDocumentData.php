@@ -17,5 +17,6 @@ final readonly class IssuedDocumentData
         public ?string $originalDocumentNumber = null,
         public ?string $pdfSha256 = null,
         public ?string $pdfSha3512 = null,
+        public ?DocumentCorrection $correction = null,
     ) {}
 }

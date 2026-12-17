@@ -20,6 +20,11 @@ final class ScriptedTaxAuthorityReporter implements TaxAuthorityReporter
      */
     public array $submitted = [];
 
+    /**
+     * @var list<IssuedDocumentData>
+     */
+    public array $documents = [];
+
     public int $checks = 0;
 
     public int $recoveries = 0;
@@ -57,6 +62,7 @@ final class ScriptedTaxAuthorityReporter implements TaxAuthorityReporter
     public function submit(IssuedDocumentData $document): TaxReportReceipt
     {
         $this->submitted[] = $document->documentNumber;
+        $this->documents[] = $document;
 
         if ($this->submitFailure !== null) {
             throw $this->submitFailure;
