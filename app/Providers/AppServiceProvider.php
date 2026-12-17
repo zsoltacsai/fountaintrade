@@ -25,6 +25,7 @@ use App\Monitoring\SchedulerHeartbeat;
 use App\Preflight\PreflightRunner;
 use App\Preflight\Sections\ApplicationSection;
 use App\Preflight\Sections\BillingSection;
+use App\Preflight\Sections\ChannelsSection;
 use App\Preflight\Sections\InfrastructureSection;
 use App\Preflight\Sections\IntegrationSection;
 use App\Preflight\Sections\LegalSection;
@@ -135,6 +136,7 @@ class AppServiceProvider extends ServiceProvider
             $app->make(BillingSection::class),
             $app->make(IntegrationSection::class),
             $app->make(ReferenceDataSection::class),
+            $app->make(ChannelsSection::class),
         ]));
 
         if ($this->app->environment('loadtest') && class_exists(LoadTestServiceProvider::class)) {

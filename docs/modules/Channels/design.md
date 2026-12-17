@@ -624,7 +624,7 @@ A Könyvelő az asszisztenst olvasásra használhatja; író javaslatot a saját
 - **Platform admin:** a terv 9. pontja szerinti csatorna-állapot: kapcsolatok száma állapot szerint, hibaarány, 429-ek, sorhossz a `channels` és az `ai` soron, AI-költség bérlőnként. A `ConnectionDirectory` szerződésből, az `app/` réteg admin felületén (Architekt-szelet).
 - **Naplózás:** strukturált napló `connection_id`, `stream`, `run_id`, `request_id` mezőkkel; a kimenő kérés URL-je a lekérdezési paraméterek nélkül; fejléc és törzs soha. A `ft-monitor` sorfigyelése a `channels` és az `ai` sort már ismeri (`config/monitoring.php`, ellenőrzött).
 - **Parancsok:** `ft:channels:doctor {connection?}` (állapot, webhookok, kurzorok, titok megléte érték nélkül), `ft:channels:pause|resume`, `ft:channels:reconcile`, `ft:channels:prune` (bejövő események és futások megőrzése, javaslat 90 nap), `ft:ai:prune-calls`, `ft:ai:usage`.
-- **Egészség:** az `ft:preflight` kapjon `channels` ellenőrzést (van-e `auth_failed` vagy 24 óránál régebben `degraded` kapcsolat: `WARN`), ha a modul él (Architekt-szelet, **ellenőrizendő** a preflight bővíthetősége).
+- **Egészség:** az `ft:preflight` kapjon `channels` ellenőrzést (van-e `auth_failed` vagy 24 óránál régebben `degraded` kapcsolat: `WARN`), ha a modul él (megvalósítva a C14a szeletben: `Contracts\ChannelHealth` és az `App\Preflight\Sections\ChannelsSection`).
 
 ## 12. Teszt- és QA-stratégia
 
