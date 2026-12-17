@@ -49,7 +49,7 @@ final readonly class ResendWebhookController
                 now()->getTimestamp(),
             );
         } catch (InvalidWebhookSignature $invalid) {
-            $this->logger->warning('mail.webhook.rejected', ['reason' => $invalid->getMessage()]);
+            $this->logger->warning('mail.webhook.rejected', ['reason' => $invalid->reason]);
 
             return response()->json(['status' => 'rejected'], 400);
         }
