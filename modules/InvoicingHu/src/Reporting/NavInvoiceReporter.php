@@ -217,8 +217,9 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
             throw $this->lookupFailure($status->call, 'transaction_status');
         }
 
-        $item = NavTransactionItem::query()->where('tenant_id', (int) $tenantId)->where('nav_transaction_id', $transaction->id)->orderBy('index')->first();
-        $result = $this->resultFor($status->results, $item?->index ?? 1);
+        $items = NavTransactionItem::query()->where('tenant_id', (int) $tenantId)->where('nav_transaction_id', $transaction->id)->orderBy('index')->limit(1)->get()->all();
+        $item = $items[0] ?? null;
+        $result = $this->resultFor($status->results, $item === null ? 1 : $item->index);
 
         if ($result === null) {
             return new TaxReportOutcome(TaxReportOutcomeKind::RetryLater, 'no_processing_result');

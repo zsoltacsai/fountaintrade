@@ -278,13 +278,13 @@ final class NavInvoiceReporterTest extends TestCase
     public function test_maintenance_mode_is_retried_later_opens_the_breaker_and_logs_the_outage_start_and_end(): void
     {
         [$tenantId, $fake] = $this->reportingTenant();
-        Log::spy();
+        $log = Log::spy();
         $fake->forcedError = 'MAINTENANCE_MODE';
         $fake->forcedStatus = 503;
 
         $this->assertNotSent(fn () => $this->reporter()->submit($this->document($tenantId)), TaxReportNotSentReason::RetryLater, 'MAINTENANCE_MODE');
 
-        Log::shouldHaveReceived('error')->withArgs(static fn (string $message): bool => $message === 'invoicing_hu.nav.outage_started')->once();
+        $log->shouldHaveReceived('error')->withArgs(static fn (string $message): bool => $message === 'invoicing_hu.nav.outage_started')->once();
         $requests = count($fake->requests);
         $this->assertNotSent(fn () => $this->reporter()->submit($this->document($tenantId)), TaxReportNotSentReason::RetryLater, 'nav_outage');
         $this->assertCount($requests, $fake->requests);
@@ -295,13 +295,13 @@ final class NavInvoiceReporterTest extends TestCase
         $receipt = $this->reporter()->submit($this->document($tenantId));
 
         $this->assertSame('TRX000001', $receipt->reference);
-        Log::shouldHaveReceived('notice')->withArgs(static fn (string $message, array $context): bool => $message === 'invoicing_hu.nav.outage_ended' && ($context['duration_seconds'] ?? null) >= 30)->once();
+        $log->shouldHaveReceived('notice')->withArgs(static fn (string $message, array $context): bool => $message === 'invoicing_hu.nav.outage_ended' && ($context['duration_seconds'] ?? null) >= 30)->once();
     }
 
     public function test_repeated_server_errors_open_the_breaker_only_after_the_threshold(): void
     {
         [$tenantId, $fake] = $this->reportingTenant();
-        Log::spy();
+        $log = Log::spy();
         $fake->forcedError = 'SERVICE_UNAVAILABLE';
         $fake->forcedStatus = 503;
 
@@ -314,7 +314,7 @@ final class NavInvoiceReporterTest extends TestCase
         $this->assertNotSent(fn () => $this->reporter()->submit($this->document($tenantId)), TaxReportNotSentReason::RetryLater, 'SERVICE_UNAVAILABLE');
 
         $this->assertTrue(Cache::has('invoicing-hu:nav:breaker:test:open'));
-        Log::shouldHaveReceived('error')->withArgs(static fn (string $message): bool => $message === 'invoicing_hu.nav.outage_started')->once();
+        $log->shouldHaveReceived('error')->withArgs(static fn (string $message): bool => $message === 'invoicing_hu.nav.outage_started')->once();
     }
 
     public function test_authentication_failures_halt_the_report(): void
@@ -348,7 +348,7 @@ final class NavInvoiceReporterTest extends TestCase
     public function test_a_rejected_submission_is_logged_as_critical_and_retried_later(): void
     {
         [$tenantId, $fake] = $this->reportingTenant();
-        Log::spy();
+        $log = Log::spy();
         $fake->beforeResponse = function () use ($fake): void {
             if (($fake->requests[array_key_last($fake->requests)]['operation'] ?? '') === 'manageInvoice') {
                 $fake->forcedError = 'INVALID_REQUEST';
@@ -358,7 +358,7 @@ final class NavInvoiceReporterTest extends TestCase
 
         $this->assertNotSent(fn () => $this->reporter()->submit($this->document($tenantId)), TaxReportNotSentReason::RetryLater, 'INVALID_REQUEST');
 
-        Log::shouldHaveReceived('critical')->withArgs(static fn (string $message): bool => $message === 'invoicing_hu.nav.request_failed')->once();
+        $log->shouldHaveReceived('critical')->withArgs(static fn (string $message): bool => $message === 'invoicing_hu.nav.request_failed')->once();
         $this->assertSame(NavTransaction::FAILED, NavTransaction::query()->sole()->status);
         $this->assertSame([], $fake->transactions);
     }
@@ -497,7 +497,7 @@ final class NavInvoiceReporterTest extends TestCase
     public function test_no_secret_reaches_the_database_the_stored_xml_or_the_logs(): void
     {
         [$tenantId, $fake] = $this->reportingTenant();
-        Log::spy();
+        $log = Log::spy();
 
         $receipt = $this->reporter()->submit($this->document($tenantId));
         $this->reporter()->check($receipt);
@@ -509,7 +509,7 @@ final class NavInvoiceReporterTest extends TestCase
             $this->assertStringNotContainsString($secret, $dump);
         }
 
-        Log::shouldNotHaveReceived('critical');
+        $log->shouldNotHaveReceived('critical');
     }
 
     public function test_the_wired_profile_returns_the_nav_reporter(): void
