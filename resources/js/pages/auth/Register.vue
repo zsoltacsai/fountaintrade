@@ -4,6 +4,7 @@ import { Building2, Gift, Layers, Search } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
+import PostalCityChoices from '@/components/PostalCityChoices.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import { usePostalCityAutofill } from '@/composables/usePostalCityAutofill';
 import { dpa, login, privacy, terms } from '@/routes';
 import { taxpayerLookup } from '@/routes/core/registration';
 import { store } from '@/routes/register';
@@ -217,6 +219,16 @@ const euVatPlaceholder = computed((): string => {
 
     return typeof example === 'string' ? example : '';
 });
+
+const { candidates: cityCandidates, choose: chooseCity } =
+    usePostalCityAutofill({
+        country: () => form.headquarters_country,
+        postalCode: () => form.headquarters_postal_code ?? '',
+        city: () => form.headquarters_city ?? '',
+        setCity: (value) => {
+            form.headquarters_city = value;
+        },
+    });
 
 watch(
     () => form.country_code,
@@ -772,6 +784,10 @@ const submit = (): void => {
                                 name="headquarters_city"
                                 required
                                 data-test="register-city"
+                            />
+                            <PostalCityChoices
+                                :candidates="cityCandidates"
+                                @choose="chooseCity"
                             />
                             <InputError
                                 :message="form.errors.headquarters_city"
