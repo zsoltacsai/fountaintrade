@@ -10,7 +10,7 @@ use FountainTrade\Import\Models\ImportRunChange;
 use FountainTrade\Import\Reading\SourceRow;
 use FountainTrade\Import\Reading\TabularFile;
 use FountainTrade\Import\Support\CsvCell;
-use FountainTrade\Import\Support\IssueMessages;
+use FountainTrade\Import\Support\IssueSentences;
 use Generator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
@@ -34,19 +34,21 @@ final readonly class ErrorReport
             fwrite($out, "\xEF\xBB\xBF");
 
             $locale = $run->locale;
-            $header = [
+            $labels = IssueSentences::fieldLabels($target->fields(), $locale);
+
+            $file = $this->openSource($run);
+            $source = $file?->read($run->encoding ?? 'UTF-8', $run->delimiter ?? ';');
+            $pending = null;
+            $originalHeader = $source === null ? [] : $this->cellsFor($source, $run->header_row, $run->header_row, $pending);
+
+            fputcsv($out, array_map(static fn (string $cell): string => CsvCell::neutralize($cell), [
                 (string) __('import::import.report.row', [], $locale),
                 (string) __('import::import.report.field', [], $locale),
                 (string) __('import::import.report.code', [], $locale),
                 (string) __('import::import.report.message', [], $locale),
                 (string) __('import::import.report.severity', [], $locale),
-            ];
-
-            fputcsv($out, $header, ';', '"', '');
-
-            $file = $this->openSource($run);
-            $source = $file?->read($run->encoding ?? 'UTF-8', $run->delimiter ?? ';');
-            $pending = null;
+                ...$originalHeader,
+            ]), ';', '"', '');
 
             try {
                 foreach ($this->problems($run) as $row) {
@@ -59,11 +61,12 @@ final readonly class ErrorReport
                         }
 
                         $code = (string) ($issue['code'] ?? '');
+                        $field = isset($issue['field']) && is_string($issue['field']) && $issue['field'] !== '' ? $issue['field'] : null;
                         $line = [
                             (string) $row->row_number,
-                            (string) ($issue['field'] ?? ''),
+                            $field === null ? '' : ($labels[$field] ?? $field),
                             $code,
-                            IssueMessages::message($code, $target->module(), $locale),
+                            IssueSentences::sentence($code, $target->module(), (int) $row->row_number, $field, $labels, $locale),
                             (string) ($issue['severity'] ?? 'error'),
                             ...$cells,
                         ];

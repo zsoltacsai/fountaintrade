@@ -110,7 +110,22 @@ const baseRun = {
     validated: false,
 };
 
-async function mountRun(overrides: Record<string, unknown> = {}) {
+type ProblemRow = {
+    row_number: number;
+    outcome: string;
+    issues: {
+        code: string;
+        field: string | null;
+        severity: string;
+        message: string;
+        sentence: string;
+    }[];
+};
+
+async function mountRun(
+    overrides: Record<string, unknown> = {},
+    problems: ProblemRow[] = [],
+) {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
@@ -123,7 +138,7 @@ async function mountRun(overrides: Record<string, unknown> = {}) {
             { key: 'note', label: 'Note', required: false, is_key: false },
         ],
         target_options: [],
-        problems: { data: [], page: 1, has_more: false, filter: 'all' },
+        problems: { data: problems, page: 1, has_more: false, filter: 'all' },
         can: { manage: true },
         revert: {
             enabled: false,
@@ -238,5 +253,35 @@ describe('import wizard page', () => {
         });
 
         expect(host.querySelector('[data-slot="step-indicator"]')).toBeNull();
+    });
+
+    it('lists every problem as the sentence the server wrote', async () => {
+        const host = await mountRun(
+            {
+                status: 'validated',
+                validated: true,
+                mapping: { sku: 0, name: 1 },
+                rows: { ...baseRun.rows, total: 3, failed: 1 },
+            },
+            [
+                {
+                    row_number: 5,
+                    outcome: 'failed',
+                    issues: [
+                        {
+                            code: 'required_missing',
+                            field: 'sku',
+                            severity: 'error',
+                            message: 'A required value is missing.',
+                            sentence: 'Row 5 is missing SKU.',
+                        },
+                    ],
+                },
+            ],
+        );
+
+        const list = host.querySelector('[data-test="import-problems"]');
+
+        expect(list?.textContent).toContain('Row 5 is missing SKU.');
     });
 });

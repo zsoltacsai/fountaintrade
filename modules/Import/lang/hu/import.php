@@ -222,6 +222,13 @@ return [
             'file_hash' => 'Fájl ujjlenyomata (SHA-256)',
         ],
     ],
+    'sentences' => [
+        'required_missing' => 'A(z) :row. sorban hiányzik a(z) :field.',
+        'invalid_value' => 'A(z) :row. sorban a(z) :field értéke nem érvényes.',
+        'value_too_long' => 'A(z) :row. sorban a(z) :field értéke túl hosszú.',
+        'duplicate_key_in_file' => 'A(z) :row. sorban a(z) :field értéke korábban már szerepel a fájlban.',
+        'formula_like_value' => 'A(z) :row. sorban a(z) :field értéke képletjellel kezdődik; szövegként kerül be.',
+    ],
     'wizard' => [
         'label' => 'Az import lépései',
         'steps' => [

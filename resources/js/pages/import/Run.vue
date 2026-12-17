@@ -126,6 +126,7 @@ type Problem = {
         field: string | null;
         severity: string;
         message: string;
+        sentence: string;
     }[];
 };
 
@@ -359,13 +360,6 @@ const wizardSteps = computed(() => [
     { key: 'result', label: t('import::import.wizard.steps.result') },
 ]);
 
-const fieldLabels = computed(
-    () =>
-        Object.fromEntries(
-            props.fields.map((field) => [field.key, field.label]),
-        ) as Record<string, string>,
-);
-
 const missingRequired = computed(() =>
     missingRequiredFields(props.fields, mapping),
 );
@@ -415,18 +409,6 @@ const detectedSummary = computed(() => {
 const advancedOpen = computed(
     () => Boolean(props.preview?.error) || Boolean(props.profiles?.mismatch),
 );
-
-const problemSentence = (problem: Problem, issue: Problem['issues'][number]) =>
-    issue.field && fieldLabels.value[issue.field] !== undefined
-        ? t('import::import.wizard.problems.sentence', {
-              row: problem.row_number,
-              field: fieldLabels.value[issue.field],
-              message: issue.message,
-          })
-        : t('import::import.wizard.problems.sentence_plain', {
-              row: problem.row_number,
-              message: issue.message,
-          });
 
 const hasProfiles = computed(() => (props.profiles?.available.length ?? 0) > 0);
 
@@ -1655,7 +1637,7 @@ const sizeKb = computed(() =>
                                           )
                                 }}
                             </Badge>
-                            <span>{{ problemSentence(problem, issue) }}</span>
+                            <span>{{ issue.sentence }}</span>
                         </li>
                     </template>
                 </ul>

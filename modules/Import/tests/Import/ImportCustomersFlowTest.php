@@ -55,6 +55,17 @@ final class ImportCustomersFlowTest extends TestCase
         $this->actingAs($this->user)->postJson(route('import.runs.start', ['run' => $run->id]))->assertOk();
     }
 
+    private function fieldLabel(mixed $fields, string $key): string
+    {
+        foreach (is_array($fields) ? $fields : [] as $field) {
+            if (is_array($field) && ($field['key'] ?? null) === $key) {
+                return (string) ($field['label'] ?? '');
+            }
+        }
+
+        return '';
+    }
+
     private function csv(string ...$rows): string
     {
         return implode("\n", ['name;email;tax;city', ...$rows])."\n";
@@ -204,6 +215,68 @@ final class ImportCustomersFlowTest extends TestCase
 
         $this->assertSame(1, $run->refresh()->rows_skipped);
         $this->assertSame('Régi név', $this->customerValue($existing, 'name'));
+    }
+
+    public function test_problems_are_described_as_sentences_with_the_row_and_the_field_label(): void
+    {
+        $run = $this->validated($this->csv('Jó Anna;anna@example.com;;Győr', ';empty@example.com;;Győr', 'Kulcs Nélkül;;;Győr'));
+
+        $show = $this->actingAs($this->user)->getJson(route('import.runs.show', ['run' => $run->id]))->assertOk();
+        $nameLabel = $this->fieldLabel($show->json('fields'), 'name');
+        $issues = [];
+
+        foreach ($show->json('problems.data') as $problem) {
+            foreach ($problem['issues'] as $issue) {
+                $issues[$problem['row_number'].':'.$issue['code']] = $issue;
+            }
+        }
+
+        $this->assertSame(__('import::import.sentences.required_missing', ['row' => 3, 'field' => $nameLabel]), $issues['3:required_missing']['sentence']);
+        $this->assertStringContainsString('4', $issues['4:missing_key']['sentence']);
+        $this->assertStringContainsString($issues['4:missing_key']['message'], $issues['4:missing_key']['sentence']);
+    }
+
+    public function test_the_problem_sentences_stay_in_the_language_of_the_run(): void
+    {
+        $this->user->forceFill(['locale' => 'hu'])->save();
+        $run = $this->validated($this->csv(';empty@example.com;;Győr'));
+        $run->forceFill(['locale' => 'en'])->save();
+
+        $show = $this->actingAs($this->user)->getJson(route('import.runs.show', ['run' => $run->id]))->assertOk();
+        $issue = [];
+
+        foreach ((array) $show->json('problems.data.0.issues') as $candidate) {
+            if (is_array($candidate) && ($candidate['code'] ?? null) === 'required_missing') {
+                $issue = $candidate;
+            }
+        }
+
+        $englishLabel = (string) __('customers::import.fields.name', [], 'en');
+        $hungarianLabel = (string) __('customers::import.fields.name', [], 'hu');
+
+        $this->assertNotSame([], $issue);
+        $this->assertSame(__('import::import.sentences.required_missing', ['row' => 2, 'field' => $englishLabel], 'en'), $issue['sentence']);
+        $this->assertNotSame(__('import::import.sentences.required_missing', ['row' => 2, 'field' => $hungarianLabel], 'hu'), $issue['sentence']);
+        $this->assertSame(__('import::issues.required_missing', [], 'en'), $issue['message']);
+    }
+
+    public function test_the_error_report_repeats_the_original_header_and_explains_each_row(): void
+    {
+        $run = $this->validated($this->csv(';empty@example.com;;Győr'));
+        $show = $this->actingAs($this->user)->getJson(route('import.runs.show', ['run' => $run->id]))->assertOk();
+        $nameLabel = $this->fieldLabel($show->json('fields'), 'name');
+
+        $content = $this->actingAs($this->user)->get(route('import.runs.errors', ['run' => $run->id]))->assertOk()->streamedContent();
+        $lines = array_values(array_filter(explode("\n", str_replace("\r", '', substr($content, 3)))));
+        $header = str_getcsv($lines[0], ';', '"', '');
+        $row = str_getcsv($lines[1], ';', '"', '');
+
+        $this->assertSame(['name', 'email', 'tax', 'city'], array_slice($header, 5));
+        $this->assertSame('2', $row[0]);
+        $this->assertSame($nameLabel, $row[1]);
+        $this->assertSame('required_missing', $row[2]);
+        $this->assertSame(__('import::import.sentences.required_missing', ['row' => 2, 'field' => $nameLabel]), $row[3]);
+        $this->assertSame('empty@example.com', $row[6]);
     }
 
     public function test_invalid_rows_are_reported_with_codes_and_never_written(): void
