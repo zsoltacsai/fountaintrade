@@ -1,0 +1,2 @@
+- OI12 felület: a `invoicing-own::exports.ui.*` hu/en szövegek az export-űrlaphoz, a megerősítő párbeszédablakhoz, az exportlistához és a felhasználói dokumentáció letöltéséhez (a Súgó oldalon); háttér-változás nincs.
+- OI12 felület, QA-javítás: a magánszemély vevők adatának kapcsolója az export kérésében (`include_private_buyer_data`, az `invoicing_own_exports` új nullable oszlopa, a lista `meta` alapértelmezéssel), a letöltés előtti állapot-ellenőrzés, a felhasználói dokumentáció 1.0.1.

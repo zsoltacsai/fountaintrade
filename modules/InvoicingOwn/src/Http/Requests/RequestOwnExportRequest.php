@@ -21,6 +21,7 @@ final class RequestOwnExportRequest extends FormRequest
             'range_kind' => ['required', 'string', Rule::in(['date', 'number'])],
             'from' => ['required', 'string', 'max:64'],
             'to' => ['required', 'string', 'max:64'],
+            'include_private_buyer_data' => ['sometimes', 'boolean'],
         ];
     }
 }

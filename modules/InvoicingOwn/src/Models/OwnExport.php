@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $file_sha256
  * @property int|null $file_bytes
  * @property string|null $error_code
+ * @property bool|null $include_private_buyer_data
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable|null $started_at
  * @property CarbonImmutable|null $completed_at
@@ -56,6 +57,7 @@ final class OwnExport extends Model
     protected function casts(): array
     {
         return [
+            'include_private_buyer_data' => 'boolean',
             'created_at' => 'immutable_datetime',
             'started_at' => 'immutable_datetime',
             'completed_at' => 'immutable_datetime',

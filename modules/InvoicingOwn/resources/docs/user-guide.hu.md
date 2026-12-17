@@ -1,5 +1,5 @@
 ---
-version: 1.0.0
+version: 1.0.1
 features:
   - invoicing.own.show
   - invoicing.own.activate
@@ -66,7 +66,7 @@ Az exportok a háttérben készülnek, a kész fájl 7 napig tölthető le, utá
 
 - **Exportok listája** (`invoicing.own.exports.index`) és **állapota** (`invoicing.own.exports.show`): a legutóbbi exportok és a folyamatban lévő export állapota.
 - **Kérés** (`invoicing.own.exports.store`): két típus van.
-  - *Adóhatósági ellenőrzési adatszolgáltatás* (jogosultság: adatszolgáltatás megtekintése): a kiállított bizonylatok XML-jei egy ZIP-fájlban, dátumtartomány vagy sorszámtartomány szerint (a határok benne vannak a tartományban). Magánszemély vevő neve és címe az exportban szerepel. A formátum az online adatszolgáltatás sémája szerinti, műszaki javaslat; a végleges formátum megerősítésre vár.
+  - *Adóhatósági ellenőrzési adatszolgáltatás* (jogosultság: adatszolgáltatás megtekintése): a kiállított bizonylatok XML-jei egy ZIP-fájlban, dátumtartomány vagy sorszámtartomány szerint (a határok benne vannak a tartományban). Magánszemély vevő neve és címe az exportban alapból szerepel; az export indításakor a „Magánszemély vevők nevét és címét is tartalmazza” kapcsolóval kikapcsolható. A formátum az online adatszolgáltatás sémája szerinti, műszaki javaslat; a végleges formátum megerősítésre vár.
   - *Számla PDF-ek tömeges exportja* (jogosultság: számlák megtekintése): a bizonylatok PDF-jei egy ZIP-fájlban, jegyzékkel (fájlnév, sorszám, típus, dátum, pénznem, bruttó összeg, állapot, SHA-256 lenyomat). A jegyzék lenyomata megegyezik a bizonylathoz tárolt lenyomattal; eltérés esetén a fájl nem kerül a csomagba, és a jegyzék ezt jelzi.
 - **Letöltés** (`invoicing.own.exports.download`): csak a cég saját, kész, le nem járt exportja tölthető le; más cég exportja nem létezik a felhasználó számára.
 - Egyszerre típusonként egy export készülhet.

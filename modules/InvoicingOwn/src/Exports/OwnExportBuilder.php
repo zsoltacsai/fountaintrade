@@ -91,7 +91,7 @@ final readonly class OwnExportBuilder
         fputcsv($manifest, self::MANIFEST_HEADER, ',', '"', '');
 
         $counts = new ExportCounters;
-        $includePrivate = config('invoicing-own.exports.include_private_buyer_data') === true;
+        $includePrivate = $export->include_private_buyer_data ?? config('invoicing-own.exports.include_private_buyer_data') === true;
 
         $query->chunkById(max(1, (int) config('invoicing-own.exports.chunk_size')), function ($chunk) use ($export, $zip, $manifest, $directory, $includePrivate, $counts): void {
             foreach ($chunk as $document) {

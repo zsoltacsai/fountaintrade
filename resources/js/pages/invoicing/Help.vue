@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
-import { useI18n } from '@/composables/useI18n';
+import OwnExportPanel from '@/components/invoicing/OwnExportPanel.vue';
 import PageContainer from '@/components/PageContainer.vue';
+import { useI18n } from '@/composables/useI18n';
+import { usePermissions } from '@/composables/usePermissions';
 
 const { t } = useI18n();
+const { can } = usePermissions();
+
+const canAudit = can('invoicing.tax-reporting.view');
+const canPdf = can('invoicing.invoices.view');
 </script>
 
 <template>
@@ -21,5 +27,11 @@ const { t } = useI18n();
             <p>{{ t('invoicing::invoicing.help.lines') }}</p>
             <p>{{ t('invoicing::invoicing.help.permissions') }}</p>
         </div>
+
+        <OwnExportPanel
+            v-if="canAudit || canPdf"
+            :can-audit="canAudit"
+            :can-pdf="canPdf"
+        />
     </PageContainer>
 </template>

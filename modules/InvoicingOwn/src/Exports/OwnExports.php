@@ -46,7 +46,7 @@ final readonly class OwnExports
     /**
      * @throws ExportRefused
      */
-    public function request(User $actor, string $type, string $rangeKind, string $from, string $to, ?string $ip, ?string $userAgent): OwnExport
+    public function request(User $actor, string $type, string $rangeKind, string $from, string $to, ?string $ip, ?string $userAgent, ?bool $includePrivateBuyerData = null): OwnExport
     {
         $tenantId = $this->assertMayUse($actor, $type);
         $range = $this->resolveRange($tenantId, $rangeKind, trim($from), trim($to));
@@ -55,7 +55,11 @@ final readonly class OwnExports
             throw ExportRefused::because('audit_not_supported');
         }
 
-        $export = DB::transaction(function () use ($tenantId, $actor, $type, $rangeKind, $range): OwnExport {
+        $includePrivate = $type === OwnExport::TYPE_TAX_AUDIT
+            ? ($includePrivateBuyerData ?? $this->privateBuyerDataDefault())
+            : null;
+
+        $export = DB::transaction(function () use ($tenantId, $actor, $type, $rangeKind, $range, $includePrivate): OwnExport {
             DB::table('tenants')->where('id', $tenantId)->lockForUpdate()->value('id');
 
             $running = OwnExport::query()
@@ -77,6 +81,7 @@ final readonly class OwnExports
                 'range_from' => $range['from'],
                 'range_to' => $range['to'],
                 'series_id' => $range['series_id'],
+                'include_private_buyer_data' => $includePrivate,
                 'created_at' => now(),
             ]);
         });
@@ -89,13 +94,18 @@ final readonly class OwnExports
             actorId: $actor->id,
             subjectType: 'invoicing_own_exports',
             subjectId: $export->id,
-            context: ['type' => $type, 'range_kind' => $rangeKind, 'from' => $range['from'], 'to' => $range['to']],
+            context: ['type' => $type, 'range_kind' => $rangeKind, 'from' => $range['from'], 'to' => $range['to'], 'include_private_buyer_data' => $includePrivate],
             ip: $ip,
             userAgent: $userAgent,
             occurredAt: now()->toImmutable(),
         ));
 
         return $export;
+    }
+
+    public function privateBuyerDataDefault(): bool
+    {
+        return config('invoicing-own.exports.include_private_buyer_data') === true;
     }
 
     /**
