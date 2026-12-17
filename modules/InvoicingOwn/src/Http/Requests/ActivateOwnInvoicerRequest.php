@@ -15,7 +15,10 @@ final class ActivateOwnInvoicerRequest extends FormRequest
      */
     public function rules(): array
     {
-        $declarations = (array) config('invoicing-own.declarations', []);
+        $declarations = array_values(array_unique([
+            ...(array) config('invoicing-own.declarations', []),
+            ...array_merge([], ...array_values((array) config('invoicing-own.declarations_by_country', []))),
+        ]));
 
         return [
             'password' => ['required', 'string', 'max:255'],

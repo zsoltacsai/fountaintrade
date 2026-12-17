@@ -19,5 +19,6 @@ final readonly class DocumentBuyer
         public ?string $addressLine,
         public ?string $street,
         public ?string $houseNumber,
+        public ?string $state = null,
     ) {}
 }

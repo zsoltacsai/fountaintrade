@@ -18,6 +18,7 @@ return [
         'heading' => 'Country profile',
         'performs' => 'What the system does',
         'does_not_perform' => 'What the system does not do',
+        'notices' => 'Please note',
         'readiness' => 'Missing before issuing',
     ],
     'declarations' => [
@@ -28,6 +29,9 @@ return [
             'registered_in_online_invoicing' => 'I confirm that the company is registered in the tax authority online invoicing system where it is required.',
             'retention_is_tenant_responsibility' => 'I acknowledge that retaining the invoices for the legal period is the company\'s responsibility.',
             'buyer_consent_for_electronic_invoice' => 'I confirm that buyers have agreed to receive electronic invoices where this is required.',
+            'authorized_to_issue_invoices' => 'I confirm that I am authorised to issue invoices on behalf of the company.',
+            'tax_obligations_are_tenant_responsibility' => 'I acknowledge that determining the tax that applies to my sales and fulfilling the company\'s tax obligations is my responsibility; the system does not determine, report or pay any tax.',
+            'profile_confirmation_pending' => 'I understand that the United States invoice template has not been confirmed by a US tax adviser or lawyer, and that I must have the required invoice content and tax wording confirmed before I rely on it.',
         ],
     ],
     'password' => 'Confirm your password',

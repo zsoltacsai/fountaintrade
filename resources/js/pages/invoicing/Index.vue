@@ -65,6 +65,7 @@ type Invoice = {
     buyer_country_code: string;
     buyer_postal_code: string | null;
     buyer_city: string | null;
+    buyer_state: string | null;
     buyer_address_line: string | null;
     buyer_street: string | null;
     buyer_house_number: string | null;
@@ -142,6 +143,7 @@ const createForm = useForm({
     buyer_country_code: 'HU',
     buyer_postal_code: '',
     buyer_city: '',
+    buyer_state: '',
     buyer_address_line: '',
     buyer_street: '',
     buyer_house_number: '',
@@ -169,6 +171,7 @@ const editForm = useForm({
     buyer_country_code: 'HU',
     buyer_postal_code: '',
     buyer_city: '',
+    buyer_state: '',
     buyer_address_line: '',
     buyer_street: '',
     buyer_house_number: '',
@@ -244,6 +247,7 @@ const submitCreate = (): void => {
                 'buyer_tax_number',
                 'buyer_postal_code',
                 'buyer_city',
+                'buyer_state',
                 'buyer_address_line',
                 'buyer_street',
                 'buyer_house_number',
@@ -281,6 +285,7 @@ const startEdit = (invoice: Invoice): void => {
     editForm.buyer_country_code = invoice.buyer_country_code;
     editForm.buyer_postal_code = invoice.buyer_postal_code ?? '';
     editForm.buyer_city = invoice.buyer_city ?? '';
+    editForm.buyer_state = invoice.buyer_state ?? '';
     editForm.buyer_address_line = invoice.buyer_address_line ?? '';
     editForm.buyer_street = invoice.buyer_street ?? '';
     editForm.buyer_house_number = invoice.buyer_house_number ?? '';
@@ -346,6 +351,7 @@ const startModification = (invoice: Invoice): void => {
     createForm.buyer_country_code = invoice.buyer_country_code;
     createForm.buyer_postal_code = invoice.buyer_postal_code ?? '';
     createForm.buyer_city = invoice.buyer_city ?? '';
+    createForm.buyer_state = invoice.buyer_state ?? '';
     createForm.buyer_address_line = invoice.buyer_address_line ?? '';
     createForm.buyer_street = invoice.buyer_street ?? '';
     createForm.buyer_house_number = invoice.buyer_house_number ?? '';
@@ -535,6 +541,18 @@ const reconcileInvoice = (invoice: Invoice): void => {
                     v-model="createForm.buyer_city"
                 />
                 <InputError :message="createForm.errors.buyer_city" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="invoice-buyer-state">{{
+                    t('invoicing::invoicing.form.buyer_state')
+                }}</Label>
+                <Input
+                    id="invoice-buyer-state"
+                    v-model="createForm.buyer_state"
+                    maxlength="8"
+                />
+                <InputError :message="createForm.errors.buyer_state" />
             </div>
 
             <div class="grid gap-2">
@@ -855,6 +873,17 @@ const reconcileInvoice = (invoice: Invoice): void => {
                 }}</Label>
                 <Input id="edit-buyer-city" v-model="editForm.buyer_city" />
                 <InputError :message="editForm.errors.buyer_city" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="edit-buyer-state">{{
+                    t('invoicing::invoicing.form.buyer_state')
+                }}</Label>
+                <Input
+                    id="edit-buyer-state"
+                    v-model="editForm.buyer_state"
+                    maxlength="8"
+                />
+                <InputError :message="editForm.errors.buyer_state" />
             </div>
             <div class="grid gap-2">
                 <Label for="edit-buyer-address">{{

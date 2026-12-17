@@ -1,0 +1,21 @@
+{
+    "name": "invoicing-us",
+    "version": "2.0.0",
+    "description": "United States invoice country profile: document-only invoices with tenant-supplied tax rates and no tax-authority reporting.",
+    "requires": {
+        "core": "^2.0",
+        "invoicing": "^2.0"
+    },
+    "provides": ["invoice-country-profile"],
+    "permissions": [],
+    "plans": [],
+    "features": {
+        "invoicing-us.profile": {
+            "description": "United States invoice country profile for the tenant. The profile is registered only when the INVOICING_US_PROFILE_ENABLED switch is on; without the tenant flag the own invoicer cannot be activated.",
+            "since": "2.0.0"
+        }
+    },
+    "providers": [
+        "FountainTrade\\InvoicingUs\\Providers\\InvoicingUsServiceProvider"
+    ]
+}

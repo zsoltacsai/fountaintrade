@@ -146,6 +146,7 @@ final readonly class OwnInvoicerController
             'assurance' => $profile->assurance()->value,
             'performs' => array_map(__(...), $disclosure->performs),
             'does_not_perform' => array_map(__(...), $disclosure->doesNotPerform),
+            'notices' => array_map(__(...), $disclosure->notices),
             'readiness' => array_map(
                 static fn (ReadinessIssue $issue): array => ['code' => $issue->code, 'message' => __($issue->translationKey)],
                 $profile->readiness($tenantId),

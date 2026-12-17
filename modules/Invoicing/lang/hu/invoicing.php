@@ -49,6 +49,7 @@ return [
         'buyer_country' => 'Országkód',
         'buyer_postal_code' => 'Irányítószám',
         'buyer_city' => 'Város',
+        'buyer_state' => 'Állam (USA)',
         'buyer_address_line' => 'Cím',
         'buyer_street' => 'Utca, közterület neve',
         'buyer_house_number' => 'Házszám',

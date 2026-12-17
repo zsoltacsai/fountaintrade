@@ -226,8 +226,11 @@ final readonly class OwnInvoicerActivation
      */
     public function requiredDeclarations(): array
     {
+        $country = $this->sellerProfiles->current()?->countryCode;
+        $default = (array) config('invoicing-own.declarations', []);
+
         /** @var list<string> $declarations */
-        $declarations = array_values((array) config('invoicing-own.declarations', []));
+        $declarations = array_values($country === null ? $default : (array) config('invoicing-own.declarations_by_country.'.$country, $default));
 
         return $declarations;
     }

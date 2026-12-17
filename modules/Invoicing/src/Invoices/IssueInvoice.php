@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Invoices;
 
+use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
+use FountainTrade\Core\Contracts\Vat\VatCalculator;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
+use FountainTrade\Invoicing\Contracts\Country\DocumentDraft;
+use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfile;
+use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfileRegistry;
+use FountainTrade\Invoicing\Contracts\Country\TenantSuppliedTaxRates;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
@@ -35,6 +41,8 @@ final readonly class IssueInvoice
         private RevertRejectedInvoice $revertRejected,
         private ProviderFailureLog $failures,
         private RecordInvoiceProviderResult $recorder,
+        private InvoiceCountryProfileRegistry $countryProfiles,
+        private VatCalculator $vat,
     ) {}
 
     public function issue(Invoice $invoice, string $operationKey, ?int $actorId): InvoiceData
@@ -277,6 +285,39 @@ final readonly class IssueInvoice
         return $updated->toData();
     }
 
+    private function validateTenantSuppliedRates(Invoice $invoice, InvoiceSellerSnapshot $seller, InvoiceCountryProfile $profile): void
+    {
+        if ($profile->readiness($invoice->tenant_id) !== []) {
+            throw InvalidInvoice::providerUnavailable();
+        }
+
+        $data = $invoice->toData();
+
+        if ($profile->validate(DocumentDraft::fromInvoice($data, $seller)) !== []) {
+            throw InvalidInvoice::invalidVatTreatment();
+        }
+
+        $groups = [];
+
+        foreach ($data->lines as $line) {
+            $key = $line->vatRateBasisPoints.'|'.($line->vatRateCode ?? '');
+            $group = $groups[$key] ?? ['bp' => $line->vatRateBasisPoints, 'net' => 0, 'vat' => 0];
+            $groups[$key] = ['bp' => $group['bp'], 'net' => $group['net'] + $line->netTotal, 'vat' => $group['vat'] + $line->vatTotal];
+        }
+
+        foreach ($groups as $group) {
+            if ($group['net'] < 0) {
+                continue;
+            }
+
+            $expected = $this->vat->fromNet(Money::ofMinor($group['net'], $data->currencyCode), $group['bp'])->vat->amount;
+
+            if ($expected !== $group['vat']) {
+                throw InvalidInvoice::invalidVatTreatment();
+            }
+        }
+    }
+
     /** @param array<string, string|int|null> $sellerSnapshot */
     private function validateVatTreatments(Invoice $invoice, array $sellerSnapshot): void
     {
@@ -285,6 +326,14 @@ final readonly class IssueInvoice
         }
 
         $seller = InvoiceSellerSnapshot::fromArray($sellerSnapshot);
+
+        $profile = $this->countryProfiles->find($seller->countryCode);
+
+        if ($profile instanceof TenantSuppliedTaxRates) {
+            $this->validateTenantSuppliedRates($invoice, $seller, $profile);
+
+            return;
+        }
 
         foreach ($invoice->lines as $line) {
             if ($line->vat_rate_code === null) {

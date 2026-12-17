@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $buyer_country_code
  * @property string|null $buyer_postal_code
  * @property string|null $buyer_city
+ * @property string|null $buyer_state
  * @property string|null $buyer_address_line
  * @property string|null $buyer_street
  * @property string|null $buyer_house_number
@@ -79,6 +80,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'buyer_country_code',
     'buyer_postal_code',
     'buyer_city',
+    'buyer_state',
     'buyer_address_line',
     'buyer_street',
     'buyer_house_number',
@@ -180,6 +182,7 @@ final class Invoice extends Model
             buyerCountryCode: $this->buyer_country_code,
             buyerPostalCode: $this->buyer_postal_code,
             buyerCity: $this->buyer_city,
+            buyerState: $this->buyer_state,
             buyerAddressLine: $this->buyer_address_line,
             buyerStreet: $this->buyer_street,
             buyerHouseNumber: $this->buyer_house_number,

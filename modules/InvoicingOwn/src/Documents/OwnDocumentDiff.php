@@ -14,6 +14,7 @@ final class OwnDocumentDiff
         'buyer.country',
         'buyer.postal_code',
         'buyer.city',
+        'buyer.state',
         'buyer.address_line',
         'buyer.street',
         'buyer.house_number',

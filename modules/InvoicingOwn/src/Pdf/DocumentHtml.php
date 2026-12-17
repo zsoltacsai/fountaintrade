@@ -19,6 +19,7 @@ final readonly class DocumentHtml
         'buyer.country' => 'invoicing-own::pdf.fields.buyer_country',
         'buyer.postal_code' => 'invoicing-own::pdf.fields.buyer_postal_code',
         'buyer.city' => 'invoicing-own::pdf.fields.buyer_city',
+        'buyer.state' => 'invoicing-own::pdf.fields.buyer_state',
         'buyer.address_line' => 'invoicing-own::pdf.fields.buyer_address_line',
         'buyer.street' => 'invoicing-own::pdf.fields.buyer_street',
         'buyer.house_number' => 'invoicing-own::pdf.fields.buyer_house_number',
@@ -53,6 +54,7 @@ final readonly class DocumentHtml
         $document = (array) ($payload['document'] ?? []);
         $totals = (array) ($payload['totals'] ?? []);
         $branding = (array) ($payload['branding'] ?? []);
+        $namedTaxes = array_key_exists('tax_name', (array) ($payload['template']['label_keys'] ?? []));
 
         return view('invoicing-own::pdf.document', [
             'locale' => $locale,
@@ -73,7 +75,7 @@ final readonly class DocumentHtml
             'currency' => $currency,
             'seller' => [
                 'name' => (string) ($seller['legalName'] ?? ''),
-                'address' => $this->address([$seller['postalCode'] ?? null, $seller['city'] ?? null, $seller['streetName'] ?? null, $seller['streetType'] ?? null, $seller['houseNumber'] ?? null]),
+                'address' => $this->sellerAddress($seller),
                 'tax_number' => $this->nullableString($seller['taxNumber'] ?? null),
                 'eu_vat_number' => $this->nullableString($seller['euVatNumber'] ?? null),
                 'bank_account' => $this->nullableString($seller['bankAccount'] ?? null),
@@ -82,13 +84,14 @@ final readonly class DocumentHtml
             ],
             'buyer' => [
                 'name' => (string) ($buyer['name'] ?? ''),
-                'address' => $this->address([$buyer['postal_code'] ?? null, $buyer['city'] ?? null, $buyer['address_line'] ?? null, $buyer['street'] ?? null, $buyer['house_number'] ?? null]),
+                'address' => $this->buyerAddress($buyer),
                 'tax_number' => $this->nullableString($buyer['tax_number'] ?? null),
                 'eu_vat_number' => $this->nullableString($buyer['eu_vat_number'] ?? null),
             ],
             'lines' => $this->lines($payload, $locale, $money),
+            'summaryRateLabel' => $namedTaxes ? $labels['tax_name'] : $labels['vat_rate'],
             'summary' => array_map(fn (array $row): array => [
-                'vat_rate' => $this->rate((int) ($row['vat_rate_bp'] ?? 0), $locale),
+                'vat_rate' => $this->summaryRate($row, $namedTaxes, $locale),
                 'net' => $money($row['net'] ?? 0),
                 'vat' => $money($row['tax'] ?? 0),
                 'gross' => $money($row['gross'] ?? 0),
@@ -164,6 +167,7 @@ final readonly class DocumentHtml
             'vat' => (string) trans('invoicing-own::pdf.labels.vat', [], $locale),
             'gross' => (string) trans('invoicing-own::pdf.labels.gross', [], $locale),
             'vat_summary' => (string) trans('invoicing-own::pdf.labels.vat_summary', [], $locale),
+            'tax_name' => '',
             'total' => (string) trans('invoicing-own::pdf.labels.total', [], $locale),
             'note' => (string) trans('invoicing-own::pdf.labels.note', [], $locale),
             'page' => (string) trans('invoicing-own::pdf.labels.page', [], $locale),
@@ -433,6 +437,58 @@ final readonly class DocumentHtml
         $rate = $this->intl->formatNumber((float) ($block['rate'] ?? 0), $locale, 2, 6);
 
         return sprintf('1 %s = %s %s (%s, %s)', $currency, $rate, $taxCurrency, $name, (string) ($block['date'] ?? ''));
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $row
+     */
+    private function summaryRate(array $row, bool $namedTaxes, string $locale): string
+    {
+        $rate = $this->rate((int) ($row['vat_rate_bp'] ?? 0), $locale);
+        $code = $row['vat_rate_code'] ?? null;
+
+        if (! $namedTaxes || ! is_string($code) || $code === '') {
+            return $rate;
+        }
+
+        return ucfirst(str_replace(['_', '-'], ' ', $code)).' '.$rate;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $buyer
+     */
+    private function buyerAddress(array $buyer): string
+    {
+        $state = $this->nullableString($buyer['state'] ?? null);
+
+        if ($state === null) {
+            return $this->address([$buyer['postal_code'] ?? null, $buyer['city'] ?? null, $buyer['address_line'] ?? null, $buyer['street'] ?? null, $buyer['house_number'] ?? null]);
+        }
+
+        return implode(', ', array_filter([
+            $this->address([$buyer['address_line'] ?? null, $buyer['street'] ?? null, $buyer['house_number'] ?? null]),
+            $this->address([$buyer['city'] ?? null]),
+            $this->address([$state, $buyer['postal_code'] ?? null]),
+        ], static fn (string $part): bool => $part !== ''));
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $seller
+     */
+    private function sellerAddress(array $seller): string
+    {
+        $state = $this->nullableString($seller['state'] ?? null);
+        $street = [$seller['houseNumber'] ?? null, $seller['streetName'] ?? null, $seller['streetType'] ?? null];
+
+        if ($state === null) {
+            return $this->address([$seller['postalCode'] ?? null, $seller['city'] ?? null, $seller['streetName'] ?? null, $seller['streetType'] ?? null, $seller['houseNumber'] ?? null]);
+        }
+
+        return implode(', ', array_filter([
+            $this->address($street),
+            $this->address([$seller['city'] ?? null]),
+            $this->address([$state, $seller['postalCode'] ?? null]),
+        ], static fn (string $part): bool => $part !== ''));
     }
 
     private function rate(int $basisPoints, string $locale): string

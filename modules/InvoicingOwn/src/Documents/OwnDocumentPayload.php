@@ -96,6 +96,7 @@ final class OwnDocumentPayload
             'address_line' => $buyer->addressLine,
             'street' => $buyer->street,
             'house_number' => $buyer->houseNumber,
+            ...($buyer->state === null ? [] : ['state' => $buyer->state]),
         ];
     }
 }

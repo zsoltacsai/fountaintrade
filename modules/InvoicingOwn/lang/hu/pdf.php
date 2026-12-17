@@ -65,6 +65,7 @@ return [
         'buyer_taxpayer_status' => 'Vevő adóalanyisága',
         'buyer_country' => 'Vevő országa',
         'buyer_postal_code' => 'Vevő irányítószáma',
+        'buyer_state' => 'Vevő állama',
         'buyer_city' => 'Vevő települése',
         'buyer_address_line' => 'Vevő címe',
         'buyer_street' => 'Vevő közterülete',

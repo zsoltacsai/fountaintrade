@@ -64,6 +64,7 @@ final readonly class DocumentDraft
                 addressLine: $invoice->buyerAddressLine,
                 street: $invoice->buyerStreet,
                 houseNumber: $invoice->buyerHouseNumber,
+                state: $invoice->buyerState,
             ),
             currencyCode: $invoice->currencyCode,
             exchangeRate: $invoice->exchangeRate === null || $invoice->exchangeRateSource === null || $invoice->exchangeRateDate === null
@@ -86,9 +87,9 @@ final readonly class DocumentDraft
         );
     }
 
-    public function taxCurrencyConverter(string $taxCurrency): ?TaxCurrencyConverter
+    public function taxCurrencyConverter(?string $taxCurrency): ?TaxCurrencyConverter
     {
-        if ($this->exchangeRate === null || $this->currencyCode === $taxCurrency) {
+        if ($taxCurrency === null || $this->exchangeRate === null || $this->currencyCode === $taxCurrency) {
             return null;
         }
 
