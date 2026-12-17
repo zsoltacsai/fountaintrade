@@ -468,12 +468,17 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
 
     private function xmlFor(IssuedDocumentData $document): string
     {
-        if ($document->document->type !== InvoiceType::Normal) {
+        $correction = $document->correction;
+        $original = $document->originalDocumentNumber;
+
+        if ($document->document->type !== InvoiceType::Normal && ($correction === null || $original === null)) {
             throw TaxReportNotSent::retryLater('operation_not_supported');
         }
 
         try {
-            return $this->builder->build($document->document, $document->documentNumber);
+            return $correction !== null && $original !== null && $document->document->type !== InvoiceType::Normal
+                ? $this->builder->buildCorrection($document->document, $document->documentNumber, $original, $correction)
+                : $this->builder->build($document->document, $document->documentNumber);
         } catch (InvoiceDataUnbuildable $unbuildable) {
             Log::error('invoicing_hu.nav.xml_unbuildable', ['tenant_id' => $document->document->tenantId, 'problems' => $unbuildable->problems]);
 
@@ -493,7 +498,13 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
             $hash = strtoupper($document->pdfSha3512);
         }
 
-        return new NavInvoiceOperation(NavInvoiceOperation::CREATE, $xml, $hash);
+        $kind = match ($document->document->type) {
+            InvoiceType::Normal => NavInvoiceOperation::CREATE,
+            InvoiceType::Modification => NavInvoiceOperation::MODIFY,
+            InvoiceType::Storno => NavInvoiceOperation::STORNO,
+        };
+
+        return new NavInvoiceOperation($kind, $xml, $hash);
     }
 
     private function credentials(NavEnvironment $environment): NavTechnicalUserCredentials
