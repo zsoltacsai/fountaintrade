@@ -27,7 +27,7 @@ final class ReconcileCommand extends Command
             return self::SUCCESS;
         }
 
-        $tenantId = is_string($option) && ctype_digit($option) ? DB::table('channels_connections')->where('id', (int) $option)->value('tenant_id') : null;
+        $tenantId = ctype_digit($option) ? DB::table('channels_connections')->where('id', (int) $option)->value('tenant_id') : null;
 
         if ($tenantId === null) {
             $this->error('Unknown connection.');

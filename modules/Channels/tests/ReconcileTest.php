@@ -50,7 +50,7 @@ final class ReconcileTest extends TestCase
     private int $locationId;
 
     /**
-     * @var array<string, int>
+     * @var array<int, int>
      */
     private array $links = [];
 
@@ -61,7 +61,7 @@ final class ReconcileTest extends TestCase
     }
 
     /**
-     * @param  array<string, array{stock?: string, price?: int, sku?: string}>  $remote
+     * @param  array<int, array{stock?: string, price?: int, sku?: string}>  $remote
      * @param  list<string>  $absent
      */
     private function world(array $remote = [], array $absent = [], bool $live = true, int $count = 10, bool $priceSync = false): void
@@ -75,7 +75,7 @@ final class ReconcileTest extends TestCase
                 continue;
             }
 
-            $products[] = new RemoteProduct($key, null, $remote[$key]['sku'] ?? 'SKU-'.$key, 'Shop '.$key, true, $remote[$key]['stock'] ?? '0', $remote[$key]['price'] ?? 1300);
+            $products[] = new RemoteProduct($key, null, $remote[$id]['sku'] ?? 'SKU-'.$key, 'Shop '.$key, true, $remote[$id]['stock'] ?? '0', $remote[$id]['price'] ?? 1300);
         }
 
         $this->prepareConnections(new StoreScenario(products: $products));
@@ -112,7 +112,7 @@ final class ReconcileTest extends TestCase
                 'matched_by' => 'sku',
             ]);
             $link->forceFill(['stock_synced_hash' => sha1('0'), 'price_synced_hash' => sha1('1300|HUF|gross')])->save();
-            $this->links[(string) $id] = $link->id;
+            $this->links[$id] = $link->id;
         }
     }
 
@@ -124,14 +124,14 @@ final class ReconcileTest extends TestCase
         return $run;
     }
 
-    private function link(string $externalId): ProductLink
+    private function link(int $externalId): ProductLink
     {
         return ProductLink::query()->findOrFail($this->links[$externalId]);
     }
 
     public function test_a_stock_changed_by_hand_in_the_store_is_corrected_and_logged(): void
     {
-        $this->world(['103' => ['stock' => '9']]);
+        $this->world([103 => ['stock' => '9']]);
         Event::fake([ProductLinksChanged::class]);
 
         $run = $this->reconcile();
@@ -140,11 +140,11 @@ final class ReconcileTest extends TestCase
         $this->assertSame(1, $run->summary['stock_drift']);
         $this->assertSame(1, $run->summary['drift']);
         $this->assertSame(10, $run->items_total);
-        $this->assertNull($this->link('103')->stock_synced_hash);
-        $this->assertSame(sha1('0'), $this->link('104')->stock_synced_hash);
+        $this->assertNull($this->link(103)->stock_synced_hash);
+        $this->assertSame(sha1('0'), $this->link(104)->stock_synced_hash);
         $items = OutboundItem::query()->where('kind', 'stock')->get();
         $this->assertCount(1, $items);
-        $this->assertSame($this->links['103'], $items[0]->link_id);
+        $this->assertSame($this->links[103], $items[0]->link_id);
         $this->assertSame(OutboundItem::DIRTY, $items[0]->status);
         Event::assertDispatched(ProductLinksChanged::class, static fn (ProductLinksChanged $event): bool => $event->action === 'drift_corrected' && $event->count === 1);
     }
@@ -157,41 +157,41 @@ final class ReconcileTest extends TestCase
 
         $this->assertSame(0, $run->summary['drift']);
         $this->assertSame(0, OutboundItem::query()->count());
-        $this->assertSame(sha1('0'), $this->link('101')->stock_synced_hash);
+        $this->assertSame(sha1('0'), $this->link(101)->stock_synced_hash);
     }
 
     public function test_fields_owned_by_the_store_are_left_alone(): void
     {
-        $this->world(['102' => ['stock' => '9', 'price' => 777]], live: false);
+        $this->world([102 => ['stock' => '9', 'price' => 777]], live: false);
 
         $run = $this->reconcile();
 
         $this->assertSame(0, $run->summary['drift']);
-        $this->assertSame(sha1('0'), $this->link('102')->stock_synced_hash);
-        $this->assertSame(sha1('1300|HUF|gross'), $this->link('102')->price_synced_hash);
+        $this->assertSame(sha1('0'), $this->link(102)->stock_synced_hash);
+        $this->assertSame(sha1('1300|HUF|gross'), $this->link(102)->price_synced_hash);
     }
 
     public function test_a_price_changed_in_the_store_is_left_alone_when_the_price_sync_is_off(): void
     {
-        $this->world(['105' => ['price' => 777]], priceSync: false);
+        $this->world([105 => ['price' => 777]], priceSync: false);
 
         $run = $this->reconcile();
 
         $this->assertSame(0, $run->summary['price_drift']);
-        $this->assertSame(sha1('1300|HUF|gross'), $this->link('105')->price_synced_hash);
+        $this->assertSame(sha1('1300|HUF|gross'), $this->link(105)->price_synced_hash);
         $this->assertSame(0, OutboundItem::query()->where('kind', 'price')->count());
     }
 
     public function test_a_price_changed_by_hand_is_corrected_when_the_price_belongs_to_vendolum(): void
     {
-        $this->world(['105' => ['price' => 777]], priceSync: true);
+        $this->world([105 => ['price' => 777]], priceSync: true);
 
         $run = $this->reconcile();
 
         $this->assertSame(1, $run->summary['price_drift']);
-        $this->assertNull($this->link('105')->price_synced_hash);
-        $this->assertSame(sha1('1300|HUF|gross'), $this->link('106')->price_synced_hash);
-        $this->assertSame([$this->links['105']], OutboundItem::query()->where('kind', 'price')->pluck('link_id')->all());
+        $this->assertNull($this->link(105)->price_synced_hash);
+        $this->assertSame(sha1('1300|HUF|gross'), $this->link(106)->price_synced_hash);
+        $this->assertSame([$this->links[105]], OutboundItem::query()->where('kind', 'price')->pluck('link_id')->all());
     }
 
     public function test_a_link_whose_store_product_disappeared_becomes_broken_and_recovers(): void
@@ -201,39 +201,39 @@ final class ReconcileTest extends TestCase
         $run = $this->reconcile();
 
         $this->assertSame(1, $run->summary['missing']);
-        $this->assertSame(LinkStatus::Broken, $this->link('104')->status);
-        $this->assertSame('remote_missing', $this->link('104')->warning);
-        $this->assertSame(LinkStatus::Linked, $this->link('105')->status);
+        $this->assertSame(LinkStatus::Broken, $this->link(104)->status);
+        $this->assertSame('remote_missing', $this->link(104)->warning);
+        $this->assertSame(LinkStatus::Linked, $this->link(105)->status);
 
         $this->connector->useProducts([...$this->connector->storedProducts(), new RemoteProduct('104', null, 'SKU-104', 'Shop 104', true, '0')]);
 
         $again = $this->reconcile();
 
         $this->assertSame(1, $again->summary['restored']);
-        $this->assertSame(LinkStatus::Linked, $this->link('104')->status);
-        $this->assertNull($this->link('104')->warning);
+        $this->assertSame(LinkStatus::Linked, $this->link(104)->status);
+        $this->assertNull($this->link(104)->warning);
     }
 
     public function test_a_changed_sku_of_the_store_is_taken_over(): void
     {
-        $this->world(['107' => ['sku' => 'NEW-107']]);
+        $this->world([107 => ['sku' => 'NEW-107']]);
 
         $run = $this->reconcile();
 
         $this->assertSame(1, $run->summary['sku_changed']);
-        $this->assertSame('NEW-107', $this->link('107')->external_sku);
+        $this->assertSame('NEW-107', $this->link(107)->external_sku);
     }
 
     public function test_a_drift_above_the_limit_stops_the_run_and_asks_for_confirmation(): void
     {
-        $this->world(['101' => ['stock' => '5'], '102' => ['stock' => '6'], '103' => ['stock' => '7']]);
+        $this->world([101 => ['stock' => '5'], 102 => ['stock' => '6'], 103 => ['stock' => '7']]);
 
         $run = $this->reconcile();
 
         $this->assertSame(SyncRun::READY, $run->status);
         $this->assertSame(1, $run->summary['halted']);
         $this->assertSame(3, $run->summary['drift']);
-        $this->assertSame(sha1('0'), $this->link('101')->stock_synced_hash);
+        $this->assertSame(sha1('0'), $this->link(101)->stock_synced_hash);
         $this->assertSame(0, OutboundItem::query()->count());
         $this->assertSame(1, DB::table('core_notifications')->count());
         $this->assertTrue($this->app->make(Reconciler::class)->halted($this->connectionId));
@@ -241,7 +241,7 @@ final class ReconcileTest extends TestCase
 
     public function test_the_confirmation_applies_the_halted_run(): void
     {
-        $this->world(['101' => ['stock' => '5'], '102' => ['stock' => '6'], '103' => ['stock' => '7']]);
+        $this->world([101 => ['stock' => '5'], 102 => ['stock' => '6'], 103 => ['stock' => '7']]);
         $this->reconcile();
 
         $this->app->make(Reconciler::class)->request($this->connectionId, true);
@@ -251,7 +251,7 @@ final class ReconcileTest extends TestCase
         $run = $this->reconcile(true);
 
         $this->assertSame(SyncRun::CLOSED, $run->status);
-        $this->assertNull($this->link('101')->stock_synced_hash);
+        $this->assertNull($this->link(101)->stock_synced_hash);
         $this->assertSame(3, OutboundItem::query()->where('kind', 'stock')->count());
         $this->assertFalse($this->app->make(Reconciler::class)->halted($this->connectionId));
     }
@@ -309,14 +309,14 @@ final class ReconcileTest extends TestCase
 
     public function test_a_store_failure_ends_the_run_without_changes(): void
     {
-        $this->world(['101' => ['stock' => '5']]);
+        $this->world([101 => ['stock' => '5']]);
         $this->connector->failure = ConnectorFailureReason::Unavailable;
 
         $run = $this->reconcile();
 
         $this->assertSame(SyncRun::FAILED, $run->status);
         $this->assertSame('unavailable', $run->error_code);
-        $this->assertSame(sha1('0'), $this->link('101')->stock_synced_hash);
+        $this->assertSame(sha1('0'), $this->link(101)->stock_synced_hash);
     }
 
     public function test_only_one_run_is_active_per_connection(): void
@@ -344,7 +344,7 @@ final class ReconcileTest extends TestCase
 
     public function test_the_service_enforces_the_tenant_the_flag_the_plan_and_the_role(): void
     {
-        $this->world(['101' => ['stock' => '5']]);
+        $this->world([101 => ['stock' => '5']]);
         [$other, $otherOwner] = $this->tenantWithMember();
         $this->actAsTenant($other);
         $this->actingAs($otherOwner);
@@ -360,7 +360,7 @@ final class ReconcileTest extends TestCase
         $this->assertReason('module_not_entitled', fn () => $this->app->make(Reconciler::class)->request($this->connectionId, false));
 
         $this->actAsTenant($this->tenantId);
-        $this->assertSame(sha1('0'), $this->link('101')->stock_synced_hash);
+        $this->assertSame(sha1('0'), $this->link(101)->stock_synced_hash);
         $this->actingAs($this->addMember($this->tenantId, SystemRole::Cashier));
 
         try {
