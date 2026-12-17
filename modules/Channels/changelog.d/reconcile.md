@@ -1,0 +1,1 @@
+- Napi egyeztetés (`Reconciler`, `ft:channels:reconcile`): eltűnt bolti termék, cikkszám-változás, a Vendolum-oldali mező eltérésének javítása, megállás 20% fölött megerősítéssel, a webhook-állapot ellenőrzése és javítása (`ChannelConnector::listWebhooks()`), nem párosított termékek számlálója a monitoron.

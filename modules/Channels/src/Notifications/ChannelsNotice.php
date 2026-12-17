@@ -18,6 +18,7 @@ final class ChannelsNotice extends Notification
         'order_changed_after_approval' => ['channels::channels.notifications.order_changed_after_approval.title', 'channels::channels.notifications.order_changed_after_approval.body'],
         'connection_auth_failed' => ['channels::channels.notifications.connection_auth_failed.title', 'channels::channels.notifications.connection_auth_failed.body'],
         'connection_degraded' => ['channels::channels.notifications.connection_degraded.title', 'channels::channels.notifications.connection_degraded.body'],
+        'reconcile_halted' => ['channels::channels.notifications.reconcile_halted.title', 'channels::channels.notifications.reconcile_halted.body'],
         'outbound_failed_items' => ['channels::channels.notifications.outbound_failed_items.title', 'channels::channels.notifications.outbound_failed_items.body'],
     ];
 

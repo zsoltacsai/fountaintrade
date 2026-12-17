@@ -354,6 +354,21 @@ final readonly class WooCommerceConnector implements ChannelConnector
         return $registered;
     }
 
+    public function listWebhooks(ConnectionAccess $access): array
+    {
+        $hooks = [];
+
+        foreach (array_values($this->client->get($access, 'webhooks', ['per_page' => self::BATCH_SIZE, 'status' => 'all', 'orderby' => 'id', 'order' => 'asc'])->body) as $row) {
+            if (! is_array($row) || ! is_scalar($row['id'] ?? null) || preg_match('/^\d{1,12}$/', (string) $row['id']) !== 1 || ! is_string($row['topic'] ?? null)) {
+                continue;
+            }
+
+            $hooks[] = new RemoteWebhook((string) $row['id'], $row['topic'], ($row['status'] ?? null) === 'active', is_string($row['delivery_url'] ?? null) ? $row['delivery_url'] : null);
+        }
+
+        return $hooks;
+    }
+
     public function removeWebhooks(ConnectionAccess $access, array $externalIds): void
     {
         $failure = null;

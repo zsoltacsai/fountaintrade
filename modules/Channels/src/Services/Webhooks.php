@@ -127,7 +127,24 @@ final readonly class Webhooks
     public function rotate(int $connectionId): void
     {
         $this->gate->authorize(self::FLAG, Connections::MANAGE);
+        $this->rotateNow($connectionId);
+    }
 
+    public function repair(int $connectionId): bool
+    {
+        $this->gate->assert(self::FLAG);
+
+        try {
+            $this->rotateNow($connectionId);
+        } catch (InvalidChannelOperation) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function rotateNow(int $connectionId): void
+    {
         $key = bin2hex(random_bytes(16));
         $secret = bin2hex(random_bytes(32));
 

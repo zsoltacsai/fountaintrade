@@ -52,6 +52,13 @@ interface ChannelConnector
     public function registerWebhooks(ConnectionAccess $access, string $callbackUrl, #[SensitiveParameter] string $secret): array;
 
     /**
+     * @return list<RemoteWebhook>
+     *
+     * @throws ConnectorFailure
+     */
+    public function listWebhooks(ConnectionAccess $access): array;
+
+    /**
      * @param  list<string>  $externalIds
      *
      * @throws ConnectorFailure

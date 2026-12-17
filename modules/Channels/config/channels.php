@@ -10,4 +10,5 @@ return [
     'sync_run_retention_days' => 90,
     'alert_interval_minutes' => 60,
     'degraded_alert_after_hours' => 24,
+    'reconcile_interval_hours' => 24,
 ];
