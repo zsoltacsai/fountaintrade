@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use Tests\TestCase;
 
 final class OwnExportTest extends TestCase
@@ -201,6 +202,42 @@ final class OwnExportTest extends TestCase
         $entitlements->forget($tenantId);
         $this->assertRefused('package_not_entitled', fn () => $this->exports()->request($owner, OwnExport::TYPE_TAX_AUDIT, 'date', '2026-12-01', '2026-12-01', null, null));
         $this->assertSame(0, OwnExport::query()->count());
+    }
+
+    public function test_listing_the_exports_needs_the_flag_and_the_package_as_well(): void
+    {
+        [$tenantId, , $owner] = $this->reportingTenant();
+        $this->issueDatedInvoices($tenantId, 'exp-list', ['2026-12-01']);
+        $this->exports()->request($owner, OwnExport::TYPE_TAX_AUDIT, 'date', '2026-12-01', '2026-12-01', null, null);
+        $this->assertCount(1, $this->exports()->recent($owner));
+
+        $this->disableFeature('invoicing-own.provider');
+        $this->assertRefused('feature_disabled', fn () => $this->exports()->recent($owner));
+        $this->enableFeature('invoicing-own.provider');
+
+        $entitlements = $this->app->make(Entitlements::class);
+        $entitlements->disableModuleForTenant($tenantId, OwnIssuanceGate::MODULE);
+        $entitlements->forget($tenantId);
+        $this->assertRefused('package_not_entitled', fn () => $this->exports()->recent($owner));
+    }
+
+    public function test_a_failed_write_to_the_disk_fails_the_export_instead_of_marking_it_ready(): void
+    {
+        [$tenantId, , $owner] = $this->reportingTenant();
+        $this->issueDatedInvoices($tenantId, 'exp-write', ['2026-12-01']);
+        $failing = Mockery::mock(Storage::disk('s3'));
+        $failing->shouldReceive('put')->once()->andReturn(false);
+        Storage::set('s3', $failing);
+        $export = $this->exports()->request($owner, OwnExport::TYPE_TAX_AUDIT, 'date', '2026-12-01', '2026-12-01', null, null);
+
+        $export = $this->buildExport($export);
+
+        $this->assertSame(OwnExport::FAILED, $export->status);
+        $this->assertSame('generation_failed', $export->error_code);
+        $this->assertNull($export->file_path);
+        $this->assertNull($export->expires_at);
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'invoicing-own.export.failed')->where('tenant_id', $tenantId)->count());
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'invoicing-own.export.completed')->count());
     }
 
     public function test_a_country_profile_without_an_audit_source_cannot_export_audit_data(): void

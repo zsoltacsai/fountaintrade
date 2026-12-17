@@ -126,9 +126,13 @@ final readonly class OwnExportBuilder
         $path = sprintf('tenants/%d/invoicing-own/exports/%d.zip', $export->tenant_id, $export->id);
 
         try {
-            Storage::disk((string) config('invoicing-own.exports.disk'))->put($path, $stream);
+            $stored = Storage::disk((string) config('invoicing-own.exports.disk'))->put($path, $stream);
         } finally {
             fclose($stream);
+        }
+
+        if ($stored === false) {
+            throw new RuntimeException('The export archive cannot be stored.');
         }
 
         $export->forceFill([

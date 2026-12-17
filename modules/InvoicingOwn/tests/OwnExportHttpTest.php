@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingOwn\Tests;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\InvoicingOwn\Models\OwnExport;
+use FountainTrade\InvoicingOwn\Providers\OwnIssuanceGate;
 use FountainTrade\InvoicingOwn\Tests\Concerns\ReadsOwnExports;
 use FountainTrade\InvoicingOwn\Tests\Fakes\StubCountryProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,6 +91,17 @@ final class OwnExportHttpTest extends TestCase
 
         $this->actingAs($owner)->get(route('invoicing.own.exports.download', $export->id))->assertStatus(410);
         $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'invoicing-own.export.downloaded')->count());
+    }
+
+    public function test_the_listing_is_refused_for_a_tenant_without_the_package(): void
+    {
+        [$tenantId, , $owner] = $this->reportingTenant();
+        $this->actingAs($owner)->getJson(route('invoicing.own.exports.index'))->assertOk();
+        $entitlements = $this->app->make(Entitlements::class);
+        $entitlements->disableModuleForTenant($tenantId, OwnIssuanceGate::MODULE);
+        $entitlements->forget($tenantId);
+
+        $this->actingAs($owner)->getJson(route('invoicing.own.exports.index'))->assertForbidden();
     }
 
     public function test_the_store_validates_the_payload_and_reports_range_problems(): void

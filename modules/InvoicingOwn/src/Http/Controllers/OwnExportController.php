@@ -21,9 +21,13 @@ final readonly class OwnExportController
 
     public function index(Request $request): JsonResponse
     {
-        $actor = $this->actor($request);
+        try {
+            $recent = $this->exports->recent($this->actor($request));
+        } catch (ExportRefused $refused) {
+            $this->fail($refused);
+        }
 
-        return response()->json(['data' => array_map(self::present(...), $this->exports->recent($actor))]);
+        return response()->json(['data' => array_map(self::present(...), $recent)]);
     }
 
     public function store(RequestOwnExportRequest $request): JsonResponse

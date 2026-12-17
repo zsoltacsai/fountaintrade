@@ -100,10 +100,13 @@ final readonly class OwnExports
 
     /**
      * @return list<OwnExport>
+     *
+     * @throws ExportRefused
      */
     public function recent(User $actor): array
     {
         $tenantId = $this->tenantId();
+        $this->assertAvailable();
         $types = array_values(array_filter(
             [OwnExport::TYPE_TAX_AUDIT, OwnExport::TYPE_PDF_BUNDLE],
             fn (string $type): bool => $this->permissions->allows($actor, (string) self::permissionFor($type)),
@@ -181,7 +184,20 @@ final readonly class OwnExports
         }
 
         $tenantId = $this->tenantId();
+        $this->assertAvailable();
 
+        if (! $this->permissions->allows($actor, $permission)) {
+            throw ExportRefused::because('not_authorized');
+        }
+
+        return $tenantId;
+    }
+
+    /**
+     * @throws ExportRefused
+     */
+    private function assertAvailable(): void
+    {
         if (! $this->activation->flagActive()) {
             throw ExportRefused::because('feature_disabled');
         }
@@ -189,12 +205,6 @@ final readonly class OwnExports
         if (! $this->gate->packageEntitled()) {
             throw ExportRefused::because('package_not_entitled');
         }
-
-        if (! $this->permissions->allows($actor, $permission)) {
-            throw ExportRefused::because('not_authorized');
-        }
-
-        return $tenantId;
     }
 
     /**
