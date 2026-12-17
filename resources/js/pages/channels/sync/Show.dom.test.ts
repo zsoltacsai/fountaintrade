@@ -156,7 +156,7 @@ describe('channels sync monitor page', () => {
         await click('sync-reconcile');
         expect(post).not.toHaveBeenCalled();
         await click('sync-confirm-submit');
-        expect(post.mock.calls[0]).toMatchObject([
+        expect(post.mock.calls[0].slice(0, 2)).toEqual([
             '/app/channels/connections/7/sync/reconcile',
             { confirm: false },
         ]);
@@ -165,7 +165,7 @@ describe('channels sync monitor page', () => {
         await click('sync-reconcile-confirm');
         expect(post).not.toHaveBeenCalled();
         await click('sync-confirm-submit');
-        expect(post.mock.calls[0]).toMatchObject([
+        expect(post.mock.calls[0].slice(0, 2)).toEqual([
             '/app/channels/connections/7/sync/reconcile',
             { confirm: true },
         ]);

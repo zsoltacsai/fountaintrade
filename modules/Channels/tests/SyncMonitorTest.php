@@ -227,7 +227,7 @@ final class SyncMonitorTest extends TestCase
     public function test_the_monitor_page_renders_for_the_browser_and_the_actions_redirect_back(): void
     {
         $failed = $this->item($this->linkIds[1], 'stock', OutboundItem::FAILED, error: 'store_rejected', attempts: 2);
-        $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => ''];
+        $headers = $this->inertiaHeaders();
 
         $this->get(route('channels.sync.show', $this->connectionId))
             ->assertOk()
@@ -250,7 +250,7 @@ final class SyncMonitorTest extends TestCase
     {
         $failed = $this->item($this->linkIds[1], 'stock', OutboundItem::FAILED, error: 'x');
         $second = $this->connectionIn(ConnectionStatus::Active, 'Second')->id;
-        $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => ''];
+        $headers = $this->inertiaHeaders();
 
         $this->get(route('channels.sync.show', $second))
             ->assertOk()
@@ -405,6 +405,16 @@ final class SyncMonitorTest extends TestCase
 
         $this->assertSame(['inbound_events' => 1, 'sync_runs' => 1], $pruner->prune());
         $this->assertSame(0, DB::table('channels_inbound_events')->count());
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function inertiaHeaders(): array
+    {
+        $version = $this->get(route('channels.sync.show', $this->connectionId))->viewData('page')['version'];
+
+        return ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) $version];
     }
 
     private function inboundEvent(string $delivery, string $status, mixed $receivedAt): void
