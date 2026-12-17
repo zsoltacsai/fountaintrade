@@ -113,14 +113,13 @@ final readonly class OwnExports
             return [];
         }
 
-        return OwnExport::query()
+        return array_values(OwnExport::query()
             ->where('tenant_id', $tenantId)
             ->whereIn('type', $types)
             ->orderByDesc('id')
             ->limit(20)
             ->get()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
