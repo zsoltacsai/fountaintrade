@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingHu\Tests\Reporting;
 
+use App\Models\User;
+use ArrayObject;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Features\FeatureScope;
 use FountainTrade\Invoicing\Contracts\Country\IssuedDocumentData;
@@ -309,11 +311,11 @@ final class NavInvoiceReporterTest extends TestCase
             $this->assertNotSent(fn () => $this->reporter()->submit($this->document($tenantId)), TaxReportNotSentReason::RetryLater, 'SERVICE_UNAVAILABLE');
         }
 
-        $this->assertFalse(Cache::has('invoicing-hu:nav:breaker:test:open'));
+        $this->assertFalse(Cache::has('invoicing-hu:nav:breaker:test:tenant:'.$tenantId.':open'));
 
         $this->assertNotSent(fn () => $this->reporter()->submit($this->document($tenantId)), TaxReportNotSentReason::RetryLater, 'SERVICE_UNAVAILABLE');
 
-        $this->assertTrue(Cache::has('invoicing-hu:nav:breaker:test:open'));
+        $this->assertTrue(Cache::has('invoicing-hu:nav:breaker:test:tenant:'.$tenantId.':open'));
         $log->shouldHaveReceived('error')->withArgs(static fn (string $message): bool => $message === 'invoicing_hu.nav.outage_started')->once();
     }
 
@@ -519,12 +521,176 @@ final class NavInvoiceReporterTest extends TestCase
         $this->assertInstanceOf(NavInvoiceReporter::class, $profile->reporter());
     }
 
-    /**
-     * @return array{0: int, 1: FakeNavOnlineInvoice}
-     */
-    private function reportingTenant(bool $flag = true, bool $saveCredentials = true, ?FakeNavOnlineInvoice $fake = null): array
+    public function test_without_the_package_nothing_is_sent_and_checks_and_lookups_wait(): void
     {
-        [$tenantId] = $this->navTenant(flag: $flag);
+        [$tenantId, $fake] = $this->reportingTenant(entitled: false);
+        $document = $this->document($tenantId);
+
+        $this->assertNotSent(fn () => $this->reporter()->submit($document), TaxReportNotSentReason::RetryLater, 'package_not_entitled');
+        $this->assertNotSent(fn () => $this->reporter()->recover($document, CarbonImmutable::now()), TaxReportNotSentReason::RetryLater, 'package_not_entitled');
+        $outcome = $this->reporter()->check(new TaxReportReceipt('TRX000001', CarbonImmutable::now()));
+
+        $this->assertSame(TaxReportOutcomeKind::RetryLater, $outcome->kind);
+        $this->assertSame('package_not_entitled', $outcome->code);
+        $this->assertSame([], $fake->requests);
+        $this->assertSame(0, NavTransaction::query()->count());
+    }
+
+    public function test_an_interactive_caller_without_the_issue_permission_is_refused_on_every_entry_point(): void
+    {
+        [$tenantId, $fake, $owner] = $this->reportingTenant();
+        $document = $this->document($tenantId);
+        $receipt = $this->reporter()->submit($document);
+        $requests = count($fake->requests);
+
+        $this->actingAs(User::factory()->create());
+
+        $this->assertNotSent(fn () => $this->reporter()->submit($this->document($tenantId, 'FT-2026/00002')), TaxReportNotSentReason::RetryLater, 'not_authorized');
+        $this->assertNotSent(fn () => $this->reporter()->recover($document, CarbonImmutable::now()), TaxReportNotSentReason::RetryLater, 'not_authorized');
+        $outcome = $this->reporter()->check($receipt);
+
+        $this->assertSame(TaxReportOutcomeKind::RetryLater, $outcome->kind);
+        $this->assertSame('not_authorized', $outcome->code);
+        $this->assertCount($requests, $fake->requests);
+
+        $this->actingAs($owner);
+
+        $this->assertSame(TaxReportOutcomeKind::Accepted, $this->reporter()->check($receipt)->kind);
+        $this->assertSame('TRX000002', $this->reporter()->submit($this->document($tenantId, 'FT-2026/00002'))->reference);
+    }
+
+    public function test_the_same_transaction_id_at_another_tenant_does_not_hide_a_candidate_of_this_tenant(): void
+    {
+        [$tenantId, $fake] = $this->reportingTenant();
+        $fake->loseResponseAfterProcessing = true;
+        $document = $this->document($tenantId);
+
+        try {
+            $this->reporter()->submit($document);
+        } catch (NavOutcomeUncertain) {
+        }
+
+        [$other] = $this->reportingTenant(fake: $fake);
+        DB::table('invoicinghu_nav_transactions')->insert([
+            'tenant_id' => $other,
+            'environment' => 'test',
+            'operation' => 'manageInvoice',
+            'request_id' => 'VNDOTHERTENANT0000000001',
+            'transaction_id' => 'TRX000001',
+            'status' => NavTransaction::SENT,
+            'payload_sha256' => hash('sha256', 'other'),
+            'payload_path' => 'tenants/'.$other.'/other.xml',
+            'attempts' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->actAsTenant($tenantId);
+        $this->travel(6)->minutes();
+
+        $receipt = $this->reporter()->recover($document, CarbonImmutable::now()->subMinutes(6));
+
+        $this->assertSame('TRX000001', $receipt?->reference);
+        $this->assertSame(1, DB::table('invoicinghu_nav_transactions')->where('tenant_id', $other)->count());
+    }
+
+    public function test_server_errors_of_one_tenant_do_not_open_the_breaker_of_another_but_maintenance_mode_does(): void
+    {
+        [$first, $fake] = $this->reportingTenant();
+        $fake->forcedError = 'SERVICE_UNAVAILABLE';
+        $fake->forcedStatus = 503;
+
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            $this->assertNotSent(fn () => $this->reporter()->submit($this->document($first)), TaxReportNotSentReason::RetryLater, 'SERVICE_UNAVAILABLE');
+        }
+
+        $requests = count($fake->requests);
+        $this->assertNotSent(fn () => $this->reporter()->submit($this->document($first)), TaxReportNotSentReason::RetryLater, 'nav_outage');
+        $this->assertCount($requests, $fake->requests);
+
+        $fake->forcedError = null;
+        [$second] = $this->reportingTenant(fake: $fake);
+
+        $this->assertSame('TRX000001', $this->reporter()->submit($this->document($second))->reference);
+
+        $fake->forcedError = 'MAINTENANCE_MODE';
+        $fake->forcedStatus = 503;
+        $this->assertNotSent(fn () => $this->reporter()->submit($this->document($second, 'FT-2026/00002')), TaxReportNotSentReason::RetryLater, 'MAINTENANCE_MODE');
+        $fake->forcedError = null;
+        [$third] = $this->reportingTenant(fake: $fake);
+        $requests = count($fake->requests);
+
+        $this->assertNotSent(fn () => $this->reporter()->submit($this->document($third)), TaxReportNotSentReason::RetryLater, 'nav_outage');
+        $this->assertCount($requests, $fake->requests);
+    }
+
+    public function test_a_second_submission_of_the_same_document_never_sends_a_second_manage_invoice_request(): void
+    {
+        [$tenantId, $fake] = $this->reportingTenant();
+        $document = $this->document($tenantId);
+        /** @var ArrayObject<int, TaxReportNotSent> $inner */
+        $inner = new ArrayObject;
+        $nested = false;
+        $fake->beforeResponse = function () use ($fake, $document, $inner, &$nested): void {
+            if (! $nested && ($fake->requests[array_key_last($fake->requests)]['operation'] ?? '') === 'manageInvoice') {
+                $nested = true;
+
+                try {
+                    $this->reporter()->submit($document);
+                } catch (TaxReportNotSent $notSent) {
+                    $inner->append($notSent);
+                }
+            }
+        };
+
+        $receipt = $this->reporter()->submit($document);
+
+        $this->assertCount(1, $inner);
+        $this->assertSame('submission_in_flight', $inner[0]->reasonCode);
+        $this->assertSame('TRX000001', $receipt->reference);
+        $this->assertSame(1, $this->manageInvoiceRequests($fake));
+        $this->assertSame(1, NavTransaction::query()->count());
+        $this->assertCount(1, Storage::disk('s3')->allFiles());
+
+        $again = $this->reporter()->submit($document);
+
+        $this->assertSame('TRX000001', $again->reference);
+        $this->assertSame(1, $this->manageInvoiceRequests($fake));
+        $this->assertCount(1, $fake->transactions);
+        $this->assertCount(1, Storage::disk('s3')->allFiles());
+    }
+
+    public function test_an_unresolved_old_attempt_and_an_aborted_document_are_not_sent_again(): void
+    {
+        [$tenantId, $fake] = $this->reportingTenant();
+        $document = $this->document($tenantId);
+        $this->reporter()->submit($document);
+        $transaction = NavTransaction::query()->sole();
+        $transaction->forceFill(['status' => NavTransaction::PREPARED, 'transaction_id' => null, 'created_at' => now()->subMinutes(6)])->save();
+
+        try {
+            $this->reporter()->submit($document);
+            $this->fail('An unresolved old attempt must be recovered, not repeated.');
+        } catch (NavOutcomeUncertain $uncertain) {
+            $this->assertSame('previous_attempt_unresolved', $uncertain->reasonCode);
+        }
+
+        $transaction->forceFill(['status' => NavTransaction::ABORTED, 'transaction_id' => 'TRX000001'])->save();
+
+        $this->assertNotSent(fn () => $this->reporter()->submit($document), TaxReportNotSentReason::Rejected, 'already_rejected_by_authority');
+        $this->assertSame(1, $this->manageInvoiceRequests($fake));
+    }
+
+    private function manageInvoiceRequests(FakeNavOnlineInvoice $fake): int
+    {
+        return count(array_filter($fake->requests, static fn (array $request): bool => $request['operation'] === 'manageInvoice'));
+    }
+
+    /**
+     * @return array{0: int, 1: FakeNavOnlineInvoice, 2: User}
+     */
+    private function reportingTenant(bool $flag = true, bool $saveCredentials = true, ?FakeNavOnlineInvoice $fake = null, bool $entitled = true): array
+    {
+        [$tenantId, $owner] = $this->navTenant(flag: $flag, entitled: $entitled);
         $fake ??= $this->fakeNav();
         Storage::fake('s3');
 
@@ -532,7 +698,7 @@ final class NavInvoiceReporterTest extends TestCase
             $this->app->make(NavTechnicalUserSettingsDirectory::class)->save($this->navValues(), NavEnvironment::Test);
         }
 
-        return [$tenantId, $fake];
+        return [$tenantId, $fake, $owner];
     }
 
     /**

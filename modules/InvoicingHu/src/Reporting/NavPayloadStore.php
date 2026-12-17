@@ -22,6 +22,14 @@ final readonly class NavPayloadStore
         return $written === true ? $path : null;
     }
 
+    public function forget(string $path): void
+    {
+        try {
+            Storage::disk($this->disk())->delete($path);
+        } catch (Throwable) {
+        }
+    }
+
     private function disk(): string
     {
         return (string) config('invoicing-hu.nav.payload_disk', 's3');

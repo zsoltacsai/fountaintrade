@@ -54,6 +54,7 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
     public function __construct(
         private TenantContext $tenants,
         private NavReportingEnvironment $environments,
+        private NavReportingGate $gate,
         private NavTechnicalUserSettingsDirectory $directory,
         private NavClient $client,
         private NavOutageBreaker $breaker,
@@ -65,13 +66,14 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
     {
         $tenantId = $document->document->tenantId;
         $this->assertTenant($tenantId);
-        $environment = $this->environmentFor($tenantId);
+        $this->gate->assertOpen($tenantId);
+        $environment = $this->environments->for($tenantId);
         $credentials = $this->credentials($environment);
         $operation = $this->operationFor($document, $this->xmlFor($document));
-        $this->assertAvailable($environment);
+        $this->assertAvailable($environment, $tenantId);
 
         $exchange = $this->guard(fn () => $this->client->tokenExchange($environment, $credentials));
-        $this->breaker->record($environment, $exchange->call);
+        $this->breaker->record($environment, $tenantId, $exchange->call);
 
         $token = $exchange->token;
 
@@ -88,9 +90,22 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
             throw TaxReportNotSent::retryLater('payload_store_failed');
         }
 
-        $transaction = $this->prepare($environment, $requestId, $path, $operation, $document->documentNumber);
+        try {
+            $transaction = $this->prepare($environment, $requestId, $path, $operation, $document->documentNumber, $tenantId);
+        } catch (TaxReportNotSent|NavOutcomeUncertain $refused) {
+            $this->payloads->forget($path);
+
+            throw $refused;
+        }
+
+        if ($transaction instanceof TaxReportReceipt) {
+            $this->payloads->forget($path);
+
+            return $transaction;
+        }
+
         $result = $this->guard(fn () => $this->client->manageInvoice($environment, $credentials, $token, [$operation], $requestId));
-        $this->breaker->record($environment, $result->call);
+        $this->breaker->record($environment, $tenantId, $result->call);
 
         if ($result->transactionId !== null) {
             $transaction->forceFill(['transaction_id' => $result->transactionId, 'status' => NavTransaction::SENT, 'sent_at' => now(), 'attempts' => 1, 'last_error_code' => null])->save();
@@ -126,10 +141,7 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
     {
         $tenantId = $document->document->tenantId;
         $this->assertTenant($tenantId);
-
-        if (! $this->environments->enabled($tenantId)) {
-            throw TaxReportNotSent::retryLater('feature_disabled');
-        }
+        $this->gate->assertOpen($tenantId);
 
         $found = NavTransaction::query()
             ->where('tenant_id', $tenantId)
@@ -153,19 +165,19 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
 
         $environment = NavEnvironment::from($first->environment);
         $credentials = $this->credentials($environment);
-        $this->assertAvailable($environment);
+        $this->assertAvailable($environment, $tenantId);
         $from = ($first->created_at->lt($sentAt) ? $first->created_at : $sentAt)->subSeconds(self::LOOKBACK_PADDING_SECONDS);
         $floor = CarbonImmutable::now()->subDays(self::MAX_LOOKBACK_DAYS);
         $from = $from->lt($floor) ? $floor : $from;
 
-        $match = $this->findAtAuthority($environment, $credentials, $open, $document->documentNumber, $from);
+        $match = $this->findAtAuthority($environment, $credentials, $tenantId, $open, $document->documentNumber, $from);
 
         if ($match !== null) {
             return $this->adopt($open, $match[0], $match[1]);
         }
 
         $check = $this->guard(fn () => $this->client->queryInvoiceCheck($environment, $credentials, $document->documentNumber));
-        $this->breaker->record($environment, $check->call);
+        $this->breaker->record($environment, $tenantId, $check->call);
 
         if (! $check->call->succeeded() || $check->exists === null) {
             throw $this->lookupFailure($check->call, 'invoice_check');
@@ -186,18 +198,17 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
 
     private function resolve(TaxReportReceipt $receipt): TaxReportOutcome
     {
-        $tenantId = $this->tenants->currentTenantId();
+        $current = $this->tenants->currentTenantId();
 
-        if ($tenantId === null || $tenantId === '') {
+        if ($current === null || $current === '') {
             throw TaxReportNotSent::retryLater('tenant_context_missing');
         }
 
-        if (! $this->environments->enabled($tenantId)) {
-            throw TaxReportNotSent::retryLater('feature_disabled');
-        }
+        $tenantId = (int) $current;
+        $this->gate->assertOpen($tenantId);
 
         $transaction = NavTransaction::query()
-            ->where('tenant_id', (int) $tenantId)
+            ->where('tenant_id', $tenantId)
             ->where('transaction_id', $receipt->reference)
             ->first();
 
@@ -209,15 +220,15 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
 
         $environment = NavEnvironment::from($transaction->environment);
         $credentials = $this->credentials($environment);
-        $this->assertAvailable($environment);
+        $this->assertAvailable($environment, $tenantId);
         $status = $this->guard(fn () => $this->client->queryTransactionStatus($environment, $credentials, $receipt->reference));
-        $this->breaker->record($environment, $status->call);
+        $this->breaker->record($environment, $tenantId, $status->call);
 
         if (! $status->call->succeeded()) {
             throw $this->lookupFailure($status->call, 'transaction_status');
         }
 
-        $items = NavTransactionItem::query()->where('tenant_id', (int) $tenantId)->where('nav_transaction_id', $transaction->id)->orderBy('index')->limit(1)->get()->all();
+        $items = NavTransactionItem::query()->where('tenant_id', $tenantId)->where('nav_transaction_id', $transaction->id)->orderBy('index')->limit(1)->get()->all();
         $item = $items[0] ?? null;
         $result = $this->resultFor($status->results, $item === null ? 1 : $item->index);
 
@@ -299,14 +310,14 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
      * @param  list<NavTransaction>  $open
      * @return array{0: string, 1: NavTransaction}|null
      */
-    private function findAtAuthority(NavEnvironment $environment, NavTechnicalUserCredentials $credentials, array $open, string $documentNumber, CarbonImmutable $from): ?array
+    private function findAtAuthority(NavEnvironment $environment, NavTechnicalUserCredentials $credentials, int $tenantId, array $open, string $documentNumber, CarbonImmutable $from): ?array
     {
         $to = CarbonImmutable::now()->addMinutes(5)->toDateTimeImmutable();
         $listed = [];
 
         for ($page = 1; $page <= self::MAX_LIST_PAGES; $page++) {
             $list = $this->guard(fn () => $this->client->queryTransactionList($environment, $credentials, $from->toDateTimeImmutable(), $to, $page));
-            $this->breaker->record($environment, $list->call);
+            $this->breaker->record($environment, $tenantId, $list->call);
 
             if (! $list->call->succeeded()) {
                 throw $this->lookupFailure($list->call, 'transaction_list');
@@ -322,7 +333,7 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
         }
 
         $listed = array_values(array_unique($listed));
-        $known = NavTransaction::query()->whereIn('transaction_id', $listed)->pluck('transaction_id')->all();
+        $known = NavTransaction::query()->where('tenant_id', $tenantId)->where('environment', $environment->value)->whereIn('transaction_id', $listed)->pluck('transaction_id')->all();
         $candidates = array_values(array_diff($listed, $known));
 
         if (count($candidates) > self::MAX_DETAIL_QUERIES) {
@@ -331,7 +342,7 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
 
         foreach ($candidates as $candidate) {
             $status = $this->guard(fn () => $this->client->queryTransactionStatus($environment, $credentials, $candidate, true));
-            $this->breaker->record($environment, $status->call);
+            $this->breaker->record($environment, $tenantId, $status->call);
 
             if (! $status->call->succeeded()) {
                 throw $this->lookupFailure($status->call, 'transaction_status');
@@ -401,9 +412,22 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
         return new TaxReportReceipt($transactionId, CarbonImmutable::instance($sentAt));
     }
 
-    private function prepare(NavEnvironment $environment, string $requestId, string $path, NavInvoiceOperation $operation, string $documentNumber): NavTransaction
+    private function prepare(NavEnvironment $environment, string $requestId, string $path, NavInvoiceOperation $operation, string $documentNumber, int $tenantId): NavTransaction|TaxReportReceipt
     {
-        return DB::transaction(function () use ($environment, $requestId, $path, $operation, $documentNumber): NavTransaction {
+        return DB::transaction(function () use ($environment, $requestId, $path, $operation, $documentNumber, $tenantId): NavTransaction|TaxReportReceipt {
+            DB::table('tenants')->where('id', $tenantId)->lockForUpdate()->value('id');
+
+            $existing = NavTransaction::query()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('status', [NavTransaction::PREPARED, NavTransaction::UNKNOWN, NavTransaction::SENT, NavTransaction::DONE, NavTransaction::ABORTED])
+                ->whereHas('items', static fn ($items) => $items->where('tenant_id', $tenantId)->where('invoice_number', $documentNumber))
+                ->orderByDesc('id')
+                ->first();
+
+            if ($existing !== null) {
+                return $this->existing($existing);
+            }
+
             $transaction = NavTransaction::query()->create([
                 'environment' => $environment->value,
                 'operation' => 'manageInvoice',
@@ -423,6 +447,23 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
 
             return $transaction;
         });
+    }
+
+    private function existing(NavTransaction $transaction): TaxReportReceipt
+    {
+        if ($transaction->status === NavTransaction::ABORTED) {
+            throw TaxReportNotSent::rejected('already_rejected_by_authority');
+        }
+
+        if ($transaction->transaction_id !== null) {
+            return new TaxReportReceipt($transaction->transaction_id, CarbonImmutable::instance($transaction->sent_at ?? $transaction->created_at));
+        }
+
+        if ($transaction->created_at->lte(now()->subSeconds(self::RECOVERY_WAIT_SECONDS))) {
+            throw new NavOutcomeUncertain('previous_attempt_unresolved');
+        }
+
+        throw TaxReportNotSent::retryLater('submission_in_flight');
     }
 
     private function xmlFor(IssuedDocumentData $document): string
@@ -455,15 +496,6 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
         return new NavInvoiceOperation(NavInvoiceOperation::CREATE, $xml, $hash);
     }
 
-    private function environmentFor(int $tenantId): NavEnvironment
-    {
-        if (! $this->environments->enabled($tenantId)) {
-            throw TaxReportNotSent::retryLater('feature_disabled');
-        }
-
-        return $this->environments->for($tenantId);
-    }
-
     private function credentials(NavEnvironment $environment): NavTechnicalUserCredentials
     {
         $credentials = $this->directory->credentials($environment);
@@ -484,9 +516,9 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
         }
     }
 
-    private function assertAvailable(NavEnvironment $environment): void
+    private function assertAvailable(NavEnvironment $environment, int $tenantId): void
     {
-        if (! $this->breaker->allows($environment)) {
+        if (! $this->breaker->allows($environment, $tenantId)) {
             throw TaxReportNotSent::retryLater('nav_outage');
         }
     }

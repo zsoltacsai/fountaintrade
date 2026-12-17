@@ -14,72 +14,88 @@ final readonly class NavOutageBreaker
 
     private const int OPEN_TTL_SECONDS = 86400;
 
-    public function allows(NavEnvironment $environment): bool
+    public function allows(NavEnvironment $environment, int $tenantId): bool
     {
-        if (! $this->isOpen($environment)) {
-            return true;
+        foreach ([$this->platformScope($environment), $this->tenantScope($environment, $tenantId)] as $scope) {
+            if (Cache::has($this->key($scope, 'open')) && ! Cache::add($this->key($scope, 'probe'), 1, $this->setting('probe_seconds', 30))) {
+                return false;
+            }
         }
 
-        return Cache::add($this->key($environment, 'probe'), 1, $this->setting('probe_seconds', 30));
+        return true;
     }
 
-    public function isOpen(NavEnvironment $environment): bool
+    public function isOpen(NavEnvironment $environment, ?int $tenantId = null): bool
     {
-        return Cache::has($this->key($environment, 'open'));
+        return Cache::has($this->key($this->platformScope($environment), 'open'))
+            || ($tenantId !== null && Cache::has($this->key($this->tenantScope($environment, $tenantId), 'open')));
     }
 
-    public function record(NavEnvironment $environment, NavCallResult $call): void
+    public function record(NavEnvironment $environment, int $tenantId, NavCallResult $call): void
     {
+        if ($call->errorCode === self::MAINTENANCE_MODE) {
+            $this->open($this->platformScope($environment), $environment, null, $call);
+
+            return;
+        }
+
         if ($this->indicatesOutage($call)) {
-            $this->failure($environment, $call);
+            $this->failure($environment, $tenantId, $call);
 
             return;
         }
 
         if ($call->httpStatus !== null) {
-            $this->recovered($environment);
+            $this->recovered($this->tenantScope($environment, $tenantId), $environment, $tenantId);
+            $this->recovered($this->platformScope($environment), $environment, null);
         }
     }
 
     private function indicatesOutage(NavCallResult $call): bool
     {
-        return $call->noResponse
-            || $call->errorCode === self::MAINTENANCE_MODE
-            || ($call->httpStatus !== null && $call->httpStatus >= 500);
+        return $call->noResponse || ($call->httpStatus !== null && $call->httpStatus >= 500);
     }
 
-    private function failure(NavEnvironment $environment, NavCallResult $call): void
+    private function failure(NavEnvironment $environment, int $tenantId, NavCallResult $call): void
     {
-        if ($this->isOpen($environment)) {
+        $scope = $this->tenantScope($environment, $tenantId);
+
+        if (Cache::has($this->key($scope, 'open'))) {
             return;
         }
 
-        $counter = $this->key($environment, 'failures');
+        $counter = $this->key($scope, 'failures');
         Cache::add($counter, 0, $this->setting('window_seconds', 60));
-        $failures = (int) Cache::increment($counter);
 
-        if ($call->errorCode !== self::MAINTENANCE_MODE && $failures < $this->setting('threshold', 3)) {
-            return;
-        }
-
-        if (Cache::add($this->key($environment, 'open'), now()->getTimestamp(), self::OPEN_TTL_SECONDS)) {
-            Cache::put($this->key($environment, 'probe'), 1, $this->setting('probe_seconds', 30));
-            Log::error('invoicing_hu.nav.outage_started', ['environment' => $environment->value, 'code' => $call->errorCode]);
+        if ((int) Cache::increment($counter) >= $this->setting('threshold', 3)) {
+            $this->open($scope, $environment, $tenantId, $call);
         }
     }
 
-    private function recovered(NavEnvironment $environment): void
+    private function open(string $scope, NavEnvironment $environment, ?int $tenantId, NavCallResult $call): void
     {
-        Cache::forget($this->key($environment, 'failures'));
-        $openedAt = Cache::pull($this->key($environment, 'open'));
+        if (! Cache::add($this->key($scope, 'open'), now()->getTimestamp(), self::OPEN_TTL_SECONDS)) {
+            return;
+        }
+
+        Cache::put($this->key($scope, 'probe'), 1, $this->setting('probe_seconds', 30));
+        Log::error('invoicing_hu.nav.outage_started', ['environment' => $environment->value, 'scope' => $tenantId === null ? 'platform' : 'tenant', 'tenant_id' => $tenantId, 'code' => $call->errorCode]);
+    }
+
+    private function recovered(string $scope, NavEnvironment $environment, ?int $tenantId): void
+    {
+        Cache::forget($this->key($scope, 'failures'));
+        $openedAt = Cache::pull($this->key($scope, 'open'));
 
         if ($openedAt === null) {
             return;
         }
 
-        Cache::forget($this->key($environment, 'probe'));
+        Cache::forget($this->key($scope, 'probe'));
         Log::notice('invoicing_hu.nav.outage_ended', [
             'environment' => $environment->value,
+            'scope' => $tenantId === null ? 'platform' : 'tenant',
+            'tenant_id' => $tenantId,
             'started_at' => is_int($openedAt) ? $openedAt : null,
             'duration_seconds' => is_int($openedAt) ? max(0, now()->getTimestamp() - $openedAt) : null,
         ]);
@@ -92,8 +108,18 @@ final readonly class NavOutageBreaker
         return is_int($value) && $value > 0 ? $value : $default;
     }
 
-    private function key(NavEnvironment $environment, string $part): string
+    private function platformScope(NavEnvironment $environment): string
     {
-        return 'invoicing-hu:nav:breaker:'.$environment->value.':'.$part;
+        return $environment->value.':platform';
+    }
+
+    private function tenantScope(NavEnvironment $environment, int $tenantId): string
+    {
+        return $environment->value.':tenant:'.$tenantId;
+    }
+
+    private function key(string $scope, string $part): string
+    {
+        return 'invoicing-hu:nav:breaker:'.$scope.':'.$part;
     }
 }
