@@ -35,6 +35,14 @@ final class ChannelsScaleTest extends TestCase
     use InteractsWithConnections;
     use RefreshDatabase;
 
+    private const array CAPS = ['PRODUCTS' => 50000, 'STORM_PRODUCTS' => 20000, 'STORM_ROUNDS' => 10, 'ORDERS' => 5000];
+
+    private const array FULL = ['PRODUCTS' => 20000, 'STORM_PRODUCTS' => 3000, 'STORM_ROUNDS' => 3, 'ORDERS' => 1000];
+
+    private const array SMALL = ['PRODUCTS' => 2000, 'STORM_PRODUCTS' => 300, 'STORM_ROUNDS' => 3, 'ORDERS' => 100];
+
+    private const int TIME_BUDGET_SECONDS = 600;
+
     private int $tenantId;
 
     private int $connectionId;
@@ -47,14 +55,6 @@ final class ChannelsScaleTest extends TestCase
      * @var list<int>
      */
     private array $productIds = [];
-
-    private const array CAPS = ['PRODUCTS' => 50000, 'STORM_PRODUCTS' => 20000, 'STORM_ROUNDS' => 10, 'ORDERS' => 5000];
-
-    private const array FULL = ['PRODUCTS' => 20000, 'STORM_PRODUCTS' => 3000, 'STORM_ROUNDS' => 3, 'ORDERS' => 1000];
-
-    private const array SMALL = ['PRODUCTS' => 2000, 'STORM_PRODUCTS' => 300, 'STORM_ROUNDS' => 3, 'ORDERS' => 100];
-
-    private const int TIME_BUDGET_SECONDS = 600;
 
     protected function setUp(): void
     {
