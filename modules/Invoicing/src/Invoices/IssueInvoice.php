@@ -18,6 +18,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
+use FountainTrade\Invoicing\Contracts\LegacyProviderPolicy;
 use FountainTrade\Invoicing\Events\InvoiceIssued;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Models\InvoiceNumberSeries;
@@ -29,6 +30,7 @@ final readonly class IssueInvoice
         private TenantInvoiceProfileDirectory $sellerProfiles,
         private InvoiceProviderRegistry $providers,
         private InvoiceProviderSettingsDirectory $providerSettings,
+        private LegacyProviderPolicy $legacyProviders,
         private VatRateResolver $vatRates,
         private RevertRejectedInvoice $revertRejected,
         private ProviderFailureLog $failures,
@@ -176,6 +178,10 @@ final readonly class IssueInvoice
 
             if ($current->original_invoice_id !== null && ($original === null || $original->status !== InvoiceStatus::Issued)) {
                 throw InvalidInvoice::originalNotIssued();
+            }
+
+            if ($operation === InvoiceOperation::Issue && $this->legacyProviders->isLegacy($providerCode) && $this->legacyProviders->hiddenForCurrentTenant()) {
+                throw InvalidInvoice::legacyProviderRetired();
             }
 
             if (! $this->providers->availableForTenant($provider) || ! $provider->supportsOperation($operation)) {

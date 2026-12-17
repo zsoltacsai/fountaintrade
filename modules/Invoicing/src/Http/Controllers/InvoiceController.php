@@ -726,6 +726,7 @@ final readonly class InvoiceController
             'correction_in_progress' => __('invoicing::invoicing.errors.correction_in_progress'),
             'missing_seller_profile' => __('invoicing::invoicing.errors.missing_seller_profile'),
             'provider_unavailable' => __('invoicing::invoicing.errors.provider_unavailable'),
+            'legacy_provider_retired' => __('invoicing::invoicing.errors.legacy_provider_retired'),
             'not_uncertain' => __('invoicing::invoicing.errors.not_uncertain'),
             'provider_rejected' => __('invoicing::invoicing.errors.provider_rejected', ['reference' => $reference ?? '-']),
             'invalid_pdf' => __('invoicing::invoicing.errors.invalid_pdf'),

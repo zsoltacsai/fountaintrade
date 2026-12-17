@@ -138,6 +138,7 @@ Forma: `{"error": {"code": "snake_case", "message": "English text", "details": {
 | 409 | `external_reference_conflict` | a hivatkozás már másik tartalommal szerepelt | `GET`-tel egyeztetni, emberi döntés |
 | 409 | `request_in_progress` | az azonos kérés még fut | `Retry-After` után ugyanazzal a kulccsal újra |
 | 409 | `issuing_unavailable` | a kiállítás kapuja zár (nincs szolgáltató, nem kész a beállítás, dátumkapu); a tervezet megmarad | emberi beavatkozás, később ugyanazon számlán az `issue` végpont |
+| 409 | `legacy_provider_retired` | a bérlő beállított szolgáltatója (Billingo, Számlázz.hu) a saját számlázó platform-szintű élesítése óta nem állíthat ki új számlát; a tervezet megmarad | a bérlő a saját számlázót állítsa be; kivétel csak a platform-főadmin felülbírálásával |
 | 409 | `sandbox_mode` | a hozzáférés `sandbox` módú, kiállítani nem lehet | a teszt ezt várja; élesítés a tulajdonos döntése |
 | 413 | `payload_too_large` | a törzs > 262144 bájt | csökkenteni |
 | 422 | `validation_failed` | mezőhiba (`details`: mező → ok) | javítani |
@@ -230,5 +231,5 @@ GET /invoices/{id}/pdf invoices:read
 POST /invoices/{id}/issue invoices:issue
 scopes: invoices:create invoices:issue invoices:read
 modes: sandbox live
-errors: currency_unsupported external_reference_conflict idempotency_conflict idempotency_key_required insufficient_scope invoice_not_found issuing_unavailable malformed_request not_found payload_too_large pdf_not_available rate_limited request_in_progress sandbox_mode server_error totals_mismatch validation_failed vat_code_required
+errors: currency_unsupported external_reference_conflict idempotency_conflict idempotency_key_required insufficient_scope invoice_not_found issuing_unavailable legacy_provider_retired malformed_request not_found payload_too_large pdf_not_available rate_limited request_in_progress sandbox_mode server_error totals_mismatch validation_failed vat_code_required
 ```

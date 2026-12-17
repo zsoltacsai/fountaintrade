@@ -132,6 +132,7 @@ return [
         'pdf_already_stored' => 'Ehhez a számlához már tartozik egy PDF.',
         'missing_seller_profile' => 'A számla kiállításához teljes eladói számlázási profil szükséges.',
         'provider_unavailable' => 'Ehhez a munkaterülethez nincs számlázó szolgáltató beállítva.',
+        'legacy_provider_retired' => 'A korábban beállított számlázó szolgáltatóval már nem lehet új számlát kiállítani. Válaszd a saját számlázót, vagy kérd a rendszer üzemeltetőjét.',
         'not_uncertain' => 'Csak bizonytalan státuszú számla egyeztethető.',
         'provider_rejected' => 'A szolgáltató végleg elutasította a számlát, ezért piszkozat maradt. Javítsd a hibát, és állítsd ki újra. Hibahivatkozás: :reference',
     ],

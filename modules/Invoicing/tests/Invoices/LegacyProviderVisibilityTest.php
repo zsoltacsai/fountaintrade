@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Tests\Invoices;
 
+use App\Models\User;
 use App\Modules\ModuleManager;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Features\FeatureScope;
@@ -12,10 +13,12 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\LegacyProviderPolicy;
 use FountainTrade\Invoicing\Invoices\FeatureLegacyProviderPolicy;
+use FountainTrade\Invoicing\Invoices\LegacyProviderOverrides;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use FountainTrade\Invoicing\Tests\Fakes\FakeInvoiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 final class LegacyProviderVisibilityTest extends TestCase
@@ -90,22 +93,31 @@ final class LegacyProviderVisibilityTest extends TestCase
         $this->enableFeature(FeatureLegacyProviderPolicy::OWN_INVOICER_LIVE_FLAG);
         [$excepted, $exceptedManager] = $this->tenantWithMember(SystemRole::Manager);
         [$other, $otherManager] = $this->tenantWithMember(SystemRole::Manager);
-        $this->enableFeature(FeatureLegacyProviderPolicy::LEGACY_VISIBLE_FLAG, FeatureScope::tenant((string) $excepted));
+        $administrator = $this->platformAdministrator();
+        $overrides = $this->app->make(LegacyProviderOverrides::class);
+        $overrides->grant($administrator, $excepted, 'Pilot tenant needs the old provider');
 
         $this->actAsTenant($excepted);
         $this->actingAs($exceptedManager)->getJson(route('invoicing.provider'))->assertJsonPath('available_providers', ['fake']);
         $this->actAsTenant($other);
         $this->actingAs($otherManager)->getJson(route('invoicing.provider'))->assertJsonPath('available_providers', []);
 
-        $this->enableFeature(FeatureLegacyProviderPolicy::LEGACY_VISIBLE_FLAG);
+        $overrides->grant($administrator, null, 'Platform wide exception');
 
         $this->actingAs($otherManager)->getJson(route('invoicing.provider'))->assertJsonPath('available_providers', ['fake']);
+
+        $overrides->revoke($administrator, null, 'Exception ended');
+        $overrides->revoke($administrator, $excepted, 'Exception ended');
+
+        $this->actingAs($otherManager)->getJson(route('invoicing.provider'))->assertJsonPath('available_providers', []);
+        $this->actAsTenant($excepted);
+        $this->actingAs($exceptedManager)->getJson(route('invoicing.provider'))->assertJsonPath('available_providers', []);
     }
 
     public function test_a_tenant_exception_can_also_withdraw_a_platform_wide_override(): void
     {
         $this->enableFeature(FeatureLegacyProviderPolicy::OWN_INVOICER_LIVE_FLAG);
-        $this->enableFeature(FeatureLegacyProviderPolicy::LEGACY_VISIBLE_FLAG);
+        $this->app->make(LegacyProviderOverrides::class)->grant($this->platformAdministrator(), null, 'Platform wide exception');
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->disableFeature(FeatureLegacyProviderPolicy::LEGACY_VISIBLE_FLAG, FeatureScope::tenant((string) $tenantId));
         $this->actAsTenant($tenantId);
@@ -142,5 +154,38 @@ final class LegacyProviderVisibilityTest extends TestCase
         $this->assertContains(FeatureLegacyProviderPolicy::LEGACY_VISIBLE_FLAG, $hidden);
         $defaults = require dirname(__DIR__, 2).'/config/invoicing.php';
         $this->assertSame(['billingo', 'szamlazz'], $defaults['legacy_provider_codes']);
+    }
+
+    public function test_every_route_of_the_legacy_provider_modules_is_behind_the_visibility_middleware(): void
+    {
+        $guarded = ['FountainTrade\\InvoicingBillingo\\' => 'billingo', 'FountainTrade\\InvoicingSzamlazz\\' => 'szamlazz'];
+        $seen = ['billingo' => 0, 'szamlazz' => 0];
+
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            $action = $route->getActionName();
+
+            foreach ($guarded as $namespace => $code) {
+                if (! str_starts_with($action, $namespace)) {
+                    continue;
+                }
+
+                $seen[$code]++;
+                $this->assertContains('invoicing.provider-visible:'.$code, $route->gatherMiddleware(), $action.' must be behind the visibility middleware');
+            }
+        }
+
+        $this->assertGreaterThan(0, $seen['billingo']);
+    }
+
+    private function platformAdministrator(): User
+    {
+        config(['platform.admins' => ['admin@example.com']]);
+
+        return User::factory()->create([
+            'email' => 'admin@example.com',
+            'email_verified_at' => now(),
+            'two_factor_secret' => encrypt('secret'),
+            'two_factor_confirmed_at' => now(),
+        ]);
     }
 }

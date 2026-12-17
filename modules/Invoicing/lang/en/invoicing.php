@@ -132,6 +132,7 @@ return [
         'pdf_already_stored' => 'A PDF is already stored for this invoice.',
         'missing_seller_profile' => 'A complete seller billing profile is required to issue an invoice.',
         'provider_unavailable' => 'No invoice provider is configured for this workspace.',
+        'legacy_provider_retired' => 'New invoices can no longer be issued with the previously configured invoice provider. Switch to the own invoicer, or ask the platform operator.',
         'not_uncertain' => 'Only invoices with an uncertain status can be reconciled.',
         'provider_rejected' => 'The provider definitively rejected the invoice, so it remains a draft. Fix the cause and issue it again. Error reference: :reference',
     ],
