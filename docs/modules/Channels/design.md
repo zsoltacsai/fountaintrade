@@ -142,7 +142,7 @@ Figyelt: a 4.2 tábla Catalog- és Inventory-eseményei. A figyelők **csak megj
 | SZ3 | Inventory | több termék készletszintjét egy hívással adó olvasó szerződés (`levelsFor(list<productId>, ?list<locationId>)`); nélküle a kimenő kötegek termékenként és telephelyenként kérdeznek | C6 (teljesítmény), C0-ban készül |
 | SZ4 | Inventory | állásfoglalás a foglalásról: a Channels a nyitott rendelések mennyiségét a saját tábláiból vonja le („puha” foglalás, mint a Manufacturing 7.4); kemény foglalás csak Inventory-szintű döntéssel | nem blokkol (C9) |
 | SZ5 | Customers | író szerződés: vevő keresése e-mail vagy adószám szerint és létrehozása külső forrásból (`findOrCreate`), forrásjelöléssel (megvalósítva: `Contracts\CustomerResolver`) | C13 |
-| SZ6 | Invoicing | számlapiszkozat létrehozása külső bizonylatból (a privát API belső szolgáltatásával közös mag), külső hivatkozás szerinti egyediséggel | C13; D16, TD12 |
+| SZ6 | Invoicing | számlapiszkozat létrehozása külső bizonylatból (a privát API belső szolgáltatásával közös mag), külső hivatkozás szerinti egyediséggel (megvalósítva: `Contracts\ExternalDraftInvoices`) | C13; D16, TD12 |
 | SZ7 | Reports | a webshop-rendelések megjelenítése a `ChannelOrderReportSource`-ból (a Reports ügynök szelete) | C10 után |
 | SZ8 | Catalog | termékkép kiadása a csatornának (rövid életű aláírt URL vagy bájtfolyam, méret szerint) és a kategória útvonala | C12 |
 | SZ9 | Core | állásfoglalás a közös token-kódról: a privát API és a POS után az `ai` modul a harmadik, amely hash-elt bearer tokent kezel; érdemes-e a Core-ba emelni (`Contracts\Tokens`) | nem blokkol (C23) |

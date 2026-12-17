@@ -1,0 +1,1 @@
+- `ExternalDraftInvoices` szerződés: számlapiszkozat létrehozása külső bizonylatból külső hivatkozás szerinti egyediséggel (SZ6); a privát API kérés-táblájára és a közös piszkozat-magra épül, új migráció nélkül.
