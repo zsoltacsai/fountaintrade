@@ -141,7 +141,7 @@ Figyelt: a 4.2 tábla Catalog- és Inventory-eseményei. A figyelők **csak megj
 | SZ2 | Inventory | `StockMovementReason` két új értéke: `ChannelSale` (csak negatív, a kiadás szabályaival) és `ChannelReturn` (csak pozitív); a kézi mozgásűrlap nem fogadja; fordítás, riport-címke. Nélküle a jóváhagyás az `Issue` okot használja a forráshivatkozással (működik, de a riport nem különíti el). | C10 (C0-ban készül) |
 | SZ3 | Inventory | több termék készletszintjét egy hívással adó olvasó szerződés (`levelsFor(list<productId>, ?list<locationId>)`); nélküle a kimenő kötegek termékenként és telephelyenként kérdeznek | C6 (teljesítmény), C0-ban készül |
 | SZ4 | Inventory | állásfoglalás a foglalásról: a Channels a nyitott rendelések mennyiségét a saját tábláiból vonja le („puha” foglalás, mint a Manufacturing 7.4); kemény foglalás csak Inventory-szintű döntéssel | nem blokkol (C9) |
-| SZ5 | Customers | író szerződés: vevő keresése e-mail vagy adószám szerint és létrehozása külső forrásból (`findOrCreate`), forrásjelöléssel | C13 |
+| SZ5 | Customers | író szerződés: vevő keresése e-mail vagy adószám szerint és létrehozása külső forrásból (`findOrCreate`), forrásjelöléssel (megvalósítva: `Contracts\CustomerResolver`) | C13 |
 | SZ6 | Invoicing | számlapiszkozat létrehozása külső bizonylatból (a privát API belső szolgáltatásával közös mag), külső hivatkozás szerinti egyediséggel | C13; D16, TD12 |
 | SZ7 | Reports | a webshop-rendelések megjelenítése a `ChannelOrderReportSource`-ból (a Reports ügynök szelete) | C10 után |
 | SZ8 | Catalog | termékkép kiadása a csatornának (rövid életű aláírt URL vagy bájtfolyam, méret szerint) és a kategória útvonala | C12 |
