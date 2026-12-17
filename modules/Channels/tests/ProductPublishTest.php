@@ -25,6 +25,7 @@ use FountainTrade\Channels\Tests\Concerns\InteractsWithChannelsTenants;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithConnections;
 use FountainTrade\Channels\Tests\Support\StubConnector;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -388,6 +389,64 @@ final class ProductPublishTest extends TestCase
 
         $this->disableFeature('channels.product-publish');
         $this->assertSame('feature_disabled', $this->reason(fn () => $this->publisher()->request($this->connectionId, [$this->productId])));
+    }
+
+    public function test_a_revoked_entitlement_stops_the_queued_job_before_any_store_call(): void
+    {
+        $this->world();
+        $this->publisher()->request($this->connectionId, [$this->productId]);
+        $this->app->make(Entitlements::class)->disableModuleForTenant($this->tenantId, 'channels');
+
+        $this->assertNull($this->publisher()->run($this->connectionId, $this->tenantId));
+        (new PublishProducts($this->tenantId, $this->connectionId))->handle($this->publisher());
+
+        $this->assertSame(0, $this->connector->calls('upsertProducts'));
+        $this->assertSame(LinkStatus::Publishing, $this->link()?->status);
+    }
+
+    public function test_a_job_with_a_foreign_tenant_or_connection_argument_never_reaches_the_store(): void
+    {
+        $this->world();
+        $this->publisher()->request($this->connectionId, [$this->productId]);
+        [$other, $owner] = $this->tenantWithMember();
+
+        $this->assertNull($this->publisher()->run($this->connectionId, $other));
+        (new PublishProducts($other, $this->connectionId))->handle($this->publisher());
+
+        $this->actAsTenant($other);
+        $this->actingAs($owner);
+        $this->assertNull($this->publisher()->run($this->connectionId, $other));
+        (new PublishProducts($other, $this->connectionId))->handle($this->publisher());
+        $this->assertNull($this->publisher()->run($this->connectionId, $this->tenantId));
+
+        $this->assertSame(0, $this->connector->calls('upsertProducts'));
+        $this->actAsTenant($this->tenantId);
+        $this->assertSame(LinkStatus::Publishing, $this->link()?->status);
+        $this->assertSame(0, $this->link()->publish_attempts);
+    }
+
+    public function test_a_link_pointing_at_a_product_of_another_tenant_is_never_sent(): void
+    {
+        $this->world();
+        [$other] = $this->tenantWithMember();
+        $foreign = $this->catalogProduct($other, 'SKU-FOREIGN');
+        DB::table('channels_product_links')->insert([
+            'tenant_id' => $this->tenantId,
+            'connection_id' => $this->connectionId,
+            'product_id' => $foreign,
+            'status' => LinkStatus::Publishing->value,
+            'matched_by' => 'publish',
+            'publish_key' => 'forged-key',
+            'publish_attempts' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->publisher()->run($this->connectionId, $this->tenantId);
+
+        $this->assertSame(0, $this->connector->calls('upsertProducts'));
+        $this->assertNotSame(LinkStatus::Linked, ProductLink::query()->where('product_id', $foreign)->first()?->status);
+        $this->assertSame([], array_map(static fn ($item): string => $item->sku, $this->connector->upserted));
     }
 
     public function test_the_http_endpoints_answer_and_hide_other_tenants(): void

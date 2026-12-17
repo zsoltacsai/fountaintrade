@@ -59,7 +59,7 @@ final class PublishProducts implements ShouldBeUniqueUntilProcessing, ShouldQueu
 
     public function handle(ProductPublisher $publisher): void
     {
-        $next = $publisher->run($this->connectionId);
+        $next = $publisher->run($this->connectionId, $this->targetTenantId);
 
         if ($next !== null) {
             self::dispatch($this->targetTenantId, $this->connectionId)->delay(now()->addSeconds(min(max(1, $next), 3600)));

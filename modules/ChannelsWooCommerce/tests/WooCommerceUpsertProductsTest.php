@@ -74,6 +74,28 @@ final class WooCommerceUpsertProductsTest extends TestCase
         $this->assertSame('sku_ambiguous', $result->resultFor('key-1')?->errorCode);
     }
 
+    public function test_a_full_page_of_matching_products_is_ambiguous_even_if_the_store_ignored_the_limit(): void
+    {
+        $rows = array_map(static fn (int $id): array => ['id' => $id, 'sku' => 'SKU-1', 'meta_data' => $id === 1 ? [['key' => '_ft_publish_key', 'value' => 'key-1']] : []], range(1, 6));
+        $connector = $this->connector(fn (Request $request) => Factory::response($rows, 200));
+
+        $result = $connector->upsertProducts($this->access(), [$this->product('key-1', null, 'SKU-1')]);
+
+        $this->assertSame(PushStatus::Rejected, $result->resultFor('key-1')?->status);
+        $this->assertSame('sku_ambiguous', $result->resultFor('key-1')->errorCode);
+        $this->assertCount(1, $this->sent);
+    }
+
+    public function test_a_lookup_that_fills_the_requested_page_is_never_decided_on_a_partial_list(): void
+    {
+        $rows = array_map(static fn (int $id): array => ['id' => $id, 'sku' => 'SKU-1'], range(1, 5));
+        $connector = $this->connector(fn (Request $request) => Factory::response($rows, 200));
+
+        $result = $connector->upsertProducts($this->access(), [$this->product('key-1', null, 'SKU-1')]);
+
+        $this->assertSame('sku_ambiguous', $result->resultFor('key-1')?->errorCode);
+    }
+
     public function test_a_known_product_is_updated_in_place_and_a_taken_sku_is_a_conflict(): void
     {
         $connector = $this->connector(fn (Request $request) => Factory::response(['update' => [

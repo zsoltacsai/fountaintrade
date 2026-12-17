@@ -26,6 +26,7 @@ use FountainTrade\Channels\Jobs\PublishProducts;
 use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Models\ProductLink;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -70,7 +71,7 @@ final readonly class ProductPublisher
     public function candidates(int $connectionId, string $term): array
     {
         $this->gate->authorize(self::FLAG, ProductLinks::MANAGE);
-        $this->connection($connectionId);
+        $connection = $this->connection($connectionId);
 
         $term = trim($term);
 
@@ -83,6 +84,7 @@ final readonly class ProductPublisher
             static fn (ProductData $product): bool => $product->active && ! $product->archived,
         ));
         $linked = ProductLink::query()
+            ->where('tenant_id', $connection->tenant_id)
             ->where('connection_id', $connectionId)
             ->whereIn('product_id', array_map(static fn (ProductData $product): int => $product->id, $products))
             ->pluck('product_id')
@@ -145,17 +147,23 @@ final readonly class ProductPublisher
         return $result;
     }
 
-    public function run(int $connectionId): ?int
+    public function run(int $connectionId, ?int $tenantId = null): ?int
     {
+        $contextTenant = $this->tenantContext->currentTenantId();
+
+        if ($contextTenant === null || $contextTenant === '' || ($tenantId !== null && (string) $tenantId !== $contextTenant)) {
+            return null;
+        }
+
         try {
             $this->gate->assert(self::FLAG);
         } catch (InvalidChannelOperation) {
             return null;
         }
 
-        $connection = Connection::query()->find($connectionId);
+        $connection = Connection::query()->where('tenant_id', (int) $contextTenant)->whereKey($connectionId)->first();
 
-        if ($connection === null || ! in_array($connection->status, [ConnectionStatus::Active, ConnectionStatus::Degraded], true) || $connection->mode !== ConnectionMode::Live) {
+        if ($connection === null || ($tenantId !== null && $connection->tenant_id !== $tenantId) || ! in_array($connection->status, [ConnectionStatus::Active, ConnectionStatus::Degraded], true) || $connection->mode !== ConnectionMode::Live) {
             return null;
         }
 
@@ -182,6 +190,12 @@ final readonly class ProductPublisher
 
         foreach ($links as $link) {
             $product = $products[$link->product_id] ?? null;
+
+            if ($product !== null && $product->tenantId !== $connection->tenant_id) {
+                $this->conflict($connection, $link, 'product_mismatch');
+
+                continue;
+            }
 
             if ($product === null || $product->archived || ! $product->active) {
                 $this->release($link);
@@ -233,6 +247,7 @@ final readonly class ProductPublisher
     {
         return DB::transaction(function () use ($connection, $product): string {
             $existing = ProductLink::query()->lockForUpdate()
+                ->where('tenant_id', $connection->tenant_id)
                 ->where('connection_id', $connection->id)
                 ->where('product_id', $product->id)
                 ->first();
@@ -347,7 +362,7 @@ final readonly class ProductPublisher
             return $ids;
         });
 
-        return ProductLink::query()->whereIn('id', $ids)->orderBy('id')->get();
+        return ProductLink::query()->where('tenant_id', $connection->tenant_id)->where('connection_id', $connection->id)->whereIn('id', $ids)->orderBy('id')->get();
     }
 
     private function nextDueIn(Connection $connection): ?int
@@ -371,14 +386,19 @@ final readonly class ProductPublisher
         return max(1, (int) now()->diffInSeconds(CarbonImmutable::parse((string) $next), false));
     }
 
+    private function row(ProductLink $link): Builder
+    {
+        return ProductLink::query()->where('tenant_id', $link->tenant_id)->where('connection_id', $link->connection_id)->whereKey($link->id);
+    }
+
     private function release(ProductLink $link): void
     {
-        ProductLink::query()->whereKey($link->id)->update(['status' => LinkStatus::Excluded->value, 'publish_claimed_until' => null, 'product_dirty_at' => null, 'updated_at' => now()]);
+        $this->row($link)->update(['status' => LinkStatus::Excluded->value, 'publish_claimed_until' => null, 'product_dirty_at' => null, 'updated_at' => now()]);
     }
 
     private function conflict(Connection $connection, ProductLink $link, string $code): void
     {
-        ProductLink::query()->whereKey($link->id)->update([
+        $this->row($link)->update([
             'status' => LinkStatus::Conflict->value,
             'warning' => $code,
             'publish_claimed_until' => null,
@@ -401,10 +421,10 @@ final readonly class ProductPublisher
     {
         if ($failure->reason === ConnectorFailureReason::RateLimited) {
             $delay = min(self::MAX_THROTTLE, max(1, $failure->retryAfterSeconds ?? self::DEFAULT_THROTTLE));
-            Connection::query()->whereKey($connection->id)->update(['throttled_until' => now()->addSeconds($delay)]);
+            Connection::query()->where('tenant_id', $connection->tenant_id)->whereKey($connection->id)->update(['throttled_until' => now()->addSeconds($delay)]);
 
             foreach ($send as [$link]) {
-                ProductLink::query()->whereKey($link->id)->update(['publish_claimed_until' => now()->addSeconds($delay)]);
+                $this->row($link)->update(['publish_claimed_until' => now()->addSeconds($delay)]);
             }
 
             return $delay;
@@ -412,7 +432,7 @@ final readonly class ProductPublisher
 
         if (in_array($failure->reason, [ConnectorFailureReason::Unauthorized, ConnectorFailureReason::Forbidden], true)) {
             foreach ($send as [$link]) {
-                ProductLink::query()->whereKey($link->id)->update(['publish_claimed_until' => now()->addSeconds(self::CLAIM_SECONDS)]);
+                $this->row($link)->update(['publish_claimed_until' => now()->addSeconds(self::CLAIM_SECONDS)]);
             }
 
             return self::CLAIM_SECONDS;
@@ -430,7 +450,7 @@ final readonly class ProductPublisher
         $attempts = $link->publish_attempts + 1;
 
         if ($attempts >= self::MAX_ATTEMPTS) {
-            ProductLink::query()->whereKey($link->id)->update([
+            $this->row($link)->update([
                 'publish_attempts' => $attempts,
                 'publish_claimed_until' => null,
                 'warning' => 'publish_failed',
@@ -443,7 +463,7 @@ final readonly class ProductPublisher
 
         $base = self::BACKOFF[$attempts - 1];
 
-        ProductLink::query()->whereKey($link->id)->update([
+        $this->row($link)->update([
             'publish_attempts' => $attempts,
             'publish_claimed_until' => now()->addSeconds($base + random_int(0, (int) ($base * 0.1))),
             'updated_at' => now(),
@@ -455,7 +475,7 @@ final readonly class ProductPublisher
      */
     private function apply(Connection $connection, array $send, PushResult $result): void
     {
-        Connection::query()->whereKey($connection->id)->update(['outbound_failures' => 0, 'last_success_at' => now()]);
+        Connection::query()->where('tenant_id', $connection->tenant_id)->whereKey($connection->id)->update(['outbound_failures' => 0, 'last_success_at' => now()]);
 
         foreach ($send as $key => [$link, $outbound, $priceHash, $stock]) {
             $item = $result->resultFor((string) $key);
@@ -507,7 +527,7 @@ final readonly class ProductPublisher
         }
 
         try {
-            ProductLink::query()->whereKey($link->id)->update($values);
+            $this->row($link)->update($values);
         } catch (UniqueConstraintViolationException) {
             $this->conflict($connection, $link, 'external_linked');
         }
@@ -518,7 +538,7 @@ final readonly class ProductPublisher
         $creating = $link->status === LinkStatus::Publishing;
 
         if ($code === 'remote_missing' && ! $creating) {
-            ProductLink::query()->whereKey($link->id)->update(['status' => LinkStatus::Broken->value, 'publish_claimed_until' => null, 'product_dirty_at' => null, 'updated_at' => now()]);
+            $this->row($link)->update(['status' => LinkStatus::Broken->value, 'publish_claimed_until' => null, 'product_dirty_at' => null, 'updated_at' => now()]);
             $this->failed($connection, $link, $code);
 
             return;
@@ -530,13 +550,13 @@ final readonly class ProductPublisher
             return;
         }
 
-        ProductLink::query()->whereKey($link->id)->update(['warning' => $code, 'publish_claimed_until' => null, 'product_dirty_at' => null, 'updated_at' => now()]);
+        $this->row($link)->update(['warning' => $code, 'publish_claimed_until' => null, 'product_dirty_at' => null, 'updated_at' => now()]);
         $this->failed($connection, $link, $code);
     }
 
     private function connection(int $connectionId): Connection
     {
-        return Connection::query()->find($connectionId) ?? throw InvalidChannelOperation::because('connection_not_found');
+        return Connection::query()->where('tenant_id', (int) $this->tenantContext->currentTenantId())->whereKey($connectionId)->first() ?? throw InvalidChannelOperation::because('connection_not_found');
     }
 
     private function announce(Connection $connection, int $count): void

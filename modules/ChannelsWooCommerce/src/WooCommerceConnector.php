@@ -44,6 +44,8 @@ final readonly class WooCommerceConnector implements ChannelConnector
 
     private const int MAX_VARIATION_PAGES = 20;
 
+    private const int SKU_LOOKUP_LIMIT = 5;
+
     private const string PUBLISH_META_KEY = '_ft_publish_key';
 
     public function __construct(private WooCommerceClient $client, private OrderMapper $orders = new OrderMapper) {}
@@ -350,7 +352,7 @@ final readonly class WooCommerceConnector implements ChannelConnector
 
             $held = $this->productsBySku($access, $item->sku);
 
-            if (count($held) > 1) {
+            if (count($held) > 1 || count($held) >= self::SKU_LOOKUP_LIMIT) {
                 $results[] = PushItemResult::rejected($item->publishKey, 'sku_ambiguous');
             } elseif (count($held) === 1) {
                 $results[] = $this->publishKeyOf($held[0]) === $item->publishKey && is_scalar($held[0]['id'] ?? null)
@@ -484,7 +486,7 @@ final readonly class WooCommerceConnector implements ChannelConnector
      */
     private function productsBySku(ConnectionAccess $access, string $sku): array
     {
-        $rows = $this->client->get($access, 'products', ['sku' => $sku, 'per_page' => 5])->body;
+        $rows = $this->client->get($access, 'products', ['sku' => $sku, 'per_page' => self::SKU_LOOKUP_LIMIT])->body;
 
         return array_values(array_filter($rows, static fn (mixed $row): bool => is_array($row)));
     }
