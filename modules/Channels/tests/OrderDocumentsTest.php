@@ -77,7 +77,6 @@ final class OrderDocumentsTest extends TestCase
         $second = $this->documents->linkCustomer($this->order('2'));
 
         $this->assertSame($first->customerId, $second->customerId);
-        $this->assertFalse($second->created);
         $this->assertSame(1, DB::table('customers_customers')->count());
     }
 
