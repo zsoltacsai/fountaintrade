@@ -9,16 +9,23 @@ use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Mail\MailSuppressions;
 use FountainTrade\Invoicing\Delivery\DeliveryStatus;
 use FountainTrade\Invoicing\Delivery\InvoiceDeliveries;
+use FountainTrade\Invoicing\Http\Controllers\InvoiceDeliveryController;
 use FountainTrade\Invoicing\Jobs\SendInvoiceDeliveryMail;
 use FountainTrade\Invoicing\Models\DeliveryBlock;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Models\InvoiceDelivery;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use FountainTrade\Invoicing\Tests\Concerns\PreparesInvoiceDeliveries;
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
+use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\TestCase;
 
 final class InvoiceDeliveryHttpTest extends TestCase
@@ -245,6 +252,82 @@ final class InvoiceDeliveryHttpTest extends TestCase
         $this->assertSame(2, InvoiceDelivery::query()->count());
     }
 
+    public function test_a_refused_request_does_not_keep_its_reservation_and_the_counters_never_exceed_the_limits(): void
+    {
+        [$tenantId, $manager, $invoice] = $this->deliveryTenant();
+        config(['invoicing.delivery.per_invoice_per_hour' => 2, 'invoicing.delivery.per_tenant_per_hour' => 10]);
+        Queue::fake();
+        $invoiceKey = 'invoicing-delivery:invoice:'.$tenantId.':'.$invoice->id;
+        $tenantKey = 'invoicing-delivery:tenant:'.$tenantId;
+
+        $this->actingAs($manager)->postJson($this->storeUrl($invoice), ['recipients' => ['a@example.com', 'b@example.com', 'c@example.com']])->assertStatus(429);
+
+        $this->assertSame(0, RateLimiter::attempts($invoiceKey));
+        $this->assertSame(0, RateLimiter::attempts($tenantKey));
+
+        $this->actingAs($manager)->postJson($this->storeUrl($invoice), ['recipients' => ['a@example.com', 'b@example.com']])->assertStatus(202);
+        $this->actingAs($manager)->postJson($this->storeUrl($invoice), ['recipients' => ['c@example.com']])->assertStatus(429);
+
+        $this->assertSame(2, RateLimiter::attempts($invoiceKey));
+        $this->assertSame(2, RateLimiter::attempts($tenantKey));
+        $this->assertSame(2, InvoiceDelivery::query()->count());
+    }
+
+    public function test_the_tenant_limit_is_enforced_across_invoices_and_released_on_refusal(): void
+    {
+        [$tenantId, $manager, $invoice] = $this->deliveryTenant();
+        $second = $this->storedInvoice($tenantId, $manager, 'second');
+        config(['invoicing.delivery.per_invoice_per_hour' => 5, 'invoicing.delivery.per_tenant_per_hour' => 2]);
+        Queue::fake();
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)->postJson($this->storeUrl($invoice), ['recipients' => ['a@example.com']])->assertStatus(202);
+        $this->actingAs($manager)->postJson($this->storeUrl($second), ['recipients' => ['b@example.com']])->assertStatus(202);
+        $this->actingAs($manager)->postJson($this->storeUrl($second), ['recipients' => ['c@example.com']])->assertStatus(429);
+
+        $this->assertSame(2, RateLimiter::attempts('invoicing-delivery:tenant:'.$tenantId));
+        $this->assertSame(1, RateLimiter::attempts('invoicing-delivery:invoice:'.$tenantId.':'.$second->id));
+    }
+
+    public function test_a_failing_queue_does_not_turn_the_request_into_an_error_and_the_delivery_stays_recoverable(): void
+    {
+        [, $manager, $invoice] = $this->deliveryTenant();
+        $this->mock(Dispatcher::class, static function (MockInterface $mock): void {
+            $mock->shouldReceive('dispatch')->andThrow(new RuntimeException('redis down'));
+        });
+
+        $this->actingAs($manager)->postJson($this->storeUrl($invoice), ['recipients' => ['buyer@example.com']])
+            ->assertStatus(202)
+            ->assertJsonPath('deliveries.0.status', 'queued');
+
+        $this->assertSame(DeliveryStatus::Queued, InvoiceDelivery::query()->firstOrFail()->status);
+    }
+
+    public function test_the_controller_answers_not_found_for_an_invoice_of_another_tenant_instead_of_failing(): void
+    {
+        [, , $invoice] = $this->deliveryTenant();
+        $delivery = $this->queuedDelivery((int) $invoice->tenant_id, $invoice, status: DeliveryStatus::Failed);
+        [$otherTenantId, $otherManager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->app->make(Entitlements::class)->enableModuleForTenant($otherTenantId, InvoiceDeliveries::MODULE);
+        $this->actAsTenant($otherTenantId);
+        $this->actingAs($otherManager);
+        $controller = $this->app->make(InvoiceDeliveryController::class);
+
+        try {
+            $controller->index($invoice);
+            $this->fail('A foreign invoice must be answered with 404.');
+        } catch (NotFoundHttpException) {
+            $this->addToAssertionCount(1);
+        }
+
+        try {
+            $controller->resend(Request::create('/'), $invoice, $delivery);
+            $this->fail('A foreign invoice must be answered with 404.');
+        } catch (NotFoundHttpException) {
+            $this->addToAssertionCount(1);
+        }
+    }
+
     public function test_exceeding_the_monthly_quota_warns_but_still_sends(): void
     {
         [$tenantId, $manager, $invoice] = $this->deliveryTenant(emailLimit: 1);
@@ -290,6 +373,7 @@ final class InvoiceDeliveryHttpTest extends TestCase
         [$tenantId, $manager, $invoice] = $this->deliveryTenant();
         Queue::fake();
         $queued = $this->queuedDelivery($tenantId, $invoice, 'queued@example.com');
+        $sending = $this->queuedDelivery($tenantId, $invoice, 'sending@example.com', DeliveryStatus::Sending);
         $cleared = $this->queuedDelivery($tenantId, $invoice, 'cleared@example.com', DeliveryStatus::Failed);
         $cleared->forceFill(['recipient' => null, 'recipient_hash' => null, 'recipient_cleared_at' => now()])->save();
         $bouncedHash = $this->app->make(MailSuppressions::class)->addressHash('bounced@example.com');
@@ -300,7 +384,9 @@ final class InvoiceDeliveryHttpTest extends TestCase
         $this->actingAs($manager)->postJson($this->resendUrl($invoice, $cleared))->assertStatus(422);
         $this->actingAs($manager)->postJson($this->resendUrl($invoice, $bounced))->assertStatus(422)->assertJsonValidationErrors('recipients');
 
-        $this->assertSame(3, InvoiceDelivery::query()->count());
+        $this->actingAs($manager)->postJson($this->resendUrl($invoice, $sending))->assertStatus(422);
+
+        $this->assertSame(4, InvoiceDelivery::query()->count());
         Queue::assertNothingPushed();
     }
 

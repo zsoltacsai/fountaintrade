@@ -91,8 +91,8 @@ docker compose ... exec -T app-<szín> php artisan queue:failed
 ## Számlalevelek (OI15)
 
 - A számla e-mailes küldése (`invoicing.delivery-email` flag, alapból ki) a követett levélküldőn át megy: a feladó a platform címe a bérlő nevével, a `Reply-To` a bérlő kapcsolattartó címe; a levél a `mail` soron fut. A kézbesítési állapotot a webhook hozza (fenti szakasz); a visszapattant és a panaszt jelentő cím a bérlő tiltólistájára kerül.
-- **Hibakeresés:** a kézbesítés állapota a `invoicingmail_deliveries` táblában (`status`, `failure_code`), az események az `invoicingmail_events` táblában; a cím titkosított, a naplóban és az auditban csak kivonat szerepel. `failure_code`: `send_failed` (a szolgáltató hibát adott a próbák után), `pdf_missing`, `recipient_unavailable`, `suppressed`, illetve a szolgáltatói esemény neve (`bounced`, `complained`, `failed`, `suppressed`).
-- **Megőrzés:** 2 év után a `ft:invoicing:prune-deliveries` törli a címet; kézi próba: `--dry-run`.
+- **Hibakeresés:** a kézbesítés állapota a `invoicingmail_deliveries` táblában (`status`, `failure_code`), az események az `invoicingmail_events` táblában; a cím titkosított, a naplóban és az auditban csak kivonat szerepel. `failure_code`: `send_failed` (a küldés előtti hiba a próbák után), `send_unconfirmed` (a küldés közben megszakadt vagy hibát adott a hívás: lehet, hogy a levél kiment, a szolgáltatói esemény átállítja; újraküldés előtt ellenőrizni), `dispatch_expired` (24 óra után sem indult el), `pdf_missing`, `recipient_unavailable`, `suppressed`, illetve a szolgáltatói esemény neve (`bounced`, `complained`, `failed`, `suppressed`).
+- **Megőrzés:** 2 év után a `ft:invoicing:prune-deliveries` törli a címet; kézi próba: `--dry-run`. A tiltólista (`invoicingmail_blocks`, csak kivonat) nem évül el. Az `ft:invoicing:reconcile-deliveries` (5 percenként) kezeli a beragadt `queued` és `sending` sorokat; kézi próba: `--dry-run`.
 - Nincs kipróbálva valódi Resend-fiókkal.
 
 ## Amit nem fed le

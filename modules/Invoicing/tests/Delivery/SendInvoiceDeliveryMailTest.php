@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Tests\Delivery;
 
+use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Mail\MailDeliveryStatus;
 use FountainTrade\Core\Contracts\Mail\MailTracking;
 use FountainTrade\Core\Contracts\Mail\TrackedMailReceipt;
+use FountainTrade\Core\Events\MailDeliveryStatusChanged;
 use FountainTrade\Invoicing\Delivery\DeliveryStatus;
 use FountainTrade\Invoicing\Delivery\InvoiceDeliveryMail;
 use FountainTrade\Invoicing\Jobs\SendInvoiceDeliveryMail;
@@ -126,27 +129,86 @@ final class SendInvoiceDeliveryMailTest extends TestCase
         $this->assertNull($fresh->provider_message_id);
     }
 
-    public function test_a_provider_failure_keeps_the_delivery_queued_for_the_retry_and_failed_marks_it(): void
+    public function test_the_delivery_is_claimed_before_the_mail_leaves(): void
     {
         [$tenantId, , $invoice] = $this->deliveryTenant();
         $sender = $this->fakeSender();
-        $sender->failure = new RuntimeException('provider down');
+        $delivery = $this->queuedDelivery($tenantId, $invoice);
+        $seen = [];
+        $sender->beforeSending = function () use ($delivery, &$seen): void {
+            $row = DB::table('invoicingmail_deliveries')->where('id', $delivery->id)->first();
+            $seen = [$row?->status, $row?->attempt_token !== null, $row?->claimed_at !== null];
+        };
+
+        $this->runJob($tenantId, $delivery->id);
+
+        $this->assertSame(['sending', true, true], $seen);
+        $this->assertSame(DeliveryStatus::Sent, $delivery->fresh()?->status);
+    }
+
+    public function test_a_retry_after_a_crash_following_the_send_does_not_send_again(): void
+    {
+        [$tenantId, , $invoice] = $this->deliveryTenant();
+        $sender = $this->fakeSender();
+        $delivery = $this->queuedDelivery($tenantId, $invoice);
+        $delivery->forceFill(['status' => DeliveryStatus::Sending, 'attempt_token' => 'crashed', 'claimed_at' => now()])->save();
+
+        $this->runJob($tenantId, $delivery->id);
+        $this->runJob($tenantId, $delivery->id);
+
+        $this->assertSame([], $sender->sent);
+        $this->assertSame(DeliveryStatus::Sending, $delivery->fresh()?->status);
+    }
+
+    public function test_an_unconfirmed_send_is_never_retried_automatically_and_a_provider_event_reconciles_it(): void
+    {
+        [$tenantId, , $invoice] = $this->deliveryTenant();
+        $sender = $this->fakeSender();
+        $sender->failureAfterSending = new RuntimeException('connection lost after the provider accepted the mail');
         $delivery = $this->queuedDelivery($tenantId, $invoice);
 
-        try {
-            $this->runJob($tenantId, $delivery->id);
-            $this->fail('The job must let the queue retry it.');
-        } catch (RuntimeException) {
-            $this->assertSame(DeliveryStatus::Queued, $delivery->fresh()?->status);
-        }
+        $this->runJob($tenantId, $delivery->id);
+        $this->runJob($tenantId, $delivery->id);
 
-        (new SendInvoiceDeliveryMail($tenantId, $delivery->id))->failed(new RuntimeException('provider down'));
+        $this->assertCount(1, $sender->sent);
+        $fresh = $delivery->fresh();
+        $this->assertSame(DeliveryStatus::Failed, $fresh?->status);
+        $this->assertSame('send_unconfirmed', $fresh->failure_code);
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'invoicing.invoice.delivery_failed')->count());
+
+        event(new MailDeliveryStatusChanged('evt-late', 'msg_late', 'invd-'.$delivery->id, MailDeliveryStatus::Delivered, [], false, null, CarbonImmutable::now()));
+
+        $reconciled = $delivery->fresh();
+        $this->assertSame(DeliveryStatus::Delivered, $reconciled?->status);
+        $this->assertNull($reconciled->failure_code);
+        $this->assertNull($reconciled->failed_at);
+        $this->assertSame('msg_late', $reconciled->provider_message_id);
+        $this->assertNotNull($reconciled->delivered_at);
+    }
+
+    public function test_a_failure_before_the_claim_is_retried_and_failed_marks_it(): void
+    {
+        [$tenantId, , $invoice] = $this->deliveryTenant();
+        $this->fakeSender();
+        $delivery = $this->queuedDelivery($tenantId, $invoice);
+
+        (new SendInvoiceDeliveryMail($tenantId, $delivery->id))->failed(new RuntimeException('storage down'));
 
         $fresh = $delivery->fresh();
-        $this->assertSame(DeliveryStatus::Failed, $fresh->status);
+        $this->assertSame(DeliveryStatus::Failed, $fresh?->status);
         $this->assertSame('send_failed', $fresh->failure_code);
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'invoicing.invoice.delivery_failed')->count());
         $this->assertSame(1, InvoiceDeliveryEvent::query()->where('delivery_id', $delivery->id)->where('type', 'failed')->count());
+    }
+
+    public function test_a_job_killed_while_sending_leaves_the_delivery_unconfirmed(): void
+    {
+        [$tenantId, , $invoice] = $this->deliveryTenant();
+        $delivery = $this->queuedDelivery($tenantId, $invoice, status: DeliveryStatus::Sending);
+
+        (new SendInvoiceDeliveryMail($tenantId, $delivery->id))->failed(new RuntimeException('timeout'));
+
+        $this->assertSame('send_unconfirmed', $delivery->fresh()?->failure_code);
     }
 
     public function test_a_missing_pdf_fails_the_delivery_without_sending(): void

@@ -17,6 +17,7 @@ use FountainTrade\Invoicing\Console\ExportTenantInvoicePdfs;
 use FountainTrade\Invoicing\Console\PruneExpiredInvoicePdfs;
 use FountainTrade\Invoicing\Console\PruneExpiredTenantInvoicePdfs;
 use FountainTrade\Invoicing\Console\PruneInvoiceDeliveries;
+use FountainTrade\Invoicing\Console\ReconcileInvoiceDeliveries;
 use FountainTrade\Invoicing\Console\ResolveUncertainInvoiceCommand;
 use FountainTrade\Invoicing\Console\SetInvoiceLegalHold;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfileRegistry;
@@ -130,12 +131,14 @@ final class InvoicingServiceProvider extends ServiceProvider
             ArchiveMissingInvoicePdfs::class,
             ResolveUncertainInvoiceCommand::class,
             PruneInvoiceDeliveries::class,
+            ReconcileInvoiceDeliveries::class,
         ]);
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(PrunePrivateApiCalls::NAME)->daily();
             $schedule->command(PruneExpiredInvoicePdfs::NAME)->daily();
             $schedule->command(PruneExpiredTenantInvoicePdfs::NAME)->daily();
             $schedule->command(PruneInvoiceDeliveries::NAME)->daily();
+            $schedule->command(ReconcileInvoiceDeliveries::NAME)->everyFiveMinutes()->withoutOverlapping();
             $schedule->command(ArchiveMissingInvoicePdfs::NAME)->everyFifteenMinutes()->withoutOverlapping();
         });
     }

@@ -13,6 +13,7 @@ use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Queue\QueueName;
 use FountainTrade\Core\Contracts\Tenancy\TenantAware;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
+use FountainTrade\Invoicing\Delivery\DeliveryFailures;
 use FountainTrade\Invoicing\Delivery\DeliveryStatus;
 use FountainTrade\Invoicing\Delivery\InvoiceDeliveries;
 use FountainTrade\Invoicing\Delivery\InvoiceDeliveryMail;
@@ -25,7 +26,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 final class SendInvoiceDeliveryMail implements ShouldQueue, TenantAware
@@ -65,7 +66,14 @@ final class SendInvoiceDeliveryMail implements ShouldQueue, TenantAware
 
     public function failed(Throwable $exception): void
     {
-        $this->markFailed('send_failed', $exception::class);
+        $failures = app(DeliveryFailures::class);
+        $unconfirmed = InvoiceDelivery::withoutTenantScope()
+            ->whereKey($this->deliveryId)
+            ->where('tenant_id', $this->tenantId)
+            ->where('status', DeliveryStatus::Sending->value)
+            ->exists();
+
+        $failures->fail($this->tenantId, $this->deliveryId, $unconfirmed ? DeliveryFailures::SEND_UNCONFIRMED : 'send_failed', $exception::class);
     }
 
     public function handle(
@@ -73,25 +81,28 @@ final class SendInvoiceDeliveryMail implements ShouldQueue, TenantAware
         InvoicePdfArchive $archive,
         TenantDirectory $tenants,
         MailSuppressions $suppressions,
+        DeliveryFailures $failures,
         AuditLog $audit,
     ): void {
-        $delivery = InvoiceDelivery::query()->find($this->deliveryId);
+        $delivery = InvoiceDelivery::query()
+            ->where('tenant_id', $this->tenantId)
+            ->find($this->deliveryId);
 
-        if ($delivery === null || $delivery->tenant_id !== $this->tenantId || $delivery->status !== DeliveryStatus::Queued) {
+        if ($delivery === null || $delivery->status !== DeliveryStatus::Queued) {
             return;
         }
 
-        $invoice = Invoice::query()->find($delivery->invoice_id);
+        $invoice = Invoice::query()->where('tenant_id', $this->tenantId)->find($delivery->invoice_id);
         $recipient = $delivery->recipient;
 
         if ($invoice === null || $recipient === null) {
-            $this->markFailed('recipient_unavailable');
+            $failures->fail($this->tenantId, $delivery->id, 'recipient_unavailable');
 
             return;
         }
 
         if ($suppressions->isSuppressed($recipient)) {
-            $this->markFailed('suppressed');
+            $failures->fail($this->tenantId, $delivery->id, 'suppressed');
 
             return;
         }
@@ -99,7 +110,7 @@ final class SendInvoiceDeliveryMail implements ShouldQueue, TenantAware
         $pdf = $archive->contents($invoice);
 
         if ($pdf === null) {
-            $this->markFailed('pdf_missing');
+            $failures->fail($this->tenantId, $delivery->id, 'pdf_missing');
 
             return;
         }
@@ -121,33 +132,48 @@ final class SendInvoiceDeliveryMail implements ShouldQueue, TenantAware
         );
         $mailable->to($recipient);
 
-        $receipt = $sender->send($mailable, self::referenceFor($delivery->id));
+        $token = (string) Str::uuid();
+
+        if (! $this->claim($delivery->id, $token)) {
+            return;
+        }
+
+        try {
+            $receipt = $sender->send($mailable, self::referenceFor($delivery->id));
+        } catch (Throwable $exception) {
+            $failures->fail($this->tenantId, $delivery->id, DeliveryFailures::SEND_UNCONFIRMED, $exception::class);
+
+            return;
+        }
+
         $now = CarbonImmutable::now();
 
-        $updated = InvoiceDelivery::query()
+        InvoiceDelivery::query()
             ->whereKey($delivery->id)
-            ->where('status', DeliveryStatus::Queued->value)
+            ->where('tenant_id', $this->tenantId)
+            ->where('attempt_token', $token)
+            ->whereIn('status', [DeliveryStatus::Sending->value, DeliveryStatus::Failed->value])
             ->update([
                 'status' => DeliveryStatus::Sent->value,
                 'tracking' => $receipt->tracking->value,
                 'provider_message_id' => $receipt->providerMessageId,
                 'sent_at' => $now,
+                'failure_code' => null,
+                'failed_at' => null,
             ]);
 
-        if ($updated === 0) {
-            InvoiceDelivery::query()->whereKey($delivery->id)->whereNull('tracking')->update([
-                'tracking' => $receipt->tracking->value,
+        InvoiceDelivery::query()->whereKey($delivery->id)->where('attempt_token', $token)->whereNull('tracking')->update([
+            'tracking' => $receipt->tracking->value,
+            'sent_at' => $now,
+        ]);
+
+        if ($receipt->providerMessageId !== null) {
+            InvoiceDelivery::query()->whereKey($delivery->id)->where('attempt_token', $token)->whereNull('provider_message_id')->update([
                 'provider_message_id' => $receipt->providerMessageId,
-                'sent_at' => $now,
             ]);
         }
 
-        InvoiceDeliveryEvent::query()->create([
-            'delivery_id' => $delivery->id,
-            'type' => DeliveryStatus::Sent->value,
-            'occurred_at' => $now,
-            'created_at' => $now,
-        ]);
+        InvoiceDeliveryEvent::record($delivery->id, DeliveryStatus::Sent->value, $now, discriminator: $token);
 
         $audit->record(new AuditEntry(
             action: 'invoicing.invoice.sent',
@@ -164,52 +190,24 @@ final class SendInvoiceDeliveryMail implements ShouldQueue, TenantAware
         ));
     }
 
+    private function claim(int $deliveryId, string $token): bool
+    {
+        return InvoiceDelivery::query()
+            ->whereKey($deliveryId)
+            ->where('tenant_id', $this->tenantId)
+            ->where('status', DeliveryStatus::Queued->value)
+            ->update([
+                'status' => DeliveryStatus::Sending->value,
+                'attempt_token' => $token,
+                'claimed_at' => CarbonImmutable::now(),
+            ]) === 1;
+    }
+
     private function messageId(InvoiceDelivery $delivery): string
     {
         $from = (string) config('mail.from.address');
         $domain = str_contains($from, '@') ? substr($from, strrpos($from, '@') + 1) : 'localhost';
 
         return self::REFERENCE_PREFIX.$delivery->id.'.'.$this->tenantId.'@'.$domain;
-    }
-
-    private function markFailed(string $code, ?string $exceptionClass = null): void
-    {
-        InvoiceDelivery::forTenant($this->tenantId, function () use ($code, $exceptionClass): void {
-            $now = CarbonImmutable::now();
-
-            $updated = InvoiceDelivery::query()
-                ->whereKey($this->deliveryId)
-                ->where('status', DeliveryStatus::Queued->value)
-                ->update(['status' => DeliveryStatus::Failed->value, 'failure_code' => $code, 'failed_at' => $now]);
-
-            if ($updated === 0) {
-                return;
-            }
-
-            $invoiceId = InvoiceDelivery::query()->whereKey($this->deliveryId)->value('invoice_id');
-
-            InvoiceDeliveryEvent::query()->create([
-                'delivery_id' => $this->deliveryId,
-                'type' => DeliveryStatus::Failed->value,
-                'detail' => $code,
-                'occurred_at' => $now,
-                'created_at' => $now,
-            ]);
-
-            app(AuditLog::class)->record(new AuditEntry(
-                action: 'invoicing.invoice.delivery_failed',
-                tenantId: $this->tenantId,
-                subjectType: 'invoicing_invoice',
-                subjectId: is_numeric($invoiceId) ? (int) $invoiceId : null,
-                context: ['delivery_id' => $this->deliveryId, 'failure_code' => $code],
-                occurredAt: $now,
-            ));
-
-            Log::warning('invoicing.delivery_failed', [
-                'tenant_id' => $this->tenantId,
-                'delivery_id' => $this->deliveryId,
-                'failure' => $exceptionClass ?? $code,
-            ]);
-        });
     }
 }

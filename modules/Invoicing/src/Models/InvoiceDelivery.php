@@ -25,7 +25,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $locale
  * @property string|null $provider_message_id
  * @property string|null $failure_code
+ * @property string|null $attempt_token
  * @property CarbonImmutable $queued_at
+ * @property CarbonImmutable|null $claimed_at
  * @property CarbonImmutable|null $sent_at
  * @property CarbonImmutable|null $delivered_at
  * @property CarbonImmutable|null $failed_at
@@ -53,6 +55,7 @@ final class InvoiceDelivery extends Model
             'recipient' => 'encrypted',
             'message' => 'encrypted',
             'queued_at' => 'immutable_datetime',
+            'claimed_at' => 'immutable_datetime',
             'sent_at' => 'immutable_datetime',
             'delivered_at' => 'immutable_datetime',
             'failed_at' => 'immutable_datetime',

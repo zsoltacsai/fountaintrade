@@ -24,6 +24,8 @@ use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Psr\Log\LoggerInterface;
+use Throwable;
 
 final readonly class InvoiceDeliveries
 {
@@ -52,12 +54,14 @@ final readonly class InvoiceDeliveries
         private RateLimiter $limiter,
         private Repository $config,
         private DatabaseManager $database,
+        private LoggerInterface $logger,
     ) {}
 
     /**
      * @param  list<string>  $recipients
      *
      * @throws DeliveryRefused
+     * @throws MissingTenantContext
      */
     public function send(Invoice $invoice, array $recipients, ?string $message, ?int $actorId): DeliveryDispatch
     {
@@ -68,6 +72,7 @@ final readonly class InvoiceDeliveries
 
     /**
      * @throws DeliveryRefused
+     * @throws MissingTenantContext
      */
     public function resend(Invoice $invoice, InvoiceDelivery $delivery, ?int $actorId): DeliveryDispatch
     {
@@ -77,7 +82,7 @@ final readonly class InvoiceDeliveries
             throw MissingTenantContext::mismatchedTenant(InvoiceDelivery::class, (string) $tenantId, (string) $delivery->tenant_id);
         }
 
-        if ($delivery->status === DeliveryStatus::Queued) {
+        if ($delivery->status->isInProgress()) {
             throw DeliveryRefused::because('delivery_in_progress');
         }
 
@@ -92,6 +97,7 @@ final readonly class InvoiceDeliveries
      * @return list<InvoiceDelivery>
      *
      * @throws DeliveryRefused
+     * @throws MissingTenantContext
      */
     public function history(Invoice $invoice): array
     {
@@ -106,6 +112,7 @@ final readonly class InvoiceDeliveries
         }
 
         return array_values(InvoiceDelivery::query()
+            ->where('tenant_id', $tenantId)
             ->where('invoice_id', $invoice->id)
             ->orderByDesc('id')
             ->limit(200)
@@ -126,6 +133,7 @@ final readonly class InvoiceDeliveries
 
     /**
      * @throws DeliveryRefused
+     * @throws MissingTenantContext
      */
     private function authorizeSending(Invoice $invoice): int
     {
@@ -144,6 +152,7 @@ final readonly class InvoiceDeliveries
 
     /**
      * @throws DeliveryRefused
+     * @throws MissingTenantContext
      */
     private function tenantId(): int
     {
@@ -179,12 +188,12 @@ final readonly class InvoiceDeliveries
         $text = $this->messageText($message);
         $this->assertPdf($invoice);
         $hashes = $this->assertDeliverable($tenantId, $addresses);
-        $this->assertWithinRate($tenantId, $invoice->id, count($addresses));
 
         $locale = $this->locale($invoice->language_code);
         $subject = $this->subject($invoice, $tenantId, $locale);
         $now = CarbonImmutable::now();
         $overQuota = $this->exceedsQuota($tenantId, count($addresses), $now);
+        $this->reserveRate($tenantId, $invoice->id, count($addresses));
 
         /** @var list<InvoiceDelivery> $deliveries */
         $deliveries = $this->database->transaction(static function () use ($addresses, $hashes, $invoice, $text, $actorId, $attemptOf, $subject, $locale, $now): array {
@@ -222,7 +231,15 @@ final readonly class InvoiceDeliveries
         }
 
         foreach ($deliveries as $delivery) {
-            SendInvoiceDeliveryMail::dispatch($tenantId, $delivery->id);
+            try {
+                SendInvoiceDeliveryMail::dispatch($tenantId, $delivery->id)->afterCommit();
+            } catch (Throwable $exception) {
+                $this->logger->error('invoicing.delivery_dispatch_failed', [
+                    'tenant_id' => $tenantId,
+                    'delivery_id' => $delivery->id,
+                    'error' => $exception::class,
+                ]);
+            }
         }
 
         return new DeliveryDispatch($deliveries, $overQuota);
@@ -327,22 +344,24 @@ final readonly class InvoiceDeliveries
     /**
      * @throws DeliveryRefused
      */
-    private function assertWithinRate(int $tenantId, int $invoiceId, int $count): void
+    private function reserveRate(int $tenantId, int $invoiceId, int $count): void
     {
         $limits = [
             'invoicing-delivery:invoice:'.$tenantId.':'.$invoiceId => (int) $this->config->get('invoicing.delivery.per_invoice_per_hour', 6),
             'invoicing-delivery:tenant:'.$tenantId => (int) $this->config->get('invoicing.delivery.per_tenant_per_hour', 120),
         ];
+        $reserved = [];
 
         foreach ($limits as $key => $maximum) {
-            if ($this->limiter->attempts($key) + $count > $maximum) {
-                throw DeliveryRefused::because('rate_limited');
-            }
-        }
+            $total = $this->limiter->increment($key, 3600, $count);
+            $reserved[] = $key;
 
-        foreach (array_keys($limits) as $key) {
-            for ($i = 0; $i < $count; $i++) {
-                $this->limiter->hit($key, 3600);
+            if ($total > $maximum) {
+                foreach ($reserved as $reservedKey) {
+                    $this->limiter->decrement($reservedKey, 3600, $count);
+                }
+
+                throw DeliveryRefused::because('rate_limited');
             }
         }
     }

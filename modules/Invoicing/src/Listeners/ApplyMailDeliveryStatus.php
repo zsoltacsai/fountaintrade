@@ -7,13 +7,14 @@ namespace FountainTrade\Invoicing\Listeners;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Mail\MailDeliveryStatus;
+use FountainTrade\Core\Contracts\Mail\MailTracking;
 use FountainTrade\Core\Events\MailDeliveryStatusChanged;
+use FountainTrade\Invoicing\Delivery\DeliveryFailures;
 use FountainTrade\Invoicing\Delivery\DeliveryStatus;
 use FountainTrade\Invoicing\Jobs\SendInvoiceDeliveryMail;
 use FountainTrade\Invoicing\Models\DeliveryBlock;
 use FountainTrade\Invoicing\Models\InvoiceDelivery;
 use FountainTrade\Invoicing\Models\InvoiceDeliveryEvent;
-use Illuminate\Database\QueryException;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -36,7 +37,7 @@ final readonly class ApplyMailDeliveryStatus
         }
 
         try {
-            InvoiceDelivery::forTenant($delivery->tenant_id, fn () => $this->apply($delivery->id, $event));
+            InvoiceDelivery::forTenant($delivery->tenant_id, fn () => $this->apply($delivery->tenant_id, $delivery->id, $event));
         } catch (Throwable $exception) {
             $this->logger->error('invoicing.delivery_status_failed', [
                 'delivery_id' => $deliveryId,
@@ -45,30 +46,24 @@ final readonly class ApplyMailDeliveryStatus
         }
     }
 
-    private function apply(int $deliveryId, MailDeliveryStatusChanged $event): void
+    private function apply(int $tenantId, int $deliveryId, MailDeliveryStatusChanged $event): void
     {
-        $delivery = InvoiceDelivery::query()->find($deliveryId);
+        $delivery = InvoiceDelivery::query()->where('tenant_id', $tenantId)->find($deliveryId);
 
         if ($delivery === null) {
             return;
         }
 
-        if (InvoiceDeliveryEvent::query()->where('provider_event_id', $event->providerEventId)->exists()) {
-            return;
-        }
-
         $status = DeliveryStatus::fromMail($event->status);
 
-        try {
-            InvoiceDeliveryEvent::query()->create([
-                'delivery_id' => $delivery->id,
-                'type' => $status->value,
-                'provider_event_id' => $event->providerEventId,
-                'detail' => $event->detail === null ? null : mb_substr($event->detail, 0, 255),
-                'occurred_at' => $event->occurredAt,
-                'created_at' => $event->occurredAt,
-            ]);
-        } catch (QueryException) {
+        if (! InvoiceDeliveryEvent::record(
+            $delivery->id,
+            $status->value,
+            $event->occurredAt,
+            $event->detail,
+            $event->providerEventId,
+            $event->providerMessageId,
+        )) {
             return;
         }
 
@@ -78,8 +73,27 @@ final readonly class ApplyMailDeliveryStatus
             $changes['provider_message_id'] = $event->providerMessageId;
         }
 
-        if ($status->rank() > $delivery->status->rank()) {
+        $reconciles = $delivery->status === DeliveryStatus::Failed
+            && $delivery->failure_code === DeliveryFailures::SEND_UNCONFIRMED
+            && ! $status->isProblem();
+
+        if ($reconciles) {
             $changes['status'] = $status;
+            $changes['failure_code'] = null;
+            $changes['failed_at'] = null;
+            $changes['tracking'] = $delivery->tracking ?? MailTracking::Tracked->value;
+            $changes['sent_at'] = $delivery->sent_at ?? $event->occurredAt;
+
+            if ($status === DeliveryStatus::Delivered) {
+                $changes['delivered_at'] = $event->occurredAt;
+            }
+        } elseif ($status->rank() > $delivery->status->rank()) {
+            $changes['status'] = $status;
+
+            if ($delivery->tracking === null && ! $status->isProblem()) {
+                $changes['tracking'] = MailTracking::Tracked->value;
+                $changes['sent_at'] = $delivery->sent_at ?? $event->occurredAt;
+            }
 
             if ($status === DeliveryStatus::Delivered) {
                 $changes['delivered_at'] = $event->occurredAt;

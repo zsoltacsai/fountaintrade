@@ -52,6 +52,37 @@ final class ApplyMailDeliveryStatusTest extends TestCase
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'invoicing.invoice.delivery_failed')->count());
     }
 
+    public function test_events_without_a_provider_identifier_are_deduplicated_by_their_natural_key(): void
+    {
+        [$tenantId, , $invoice] = $this->deliveryTenant();
+        $delivery = $this->queuedDelivery($tenantId, $invoice, status: DeliveryStatus::Sent);
+        $at = CarbonImmutable::parse('2026-12-17 10:00:00');
+
+        foreach ([1, 2] as $ignored) {
+            event(new MailDeliveryStatusChanged('', 'msg_provider', 'invd-'.$delivery->id, MailDeliveryStatus::Delivered, [], false, null, $at));
+        }
+
+        $this->actAsTenant($tenantId);
+        $this->assertSame(1, InvoiceDeliveryEvent::query()->where('delivery_id', $delivery->id)->count());
+        $this->assertTrue(InvoiceDeliveryEvent::record($delivery->id, 'bounced', $at->addSecond(), discriminator: 'a'));
+        $this->assertFalse(InvoiceDeliveryEvent::record($delivery->id, 'bounced', $at->addSecond(), discriminator: 'a'));
+        $this->assertTrue(InvoiceDeliveryEvent::record($delivery->id, 'bounced', $at->addSecond(), discriminator: 'b'));
+    }
+
+    public function test_a_provider_event_confirms_a_sending_delivery(): void
+    {
+        [$tenantId, , $invoice] = $this->deliveryTenant();
+        $delivery = $this->queuedDelivery($tenantId, $invoice, status: DeliveryStatus::Sending);
+
+        $this->dispatchStatus($delivery->id, MailDeliveryStatus::Sent, 'evt-s');
+
+        $this->actAsTenant($tenantId);
+        $fresh = $delivery->fresh();
+        $this->assertSame(DeliveryStatus::Sent, $fresh?->status);
+        $this->assertSame('tracked', $fresh->tracking);
+        $this->assertNotNull($fresh->sent_at);
+    }
+
     public function test_a_permanent_bounce_blocks_the_address_for_the_tenant(): void
     {
         [$tenantId, , $invoice] = $this->deliveryTenant();

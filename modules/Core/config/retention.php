@@ -176,7 +176,7 @@ return [
             'basis' => 'legitimate_interest',
             'action' => 'anonymize',
             'enforced_by' => 'ft:invoicing:prune-deliveries',
-            'note' => 'The recipient address and the message are cleared; the delivery status and timestamps stay.',
+            'note' => 'The recipient address, the message and the event details are cleared; the delivery status and timestamps stay. The address block list (hashes only) is kept until tenant erasure.',
         ],
         [
             'id' => 'pos.sales',

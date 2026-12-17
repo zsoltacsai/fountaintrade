@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Mail\MailDeliveryStatus;
 enum DeliveryStatus: string
 {
     case Queued = 'queued';
+    case Sending = 'sending';
     case Sent = 'sent';
     case Delayed = 'delayed';
     case Delivered = 'delivered';
@@ -34,13 +35,19 @@ enum DeliveryStatus: string
     {
         return match ($this) {
             self::Queued => 0,
-            self::Sent => 1,
-            self::Delayed => 2,
-            self::Delivered => 3,
-            self::Failed, self::Suppressed => 4,
-            self::Bounced => 5,
-            self::Complained => 6,
+            self::Sending => 1,
+            self::Sent => 2,
+            self::Delayed => 3,
+            self::Delivered => 4,
+            self::Failed, self::Suppressed => 5,
+            self::Bounced => 6,
+            self::Complained => 7,
         };
+    }
+
+    public function isInProgress(): bool
+    {
+        return $this === self::Queued || $this === self::Sending;
     }
 
     public function isProblem(): bool

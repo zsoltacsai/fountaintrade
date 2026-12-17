@@ -26,7 +26,9 @@ return new class extends Migration
             $table->string('locale', 8);
             $table->string('provider_message_id', 128)->nullable();
             $table->string('failure_code', 64)->nullable();
+            $table->char('attempt_token', 36)->nullable();
             $table->timestamp('queued_at');
+            $table->timestamp('claimed_at')->nullable();
             $table->timestamp('sent_at')->nullable();
             $table->timestamp('delivered_at')->nullable();
             $table->timestamp('failed_at')->nullable();
@@ -35,6 +37,8 @@ return new class extends Migration
             $table->index(['tenant_id', 'queued_at'], 'invoicingmail_deliveries_tenant_queued_idx');
             $table->index('queued_at', 'invoicingmail_deliveries_queued_idx');
             $table->index('provider_message_id', 'invoicingmail_deliveries_provider_idx');
+            $table->index(['status', 'queued_at'], 'invoicingmail_deliveries_status_queued_idx');
+            $table->index(['status', 'claimed_at'], 'invoicingmail_deliveries_status_claimed_idx');
         });
 
         Schema::create('invoicingmail_events', function (Blueprint $table): void {
@@ -42,11 +46,13 @@ return new class extends Migration
             $table->unsignedBigInteger('tenant_id');
             $table->unsignedBigInteger('delivery_id');
             $table->string('type', 16);
+            $table->char('event_key', 64);
             $table->string('provider_event_id', 128)->nullable();
             $table->string('detail', 255)->nullable();
             $table->timestamp('occurred_at');
             $table->timestamp('created_at');
-            $table->unique('provider_event_id', 'invoicingmail_events_provider_unique');
+            $table->unique('event_key', 'invoicingmail_events_key_unique');
+            $table->index('provider_event_id', 'invoicingmail_events_provider_idx');
             $table->index(['tenant_id', 'delivery_id'], 'invoicingmail_events_delivery_idx');
         });
 

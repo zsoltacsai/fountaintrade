@@ -17,6 +17,7 @@ return [
     'quota_warning' => 'You have exceeded the invoice e-mail allowance of your plan this month. The e-mail was sent, but consider changing your plan.',
     'statuses' => [
         'queued' => 'Queued',
+        'sending' => 'Sending',
         'sent' => 'Sent',
         'delayed' => 'Delayed',
         'delivered' => 'Delivered',

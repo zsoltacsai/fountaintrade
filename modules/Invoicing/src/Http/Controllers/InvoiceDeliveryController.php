@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\Http\Controllers;
 
 use App\Models\User;
+use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Invoicing\Delivery\DeliveryDispatch;
 use FountainTrade\Invoicing\Delivery\DeliveryRefused;
 use FountainTrade\Invoicing\Delivery\InvoiceDeliveries;
@@ -25,6 +26,8 @@ final class InvoiceDeliveryController
             $history = $this->deliveries->history($invoice);
         } catch (DeliveryRefused $refused) {
             $this->abortFor($refused->reason);
+        } catch (MissingTenantContext) {
+            abort(404);
         }
 
         return response()->json(['deliveries' => array_map($this->present(...), $history)]);
@@ -44,6 +47,8 @@ final class InvoiceDeliveryController
             );
         } catch (DeliveryRefused $refused) {
             $this->abortFor($refused->reason);
+        } catch (MissingTenantContext) {
+            abort(404);
         }
 
         return $this->accepted($dispatch);
@@ -57,6 +62,8 @@ final class InvoiceDeliveryController
             $dispatch = $this->deliveries->resend($invoice, $delivery, $this->actorId($request));
         } catch (DeliveryRefused $refused) {
             $this->abortFor($refused->reason);
+        } catch (MissingTenantContext) {
+            abort(404);
         }
 
         return $this->accepted($dispatch);
@@ -99,6 +106,7 @@ final class InvoiceDeliveryController
     {
         return match ($delivery->status->value) {
             'queued' => __('invoicing::delivery.statuses.queued'),
+            'sending' => __('invoicing::delivery.statuses.sending'),
             'sent' => __('invoicing::delivery.statuses.sent'),
             'delayed' => __('invoicing::delivery.statuses.delayed'),
             'delivered' => __('invoicing::delivery.statuses.delivered'),

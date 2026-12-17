@@ -17,6 +17,7 @@ return [
     'quota_warning' => 'Ebben a hónapban túllépted a csomagod számlalevél-keretét. A levél elment, de érdemes csomagot váltanod.',
     'statuses' => [
         'queued' => 'Várakozik',
+        'sending' => 'Küldés alatt',
         'sent' => 'Elküldve',
         'delayed' => 'Késik',
         'delivered' => 'Kézbesítve',
