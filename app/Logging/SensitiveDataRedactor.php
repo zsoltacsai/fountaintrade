@@ -10,7 +10,17 @@ final class SensitiveDataRedactor
 {
     public const string MASK = '[REDACTED]';
 
+    public const string UNPROCESSABLE = '[REDACTED:unprocessable]';
+
+    public const int MAX_STRING_BYTES = 65536;
+
     private const int MAX_PREVIOUS_EXCEPTIONS = 5;
+
+    private const int MAX_DEPTH = 32;
+
+    private const int MAX_KEY_BYTES = 256;
+
+    private const int UTF8_MARGIN = 4;
 
     private readonly string $sensitiveKeyPattern;
 
@@ -41,31 +51,35 @@ final class SensitiveDataRedactor
             return false;
         }
 
-        return preg_match($this->sensitiveKeyPattern, self::normalizeKey($key)) === 1;
+        return preg_match($this->sensitiveKeyPattern, self::normalizeKey(substr($key, -self::MAX_KEY_BYTES))) === 1;
     }
 
     /**
      * @param  array<array-key, mixed>  $data
      * @return array<array-key, mixed>
      */
-    public function redactArray(array $data): array
+    public function redactArray(array $data, int $depth = 0): array
     {
+        if ($depth >= self::MAX_DEPTH) {
+            return ['_truncated' => self::MASK];
+        }
+
         $redacted = [];
 
         foreach ($data as $key => $value) {
             $redacted[$key] = $this->isSensitiveKey($key) && $value !== null && $value !== ''
                 ? self::MASK
-                : $this->redactValue($value);
+                : $this->redactValue($value, $depth + 1);
         }
 
         return $redacted;
     }
 
-    public function redactValue(mixed $value): mixed
+    public function redactValue(mixed $value, int $depth = 0): mixed
     {
         return match (true) {
             is_string($value) => $this->redactString($value),
-            is_array($value) => $this->redactArray($value),
+            is_array($value) => $this->redactArray($value, $depth),
             $value instanceof Throwable => $this->redactThrowable($value),
             default => $value,
         };
@@ -77,17 +91,27 @@ final class SensitiveDataRedactor
             return $text;
         }
 
-        if ($this->secretValues !== []) {
-            $text = str_replace($this->secretValues, self::MASK, $text);
+        [$text, $truncatedBytes] = $this->bounded($text);
+
+        $steps = [
+            ['/\b(Bearer|Basic|Token)\s++[A-Za-z0-9\-._~+\/]++=*+/i', '$1 '.self::MASK],
+            ['/\beyJ[A-Za-z0-9_-]{5,}+\.[A-Za-z0-9_-]{5,}+\.[A-Za-z0-9_-]*+/', self::MASK],
+            ['/\$(2[abxy]|argon2id|argon2i)\$[^\s\'",)]++/', self::MASK],
+            ['/\b([a-z][a-z0-9+.-]*+:\/\/[^\s:\/@]++:)[^\s@\/]++@/i', '$1'.self::MASK.'@'],
+        ];
+
+        foreach ($steps as [$pattern, $replacement]) {
+            $replaced = preg_replace($pattern, $replacement, $text);
+
+            if ($replaced === null) {
+                return self::UNPROCESSABLE;
+            }
+
+            $text = $replaced;
         }
 
-        $text = (string) preg_replace('/\b(Bearer|Basic|Token)\s+[A-Za-z0-9\-._~+\/]+=*/i', '$1 '.self::MASK, $text);
-        $text = (string) preg_replace('/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/', self::MASK, $text);
-        $text = (string) preg_replace('/\$(2[abxy]|argon2id|argon2i)\$[^\s\'",)]+/', self::MASK, $text);
-        $text = (string) preg_replace('/\b([a-z][a-z0-9+.-]*:\/\/[^\s:\/@]+:)[^\s@\/]+@/i', '$1'.self::MASK.'@', $text);
-
-        return (string) preg_replace_callback(
-            '/(["\']?)([A-Za-z][A-Za-z0-9_\-]*)\1(\s*(?:=>|[:=])\s*)(["\']?)([^\s"\'&,;}\]]+)/',
+        $replaced = preg_replace_callback(
+            '/(["\']?+)([A-Za-z][A-Za-z0-9_\-]{0,63}+)\1(\s*+(?:=>|[:=])\s*+)(["\']?+)([^\s"\'&,;}\]]++)/',
             fn (array $match): string => $this->isSensitiveKey($match[2])
                 && $match[5] !== self::MASK
                 && preg_match('/^(Bearer|Basic|Token)$/i', $match[5]) !== 1
@@ -95,6 +119,43 @@ final class SensitiveDataRedactor
                 : $match[0],
             $text,
         );
+
+        if ($replaced === null) {
+            return self::UNPROCESSABLE;
+        }
+
+        return $truncatedBytes > 0 ? $replaced.' [TRUNCATED '.$truncatedBytes.' bytes]' : $replaced;
+    }
+
+    /**
+     * @return array{string, int}
+     */
+    private function bounded(string $text): array
+    {
+        $length = strlen($text);
+
+        if ($length <= self::MAX_STRING_BYTES && $this->secretValues === []) {
+            return [$text, 0];
+        }
+
+        $longestSecret = $this->secretValues === [] ? 0 : strlen($this->secretValues[0]);
+        $window = self::MAX_STRING_BYTES + $longestSecret + self::UTF8_MARGIN;
+
+        if ($length > $window) {
+            $text = mb_strcut($text, 0, $window, 'UTF-8');
+        }
+
+        if ($this->secretValues !== []) {
+            $text = str_replace($this->secretValues, self::MASK, $text);
+        }
+
+        if (strlen($text) <= self::MAX_STRING_BYTES && $length <= $window) {
+            return [$text, 0];
+        }
+
+        $kept = mb_strcut($text, 0, self::MAX_STRING_BYTES, 'UTF-8');
+
+        return [$kept, max(1, $length - strlen($kept))];
     }
 
     /**
