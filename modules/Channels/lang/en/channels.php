@@ -224,6 +224,7 @@ return [
         'reject_reason_required' => 'Give a reason of at most 500 characters. Do not write personal data of the buyer into it.',
         'invalid_batch' => 'Select between 1 and 50 orders.',
         'reconcile_not_halted' => 'There is no halted reconcile to confirm.',
+        'publish_unsupported' => 'This connection cannot publish products because the store cannot keep an identifier of ours on a product.',
         'order_not_approvable' => 'This order cannot be approved in its current state.',
         'order_not_rejectable' => 'This order cannot be rejected in its current state.',
         'operation_key_conflict' => 'This operation key was already used for another operation.',

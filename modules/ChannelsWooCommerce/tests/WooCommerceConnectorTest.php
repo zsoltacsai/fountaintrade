@@ -341,23 +341,6 @@ final class WooCommerceConnectorTest extends TestCase
         }
     }
 
-    public function test_the_operations_of_later_slices_are_not_available_yet(): void
-    {
-        $connector = $this->connector($this->factory([]));
-        $calls = [
-            fn () => $connector->upsertProducts($this->access(), []),
-        ];
-
-        foreach ($calls as $call) {
-            try {
-                $call();
-                $this->fail('An operation of a later slice answered.');
-            } catch (InvalidChannelOperation $exception) {
-                $this->assertSame('operation_not_available', $exception->reason);
-            }
-        }
-    }
-
     /**
      * @param  array<string, mixed>  $routes
      */

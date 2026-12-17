@@ -19,6 +19,7 @@ use FountainTrade\Channels\Contracts\PushResult;
 use FountainTrade\Channels\Contracts\PushStatus;
 use FountainTrade\Channels\Contracts\RemoteOrder;
 use FountainTrade\Channels\Contracts\RemoteOrderLine;
+use FountainTrade\Channels\Contracts\RemoteProduct;
 use FountainTrade\Channels\Contracts\RemoteWebhook;
 
 abstract class AbstractChannelConnectorContract extends AbstractChannelReadContract
@@ -181,6 +182,31 @@ abstract class AbstractChannelConnectorContract extends AbstractChannelReadContr
         $items = $connector->listProducts($this->access(), null, 10)->items;
         $this->assertCount(1, $items);
         $this->assertSame('Renamed', $items[0]->name);
+    }
+
+    public function test_a_sku_held_by_a_product_without_our_key_is_reported_and_nothing_is_created(): void
+    {
+        $connector = $this->makeConnector(new StoreScenario(products: [new RemoteProduct('7', null, 'SKU-HELD', 'Held', true, '1')]));
+
+        $result = $connector->upsertProducts($this->access(), [$this->outbound('key-4', 'SKU-HELD')]);
+
+        $this->assertSame(PushStatus::Rejected, $this->item($result, 'key-4')->status);
+        $this->assertSame('sku_taken', $this->item($result, 'key-4')->errorCode);
+        $this->assertCount(1, $connector->listProducts($this->access(), null, 10)->items);
+    }
+
+    public function test_renaming_the_sku_to_one_held_by_another_product_is_rejected_and_keeps_the_old_value(): void
+    {
+        $connector = $this->makeConnector(new StoreScenario(products: [new RemoteProduct('7', null, 'SKU-HELD', 'Held', true, '1')]));
+        $created = $this->item($connector->upsertProducts($this->access(), [$this->outbound('key-5', 'SKU-MINE')]), 'key-5');
+
+        $update = new OutboundProduct('key-5', $created->externalId, 'SKU-HELD', 'New product', null, 2500, 'HUF', '3');
+        $result = $connector->upsertProducts($this->access(), [$update]);
+
+        $this->assertSame(PushStatus::Rejected, $this->item($result, 'key-5')->status);
+        $this->assertSame('sku_conflict', $this->item($result, 'key-5')->errorCode);
+        $skus = array_map(static fn (RemoteProduct $product): ?string => $product->sku, $connector->listProducts($this->access(), null, 10)->items);
+        $this->assertContains('SKU-MINE', $skus);
     }
 
     public function test_updating_a_missing_remote_product_is_rejected_for_that_item(): void

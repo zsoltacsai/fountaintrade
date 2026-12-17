@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace FountainTrade\Channels\Services;
 
 use FountainTrade\Channels\Contracts\ConnectionStatus;
+use FountainTrade\Channels\Contracts\LinkStatus;
 use FountainTrade\Channels\Jobs\DispatchOutbound;
+use FountainTrade\Channels\Jobs\PublishProducts;
 use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Models\OutboundItem;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
@@ -50,8 +52,35 @@ final readonly class OutboundScheduler
                 DispatchOutbound::dispatch((int) $tenantId, (int) $connectionId);
                 $dispatched++;
             }
+
+            if ($this->features->active(ProductPublisher::FLAG)) {
+                $this->dispatchPublishing((int) $tenantId);
+            }
         });
 
         return $dispatched;
+    }
+
+    private function dispatchPublishing(int $tenantId): void
+    {
+        $connectionIds = DB::table('channels_product_links')
+            ->where('tenant_id', $tenantId)
+            ->whereNotNull('publish_key')
+            ->where('publish_attempts', '<', ProductPublisher::MAX_ATTEMPTS)
+            ->where(static function ($query): void {
+                $query->whereNull('publish_claimed_until')->orWhere('publish_claimed_until', '<=', now());
+            })
+            ->where(static function ($query): void {
+                $query->where('status', LinkStatus::Publishing->value)->orWhere(static function ($updating): void {
+                    $updating->where('status', LinkStatus::Linked->value)->whereNotNull('product_dirty_at');
+                });
+            })
+            ->distinct()
+            ->pluck('connection_id')
+            ->all();
+
+        foreach ($connectionIds as $connectionId) {
+            PublishProducts::dispatch($tenantId, (int) $connectionId);
+        }
     }
 }

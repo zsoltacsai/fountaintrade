@@ -1,0 +1,1 @@
+- Termék létrehozása és frissítése a WooCommerce csatlakozóban (`upsertProducts`), cikkszám-ütközések jelzésével.

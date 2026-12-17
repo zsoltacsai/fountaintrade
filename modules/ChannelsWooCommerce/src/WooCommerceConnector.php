@@ -17,6 +17,7 @@ use FountainTrade\Channels\Contracts\FieldGroup;
 use FountainTrade\Channels\Contracts\InboundNotice;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Contracts\OutboundPrice;
+use FountainTrade\Channels\Contracts\OutboundProduct;
 use FountainTrade\Channels\Contracts\PriceBasis;
 use FountainTrade\Channels\Contracts\PushItemResult;
 use FountainTrade\Channels\Contracts\PushResult;
@@ -42,6 +43,8 @@ final readonly class WooCommerceConnector implements ChannelConnector
     private const array WEBHOOK_TOPICS = ['order.created', 'order.updated', 'order.deleted'];
 
     private const int MAX_VARIATION_PAGES = 20;
+
+    private const string PUBLISH_META_KEY = '_ft_publish_key';
 
     public function __construct(private WooCommerceClient $client, private OrderMapper $orders = new OrderMapper) {}
 
@@ -322,7 +325,182 @@ final readonly class WooCommerceConnector implements ChannelConnector
 
     public function upsertProducts(ConnectionAccess $access, array $items): PushResult
     {
-        throw $this->notAvailable();
+        if (count($items) > self::BATCH_SIZE) {
+            throw InvalidChannelOperation::because('batch_too_large');
+        }
+
+        $results = [];
+        $create = [];
+        $update = [];
+
+        foreach ($items as $item) {
+            $fields = $this->productFields($item);
+
+            if ($fields === null || ($item->externalId !== null && preg_match('/^\d{1,12}$/', $item->externalId) !== 1)) {
+                $results[] = PushItemResult::rejected($item->publishKey, 'invalid_product');
+
+                continue;
+            }
+
+            if ($item->externalId !== null) {
+                $update[] = ['key' => $item->publishKey, 'row' => ['id' => (int) $item->externalId, ...$fields]];
+
+                continue;
+            }
+
+            $held = $this->productsBySku($access, $item->sku);
+
+            if (count($held) > 1) {
+                $results[] = PushItemResult::rejected($item->publishKey, 'sku_ambiguous');
+            } elseif (count($held) === 1) {
+                $results[] = $this->publishKeyOf($held[0]) === $item->publishKey && is_scalar($held[0]['id'] ?? null)
+                    ? PushItemResult::ok($item->publishKey, (string) $held[0]['id'])
+                    : PushItemResult::rejected($item->publishKey, 'sku_taken');
+            } else {
+                $create[] = ['key' => $item->publishKey, 'row' => [
+                    ...$fields,
+                    'type' => 'simple',
+                    'status' => $item->draft ? 'draft' : 'publish',
+                    'meta_data' => [['key' => self::PUBLISH_META_KEY, 'value' => $item->publishKey]],
+                ]];
+            }
+        }
+
+        if ($create === [] && $update === []) {
+            return new PushResult($results);
+        }
+
+        $payload = [];
+
+        if ($create !== []) {
+            $payload['create'] = array_column($create, 'row');
+        }
+
+        if ($update !== []) {
+            $payload['update'] = array_column($update, 'row');
+        }
+
+        $body = $this->client->post($access, 'products/batch', $payload)->body;
+
+        return new PushResult([
+            ...$results,
+            ...$this->batchResults($create, $body['create'] ?? null, true),
+            ...$this->batchResults($update, $body['update'] ?? null, false),
+        ]);
+    }
+
+    /**
+     * @param  list<array{key: string, row: array<string, mixed>}>  $entries
+     * @return list<PushItemResult>
+     */
+    private function batchResults(array $entries, mixed $rows, bool $creating): array
+    {
+        $rows = is_array($rows) ? array_values($rows) : [];
+        $results = [];
+
+        foreach ($entries as $index => $entry) {
+            $row = $rows[$index] ?? null;
+
+            if (! is_array($row)) {
+                $results[] = PushItemResult::retryable($entry['key'], 'no_result');
+
+                continue;
+            }
+
+            $error = $row['error'] ?? null;
+
+            if (is_array($error)) {
+                $code = is_string($error['code'] ?? null) ? $error['code'] : '';
+                $results[] = PushItemResult::rejected($entry['key'], match (true) {
+                    str_contains($code, 'invalid_sku') => $creating ? 'sku_taken' : 'sku_conflict',
+                    str_ends_with($code, '_invalid_id') => 'remote_missing',
+                    default => 'rejected',
+                });
+
+                continue;
+            }
+
+            $id = $row['id'] ?? null;
+            $results[] = is_scalar($id) && preg_match('/^\d{1,12}$/', (string) $id) === 1
+                ? PushItemResult::ok($entry['key'], (string) $id)
+                : PushItemResult::retryable($entry['key'], 'no_result');
+        }
+
+        return $results;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function productFields(OutboundProduct $item): ?array
+    {
+        if ($item->sku === '' || $item->name === '' || mb_strlen($item->sku) > 190 || mb_strlen($item->name) > 255) {
+            return null;
+        }
+
+        $fields = ['name' => $item->name, 'sku' => $item->sku];
+
+        if ($item->description !== null) {
+            $fields['description'] = $item->description;
+        }
+
+        if ($item->priceMinor !== null) {
+            $price = $this->minorText($item->priceMinor, $item->currencyCode);
+
+            if ($price === null) {
+                return null;
+            }
+
+            $fields['regular_price'] = $price;
+        }
+
+        if ($item->stockQuantity !== null) {
+            if (preg_match('/^\d{1,9}$/', $item->stockQuantity) !== 1) {
+                return null;
+            }
+
+            $fields['manage_stock'] = true;
+            $fields['stock_quantity'] = (int) $item->stockQuantity;
+        }
+
+        return $fields;
+    }
+
+    private function minorText(int $minor, string $currency): ?string
+    {
+        if ($minor < 0 || $minor > 999_999_999_999_999 || preg_match('/^[A-Z]{3}$/', $currency) !== 1) {
+            return null;
+        }
+
+        try {
+            return (string) BigDecimal::ofUnscaledValue($minor, Currency::of($currency)->fractionDigits);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @return list<array<array-key, mixed>>
+     */
+    private function productsBySku(ConnectionAccess $access, string $sku): array
+    {
+        $rows = $this->client->get($access, 'products', ['sku' => $sku, 'per_page' => 5])->body;
+
+        return array_values(array_filter($rows, static fn (mixed $row): bool => is_array($row)));
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $row
+     */
+    private function publishKeyOf(array $row): ?string
+    {
+        foreach (is_array($row['meta_data'] ?? null) ? $row['meta_data'] : [] as $meta) {
+            if (is_array($meta) && ($meta['key'] ?? null) === self::PUBLISH_META_KEY && is_string($meta['value'] ?? null)) {
+                return $meta['value'];
+            }
+        }
+
+        return null;
     }
 
     public function registerWebhooks(ConnectionAccess $access, string $callbackUrl, #[SensitiveParameter] string $secret): array
@@ -487,11 +665,6 @@ final readonly class WooCommerceConnector implements ChannelConnector
         } catch (ConnectorFailure) {
             return;
         }
-    }
-
-    private function notAvailable(): InvalidChannelOperation
-    {
-        return InvalidChannelOperation::because('operation_not_available');
     }
 
     private function settingValue(ConnectionAccess $access, string $path): ?string
