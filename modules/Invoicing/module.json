@@ -43,6 +43,10 @@
             "description": "Concealed machine-to-machine invoice API for the platform's own services; emergency switch for all calls.",
             "since": "2.0.0",
             "hidden": true
+        },
+        "invoicing.external-drafts": {
+            "description": "Create invoice drafts from external documents, such as store orders, through the module contract.",
+            "since": "2.6.0"
         }
     },
     "providers": [

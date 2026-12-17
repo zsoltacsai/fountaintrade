@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\Invoices;
 
 use Carbon\CarbonImmutable;
-use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
-use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Invoicing\Contracts\ExternalDraftInvoices;
@@ -16,26 +14,20 @@ use FountainTrade\Invoicing\Contracts\ExternalInvoiceDraft;
 use FountainTrade\Invoicing\Contracts\ExternalInvoiceLine;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Models\Invoice;
-use FountainTrade\Invoicing\Models\PrivateApiRequest;
 use FountainTrade\Invoicing\PrivateApi\InvoiceInputInvalid;
 use FountainTrade\Invoicing\PrivateApi\InvoiceInputValidator;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Gate;
 
 final readonly class EloquentExternalDraftInvoices implements ExternalDraftInvoices
 {
-    public const string PERMISSION = 'invoicing.invoices.manage';
-
-    public const string CLIENT_PREFIX = 'EXT:';
-
     private const string SOURCE_PATTERN = '/^[a-z0-9][a-z0-9._-]{1,31}$/';
 
     public function __construct(
         private DraftInvoices $drafts,
         private InvoiceInputValidator $validator,
-        private TenantContext $tenantContext,
+        private ExternalDraftGate $gate,
         private TenantDirectory $tenants,
         private TenantTimezone $timezone,
         private ConnectionInterface $database,
@@ -43,8 +35,8 @@ final readonly class EloquentExternalDraftInvoices implements ExternalDraftInvoi
 
     public function create(ExternalInvoiceDraft $draft): ExternalDraftResult
     {
-        $tenantId = $this->authorizedTenantId();
-        $clientKey = $this->clientKey($draft->source);
+        $tenantId = $this->gate->tenantId();
+        $source = $this->source($draft->source);
         $input = $this->validated($draft);
 
         $summary = $this->tenants->find($tenantId)?->summary;
@@ -60,14 +52,14 @@ final readonly class EloquentExternalDraftInvoices implements ExternalDraftInvoi
         $hash = $this->requestHash($input);
 
         for ($attempt = 0; $attempt < 2; $attempt++) {
-            $existing = $this->row($tenantId, $clientKey, $draft->reference);
+            $existing = $this->existing($tenantId, $source, $draft->reference);
 
             if ($existing !== null) {
                 return $this->replay($existing, $hash);
             }
 
             try {
-                return $this->createFresh($tenantId, $clientKey, $input, $hash);
+                return $this->createFresh($tenantId, $source, $input, $hash);
             } catch (UniqueConstraintViolationException) {
                 continue;
             }
@@ -78,40 +70,19 @@ final readonly class EloquentExternalDraftInvoices implements ExternalDraftInvoi
 
     public function find(string $source, string $reference): ?ExternalDraftResult
     {
-        $tenantId = $this->authorizedTenantId();
-        $row = $this->row($tenantId, $this->clientKey($source), $reference);
-
-        if ($row === null || $row->invoice_id === null) {
-            return null;
-        }
-
-        $invoice = Invoice::query()->find($row->invoice_id);
+        $tenantId = $this->gate->tenantId();
+        $invoice = $this->existing($tenantId, $this->source($source), $reference);
 
         return $invoice === null ? null : new ExternalDraftResult($invoice->id, $invoice->status, false);
     }
 
-    private function authorizedTenantId(): int
-    {
-        $current = $this->tenantContext->currentTenantId();
-
-        if ($current === null || $current === '') {
-            throw MissingTenantContext::forModel(Invoice::class);
-        }
-
-        if (Auth::check()) {
-            Gate::authorize(self::PERMISSION);
-        }
-
-        return (int) $current;
-    }
-
-    private function clientKey(string $source): string
+    private function source(string $source): string
     {
         if (preg_match(self::SOURCE_PATTERN, $source) !== 1) {
             throw ExternalDraftRejected::because('invalid_source');
         }
 
-        return self::CLIENT_PREFIX.$source;
+        return $source;
     }
 
     /**
@@ -156,19 +127,10 @@ final readonly class EloquentExternalDraftInvoices implements ExternalDraftInvoi
     /**
      * @param  array<string, mixed>  $input
      */
-    private function createFresh(int $tenantId, string $clientKey, array $input, string $hash): ExternalDraftResult
+    private function createFresh(int $tenantId, string $source, array $input, string $hash): ExternalDraftResult
     {
         try {
-            $invoice = $this->database->transaction(function () use ($tenantId, $clientKey, $input, $hash): Invoice {
-                $row = PrivateApiRequest::query()->create([
-                    'tenant_id' => $tenantId,
-                    'client_key' => $clientKey,
-                    'operation' => PrivateApiRequest::CREATE,
-                    'idempotency_key' => 'ext:'.hash('sha256', (string) $input['external_reference']),
-                    'external_reference' => $input['external_reference'],
-                    'request_hash' => $hash,
-                ]);
-
+            $invoice = $this->database->transaction(function () use ($tenantId, $source, $input, $hash): Invoice {
                 $data = $this->drafts->create(
                     buyer: $this->buyer($input),
                     lines: $input['lines'],
@@ -177,7 +139,11 @@ final readonly class EloquentExternalDraftInvoices implements ExternalDraftInvoi
                     documentTerms: $this->documentTerms($tenantId, $input),
                 );
 
-                $row->forceFill(['invoice_id' => $data->id, 'response_status' => 201])->save();
+                Invoice::query()->whereKey($data->id)->update([
+                    'external_source' => $source,
+                    'external_reference' => $input['external_reference'],
+                    'external_hash' => $hash,
+                ]);
 
                 return Invoice::query()->findOrFail($data->id);
             });
@@ -188,27 +154,20 @@ final readonly class EloquentExternalDraftInvoices implements ExternalDraftInvoi
         return new ExternalDraftResult($invoice->id, $invoice->status, true);
     }
 
-    private function replay(PrivateApiRequest $row, string $hash): ExternalDraftResult
+    private function replay(Invoice $invoice, string $hash): ExternalDraftResult
     {
-        if (! hash_equals($row->request_hash, $hash)) {
-            throw ExternalDraftRejected::because('reference_conflict', ['invoice_id' => (string) $row->invoice_id]);
-        }
-
-        $invoice = $row->invoice_id === null ? null : Invoice::query()->find($row->invoice_id);
-
-        if ($invoice === null) {
-            throw ExternalDraftRejected::because('request_in_progress');
+        if (! hash_equals((string) $invoice->external_hash, $hash)) {
+            throw ExternalDraftRejected::because('reference_conflict', ['invoice_id' => (string) $invoice->id]);
         }
 
         return new ExternalDraftResult($invoice->id, $invoice->status, false);
     }
 
-    private function row(int $tenantId, string $clientKey, string $reference): ?PrivateApiRequest
+    private function existing(int $tenantId, string $source, string $reference): ?Invoice
     {
-        return PrivateApiRequest::query()
+        return Invoice::query()
             ->where('tenant_id', $tenantId)
-            ->where('client_key', $clientKey)
-            ->where('operation', PrivateApiRequest::CREATE)
+            ->where('external_source', $source)
             ->where('external_reference', $reference)
             ->first();
     }
