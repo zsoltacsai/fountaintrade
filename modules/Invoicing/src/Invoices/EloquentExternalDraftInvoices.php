@@ -143,7 +143,7 @@ final readonly class EloquentExternalDraftInvoices implements ExternalDraftInvoi
                 'vat_rate_bp' => $line->vatRateBasisPoints,
                 'unit' => $line->unit,
                 'vat_rate_code' => $line->vatRateCode,
-            ], array_values($draft->lines)),
+            ], $draft->lines),
         ];
 
         try {
