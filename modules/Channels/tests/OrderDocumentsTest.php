@@ -39,6 +39,10 @@ final class OrderDocumentsTest extends TestCase
     {
         parent::setUp();
         $this->prepareConnections();
+        DB::table('core_countries')->insertOrIgnore([
+            'code' => 'HU', 'name_hu' => 'Magyarország', 'name_en' => 'Hungary', 'default_currency' => 'HUF', 'default_locale' => 'hu',
+            'default_timezone' => 'Europe/Budapest', 'capability_level' => 'full', 'created_at' => now(), 'updated_at' => now(),
+        ]);
         $this->enableFeature('channels.orders');
         $this->enableFeature('channels.order-documents');
         $this->enableFeature('invoicing.external-drafts');
