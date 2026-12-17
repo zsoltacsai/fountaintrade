@@ -22,11 +22,14 @@ use FountainTrade\Channels\Tests\Concerns\InteractsWithChannelsTenants;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithConnections;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Entitlements\PlanSlug;
+use FountainTrade\Core\Contracts\Notifications\NotificationCenter;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
+use Mockery;
+use RuntimeException;
 use Tests\TestCase;
 
 final class SyncMonitorTest extends TestCase
@@ -239,6 +242,56 @@ final class SyncMonitorTest extends TestCase
         $this->assertSame(3, $alerts->send());
     }
 
+    public function test_the_failure_queue_of_another_tenant_cannot_be_seen_or_handled_through_an_own_connection(): void
+    {
+        $failed = $this->item($this->linkIds[1], 'stock', OutboundItem::FAILED, error: 'x');
+        [$other, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($other);
+        $this->actingAs($owner);
+        $ownConnection = $this->connectionIn(ConnectionStatus::Active, 'Other store')->id;
+
+        $this->assertSame(0, $this->app->make(SyncMonitor::class)->failures($ownConnection)['total']);
+        $this->assertReason('item_not_found', fn () => $this->app->make(SyncFailures::class)->retry($ownConnection, $failed));
+        $this->assertReason('item_not_found', fn () => $this->app->make(SyncFailures::class)->exclude($ownConnection, $failed));
+        $this->assertSame(0, $this->app->make(SyncFailures::class)->retryAll($ownConnection));
+        $this->assertSame('failed', DB::table('channels_outbound_items')->where('id', $failed)->value('status'));
+        $this->assertSame(LinkStatus::Linked, ProductLink::query()->withoutGlobalScopes()->findOrFail($this->linkIds[1])->status);
+    }
+
+    public function test_an_alert_of_one_tenant_reaches_only_its_own_owners(): void
+    {
+        $this->connectionIn(ConnectionStatus::Active, 'Healthy');
+        [$other, $otherOwner] = $this->tenantWithMember();
+        $this->actAsTenant($other);
+        $this->connectionIn(ConnectionStatus::AuthFailed, 'Broken');
+        $this->actAsTenant($this->tenantId);
+
+        $this->assertSame(1, $this->app->make(ConnectionAlerts::class)->send());
+
+        $rows = DB::table('core_notifications')->get();
+        $this->assertCount(1, $rows);
+        $this->assertSame($other, (int) $rows[0]->tenant_id);
+        $this->assertSame($otherOwner->id, (int) $rows[0]->notifiable_id);
+    }
+
+    public function test_a_failed_delivery_does_not_use_up_the_interval(): void
+    {
+        Connection::query()->findOrFail($this->connectionId)->forceFill(['status' => ConnectionStatus::AuthFailed])->save();
+        $real = $this->app->make(NotificationCenter::class);
+        $failing = Mockery::mock(NotificationCenter::class);
+        $failing->shouldReceive('send')->andThrow(new RuntimeException('down'));
+        $this->app->instance(NotificationCenter::class, $failing);
+
+        $this->assertSame(0, $this->app->make(ConnectionAlerts::class)->send());
+        $this->assertSame(0, DB::table('core_notifications')->count());
+
+        $this->app->instance(NotificationCenter::class, $real);
+
+        $this->assertSame(1, $this->app->make(ConnectionAlerts::class)->send());
+        $this->assertSame(1, DB::table('core_notifications')->count());
+        $this->assertSame(0, $this->app->make(ConnectionAlerts::class)->send());
+    }
+
     public function test_the_pruner_removes_only_what_is_past_the_retention_and_supports_a_dry_run(): void
     {
         $old = now()->subDays(100);
@@ -259,6 +312,52 @@ final class SyncMonitorTest extends TestCase
         $this->assertSame(2, SyncRun::query()->count());
         $this->assertSame(1, DB::table('channels_inbound_events')->count());
         $this->assertSame(1, SyncRun::query()->where('status', 'running')->count());
+    }
+
+    public function test_an_unprocessed_inbound_event_is_never_deleted_however_old(): void
+    {
+        $this->inboundEvent('open', 'received', now()->subDays(400));
+        $this->inboundEvent('done', 'processed', now()->subDays(400));
+        $this->inboundEvent('bad', 'failed', now()->subDays(400));
+        $pruner = $this->app->make(ChannelsPruner::class);
+
+        $this->assertSame(2, $pruner->prune(true)['inbound_events']);
+        $this->assertSame(2, $pruner->prune()['inbound_events']);
+
+        $this->assertSame(['open'], DB::table('channels_inbound_events')->pluck('delivery_id')->all());
+    }
+
+    public function test_the_pruner_works_per_tenant_and_leaves_the_rows_of_other_tenants(): void
+    {
+        $this->inboundEvent('mine', 'processed', now()->subDays(40));
+        $this->syncRun('closed', now()->subDays(100));
+        [$other] = $this->tenantWithMember(plan: PlanSlug::Start);
+        $this->actAsTenant($other);
+        $otherConnection = $this->connectionIn(ConnectionStatus::Active, 'Other')->id;
+        $this->actAsTenant($this->tenantId);
+        DB::table('channels_inbound_events')->insert($this->inboundRow($other, $otherConnection, 'theirs', 'processed', now()->subDays(40)));
+        DB::table('channels_sync_runs')->insert(['tenant_id' => $other, 'connection_id' => $otherConnection, 'stream' => 'link', 'trigger' => 'manual', 'status' => 'closed', 'created_at' => now()->subDays(100), 'updated_at' => now()->subDays(100)]);
+        $pruner = $this->app->make(ChannelsPruner::class);
+
+        $this->assertSame(['inbound_events' => 1, 'sync_runs' => 1], $pruner->pruneTenant($this->tenantId));
+        $this->assertSame(['theirs'], DB::table('channels_inbound_events')->pluck('delivery_id')->all());
+        $this->assertSame(1, DB::table('channels_sync_runs')->where('tenant_id', $other)->count());
+
+        $this->assertSame(['inbound_events' => 1, 'sync_runs' => 1], $pruner->prune());
+        $this->assertSame(0, DB::table('channels_inbound_events')->count());
+    }
+
+    private function inboundEvent(string $delivery, string $status, mixed $receivedAt): void
+    {
+        DB::table('channels_inbound_events')->insert($this->inboundRow($this->tenantId, $this->connectionId, $delivery, $status, $receivedAt));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function inboundRow(int $tenantId, int $connectionId, string $delivery, string $status, mixed $receivedAt): array
+    {
+        return ['tenant_id' => $tenantId, 'connection_id' => $connectionId, 'source' => 'webhook', 'delivery_id' => $delivery, 'topic' => 'order.updated', 'resource_type' => 'order', 'external_id' => $delivery, 'body_hash' => hash('sha256', $delivery), 'status' => $status, 'received_at' => $receivedAt, 'created_at' => now(), 'updated_at' => now()];
     }
 
     private function syncRun(string $status, mixed $updatedAt): void

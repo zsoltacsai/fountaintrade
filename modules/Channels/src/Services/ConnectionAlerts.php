@@ -34,9 +34,16 @@ final readonly class ConnectionAlerts
 
             foreach (Connection::query()->whereIn('status', [ConnectionStatus::AuthFailed->value, ConnectionStatus::Degraded->value, ConnectionStatus::Active->value])->get() as $connection) {
                 foreach ($this->kinds($connection) as $kind => $replace) {
-                    if ($this->cache->add($this->key($connection, $kind), 1, now()->addMinutes(max(1, (int) $this->config->get('channels.alert_interval_minutes', 60))))) {
-                        $this->notices->send((int) $tenantId, $connection->id, $kind, ['name' => $connection->name, ...$replace]);
+                    $key = $this->key($connection, $kind);
+
+                    if (! $this->cache->add($key, 1, now()->addMinutes(max(1, (int) $this->config->get('channels.alert_interval_minutes', 60))))) {
+                        continue;
+                    }
+
+                    if ($this->notices->send((int) $tenantId, $connection->id, $kind, ['name' => $connection->name, ...$replace])) {
                         $sent++;
+                    } else {
+                        $this->cache->forget($key);
                     }
                 }
             }
