@@ -287,9 +287,8 @@ describe('own export panel', () => {
             from: '2026-01-01',
             to: '2026-01-31',
         });
-        expect(
-            (post.init?.headers as Record<string, string>)['X-XSRF-TOKEN'],
-        ).toBe('token-1');
+        const headers = (post.init ?? {}).headers as Record<string, string>;
+        expect(headers['X-XSRF-TOKEN']).toBe('token-1');
         expect(el('own-export-confirm-dialog')).toBeNull();
         expect(el('own-export-notice')).not.toBeNull();
         expect(all('own-export-row')).toHaveLength(1);
