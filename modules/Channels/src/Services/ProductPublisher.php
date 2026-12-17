@@ -386,6 +386,9 @@ final readonly class ProductPublisher
         return max(1, (int) now()->diffInSeconds(CarbonImmutable::parse((string) $next), false));
     }
 
+    /**
+     * @return Builder<ProductLink>
+     */
     private function row(ProductLink $link): Builder
     {
         return ProductLink::query()->where('tenant_id', $link->tenant_id)->where('connection_id', $link->connection_id)->whereKey($link->id);

@@ -352,7 +352,7 @@ final readonly class WooCommerceConnector implements ChannelConnector
 
             $held = $this->productsBySku($access, $item->sku);
 
-            if (count($held) > 1 || count($held) >= self::SKU_LOOKUP_LIMIT) {
+            if (count($held) > 1) {
                 $results[] = PushItemResult::rejected($item->publishKey, 'sku_ambiguous');
             } elseif (count($held) === 1) {
                 $results[] = $this->publishKeyOf($held[0]) === $item->publishKey && is_scalar($held[0]['id'] ?? null)
