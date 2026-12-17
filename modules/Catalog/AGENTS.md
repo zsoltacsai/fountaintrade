@@ -13,7 +13,7 @@ A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alap
 
 ## Szerződés-igények
 
-- Nincs nyitott igény. Az import a Core `ImportTarget` szerződésén át ír (`Import\ProductImportTarget`); a `ProductCatalog` olvasási szerződés marad.
+- Nincs nyitott igény. A csatornának kiadó szerződések (`ProductImageSource`, `ProductCategoryPaths`) megvannak (Channels SZ8); a Channels ezekre épít. Az import a Core `ImportTarget` szerződésén át ír (`Import\ProductImportTarget`); a `ProductCatalog` olvasási szerződés marad.
 
 ## Részletek és napló
 
