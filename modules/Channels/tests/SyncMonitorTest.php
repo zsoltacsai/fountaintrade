@@ -246,6 +246,43 @@ final class SyncMonitorTest extends TestCase
         $this->post(route('channels.sync.retry-all', $this->connectionId), [], $headers)->assertRedirect();
     }
 
+    public function test_the_page_and_the_actions_do_not_cross_tenants_connections_or_roles(): void
+    {
+        $failed = $this->item($this->linkIds[1], 'stock', OutboundItem::FAILED, error: 'x');
+        $second = $this->connectionIn(ConnectionStatus::Active, 'Second')->id;
+        $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => ''];
+
+        $this->get(route('channels.sync.show', $second))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('failures.total', 0)
+                ->where('failures.items', [])
+                ->where('overview.groups.stock.failed', 0));
+
+        $this->post(route('channels.sync.retry', [$second, $failed]), [], $headers)->assertNotFound();
+        $this->post(route('channels.sync.exclude', [$second, $failed]), [], $headers)->assertNotFound();
+        $this->assertSame('failed', DB::table('channels_outbound_items')->where('id', $failed)->value('status'));
+
+        $this->actingAs($this->addMember($this->tenantId, SystemRole::Cashier));
+
+        $this->get(route('channels.sync.show', $this->connectionId))->assertForbidden();
+        $this->post(route('channels.sync.retry', [$this->connectionId, $failed]), [], $headers)->assertForbidden();
+        $this->post(route('channels.sync.exclude', [$this->connectionId, $failed]), [], $headers)->assertForbidden();
+        $this->post(route('channels.sync.retry-all', $this->connectionId), [], $headers)->assertForbidden();
+        $this->post(route('channels.sync.reconcile', $this->connectionId), [], $headers)->assertForbidden();
+
+        [$other, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($other);
+        $this->actingAs($owner);
+
+        $this->get(route('channels.sync.show', $this->connectionId))->assertNotFound();
+        $this->post(route('channels.sync.retry', [$this->connectionId, $failed]), [], $headers)->assertNotFound();
+        $this->post(route('channels.sync.exclude', [$this->connectionId, $failed]), [], $headers)->assertNotFound();
+        $this->post(route('channels.sync.retry-all', $this->connectionId), [], $headers)->assertNotFound();
+        $this->post(route('channels.sync.reconcile', $this->connectionId), [], $headers)->assertNotFound();
+        $this->assertSame('failed', DB::table('channels_outbound_items')->where('id', $failed)->value('status'));
+    }
+
     public function test_alerts_go_out_once_per_interval_for_the_states_that_need_attention(): void
     {
         $connection = Connection::query()->findOrFail($this->connectionId);

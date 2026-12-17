@@ -32,18 +32,20 @@ test('a manager opens the sync monitor of a connection and queues a reconcile', 
 
     await page.locator('[data-test="sync-reconcile"]').click();
     await expect(
+        page.locator('[data-test="sync-confirm-dialog"]'),
+    ).toBeVisible();
+    await page.locator('[data-test="sync-confirm-submit"]').click();
+    await expect(
         page.locator('[data-test="sync-reconcile-queued"]'),
     ).toBeVisible();
 
     const rows = page.locator('[data-test="sync-failure-row"]');
+    const before = await rows.count();
 
-    if ((await rows.count()) > 0) {
+    if (before > 0) {
         await rows.first().locator('[data-test="sync-retry"]').click();
-        await expect(page.locator('[data-test="sync-failures-empty"]'))
-            .toBeVisible({
-                timeout: 60_000,
-            })
-            .catch(() => undefined);
+        await expect(page.locator('[data-test="sync-error"]')).toHaveCount(0);
+        await expect(rows).toHaveCount(before - 1, { timeout: 60_000 });
     }
 
     await page.locator('[data-test="sync-refresh"]').click();

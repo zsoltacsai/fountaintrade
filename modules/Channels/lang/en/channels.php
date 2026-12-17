@@ -317,6 +317,27 @@ return [
             'halted' => 'The last reconcile stopped because the difference was above the limit. Check the store address and the locations, then confirm.',
             'queued' => 'The reconcile was queued.',
         ],
+        'refresh' => 'Refresh',
+        'previous' => 'Previous page',
+        'next' => 'Next page',
+        'processing' => 'Working…',
+        'error' => 'The action failed. Try again.',
+        'confirm' => [
+            'submit' => 'Confirm',
+            'cancel' => 'Cancel',
+            'retry_all' => [
+                'title' => 'Retry every failed item',
+                'body' => 'All failed items are queued again and the system will try to send them to the shop once more.',
+            ],
+            'reconcile' => [
+                'title' => 'Start a reconciliation',
+                'body' => 'The system reads the shop\'s whole catalogue and compares it with stock and prices; this can put load on the shop.',
+            ],
+            'reconcile_confirm' => [
+                'title' => 'Apply the halted reconciliation',
+                'body' => 'The reconciliation halted because the difference exceeded the limit. Confirming applies the whole difference in the shop.',
+            ],
+        ],
         'failures' => [
             'title' => 'Failed items',
             'empty' => 'There are no failed items.',

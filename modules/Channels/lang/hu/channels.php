@@ -317,6 +317,27 @@ return [
             'halted' => 'Az utolsó egyeztetés megállt, mert az eltérés a határ fölött volt. Ellenőrizd a bolt címét és a telephelyeket, majd erősítsd meg.',
             'queued' => 'Az egyeztetés sorba került.',
         ],
+        'refresh' => 'Frissítés',
+        'previous' => 'Előző oldal',
+        'next' => 'Következő oldal',
+        'processing' => 'Folyamatban…',
+        'error' => 'A művelet nem sikerült. Próbáld újra.',
+        'confirm' => [
+            'submit' => 'Megerősítem',
+            'cancel' => 'Mégse',
+            'retry_all' => [
+                'title' => 'Minden hibás tétel újrapróbálása',
+                'body' => 'Az összes hibás tétel újra sorba kerül, és a rendszer ismét megpróbálja elküldeni őket a boltba.',
+            ],
+            'reconcile' => [
+                'title' => 'Egyeztetés indítása',
+                'body' => 'A rendszer végigolvassa a bolt teljes katalógusát és összeveti a készlettel és az árakkal; ez terhelheti a boltot.',
+            ],
+            'reconcile_confirm' => [
+                'title' => 'A megállított egyeztetés végrehajtása',
+                'body' => 'Az egyeztetés azért állt meg, mert az eltérés a határ fölött volt. A megerősítéssel a teljes eltérést végrehajtja a rendszer a boltban.',
+            ],
+        ],
         'failures' => [
             'title' => 'Hibás tételek',
             'empty' => 'Nincs hibás tétel.',

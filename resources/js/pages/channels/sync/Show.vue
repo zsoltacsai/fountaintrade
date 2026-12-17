@@ -1,8 +1,17 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
+import { ChevronLeft, ChevronRight, RefreshCw } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { useI18n } from '@/composables/useI18n';
 
 type Group = {
@@ -71,38 +80,74 @@ const lastPage = computed(() =>
     Math.max(1, Math.ceil(props.failures.total / props.failures.per_page)),
 );
 
+type Pending = 'retry_all' | 'reconcile' | 'reconcile_confirm';
+
+const pending = ref<Pending | null>(null);
+const processing = ref(false);
+const failed = ref(false);
+
+const confirmTexts = computed(() => ({
+    retry_all: {
+        title: t('channels::channels.sync.confirm.retry_all.title'),
+        body: t('channels::channels.sync.confirm.retry_all.body'),
+    },
+    reconcile: {
+        title: t('channels::channels.sync.confirm.reconcile.title'),
+        body: t('channels::channels.sync.confirm.reconcile.body'),
+    },
+    reconcile_confirm: {
+        title: t('channels::channels.sync.confirm.reconcile_confirm.title'),
+        body: t('channels::channels.sync.confirm.reconcile_confirm.body'),
+    },
+}));
+
+const send = (
+    url: string,
+    data: Record<string, boolean>,
+    onSuccess?: () => void,
+) => {
+    if (processing.value) {
+        return;
+    }
+
+    processing.value = true;
+    failed.value = false;
+    router.post(url, data, {
+        preserveScroll: true,
+        onSuccess,
+        onError: () => {
+            failed.value = true;
+        },
+        onFinish: () => {
+            processing.value = false;
+        },
+    });
+};
+
 const reload = () => router.reload();
 const load = (page: number) =>
     router.get(`${base.value}/sync`, { page }, { preserveScroll: true });
 const retry = (id: number) =>
-    router.post(
-        `${base.value}/sync/failures/${id}/retry`,
-        {},
-        { preserveScroll: true },
-    );
+    send(`${base.value}/sync/failures/${id}/retry`, {});
 const exclude = (id: number) =>
-    router.post(
-        `${base.value}/sync/failures/${id}/exclude`,
-        {},
-        { preserveScroll: true },
-    );
-const retryAll = () =>
-    router.post(
-        `${base.value}/sync/failures/retry`,
-        {},
-        { preserveScroll: true },
-    );
-const reconcile = (confirm: boolean) =>
-    router.post(
-        `${base.value}/sync/reconcile`,
-        { confirm },
-        {
-            preserveScroll: true,
-            onSuccess: () => {
+    send(`${base.value}/sync/failures/${id}/exclude`, {});
+
+const confirmPending = () => {
+    const action = pending.value;
+    pending.value = null;
+
+    if (action === 'retry_all') {
+        send(`${base.value}/sync/failures/retry`, {});
+    } else if (action !== null) {
+        send(
+            `${base.value}/sync/reconcile`,
+            { confirm: action === 'reconcile_confirm' },
+            () => {
                 reconcileRequested.value = true;
             },
-        },
-    );
+        );
+    }
+};
 
 const age = (seconds: number | null): string =>
     seconds === null ? '-' : `${Math.round(seconds / 60)} min`;
@@ -131,8 +176,28 @@ const counts = (values: Record<string, number>): string =>
                     t('channels::channels.sync.back')
                 }}</Link>
             </Button>
-            <Button variant="outline" data-test="sync-refresh" @click="reload"
-                >↻</Button
+            <Button
+                variant="outline"
+                size="icon"
+                data-test="sync-refresh"
+                :aria-label="t('channels::channels.sync.refresh')"
+                :disabled="processing"
+                @click="reload"
+            >
+                <RefreshCw class="size-4" />
+            </Button>
+            <span
+                v-if="processing"
+                class="text-sm"
+                data-test="sync-processing"
+                >{{ t('channels::channels.sync.processing') }}</span
+            >
+            <span
+                v-if="failed"
+                class="text-sm text-red-600"
+                role="alert"
+                data-test="sync-error"
+                >{{ t('channels::channels.sync.error') }}</span
             >
             <span class="text-sm" data-test="sync-status">
                 {{ overview.connection.name }}:
@@ -218,14 +283,16 @@ const counts = (values: Record<string, number>): string =>
                 <Button
                     variant="outline"
                     data-test="sync-reconcile"
-                    @click="reconcile(false)"
+                    :disabled="processing"
+                    @click="pending = 'reconcile'"
                 >
                     {{ t('channels::channels.sync.reconcile.run') }}
                 </Button>
                 <Button
                     v-if="reconcile_halted"
                     data-test="sync-reconcile-confirm"
-                    @click="reconcile(true)"
+                    :disabled="processing"
+                    @click="pending = 'reconcile_confirm'"
                 >
                     {{ t('channels::channels.sync.reconcile.confirm') }}
                 </Button>
@@ -243,7 +310,8 @@ const counts = (values: Record<string, number>): string =>
                     v-if="can_manage && failures.total > 0"
                     variant="outline"
                     data-test="sync-retry-all"
-                    @click="retryAll"
+                    :disabled="processing"
+                    @click="pending = 'retry_all'"
                 >
                     {{ t('channels::channels.sync.failures.retry_all') }}
                 </Button>
@@ -306,6 +374,7 @@ const counts = (values: Record<string, number>): string =>
                                 size="sm"
                                 variant="outline"
                                 data-test="sync-retry"
+                                :disabled="processing"
                                 @click="retry(item.id)"
                             >
                                 {{
@@ -317,6 +386,7 @@ const counts = (values: Record<string, number>): string =>
                                 size="sm"
                                 variant="outline"
                                 data-test="sync-exclude"
+                                :disabled="processing"
                                 @click="exclude(item.id)"
                             >
                                 {{
@@ -332,17 +402,23 @@ const counts = (values: Record<string, number>): string =>
             <div v-if="lastPage > 1" class="flex items-center gap-3 text-sm">
                 <Button
                     variant="outline"
-                    :disabled="failures.page <= 1"
+                    :disabled="failures.page <= 1 || processing"
+                    :aria-label="t('channels::channels.sync.previous')"
+                    data-test="sync-prev"
                     @click="load(failures.page - 1)"
-                    >‹</Button
                 >
+                    <ChevronLeft class="size-4" />
+                </Button>
                 {{ failures.page }} / {{ lastPage }}
                 <Button
                     variant="outline"
-                    :disabled="failures.page >= lastPage"
+                    :disabled="failures.page >= lastPage || processing"
+                    :aria-label="t('channels::channels.sync.next')"
+                    data-test="sync-next"
                     @click="load(failures.page + 1)"
-                    >›</Button
                 >
+                    <ChevronRight class="size-4" />
+                </Button>
             </div>
         </section>
 
@@ -415,5 +491,35 @@ const counts = (values: Record<string, number>): string =>
                 </tbody>
             </table>
         </section>
+
+        <Dialog
+            :open="pending !== null"
+            @update:open="(open: boolean) => !open && (pending = null)"
+        >
+            <DialogContent data-test="sync-confirm-dialog">
+                <DialogHeader v-if="pending !== null">
+                    <DialogTitle>{{ confirmTexts[pending].title }}</DialogTitle>
+                    <DialogDescription>{{
+                        confirmTexts[pending].body
+                    }}</DialogDescription>
+                </DialogHeader>
+                <DialogFooter class="gap-2">
+                    <Button
+                        variant="outline"
+                        data-test="sync-confirm-cancel"
+                        @click="pending = null"
+                    >
+                        {{ t('channels::channels.sync.confirm.cancel') }}
+                    </Button>
+                    <Button
+                        :disabled="processing"
+                        data-test="sync-confirm-submit"
+                        @click="confirmPending"
+                    >
+                        {{ t('channels::channels.sync.confirm.submit') }}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>
