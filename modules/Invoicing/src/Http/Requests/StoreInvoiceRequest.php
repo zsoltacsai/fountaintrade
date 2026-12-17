@@ -22,6 +22,7 @@ final class StoreInvoiceRequest extends FormRequest
             'buyer_country_code' => ['required', 'string', 'size:2', 'alpha:ascii'],
             'buyer_postal_code' => ['nullable', 'string', 'max:16'],
             'buyer_city' => ['nullable', 'string', 'max:120'],
+            'buyer_state' => ['nullable', 'string', 'max:8', 'regex:/^[A-Za-z0-9 .-]+$/'],
             'buyer_address_line' => ['nullable', 'string', 'max:255'],
             'buyer_street' => ['nullable', 'string', 'max:255'],
             'buyer_house_number' => ['nullable', 'string', 'max:32'],

@@ -77,6 +77,12 @@ final readonly class IssueOwnDocument
             throw OwnIssueRefused::because('tax_reporter_missing');
         }
 
+        foreach ($profile->readiness($invoice->tenantId) as $issue) {
+            if ($issue->code === OwnInvoicerActivation::PROFILE_DISABLED) {
+                throw OwnIssueRefused::because('profile_not_enabled');
+            }
+        }
+
         $this->reports->assertMayOpen($profile, $invoice->actorId);
 
         $issuedAt = now()->toImmutable();

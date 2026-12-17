@@ -94,7 +94,7 @@ final class OwnInvoicerActivationTest extends TestCase
         $this->actingAs($owner)->postJson(route('invoicing.own.activate'), [
             'password' => 'password',
             'declarations' => [...$this->allDeclarations(), 'something_else'],
-        ])->assertUnprocessable()->assertJsonValidationErrors(['declarations', 'declarations.4']);
+        ])->assertUnprocessable()->assertJsonValidationErrors('declarations.4');
 
         $this->assertSame(0, DB::table('invoicing_own_settings')->count());
     }

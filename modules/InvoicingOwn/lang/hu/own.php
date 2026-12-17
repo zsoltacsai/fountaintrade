@@ -18,6 +18,7 @@ return [
         'heading' => 'Országprofil',
         'performs' => 'Amit a rendszer elvégez',
         'does_not_perform' => 'Amit a rendszer nem végez el',
+        'notices' => 'Fontos tudnivaló',
         'readiness' => 'Kiállítás előtt hiányzik',
     ],
     'declarations' => [
@@ -28,6 +29,9 @@ return [
             'registered_in_online_invoicing' => 'Megerősítem, hogy a cég regisztrált az adóhatóság online számlázási rendszerében, ahol ez kötelező.',
             'retention_is_tenant_responsibility' => 'Tudomásul veszem, hogy a számlák törvényes ideig való megőrzése a cég felelőssége.',
             'buyer_consent_for_electronic_invoice' => 'Megerősítem, hogy a vevők hozzájárultak az elektronikus számla fogadásához, ahol ez szükséges.',
+            'authorized_to_issue_invoices' => 'Megerősítem, hogy jogosult vagyok a cég nevében számlát kiállítani.',
+            'tax_obligations_are_tenant_responsibility' => 'Tudomásul veszem, hogy az értékesítéseimre vonatkozó adó megállapítása és a cég adókötelezettségeinek teljesítése az én felelősségem; a rendszer nem állapít meg, nem jelent be és nem fizet adót.',
+            'profile_confirmation_pending' => 'Tudomásul veszem, hogy az amerikai számlasablont amerikai adótanácsadó vagy jogász még nem erősítette meg, és a kötelező számlatartalmat és az adószövegeket meg kell erősíttetnem, mielőtt rájuk hagyatkozom.',
         ],
     ],
     'password' => 'Jelszó megerősítése',

@@ -40,6 +40,15 @@ final class UnitedStatesProfileScopeTest extends TestCase
             'seller without a state' => [static fn (self $t) => $t->draft(['seller' => $t->seller(['state' => null])]), 'seller.state', 'required'],
             'seller without a zip code' => [static fn (self $t) => $t->draft(['seller' => $t->seller(['postalCode' => ''])]), 'seller.postal_code', 'required'],
             'seller with an eu number' => [static fn (self $t) => $t->draft(['seller' => $t->seller(['euVatNumber' => 'DE123456789'])]), 'seller.eu_vat_number', 'not_applicable'],
+            'seller with an unknown state code' => [static fn (self $t) => $t->draft(['seller' => $t->seller(['state' => 'XX'])]), 'seller.state', 'state_invalid'],
+            'seller with a spelled out state' => [static fn (self $t) => $t->draft(['seller' => $t->seller(['state' => 'Texas'])]), 'seller.state', 'state_invalid'],
+            'seller with a lowercase state' => [static fn (self $t) => $t->draft(['seller' => $t->seller(['state' => 'tx'])]), 'seller.state', 'state_invalid'],
+            'seller with a short zip code' => [static fn (self $t) => $t->draft(['seller' => $t->seller(['postalCode' => '7870'])]), 'seller.postal_code', 'zip_invalid'],
+            'seller with a lettered zip code' => [static fn (self $t) => $t->draft(['seller' => $t->seller(['postalCode' => 'ABCDE'])]), 'seller.postal_code', 'zip_invalid'],
+            'seller with a malformed zip plus four' => [static fn (self $t) => $t->draft(['seller' => $t->seller(['postalCode' => '78701-12'])]), 'seller.postal_code', 'zip_invalid'],
+            'american buyer with an unknown state code' => [static fn (self $t) => $t->draft(['buyer' => $t->buyer(['state' => 'ZZ'])]), 'buyer.state', 'state_invalid'],
+            'american buyer with a malformed zip code' => [static fn (self $t) => $t->draft(['buyer' => $t->buyer(['postalCode' => '1000'])]), 'buyer.postal_code', 'zip_invalid'],
+            'foreign buyer with a state' => [static fn (self $t) => $t->draft(['buyer' => $t->buyer(['countryCode' => 'CA', 'postalCode' => 'M5V 2T6', 'state' => 'ON'])]), 'buyer.state', 'not_applicable'],
             'buyer without a name' => [static fn (self $t) => $t->draft(['buyer' => $t->buyer(['name' => ' '])]), 'buyer.name', 'required'],
             'buyer without a street' => [static fn (self $t) => $t->draft(['buyer' => $t->buyer(['addressLine' => null])]), 'buyer.address', 'required'],
             'buyer without a city' => [static fn (self $t) => $t->draft(['buyer' => $t->buyer(['city' => null])]), 'buyer.address', 'required'],
@@ -69,6 +78,9 @@ final class UnitedStatesProfileScopeTest extends TestCase
         $this->assertSame([], $profile->validate($this->draft()));
         $this->assertSame([], $profile->validate($this->draft(['lines' => [$this->line(1, 'exempt', 0, 1000)]])));
         $this->assertSame([], $profile->validate($this->draft(['seller' => $this->seller(['taxNumber' => '12-3456789']), 'buyer' => $this->buyer(['addressLine' => null, 'street' => 'Broadway', 'countryCode' => 'CA'])])));
+        $this->assertSame([], $profile->validate($this->draft(['buyer' => $this->buyer(['state' => 'NY', 'postalCode' => '10001-1234'])])));
+        $this->assertSame([], $profile->validate($this->draft(['buyer' => $this->buyer(['state' => null])])));
+        $this->assertSame([], $profile->validate($this->draft(['seller' => $this->seller(['state' => 'DC', 'postalCode' => '20001-0001'])])));
         $this->assertSame([], $profile->validate($this->draft(['type' => InvoiceType::Storno, 'originalInvoiceId' => 5, 'languageCode' => null])));
         $this->assertSame([], $profile->validate($this->draft(['lines' => [$this->line(1, 'sales_tax', 10000, 1000)]])));
     }
@@ -82,6 +94,26 @@ final class UnitedStatesProfileScopeTest extends TestCase
         foreach ($profile->template()->labelKeys as $key) {
             $this->assertStringStartsWith('invoicing-us::', $key);
         }
+    }
+
+    public function test_every_state_code_is_two_uppercase_letters_without_duplicates(): void
+    {
+        $states = UnitedStatesInvoiceProfile::STATES;
+
+        $this->assertSame($states, array_values(array_unique($states)));
+        $this->assertContains('PR', $states);
+        $this->assertCount(57, $states);
+
+        foreach ($states as $state) {
+            $this->assertMatchesRegularExpression('/^[A-Z]{2}$/', $state);
+        }
+    }
+
+    public function test_the_disclosure_carries_the_unconfirmed_profile_notice(): void
+    {
+        $notices = $this->profile()->disclosure()->notices;
+
+        $this->assertSame(['invoicing-us::disclosure.notices.confirmation_pending'], $notices);
     }
 
     public function test_the_numbering_is_not_gapless_and_shared_between_the_document_types(): void

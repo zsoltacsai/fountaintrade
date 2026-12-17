@@ -8,6 +8,7 @@ use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Invoicing\Contracts\Country\CountryAssurance;
 use FountainTrade\Invoicing\Contracts\Country\CountryDisclosure;
+use FountainTrade\Invoicing\Contracts\Country\DocumentBuyer;
 use FountainTrade\Invoicing\Contracts\Country\DocumentDraft;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfile;
 use FountainTrade\Invoicing\Contracts\Country\NumberingRules;
@@ -32,6 +33,14 @@ final readonly class UnitedStatesInvoiceProfile implements InvoiceCountryProfile
     public const string FLAG_DISABLED = 'profile_flag_disabled';
 
     public const string TAX_NAME_PATTERN = '/^[a-z][a-z0-9_-]{0,31}$/';
+
+    public const string ZIP_PATTERN = '/^\d{5}(-\d{4})?$/';
+
+    public const array STATES = [
+        'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD',
+        'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC', 'SD',
+        'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY', 'AS', 'GU', 'MP', 'PR', 'VI', 'UM',
+    ];
 
     private const array LANGUAGES = ['en'];
 
@@ -142,6 +151,7 @@ final readonly class UnitedStatesInvoiceProfile implements InvoiceCountryProfile
                 'invoicing-us::disclosure.does_not_perform.tax_calculation',
                 'invoicing-us::disclosure.does_not_perform.tax_obligations',
             ],
+            ['invoicing-us::disclosure.notices.confirmation_pending'],
         );
     }
 
@@ -213,6 +223,14 @@ final readonly class UnitedStatesInvoiceProfile implements InvoiceCountryProfile
             }
         }
 
+        if (trim((string) $seller->state) !== '' && ! in_array($seller->state, self::STATES, true)) {
+            $violations[] = new ProfileViolation('seller.state', 'state_invalid');
+        }
+
+        if (trim($seller->postalCode) !== '' && preg_match(self::ZIP_PATTERN, $seller->postalCode) !== 1) {
+            $violations[] = new ProfileViolation('seller.postal_code', 'zip_invalid');
+        }
+
         if (trim((string) $seller->euVatNumber) !== '') {
             $violations[] = new ProfileViolation('seller.eu_vat_number', 'not_applicable');
         }
@@ -240,6 +258,32 @@ final readonly class UnitedStatesInvoiceProfile implements InvoiceCountryProfile
 
         if (trim((string) $buyer->euVatNumber) !== '') {
             $violations[] = new ProfileViolation('buyer.eu_vat_number', 'not_applicable');
+        }
+
+        return [...$violations, ...$this->buyerStateViolations($buyer)];
+    }
+
+    /**
+     * @return list<ProfileViolation>
+     */
+    private function buyerStateViolations(DocumentBuyer $buyer): array
+    {
+        $state = trim((string) $buyer->state);
+
+        if ($buyer->countryCode !== self::COUNTRY) {
+            return $state === '' ? [] : [new ProfileViolation('buyer.state', 'not_applicable')];
+        }
+
+        $violations = [];
+
+        if ($state !== '' && ! in_array($buyer->state, self::STATES, true)) {
+            $violations[] = new ProfileViolation('buyer.state', 'state_invalid');
+        }
+
+        $zip = trim((string) $buyer->postalCode);
+
+        if ($zip !== '' && preg_match(self::ZIP_PATTERN, $zip) !== 1) {
+            $violations[] = new ProfileViolation('buyer.postal_code', 'zip_invalid');
         }
 
         return $violations;

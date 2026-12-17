@@ -65,6 +65,7 @@ return [
         'buyer_taxpayer_status' => 'Buyer taxable status',
         'buyer_country' => 'Buyer country',
         'buyer_postal_code' => 'Buyer postal code',
+        'buyer_state' => 'Buyer state',
         'buyer_city' => 'Buyer city',
         'buyer_address_line' => 'Buyer address',
         'buyer_street' => 'Buyer street',

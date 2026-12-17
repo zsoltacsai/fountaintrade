@@ -49,6 +49,7 @@ return [
         'buyer_country' => 'Country code',
         'buyer_postal_code' => 'Postal code',
         'buyer_city' => 'City',
+        'buyer_state' => 'State (US)',
         'buyer_address_line' => 'Address',
         'buyer_street' => 'Street',
         'buyer_house_number' => 'House number',

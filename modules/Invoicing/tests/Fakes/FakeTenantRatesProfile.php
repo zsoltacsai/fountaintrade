@@ -10,6 +10,8 @@ use FountainTrade\Invoicing\Contracts\Country\DocumentDraft;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfile;
 use FountainTrade\Invoicing\Contracts\Country\NumberingRules;
 use FountainTrade\Invoicing\Contracts\Country\PdfTemplate;
+use FountainTrade\Invoicing\Contracts\Country\ProfileViolation;
+use FountainTrade\Invoicing\Contracts\Country\ReadinessIssue;
 use FountainTrade\Invoicing\Contracts\Country\TaxAuthorityReporter;
 use FountainTrade\Invoicing\Contracts\Country\TenantSuppliedTaxRates;
 
@@ -17,7 +19,7 @@ final readonly class FakeTenantRatesProfile implements InvoiceCountryProfile, Te
 {
     private FakeCountryProfile $inner;
 
-    public function __construct(private string $country)
+    public function __construct(private string $country, private bool $ready = true)
     {
         $this->inner = new FakeCountryProfile($country, CountryAssurance::DocumentOnly, ['exempt']);
     }
@@ -64,7 +66,15 @@ final readonly class FakeTenantRatesProfile implements InvoiceCountryProfile, Te
 
     public function validate(DocumentDraft $draft): array
     {
-        return $this->inner->validate($draft);
+        $violations = [];
+
+        foreach ($draft->lines as $index => $line) {
+            if ($line->vatRateCode === null || $line->vatRateBasisPoints < 0 || $line->vatRateBasisPoints > 10000) {
+                $violations[] = new ProfileViolation('lines.'.($index + 1).'.vat_rate', 'tax_rate_invalid');
+            }
+        }
+
+        return $violations;
     }
 
     public function legalTexts(DocumentDraft $draft): array
@@ -79,7 +89,7 @@ final readonly class FakeTenantRatesProfile implements InvoiceCountryProfile, Te
 
     public function readiness(int $tenantId): array
     {
-        return $this->inner->readiness($tenantId);
+        return $this->ready ? $this->inner->readiness($tenantId) : [new ReadinessIssue('profile_flag_disabled', 'fake.readiness.flag')];
     }
 
     public function reporter(): ?TaxAuthorityReporter

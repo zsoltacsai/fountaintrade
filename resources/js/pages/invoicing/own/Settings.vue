@@ -17,6 +17,7 @@ type Profile = {
     assurance: string;
     performs: string[];
     does_not_perform: string[];
+    notices: string[];
     readiness: { code: string; message: string }[];
 } | null;
 
@@ -210,6 +211,16 @@ const deactivate = (): void => {
                         v-for="item in props.profile.does_not_perform"
                         :key="item"
                     >
+                        {{ item }}
+                    </li>
+                </ul>
+            </div>
+            <div v-if="props.profile.notices.length > 0">
+                <h3 class="text-sm font-semibold">
+                    {{ t('invoicing-own::own.profile.notices') }}
+                </h3>
+                <ul class="list-disc pl-5 text-sm">
+                    <li v-for="item in props.profile.notices" :key="item">
                         {{ item }}
                     </li>
                 </ul>

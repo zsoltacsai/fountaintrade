@@ -13,4 +13,7 @@ return [
         'tax_calculation' => 'Nem állapítja meg, hogy terheli-e adó az ügyletet és milyen mértékben; a mértéket te adod meg.',
         'tax_obligations' => 'Az adókötelezettségek megállapítása és teljesítése a te felelősséged.',
     ],
+    'notices' => [
+        'confirmation_pending' => 'Ez a profil üzleti konvención alapul, amerikai adótanácsadó vagy jogász még nem erősítette meg. Éles számlák előtt erősíttesd meg a kötelező számlatartalmat és az adószövegeket.',
+    ],
 ];

@@ -64,6 +64,7 @@ final readonly class DocumentDraft
                 addressLine: $invoice->buyerAddressLine,
                 street: $invoice->buyerStreet,
                 houseNumber: $invoice->buyerHouseNumber,
+                state: $invoice->buyerState,
             ),
             currencyCode: $invoice->currencyCode,
             exchangeRate: $invoice->exchangeRate === null || $invoice->exchangeRateSource === null || $invoice->exchangeRateDate === null

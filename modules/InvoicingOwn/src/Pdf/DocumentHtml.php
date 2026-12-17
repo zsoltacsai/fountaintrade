@@ -19,6 +19,7 @@ final readonly class DocumentHtml
         'buyer.country' => 'invoicing-own::pdf.fields.buyer_country',
         'buyer.postal_code' => 'invoicing-own::pdf.fields.buyer_postal_code',
         'buyer.city' => 'invoicing-own::pdf.fields.buyer_city',
+        'buyer.state' => 'invoicing-own::pdf.fields.buyer_state',
         'buyer.address_line' => 'invoicing-own::pdf.fields.buyer_address_line',
         'buyer.street' => 'invoicing-own::pdf.fields.buyer_street',
         'buyer.house_number' => 'invoicing-own::pdf.fields.buyer_house_number',
@@ -83,7 +84,7 @@ final readonly class DocumentHtml
             ],
             'buyer' => [
                 'name' => (string) ($buyer['name'] ?? ''),
-                'address' => $this->address([$buyer['postal_code'] ?? null, $buyer['city'] ?? null, $buyer['address_line'] ?? null, $buyer['street'] ?? null, $buyer['house_number'] ?? null]),
+                'address' => $this->buyerAddress($buyer),
                 'tax_number' => $this->nullableString($buyer['tax_number'] ?? null),
                 'eu_vat_number' => $this->nullableString($buyer['eu_vat_number'] ?? null),
             ],
@@ -451,6 +452,24 @@ final readonly class DocumentHtml
         }
 
         return ucfirst(str_replace(['_', '-'], ' ', $code)).' '.$rate;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $buyer
+     */
+    private function buyerAddress(array $buyer): string
+    {
+        $state = $this->nullableString($buyer['state'] ?? null);
+
+        if ($state === null) {
+            return $this->address([$buyer['postal_code'] ?? null, $buyer['city'] ?? null, $buyer['address_line'] ?? null, $buyer['street'] ?? null, $buyer['house_number'] ?? null]);
+        }
+
+        return implode(', ', array_filter([
+            $this->address([$buyer['address_line'] ?? null, $buyer['street'] ?? null, $buyer['house_number'] ?? null]),
+            $this->address([$buyer['city'] ?? null]),
+            $this->address([$state, $buyer['postal_code'] ?? null]),
+        ], static fn (string $part): bool => $part !== ''));
     }
 
     /**

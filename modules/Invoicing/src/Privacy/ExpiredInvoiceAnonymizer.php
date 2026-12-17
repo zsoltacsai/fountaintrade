@@ -59,6 +59,7 @@ final readonly class ExpiredInvoiceAnonymizer implements ExpiredRecordAnonymizer
                     'buyer_tax_number' => null,
                     'buyer_postal_code' => null,
                     'buyer_city' => null,
+                    'buyer_state' => null,
                     'buyer_address_line' => null,
                     'buyer_street' => null,
                     'buyer_house_number' => null,

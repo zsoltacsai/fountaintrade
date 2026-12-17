@@ -77,6 +77,46 @@ final class TenantSuppliedTaxRatesIssuingTest extends TestCase
         $this->assertSame(InvoiceStatus::Draft, $invoice->refresh()->status);
     }
 
+    public function test_a_line_changed_after_drafting_to_an_invalid_rate_is_refused_by_the_profile_at_issuance(): void
+    {
+        [$manager, $invoice] = $this->americanDraft(withMarker: true);
+        DB::table('invoicing_invoice_lines')->where('invoice_id', $invoice->id)->orderBy('id')->limit(1)->update(['vat_rate_basis_points' => 20000]);
+
+        $this->issueAndAssertRefused($manager, $invoice);
+    }
+
+    public function test_a_line_without_a_tax_name_changed_after_drafting_is_refused_at_issuance(): void
+    {
+        [$manager, $invoice] = $this->americanDraft(withMarker: true);
+        DB::table('invoicing_invoice_lines')->where('invoice_id', $invoice->id)->orderBy('id')->limit(1)->update(['vat_rate_code' => null]);
+
+        $this->issueAndAssertRefused($manager, $invoice);
+    }
+
+    public function test_a_tax_amount_that_differs_from_the_per_rate_calculation_is_refused_at_issuance(): void
+    {
+        [$manager, $invoice] = $this->americanDraft(withMarker: true);
+        $line = DB::table('invoicing_invoice_lines')->where('invoice_id', $invoice->id)->orderBy('id')->first();
+        DB::table('invoicing_invoice_lines')->where('id', $line->id)->update(['vat_minor' => $line->vat_minor + 1, 'gross_minor' => $line->gross_minor + 1]);
+
+        $this->issueAndAssertRefused($manager, $invoice);
+    }
+
+    public function test_a_profile_that_is_not_ready_for_the_tenant_refuses_the_issuance(): void
+    {
+        [$manager, $invoice] = $this->americanDraft(withMarker: true, ready: false);
+
+        $this->issueAndAssertRefused($manager, $invoice);
+    }
+
+    public function test_the_buyer_state_is_stored_upper_cased_and_a_malformed_one_is_rejected(): void
+    {
+        [$manager, $invoice] = $this->americanDraft(withMarker: true);
+
+        $this->assertSame('NY', $invoice->buyer_state);
+        $this->actingAs($manager)->postJson(route('invoicing.store'), $this->invoicePayload(['buyer_state' => 'N*Y']))->assertUnprocessable()->assertJsonValidationErrors('buyer_state');
+    }
+
     public function test_the_draft_totals_are_the_sum_of_the_tax_per_rate_with_the_tenants_own_rates(): void
     {
         [, $invoice] = $this->americanDraft(withMarker: true);
@@ -86,10 +126,19 @@ final class TenantSuppliedTaxRatesIssuingTest extends TestCase
         $this->assertSame(4208, $invoice->gross_total);
     }
 
+    private function issueAndAssertRefused(User $manager, Invoice $invoice): void
+    {
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => 'invoice-issue-'.bin2hex(random_bytes(8))])
+            ->assertStatus(422);
+
+        $this->assertSame(InvoiceStatus::Draft, $invoice->refresh()->status);
+    }
+
     /**
      * @return array{0: User, 1: Invoice}
      */
-    private function americanDraft(bool $withMarker, string $markerCountry = 'US'): array
+    private function americanDraft(bool $withMarker, string $markerCountry = 'US', bool $ready = true): array
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         DB::table('tenants')->where('id', $tenantId)->update(['country_code' => 'US', 'currency_code' => 'USD']);
@@ -104,11 +153,12 @@ final class TenantSuppliedTaxRatesIssuingTest extends TestCase
         $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
 
         if ($withMarker) {
-            $this->app->instance(InvoiceCountryProfileRegistry::class, $this->registryOf(new FakeTenantRatesProfile($markerCountry)));
+            $this->app->instance(InvoiceCountryProfileRegistry::class, $this->registryOf(new FakeTenantRatesProfile($markerCountry, $ready)));
         }
 
         $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
             'buyer_country_code' => 'US',
+            'buyer_state' => 'ny',
             'invoice_date' => '2026-12-02',
             'lines' => [
                 ['description' => 'Consulting', 'quantity' => '1', 'unit_price' => '10.01', 'vat_rate_bp' => 825, 'vat_rate_code' => 'sales_tax'],

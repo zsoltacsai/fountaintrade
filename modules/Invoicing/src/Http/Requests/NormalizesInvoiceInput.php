@@ -31,6 +31,7 @@ trait NormalizesInvoiceInput
             'buyer_country_code' => $this->countryCode(),
             'buyer_postal_code' => $this->nullableTrimmed('buyer_postal_code'),
             'buyer_city' => $this->nullableTrimmed('buyer_city'),
+            'buyer_state' => $this->upperTrimmed('buyer_state'),
             'buyer_address_line' => $this->nullableTrimmed('buyer_address_line'),
             'buyer_street' => $this->nullableTrimmed('buyer_street'),
             'buyer_house_number' => $this->nullableTrimmed('buyer_house_number'),

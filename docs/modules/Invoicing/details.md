@@ -211,4 +211,6 @@ A döntés: [`../../operations/owner-decisions.md`](../../operations/owner-decis
 ## Bérlő által megadott adókulcs az országprofilnál (OI17, 2.10.0)
 
 - A `Contracts\Country\TenantSuppliedTaxRates` jelölő-interfész: ha az eladó országához regisztrált `InvoiceCountryProfile` megvalósítja, az `IssueInvoice` nem méri a sorokat a Core ÁFA-törzséhez (`invalid_vat_treatment`), mert a sor adónevét és mértékét a profil `validate()`-je ellenőrzi (az első megvalósító az `invoicing-us`). Jelölő nélkül, vagy ha a jelölő más ország profiljáé, a Core-törzs szerinti ellenőrzés változatlan (negatív teszt: `TenantSuppliedTaxRatesIssuingTest`).
+- A jelölt profilnál az `IssueInvoice` a kiállításkor a tárolt soron futtatja a profil `readiness()`-ét, `validate()`-jét és a kulcsonkénti adóújraszámítást (`VatCalculator`, HalfUp); eltérésnél `invalid_vat_treatment`, nem kész profilnál `provider_unavailable`.
+- Új `invoicing_invoices.buyer_state` oszlop (bővítő migráció) és `InvoiceData::$buyerState`, `DocumentBuyer::$state` (a kérésben `buyer_state`, nagybetűsítve); a `CountryDisclosure` új, elhagyható `notices` listája a profil figyelmeztetéseinek.
 - A `DocumentDraft::taxCurrencyConverter()` `?string` adópénznemet fogad; `null` esetén nincs átváltás.

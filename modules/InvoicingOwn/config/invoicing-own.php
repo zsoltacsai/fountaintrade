@@ -13,6 +13,14 @@ return [
         'retention_is_tenant_responsibility',
         'buyer_consent_for_electronic_invoice',
     ],
+    'declarations_by_country' => [
+        'US' => [
+            'authorized_to_issue_invoices',
+            'tax_obligations_are_tenant_responsibility',
+            'retention_is_tenant_responsibility',
+            'profile_confirmation_pending',
+        ],
+    ],
     'quota' => [
         'monthly_limit_key' => 'own_invoices_per_month',
         'hard_limit_multiple' => 3,
