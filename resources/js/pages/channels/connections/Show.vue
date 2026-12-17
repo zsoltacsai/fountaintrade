@@ -306,6 +306,20 @@ const act = (action: string) => router.post(`${base.value}/${action}`);
             <Link :href="`${base}/wizard`" class="underline">
                 {{ t('channels::channels.links.wizard') }}
             </Link>
+            <Link
+                :href="`${base}/outbound`"
+                class="underline"
+                data-test="open-outbound"
+            >
+                {{ t('channels::channels.outbound.title') }}
+            </Link>
+            <Link
+                :href="`${base}/sync`"
+                class="underline"
+                data-test="open-sync"
+            >
+                {{ t('channels::channels.sync.title') }}
+            </Link>
         </div>
 
         <Link href="/app/channels/connections" class="text-sm underline">

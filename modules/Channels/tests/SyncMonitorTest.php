@@ -28,6 +28,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
+use Inertia\Testing\AssertableInertia as Assert;
 use Mockery;
 use RuntimeException;
 use Tests\TestCase;
@@ -223,6 +224,66 @@ final class SyncMonitorTest extends TestCase
         $this->postJson(route('channels.sync.retry-all', $this->connectionId))->assertNotFound();
     }
 
+    public function test_the_monitor_page_renders_for_the_browser_and_the_actions_redirect_back(): void
+    {
+        $failed = $this->item($this->linkIds[1], 'stock', OutboundItem::FAILED, error: 'store_rejected', attempts: 2);
+        $headers = $this->inertiaHeaders();
+
+        $this->get(route('channels.sync.show', $this->connectionId))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('channels/sync/Show')
+                ->where('can_manage', true)
+                ->where('reconcile_halted', false)
+                ->where('failures.total', 1)
+                ->where('overview.groups.stock.failed', 1)
+                ->where('overview.unlinked_products.count', 0));
+
+        $this->post(route('channels.sync.retry', [$this->connectionId, $failed]), [], $headers)->assertRedirect();
+        $this->assertSame('dirty', DB::table('channels_outbound_items')->where('id', $failed)->value('status'));
+
+        $this->post(route('channels.sync.reconcile', $this->connectionId), [], $headers)->assertRedirect();
+        $this->post(route('channels.sync.retry-all', $this->connectionId), [], $headers)->assertRedirect();
+    }
+
+    public function test_the_page_and_the_actions_do_not_cross_tenants_connections_or_roles(): void
+    {
+        $failed = $this->item($this->linkIds[1], 'stock', OutboundItem::FAILED, error: 'x');
+        $second = $this->connectionIn(ConnectionStatus::Active, 'Second')->id;
+        $headers = $this->inertiaHeaders();
+
+        $this->get(route('channels.sync.show', $second))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('failures.total', 0)
+                ->where('failures.items', [])
+                ->where('overview.groups.stock.failed', 0));
+
+        $this->post(route('channels.sync.retry', [$second, $failed]), [], $headers)->assertNotFound();
+        $this->post(route('channels.sync.exclude', [$second, $failed]), [], $headers)->assertNotFound();
+        $this->assertSame('failed', DB::table('channels_outbound_items')->where('id', $failed)->value('status'));
+
+        $this->actingAs($this->addMember($this->tenantId, SystemRole::Cashier));
+
+        $this->get(route('channels.sync.show', $this->connectionId))->assertForbidden();
+        $this->post(route('channels.sync.retry', [$this->connectionId, $failed]), [], $headers)->assertForbidden();
+        $this->post(route('channels.sync.exclude', [$this->connectionId, $failed]), [], $headers)->assertForbidden();
+        $this->post(route('channels.sync.retry-all', $this->connectionId), [], $headers)->assertForbidden();
+        $this->post(route('channels.sync.reconcile', $this->connectionId), [], $headers)->assertForbidden();
+
+        [$other, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($other);
+        $this->actingAs($owner);
+        $headers = $this->inertiaHeaders();
+
+        $this->get(route('channels.sync.show', $this->connectionId))->assertNotFound();
+        $this->post(route('channels.sync.retry', [$this->connectionId, $failed]), [], $headers)->assertNotFound();
+        $this->post(route('channels.sync.exclude', [$this->connectionId, $failed]), [], $headers)->assertNotFound();
+        $this->post(route('channels.sync.retry-all', $this->connectionId), [], $headers)->assertNotFound();
+        $this->post(route('channels.sync.reconcile', $this->connectionId), [], $headers)->assertNotFound();
+        $this->assertSame('failed', DB::table('channels_outbound_items')->where('id', $failed)->value('status'));
+    }
+
     public function test_alerts_go_out_once_per_interval_for_the_states_that_need_attention(): void
     {
         $connection = Connection::query()->findOrFail($this->connectionId);
@@ -345,6 +406,14 @@ final class SyncMonitorTest extends TestCase
 
         $this->assertSame(['inbound_events' => 1, 'sync_runs' => 1], $pruner->prune());
         $this->assertSame(0, DB::table('channels_inbound_events')->count());
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function inertiaHeaders(): array
+    {
+        return ['X-Inertia' => 'true', 'X-Tenant-Selection' => (string) session('core.tenant.key')];
     }
 
     private function inboundEvent(string $delivery, string $status, mixed $receivedAt): void
