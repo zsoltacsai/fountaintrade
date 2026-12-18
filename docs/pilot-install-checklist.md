@@ -49,7 +49,7 @@ Forrás: a terv 26. pontja (production-first, kompenzáló intézkedések), a De
 
 - [x] **Átadva a `compose.prod.yaml`-ban** (R8): `APP_PREVIOUS_KEYS` (alapból üres) és `PASSKEYS_USER_HANDLE_SECRET` (alapból az `APP_KEY`). Az `ft-bootstrap secrets` az induló `APP_KEY` értékére rögzíti a passkey-titkot, így a későbbi kulcsrotáció nem érvényteleníti a passkey-eket. A `TRUSTED_PROXIES` és a `HEALTH_ALLOWED_NETWORKS` továbbra sincs átadva; az alapértékük a magánhálózatok (`config/health.php`). **Ellenőrizendő**, hogy az edge mögötti topológiában ez elég-e.
 - [ ] `mkdir -p /var/lib/fountaintrade/backups && chmod 700 /var/lib/fountaintrade`.
-- [ ] Privát registrynél `docker login ghcr.io` csak olvasási jogú tokennel.
+- [ ] Privát registrynél a GHCR olvasási tokenje (`read:packages`) a `/etc/fountaintrade/ghcr-read.token` fájlban (`0600`, root): az `ft-deploy` ebből jelentkezik be (`docs/deploy.md`, „Tokenek a gazdagépen”).
 - [ ] **TLS és DNS:** az edge alapból csak HTTP-t szolgál (`ops/deploy/edge/nginx.conf`); a TLS-lezárás (`nginx-tls.conf`), a kibocsátás és megújítás (`ops/vps/ft-tls`), a HSTS és a visszagörgetés elkészült és helyben tesztelt, **valódi CA-val, DNS-sel és böngészővel nincs kipróbálva** ([`operations/tls.md`](operations/tls.md), átvétel: S1–S9). A telepítés teljes menete: [`operations/install.md`](operations/install.md); az átvételi lista: [`operations/vps-acceptance.md`](operations/vps-acceptance.md).
 
 ## 3. Telepítés, migrációk
