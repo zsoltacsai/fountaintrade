@@ -12,6 +12,7 @@ use FountainTrade\InvoicingOwn\Console\CheckReportingDeadlines;
 use FountainTrade\InvoicingOwn\Console\CompleteOwnPdfs;
 use FountainTrade\InvoicingOwn\Console\ProcessTaxReports;
 use FountainTrade\InvoicingOwn\Console\PruneOwnExports;
+use FountainTrade\InvoicingOwn\Console\ReleaseHaltedReports;
 use FountainTrade\InvoicingOwn\Console\VerifyOwnDocuments;
 use FountainTrade\InvoicingOwn\Contracts\IssuanceDeadlineHealth;
 use FountainTrade\InvoicingOwn\Contracts\OwnOperations;
@@ -78,7 +79,7 @@ final class InvoicingOwnServiceProvider extends ServiceProvider
         ]);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([VerifyOwnDocuments::class, CompleteOwnPdfs::class, ProcessTaxReports::class, PruneOwnExports::class, CheckReportingDeadlines::class]);
+            $this->commands([VerifyOwnDocuments::class, CompleteOwnPdfs::class, ProcessTaxReports::class, PruneOwnExports::class, CheckReportingDeadlines::class, ReleaseHaltedReports::class]);
         }
 
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {

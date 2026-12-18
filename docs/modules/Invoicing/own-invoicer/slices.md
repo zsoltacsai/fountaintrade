@@ -255,3 +255,8 @@
 - Döntés: a kötegelt `manageInvoice` megvalósítását a mérés **nem indokolja** (a korlát alatt is ≈ 9,3 számla/s, a várt csúcs 1–2 számla/s); a kliens már támogatja a többtételes kérést, az újranyitás feltételei a mérési dokumentumban vannak. Az `NavClient::timeoutFor` (OI18) két köteg-méretű esettel és egy 5 MiB-ig tartó ráhagyás-teszttel bővült.
 - Eltérések: a 20 soros p95 < 1,5 s cél 1–2 folyamatnál teljesül a laptopon, több egyidejű renderelésnél nem; a VPS-mérés a döntő.
 - Nincs kipróbálva: VPS, valódi NAV (platformkorlát M10, késleltetés terhelés alatt), az éles NAV terv lépései.
+
+### OI19 utólagos: felfüggesztett sorok kézi felszabadítása (2026-12-18)
+
+- Kész (InvoicingOwn 2.11.0): `ft:invoicing-own:release-halted --tenant= [--report=] --reason= [--by=]`; a felszabadítás a `HaltedTaxReports` szolgáltatásban van, és a kulcsváltozásra figyelő `ReleaseHaltedTaxReports` is ezt használja. Auditált (`invoicing-own.tax_report.released`, `source` = `operator`). A futtatókönyv 2. pontja és a `details.md` frissítve; az OI19 „nyitott pont”-ja lezárult.
+- Nincs kipróbálva: valódi NAV-hibával és -helyreállással.
