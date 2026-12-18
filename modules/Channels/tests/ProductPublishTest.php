@@ -557,9 +557,7 @@ final class ProductPublishTest extends TestCase
 
         $image = $this->connector->upserted[0]->image;
         $this->assertNotNull($image);
-        ob_start();
-        var_dump($image);
-        $dump = (string) ob_get_clean();
+        $dump = print_r($image, true);
         $this->assertStringContainsString('[redacted]', $dump);
         $this->assertStringNotContainsString('canary-signature-9876', $dump);
         $this->assertStringNotContainsString('canary-signature-9876', serialize($this->failures));
