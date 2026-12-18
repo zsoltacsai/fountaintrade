@@ -99,3 +99,27 @@ A többi döntés (TD5–TD7, TD9, TD11, TD14–TD17, TD19–TD22, TD25, TD29–
 - **A NAV-szeletek előtt kell:** TD10 (tesztkörnyezeti regisztráció: az irány elfogadva, a regisztráció **hiányzik**, az OI11 blokkolt), TD12 (a név és a cím döntve; a `softwareId` konkrét értéke és a postafiók megerősítése **hiányzik**, az OI7 blokkolt), TD34 (megvan: nincs 1.x kód).
 - **Az éles próba előtt kell (mind jogi vagy könyvelői megerősítéssel):** TD9, TD13, TD14, TD15, TD16, TD19, TD21, TD29, TD30, TD31, és a D5, D6, D17 lezárása.
 - **Leválasztható, később dönthető:** TD4, TD17, TD18, TD23, TD32, TD33. Ezek egy-egy leválasztható szeletet blokkolnak, a forintos, magyar első bevezetést nem. A **TD18 csak az OI16-ot** (külföldi pénznem, árfolyam, forintos ÁFA) blokkolja: az OI16 a HU/HUF első bevezetés utánra halasztható, addig az `invoicing-hu.foreign-currency` flag kikapcsolva marad, és a saját számlázó csak forintos számlát állít ki; a TD18 döntése és könyvelői megerősítése nélkül az OI16 nem indul.
+
+## Az éles próba előtti nyitott pontok (OI20, állapot: 2026-12-18)
+
+Az éles NAV bekapcsolásának menetét és feltételeit a [`nav-production-plan.md`](../../../operations/nav-production-plan.md) írja le (csak leírás). Az alábbi lista a **még hiányzó** tulajdonosi, jogi és könyvelői pontokat gyűjti; ezek nélkül a TD31 jóváhagyás nem kérhető.
+
+| Kapu | Pont | Ki válaszol | Állapot |
+|---|---|---|---|
+| jogi (D5) | TD13: a 24 órás tiltás és a 48 órás bejelentés megítélése | jogász | nyitott (a technikai oldal kész: OI18) |
+| jogi (D5) | TD14: számlázó program értékesítése: vevői nyilvántartás, a program neve és azonosítója, dokumentáció átadása, bérlői bejelentési teendő | jogász, könyvelő | nyitott |
+| jogi (D5) | TD15: elektronikus számla alapértelmezése, a vevő beleegyezése, a papír megjelenésű e-mail minősítése | jogász | nyitott |
+| jogi (D5) | TD29, TD30: a PDF megőrzése (D28 változatlanul, 13 év), az ÁSZF felelősségi szövege, az adatfeldolgozói szerződés és az alfeldolgozók (levélküldő, objektumtár) | jogász | nyitott |
+| könyvelői (D6) | TD9: a sorszám alakja és az évenkénti újrakezdés | könyvelő | nyitott (a bérlő erősíti meg az aktiválásnál: `INVOICING_OWN_NUMBERING_CONFIRMED`) |
+| könyvelői (D6) | TD16: az `electronicInvoiceHash` hatása a megőrzésre (a PDF nem készíthető újra) | könyvelő | nyitott |
+| könyvelői (D6) | TD19: az adóhatósági ellenőrzési adatszolgáltatás formátuma | könyvelő | nyitott (az export az online adatszolgáltatás sémáján készült: OI12) |
+| könyvelői (D6) | TD21: a mentességek és különleges esetek kötelező szövegei | könyvelő | nyitott |
+| könyvelői (D6) | TD18: árfolyam és forintos ÁFA külföldi pénznemnél (csak a külföldi pénznemű számlákhoz; az első kör HUF) | könyvelő | nyitott; az `invoicing-hu.foreign-currency` flag KI marad |
+| tulajdonosi | TD12: a `contact@vendolum.com` postafiók létezik és olvassák; a fejlesztő (Fountainbridge) adatai | Tulajdonos | megerősítendő |
+| tulajdonosi | TD31: az írásos jóváhagyás bérlőnként | Tulajdonos | nyitott (a kapuk teljesülése után) |
+| üzemeltetési | D17: valódi visszaállítási próba; az S3 Object Lock próba | Üzemeltető | nyitott |
+| üzemeltetési | a K9 és a K5 VPS-en: a megfigyelés és a futtatókönyv gyakorlása | Üzemeltető | nyitott |
+| nyitott, nem blokkoló | TD17: a technikai érvénytelenítés nem gépi, a kézi út a futtatókönyvben van | Tulajdonos | javaslat elfogadva (nincs gépi út); a futtatókönyv kézi lépései kipróbálatlanok |
+| nyitott, nem blokkoló | TD46, TD23: az UK- és az amerikai profil mezőlistája | jogász, adótanácsadó | a magyar első bevezetést nem blokkolja |
+
+A NAV-oldali mérés nem mért pontjai (M0 specifikáció-olvasás, M3 magánszemély vevő, M10 forgalomkorlát, M11 hitelesítési hibakódok): [`design.md`](design.md) 13. pont.

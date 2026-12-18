@@ -21,6 +21,8 @@
 | [`heartbeat.md`](heartbeat.md) | a külső szívverés (dead man's switch) szolgáltató-semleges beállítása és elfogadása |
 | [`channels-shadow-week.md`](channels-shadow-week.md) | a csatorna (WooCommerce) első árnyék-hete: előfeltételek, bekapcsolás, napi átnézés, az élesítés feltételei, visszalépés, jegyzőkönyv |
 | [`own-invoicer-runbook.md`](own-invoicer-runbook.md) | a saját számlázó és a NAV-adatszolgáltatás futtatókönyve: NAV-kimaradás, felfüggesztett bérlő, 48 órás bejelentés, technikai érvénytelenítés, kulcs-kompromittálódás, visszapattanások, sorszám-ellenőrzés, a NAV-specifikáció követése |
+| [`own-invoicer-load-test.md`](own-invoicer-load-test.md) | a saját számlázó egyidejűségi és terheléses mérése (OI20): kiállítás több bérlőn és egy bérlőn, PDF, a NAV-sor áteresztése, a kötegelés döntése és a mérés megismétlése |
+| [`nav-production-plan.md`](nav-production-plan.md) | az éles NAV bekapcsolásának terve (TD31, **csak leírás**): a zárak, a kapuk, a lépések, a visszalépés |
 | [`email.md`](email.md) | a levélküldés Resend API-val: működés, telepítés (kulcs, feladó-domain, SPF/DKIM/DMARC a Cloudflare-ben), próbalevél, runbook hiba esetére |
 | [`tls.md`](tls.md) | DNS, TLS-lezárás az edge-en, tanúsítvány kiadása és megújítása (`ft-tls`), HSTS, visszaállás |
 | [`routine.md`](routine.md) | napi, heti és havi teendők, frissítés és visszalépés, riasztás esetén teendők, kapacitás |

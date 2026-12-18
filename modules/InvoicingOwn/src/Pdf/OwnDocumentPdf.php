@@ -44,7 +44,7 @@ final readonly class OwnDocumentPdf
         $completion = DB::transaction(function () use ($documentId, $approveRendererChange, $approvedBy, $reason, &$staged): PdfCompletion {
             $document = OwnDocument::query()->whereKey($documentId)->lockForUpdate()->firstOrFail();
 
-            if (OwnDocumentFile::query()->where('document_id', $document->id)->lockForUpdate()->exists()) {
+            if (OwnDocumentFile::query()->where('document_id', $document->id)->exists()) {
                 return PdfCompletion::AlreadyStored;
             }
 
