@@ -17,6 +17,7 @@ use FountainTrade\Channels\Contracts\OutboundProduct;
 use FountainTrade\Channels\Contracts\PriceBasis;
 use FountainTrade\Channels\Contracts\PushItemResult;
 use FountainTrade\Channels\Contracts\PushResult;
+use FountainTrade\Channels\Contracts\RefreshesCredentials;
 use FountainTrade\Channels\Contracts\RemoteOrder;
 use FountainTrade\Channels\Contracts\RemoteOrderPage;
 use FountainTrade\Channels\Contracts\RemoteProduct;
@@ -27,7 +28,7 @@ use FountainTrade\Channels\Contracts\Testing\StoreScenario;
 use JsonException;
 use SensitiveParameter;
 
-final class FakeConnector implements AuthorizeLinkConnector, ChannelConnector
+final class FakeConnector implements AuthorizeLinkConnector, ChannelConnector, RefreshesCredentials
 {
     public const string SIGNATURE_HEADER = 'x-fake-signature';
 
@@ -54,6 +55,10 @@ final class FakeConnector implements AuthorizeLinkConnector, ChannelConnector
     public ?\Closure $onVerify = null;
 
     public ?\Closure $onPushStock = null;
+
+    public ?\Closure $onExpiryCheck = null;
+
+    public ?\Closure $onRefresh = null;
 
     public ?ConnectorFailureReason $failure = null;
 
@@ -393,6 +398,37 @@ final class FakeConnector implements AuthorizeLinkConnector, ChannelConnector
     public function calls(string $operation): int
     {
         return $this->calls[$operation] ?? 0;
+    }
+
+    public function credentialsExpireAt(ConnectionAccess $access): ?CarbonImmutable
+    {
+        if ($this->onExpiryCheck !== null) {
+            ($this->onExpiryCheck)();
+        }
+
+        return in_array('access_expires_at', $access->credentialNames(), true)
+            ? CarbonImmutable::createFromTimestamp((int) $access->credential('access_expires_at'))
+            : null;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function refreshCredentials(ConnectionAccess $access): array
+    {
+        $this->bump('refreshCredentials');
+
+        if ($this->onRefresh !== null) {
+            return ($this->onRefresh)($access);
+        }
+
+        $number = $this->calls['refreshCredentials'];
+
+        return [
+            'access_token' => 'access-'.$number,
+            'refresh_token' => 'refresh-'.$number,
+            'access_expires_at' => (string) CarbonImmutable::now()->addHours(12)->getTimestamp(),
+        ];
     }
 
     public function createCalls(): int
