@@ -14,7 +14,7 @@ release_assets() {
     local version=$1 revision
 
     revision=$(git -C "$WORK" rev-parse "v$version^{commit}")
-    git -C "$WORK" archive --format=tar.gz --prefix="acme-fountaintrade-${revision:0:7}/" -o "$STUB_RELEASE_DIR/tarball-$revision.tar.gz" "v$version"
+    git -C "$WORK" -c tar.umask=0022 archive --format=tar.gz --prefix="acme-fountaintrade-${revision:0:7}/" -o "$STUB_RELEASE_DIR/tarball-$revision.tar.gz" "v$version"
 
     jq -n --arg v "$version" --arg r "$revision" --arg d "$DIGEST" \
         '{schema: 1, version: $v, tag: ("v" + $v), revision: $r,
@@ -39,7 +39,7 @@ make_release_host() {
     git -C "$WORK" add -A
     git -C "$WORK" commit -q -m "release 1.0.0"
     git -C "$WORK" tag v1.0.0
-    git -C "$WORK" archive v1.0.0 | tar -x -C "$HOST"
+    git -C "$WORK" -c tar.umask=0022 archive v1.0.0 | tar -x -C "$HOST"
     printf 'v1.0.0\n' >"$HOST/.source-ref"
     git -C "$WORK" rev-parse v1.0.0 >"$HOST/.source-commit"
     release_assets 1.0.0
@@ -129,8 +129,8 @@ sync_release() {
     [ "$(cat "$HOST/.source-commit")" = "$(revision_of 1.1.0)" ]
     [ -x "$HOST/ops/vps/ft-bootstrap" ]
     [ -x "$HOST/ops/deploy/ft-deploy" ]
-    [ "$(stat -c %a "$HOST/ops/vps/ft-bootstrap")" = "$(stat -c %a "$WORK/ops/vps/ft-bootstrap")" ]
-    [ "$(stat -c %a "$HOST/compose.prod.yaml")" = "$(stat -c %a "$WORK/compose.prod.yaml")" ]
+    [ "$(stat -c %a "$HOST/ops/vps/ft-bootstrap")" = 755 ]
+    [ "$(stat -c %a "$HOST/compose.prod.yaml")" = 644 ]
     backup=$(ls "$FT_ROOT"/var/backups/fountaintrade-host-*-v1.0.0.tar.gz)
     [ "$(stat -c %a "$backup")" = 600 ]
     tar -xzOf "$backup" compose.prod.yaml | cmp - "$BATS_TEST_TMPDIR/old-compose.yaml"
