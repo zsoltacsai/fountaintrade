@@ -1,0 +1,1 @@
+- 2.3.0: az `invoicing-uk` modul a `PlanSeeder` minden csomagjának modullistájában; bővítő adatmigráció a telepített szabványos csomagsorokra (`2027_01_08_100000_add_invoicing_uk_to_core_plans`, idempotens, üres `down()`).

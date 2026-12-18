@@ -163,3 +163,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - A meghívó-elfogadó oldal (`AcceptInvitation.vue`) vendégnél a munkamenet vagy a böngésző nyelvén jelenik meg, nem a meghívólevél nyelvén; ha kell, a meghívó nyelvét a meghívóban is el lehet tárolni (új oszlop, külön migráció).
 - A `module.json` `provides`, `plans` mezőinek kitöltése, amikor az első funkció elkészül.
 - Admin modul: flag-kezelő felület a `ManagesFeatureFlags` szerződésen át (csomag szintű flag a terv 9. pontjából az Entitlements-szel együtt dől el).
+
+## Az `invoicing-uk` modul a csomagokban (2.3.0)
+
+- A `PlanSeeder::START_MODULES` listája az `invoicing-uk` modullal bővült (minden csomagban, mint az `invoicing-own`, `invoicing-hu`, `invoicing-us`); a telepített szabványos csomagsorokra a `2027_01_08_100000_add_invoicing_uk_to_core_plans` bővítő adatmigráció teszi fel (idempotens, üres `down()`, egyedi csomagot és bérlői sort nem érint). A saját számlázó kiállítási kapuja az ország profilmoduljára is szükséget lát, ezért a csomagba sorolás nélkül a brit kiállítás nem működne.
