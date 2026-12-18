@@ -108,15 +108,59 @@ load helpers
     [[ $output != *":1"* ]]
 }
 
-@test "an unreadable token file fails the check without touching the network" {
+@test "a missing token file means the check asks GitHub without a token" {
     configure_check
     export FT_GITHUB_TOKEN_FILE=$BATS_TEST_TMPDIR/missing-token
+    installed_at 2.0.1
+    publish_release 2.0.2
+
+    run ft check
+
+    [ "$status" -eq 0 ]
+    [ "$(jq -r '.releases[0].version' "$FT_STATE_DIR/status/available.json")" = 2.0.2 ]
+    run grep -c '/dev/fd' "$STUB_CURL_LOG"
+    [ "$output" = 0 ]
+}
+
+@test "a failed check without a token file explains that a private repository needs one" {
+    configure_check
+    export FT_GITHUB_TOKEN_FILE=$BATS_TEST_TMPDIR/missing-token
+    installed_at 2.0.1
+    export STUB_CURL_FAIL=1
+
+    run ft check
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"no token file at $FT_GITHUB_TOKEN_FILE; works for a public repository only"* ]]
+    [[ $(jq -r '.error' "$FT_STATE_DIR/status/available.json") == *"no token file at"* ]]
+}
+
+@test "an empty token file fails the check without touching the network" {
+    configure_check
+    export FT_GITHUB_TOKEN_FILE=$BATS_TEST_TMPDIR/empty-token
+    : >"$FT_GITHUB_TOKEN_FILE"
     installed_at 2.0.1
 
     run ft check
 
     [ "$status" -eq 1 ]
-    [[ $output == *"not readable"* ]]
+    [[ $output == *"the token file $FT_GITHUB_TOKEN_FILE is empty"* ]]
+    [ ! -s "$STUB_CURL_LOG" ]
+}
+
+@test "a token file that exists but cannot be read fails the check with an owner and mode hint" {
+    [ "$(id -u)" -ne 0 ] || skip "root reads every file"
+    configure_check
+    export FT_GITHUB_TOKEN_FILE=$BATS_TEST_TMPDIR/locked-token
+    printf 'ghp_secret_token_value\n' >"$FT_GITHUB_TOKEN_FILE"
+    chmod 000 "$FT_GITHUB_TOKEN_FILE"
+    installed_at 2.0.1
+
+    run ft check
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"exists but is not readable"* ]]
+    [[ $output == *"chmod 600"* ]]
 }
 
 @test "release metadata with the wrong module or migration types is skipped" {
