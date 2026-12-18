@@ -76,6 +76,7 @@ final readonly class OwnSeriesController
             'prefix' => match ($refused->reason) {
                 'numbering_not_confirmed' => __('invoicing-own::own.series.errors.numbering_not_confirmed'),
                 'not_activated' => __('invoicing-own::own.series.errors.not_activated'),
+                'feature_disabled', 'package_not_entitled', 'not_authorized' => __('invoicing-own::own.series.errors.not_permitted'),
                 'open_series_exists' => __('invoicing-own::own.series.errors.open_series_exists'),
                 'prefix_taken' => __('invoicing-own::own.series.errors.prefix_taken'),
                 'series_closed' => __('invoicing-own::own.series.errors.series_closed'),

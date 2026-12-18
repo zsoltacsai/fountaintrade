@@ -40,7 +40,6 @@ final readonly class TaxReportProcessor
         private OwnDocumentPdf $pdf,
         private AuditLog $audit,
         private TenantContext $tenants,
-        private ReportingGate $gate,
     ) {}
 
     public function process(int $reportId): void
@@ -83,14 +82,6 @@ final readonly class TaxReportProcessor
             return null;
         }
 
-        $blocker = $this->gate->processingBlocker();
-
-        if ($blocker !== null) {
-            $this->pause($report, $blocker, $now);
-
-            return null;
-        }
-
         if ($this->tenantIsHalted($report)) {
             return null;
         }
@@ -117,20 +108,6 @@ final readonly class TaxReportProcessor
         }
 
         return new TaxReportClaim($report->id, $report->tenant_id, $report->document_id, $report->country_code, $step, $report->external_reference, $report->first_sent_at, $report->last_attempt_at);
-    }
-
-    private function pause(OwnTaxReport $report, string $reason, CarbonImmutable $now): void
-    {
-        if ($report->status === TaxReportingState::Submitting) {
-            return;
-        }
-
-        $report->forceFill([
-            'last_outcome_code' => $reason,
-            'next_attempt_at' => $now->addSeconds(TaxReportSchedule::UNAVAILABLE_WAIT_SECONDS),
-        ])->save();
-
-        Log::warning('invoicing-own.tax_report.paused', ['report_id' => $report->id, 'tenant_id' => $report->tenant_id, 'reason' => $reason]);
     }
 
     private function stepFor(OwnTaxReport $report, CarbonImmutable $now): ?TaxReportStep

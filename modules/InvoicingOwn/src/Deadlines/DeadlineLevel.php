@@ -10,4 +10,5 @@ enum DeadlineLevel: string
     case Blocking = 'blocking';
     case Urgent = 'urgent';
     case Manual = 'manual';
+    case Waiting = 'waiting';
 }

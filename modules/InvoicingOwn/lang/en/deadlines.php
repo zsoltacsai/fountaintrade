@@ -19,6 +19,10 @@ return [
         'title' => 'The data must be reported manually',
         'body' => 'The tax authority rejected the report of invoice :document and it has not been fixed for :days working days. You must report the data manually until the error is fixed.',
     ],
+    'waiting' => [
+        'title' => 'A report is waiting for a rejected one',
+        'body' => 'The report of invoice :document cannot be sent because the report it corrects was rejected :days working days ago. Resubmit the rejected report after fixing the cause, or report the data manually.',
+    ],
     'mail' => [
         'action' => 'Open invoicing',
     ],

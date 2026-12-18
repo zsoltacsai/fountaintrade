@@ -53,6 +53,7 @@ final class ReportingDeadlineNotification extends Notification
             DeadlineLevel::Blocking => __('invoicing-own::deadlines.blocking.title'),
             DeadlineLevel::Urgent => __('invoicing-own::deadlines.urgent.title'),
             DeadlineLevel::Manual => __('invoicing-own::deadlines.manual.title'),
+            DeadlineLevel::Waiting => __('invoicing-own::deadlines.waiting.title'),
         };
     }
 
@@ -65,6 +66,7 @@ final class ReportingDeadlineNotification extends Notification
             DeadlineLevel::Blocking => __('invoicing-own::deadlines.blocking.body', $replace),
             DeadlineLevel::Urgent => __('invoicing-own::deadlines.urgent.body', $replace),
             DeadlineLevel::Manual => __('invoicing-own::deadlines.manual.body', $replace),
+            DeadlineLevel::Waiting => __('invoicing-own::deadlines.waiting.body', $replace),
         };
     }
 }

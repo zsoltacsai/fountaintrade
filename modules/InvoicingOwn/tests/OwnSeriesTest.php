@@ -6,11 +6,13 @@ namespace FountainTrade\InvoicingOwn\Tests;
 
 use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
 use FountainTrade\InvoicingOwn\Models\OwnSeries;
 use FountainTrade\InvoicingOwn\Numbering\OwnNumberFormat;
 use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use Tests\TestCase;
@@ -141,6 +143,7 @@ final class OwnSeriesTest extends TestCase
         ]);
         [$tenantId, $owner] = $this->tenantWithMember();
         $this->actAsTenant($tenantId);
+        $this->assignBusinessPlan($tenantId);
         $this->app->make(OwnInvoicerActivation::class)->activate($owner, 'password', $this->allDeclarations(), null, null);
 
         $this->actingAs($owner)->postJson(route('invoicing.own.series.store'), ['prefix' => 'FT', 'year' => 2026])
@@ -158,6 +161,7 @@ final class OwnSeriesTest extends TestCase
 
         [$tenantB, $ownerB] = $this->tenantWithMember();
         $this->actAsTenant($tenantB);
+        $this->assignBusinessPlan($tenantB);
         $this->app->make(OwnInvoicerActivation::class)->activate($ownerB, 'password', $this->allDeclarations(), null, null);
 
         $this->actingAs($ownerB)->postJson(route('invoicing.own.series.close', $seriesA))->assertNotFound();
@@ -179,6 +183,12 @@ final class OwnSeriesTest extends TestCase
             ->assertJsonPath('numbering_confirmed', true);
     }
 
+    private function assignBusinessPlan(int $tenantId): void
+    {
+        Artisan::call('ft:plans:seed');
+        $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, 'business');
+    }
+
     /**
      * @return array{0: User, 1: int}
      */
@@ -188,6 +198,7 @@ final class OwnSeriesTest extends TestCase
         $this->enableFeature('invoicing-own.provider');
         [$tenantId, $owner] = $this->tenantWithMember();
         $this->actAsTenant($tenantId);
+        $this->assignBusinessPlan($tenantId);
         $this->app->make(OwnInvoicerActivation::class)->activate($owner, 'password', $this->allDeclarations(), null, null);
 
         return [$owner, $tenantId];

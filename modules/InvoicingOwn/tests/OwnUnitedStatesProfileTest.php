@@ -23,6 +23,7 @@ use FountainTrade\InvoicingOwn\Documents\OwnIssueRefused;
 use FountainTrade\InvoicingOwn\Models\OwnDocument;
 use FountainTrade\InvoicingOwn\Models\OwnInvoicingSetting;
 use FountainTrade\InvoicingOwn\Numbering\OwnSeriesManager;
+use FountainTrade\InvoicingOwn\Pdf\OwnDocumentPdf;
 use FountainTrade\InvoicingOwn\Providers\OwnInvoiceProvider;
 use FountainTrade\InvoicingOwn\Providers\OwnIssuanceGate;
 use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
@@ -196,6 +197,7 @@ final class OwnUnitedStatesProfileTest extends TestCase
 
         $document = $this->app->make(IssueOwnDocument::class)->issue($invoice, 'us-golden');
         $payload = json_decode($document->payload, true, 64, JSON_THROW_ON_ERROR);
+        $this->app->make(OwnDocumentPdf::class)->complete($document->id);
         $text = str_replace(["\u{00A0}", "\u{202F}"], ' ', PdfText::extract((string) $this->provider()->fetchPdf((string) $document->id, new InvoiceProviderCredentials('own', []))));
 
         $this->assertSame(0, DB::table('invoicing_own_tax_reports')->count());

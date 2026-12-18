@@ -18,7 +18,7 @@ A brit országprofil (`invoice-country-profile`) a saját számlázóhoz: „csa
 
 ## Szerződés-igény
 
-- Nincs. (A modul csomagba sorolása, a Core `PlanSeeder` és adatmigrációja az Architekt feladata: lásd `docs/modules/InvoicingUk/details.md`.)
+- Nincs. (A modul csomagba sorolása a Core 2.3.0-ban megtörtént: lásd `docs/modules/InvoicingUk/details.md`.)
 
 ## Részletek és napló
 

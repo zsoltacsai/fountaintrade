@@ -647,6 +647,7 @@ A pilot alatt a funkció **nem kapcsol be**; a pilot bérlők számlái a szolg�
 | K11 | árfolyam hibás alkalmazása | hibás forintos ÁFA | a bérlő nyilatkozata, tárolt forrás és nap, kézi felülbírálás, könyvelői megerősítés |
 | K12 | két számlázó párhuzamos használata (váltás) | sorszám-ütközés, kettős számla | egy aktív szolgáltató (meglévő szabály), előtag-ellenőrzés, `queryInvoiceCheck` |
 | K13 | a terv terjedelme (20 szelet) | elhúzódás | szeletenként szállítható; az USA-profil és a külföldi pénznem leválasztható |
+| K14 | a bizonylatok, PDF-ek, NAV-XML-ek és az aktiválási bizonyíték adatéletciklusa nincs eldöntve (a bérlőtörlés ma csak az exportokat és a beállítás-sort törli; a bérlő sora a bizonylatok miatt nem törölhető) | a törlési és adatkiadási kérés kézi, a tárolt adat határidő nélkül nő, a megőrzési kötelezettség és a GDPR viszonya jogilag nyitott | **nyitott kapu az éles használat előtt** (TD29, P10j, D5; a döntés a Tulajdonosé a jogi megerősítés után); részletek: `docs/modules/InvoicingOwn/details.md` „Nyitott kapu: a bizonylat adatainak életciklusa” |
 
 ## 16. Nyitott és megerősítendő pontok összefoglalva
 

@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Invoicing\Contracts\InvoiceAppearance;
 use FountainTrade\InvoicingOwn\Models\OwnInvoicingSetting;
 use FountainTrade\InvoicingOwn\Models\OwnLogo;
+use FountainTrade\InvoicingOwn\Providers\OwnManagementGate;
 use Illuminate\Support\Facades\DB;
 
 final readonly class BrandingManager
@@ -18,6 +19,7 @@ final readonly class BrandingManager
         private TenantContext $tenants,
         private LogoProcessor $logos,
         private AuditLog $audit,
+        private OwnManagementGate $management,
     ) {}
 
     public function current(): Branding
@@ -36,6 +38,8 @@ final readonly class BrandingManager
      */
     public function updateTexts(int $actorId, ?string $footerText, InvoiceAppearance $appearance): void
     {
+        $this->assertMayManage($actorId);
+
         $footer = $footerText === null ? null : trim($footerText);
 
         if ($footer !== null && mb_strlen($footer) > (int) config('invoicing-own.branding.footer_max_length')) {
@@ -50,6 +54,8 @@ final readonly class BrandingManager
      */
     public function storeLogo(int $actorId, string $bytes): ProcessedLogo
     {
+        $this->assertMayManage($actorId);
+
         $logo = $this->logos->process($bytes);
         $tenantId = (int) $this->tenants->currentTenantId();
 
@@ -74,9 +80,23 @@ final readonly class BrandingManager
         return $logo;
     }
 
+    /**
+     * @throws BrandingRefused
+     */
     public function removeLogo(int $actorId): void
     {
+        $this->assertMayManage($actorId);
+
         $this->save($actorId, ['logo_sha256' => null], 'invoicing-own.branding.logo_removed');
+    }
+
+    private function assertMayManage(int $actorId): void
+    {
+        $blocker = $this->management->blocker($actorId);
+
+        if ($blocker !== null) {
+            throw BrandingRefused::because($blocker);
+        }
     }
 
     public function logo(string $sha256): ?OwnLogo

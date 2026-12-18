@@ -275,3 +275,8 @@
 
 - Kész (InvoicingUk 2.0.0, InvoicingOwn 2.12.0): a brit profil, a `uk.invoice` sablon, a közlés és az aktiválási nyilatkozatok; részletek: [`docs/modules/InvoicingUk/details.md`](../../InvoicingUk/details.md). Az áfa-azonosító áfa felszámításához kötelező, a fizetési határidő nem.
 - Nincs kipróbálva: brit adótanácsadói megerősítés (TD46); a Core csomagba sorolása (Architekt).
+
+### Felülvizsgálati javítócsomag (2026-12-18, InvoicingOwn 2.13.0)
+
+- Kész: az elutasított jelentés bérlői újraküldése és a függő javító okirat külön figyelése (M1, K4), a bizonylat lezárt tartalomból épülő jelentése és exportja (M2), `bigint` összegek (K1), egy számla egy bizonylat (K2), a bérlő időzónája mint egyetlen „ma” (K3), a bejelentés, az állapotlekérdezés és az export a csomag- és flagvesztés után is megy (K5, a terv 9.2 pontja), a kapuk a saját modulkulcsukon (K7), https és méretkorlát az MNB-letöltésen (A1), a `fetchPdf` soha nem renderel (A2, a terv 4.5 pontja), a negatív összeg tükrözött elosztása (A4), az ideiglenes PDF-objektumok takarítása (A5), az `awaiting_result` is a figyelt állapotok között (A6). Részletek: [`docs/modules/InvoicingOwn/details.md`](../../InvoicingOwn/details.md).
+- Nem része: a bizonylat adatainak életciklusa (K6, nyitott kapu, a design 15. pontjának K14 sora), a TEST vízjel a NAV teszt PDF-jén (A3, nyitott).

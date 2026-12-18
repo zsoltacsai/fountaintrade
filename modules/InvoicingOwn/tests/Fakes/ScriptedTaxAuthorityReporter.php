@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Invoicing\Contracts\Country\AuthorityOutage;
 use FountainTrade\Invoicing\Contracts\Country\IssuedDocumentData;
 use FountainTrade\Invoicing\Contracts\Country\ReportsAuthorityOutages;
+use FountainTrade\Invoicing\Contracts\Country\SupersedesRejectedReports;
 use FountainTrade\Invoicing\Contracts\Country\TaxAuthorityReporter;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportOutcome;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportOutcomeKind;
@@ -15,8 +16,13 @@ use FountainTrade\Invoicing\Contracts\Country\TaxReportReceipt;
 use RuntimeException;
 use Throwable;
 
-final class ScriptedTaxAuthorityReporter implements ReportsAuthorityOutages, TaxAuthorityReporter
+final class ScriptedTaxAuthorityReporter implements ReportsAuthorityOutages, SupersedesRejectedReports, TaxAuthorityReporter
 {
+    /**
+     * @var list<string>
+     */
+    public array $superseded = [];
+
     /**
      * @var list<AuthorityOutage>
      */
@@ -48,6 +54,11 @@ final class ScriptedTaxAuthorityReporter implements ReportsAuthorityOutages, Tax
      * @var list<TaxReportOutcome>
      */
     private array $outcomes = [];
+
+    public function supersedeRejected(int $tenantId, string $documentNumber): void
+    {
+        $this->superseded[] = $documentNumber;
+    }
 
     public function outagesSince(int $tenantId, CarbonImmutable $since): array
     {

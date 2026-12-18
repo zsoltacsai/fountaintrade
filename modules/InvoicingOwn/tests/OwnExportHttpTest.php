@@ -19,13 +19,12 @@ final class OwnExportHttpTest extends TestCase
     use ReadsOwnExports;
     use RefreshDatabase;
 
-    public function test_every_export_route_is_not_found_while_the_flag_is_off(): void
+    public function test_the_export_routes_stay_available_while_the_flag_is_off_but_the_guide_does_not(): void
     {
         [$tenantId, $owner] = $this->tenantWithMember();
         $this->actAsTenant($tenantId);
 
-        $this->actingAs($owner)->getJson(route('invoicing.own.exports.index'))->assertNotFound();
-        $this->actingAs($owner)->postJson(route('invoicing.own.exports.store'), $this->payload())->assertNotFound();
+        $this->actingAs($owner)->getJson(route('invoicing.own.exports.index'))->assertOk();
         $this->actingAs($owner)->getJson(route('invoicing.own.exports.show', 1))->assertNotFound();
         $this->actingAs($owner)->get(route('invoicing.own.exports.download', 1))->assertNotFound();
         $this->actingAs($owner)->get(route('invoicing.own.guide.download'))->assertNotFound();
@@ -93,7 +92,7 @@ final class OwnExportHttpTest extends TestCase
         $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'invoicing-own.export.downloaded')->count());
     }
 
-    public function test_the_listing_is_refused_for_a_tenant_without_the_package(): void
+    public function test_the_listing_stays_available_for_a_tenant_that_lost_the_package(): void
     {
         [$tenantId, , $owner] = $this->reportingTenant();
         $this->actingAs($owner)->getJson(route('invoicing.own.exports.index'))->assertOk();
@@ -101,7 +100,7 @@ final class OwnExportHttpTest extends TestCase
         $entitlements->disableModuleForTenant($tenantId, OwnIssuanceGate::MODULE);
         $entitlements->forget($tenantId);
 
-        $this->actingAs($owner)->getJson(route('invoicing.own.exports.index'))->assertForbidden();
+        $this->actingAs($owner)->getJson(route('invoicing.own.exports.index'))->assertOk();
     }
 
     public function test_the_store_validates_the_payload_and_reports_range_problems(): void

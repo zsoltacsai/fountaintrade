@@ -18,31 +18,18 @@ final readonly class ReportingGate
     /**
      * @throws OwnIssueRefused
      */
-    public function assertMayQueue(?int $actorId): void
+    public function assertMayQueue(?int $actorId, string $countryCode): void
     {
         if (! $this->activation->flagActive()) {
             throw OwnIssueRefused::because('own_issuance_not_ready');
         }
 
-        if (! $this->gate->packageEntitled()) {
+        if (! $this->gate->packageEntitled($countryCode)) {
             throw OwnIssueRefused::because('package_not_entitled');
         }
 
         if (! $this->gate->actorMayIssue($actorId)) {
             throw OwnIssueRefused::because('not_authorized');
         }
-    }
-
-    public function processingBlocker(): ?string
-    {
-        if (! $this->activation->flagActive()) {
-            return 'feature_disabled';
-        }
-
-        if (! $this->gate->packageEntitled()) {
-            return 'package_not_entitled';
-        }
-
-        return null;
     }
 }

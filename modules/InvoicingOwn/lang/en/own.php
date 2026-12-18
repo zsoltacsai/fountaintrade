@@ -59,6 +59,7 @@ return [
             'series_closed' => 'The series is already closed and cannot be reopened.',
             'profile_rejects_numbering' => 'The country profile does not accept this numbering.',
             'invalid_numbering' => 'The prefix, pattern, year or digit count is not valid.',
+            'not_permitted' => 'Your package or permissions do not allow managing the invoice series.',
         ],
     ],
     'errors' => [
@@ -67,6 +68,14 @@ return [
         'no_country_profile' => 'There is no invoicing profile for your company country.',
         'profile_not_enabled' => 'The invoicing profile of your company country is not enabled for this tenant.',
         'declarations_incomplete' => 'Every declaration must be accepted.',
+    ],
+    'reporting' => [
+        'retried' => 'The report is queued again.',
+        'errors' => [
+            'retry_limit_reached' => 'The report was already resubmitted the maximum number of times; contact support.',
+            'retry_too_soon' => 'The report was resubmitted a moment ago; wait a few minutes.',
+            'not_retryable' => 'This report cannot be resubmitted in its current state.',
+        ],
     ],
     'branding' => [
         'heading' => 'Branding',
@@ -90,6 +99,7 @@ return [
             'logo_dimensions_not_allowed' => 'The logo dimensions are not allowed.',
             'logo_unreadable' => 'The logo cannot be read.',
             'footer_too_long' => 'The footer text is too long.',
+            'not_permitted' => 'Your package or permissions do not allow changing the invoice branding.',
         ],
     ],
     'preview' => [

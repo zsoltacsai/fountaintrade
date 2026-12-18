@@ -34,6 +34,10 @@ final readonly class OwnDocumentWriter
                 return $existing;
             }
 
+            if (OwnDocument::query()->where('invoice_id', $input->invoiceId)->exists()) {
+                throw OwnIssueRefused::because('invoice_already_documented');
+            }
+
             if ($series === null) {
                 throw OwnIssueRefused::because('no_open_series');
             }

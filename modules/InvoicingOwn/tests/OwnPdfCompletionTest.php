@@ -468,7 +468,7 @@ final class OwnPdfCompletionTest extends TestCase
         $this->assertNull($this->provider()->fetchPdf((string) OwnDocument::query()->sole()->id, $this->credentials()));
     }
 
-    public function test_a_repeated_issue_of_an_issued_invoice_is_refused_and_the_pdf_is_completed_by_the_archive_job(): void
+    public function test_a_repeated_issue_of_an_issued_invoice_is_refused_and_the_pdf_is_completed_by_the_command_and_then_archived(): void
     {
         [$tenantId] = $this->readyTenant();
         $this->useRenderer(new SpyPdfRenderer(failing: true));
@@ -493,6 +493,17 @@ final class OwnPdfCompletionTest extends TestCase
         config(['invoicing.providers.own' => OwnInvoiceProvider::class]);
         $this->app->make(InvoiceProviderSettingsDirectory::class)->select('own', []);
         $job = 'FountainTrade\\Invoicing\\Jobs\\ArchiveInvoicePdf';
+
+        try {
+            dispatch_sync(new $job($tenantId, $invoiceId));
+            $this->fail('The archive job must wait while no PDF exists.');
+        } catch (\RuntimeException) {
+            $this->assertSame(0, $working->renders);
+        }
+
+        $this->travel(2)->minutes();
+        $this->assertSame(0, Artisan::call(CompleteOwnPdfs::NAME));
+        $this->travelBack();
         dispatch_sync(new $job($tenantId, $invoiceId));
 
         $this->assertSame(1, $working->renders);
@@ -551,7 +562,7 @@ final class OwnPdfCompletionTest extends TestCase
         return $this->app->make(OwnPdfStaging::class);
     }
 
-    public function test_the_archive_fetch_completes_a_pending_pdf_exactly_once(): void
+    public function test_the_archive_fetch_never_renders_and_the_command_completes_a_pending_pdf_exactly_once(): void
     {
         [$tenantId] = $this->readyTenant();
         $this->useRenderer(new SpyPdfRenderer(failing: true));
@@ -561,6 +572,12 @@ final class OwnPdfCompletionTest extends TestCase
         $this->assertSame(0, OwnDocumentFile::query()->count());
 
         $working = $this->useRenderer(new SpyPdfRenderer);
+        $this->assertNull($this->provider()->fetchPdf((string) $document->id, $this->credentials()));
+        $this->assertSame(0, $working->renders);
+
+        $this->travel(2)->minutes();
+        $this->assertSame(0, Artisan::call(CompleteOwnPdfs::NAME));
+        $this->travelBack();
         $first = $this->provider()->fetchPdf((string) $document->id, $this->credentials());
         $second = $this->provider()->fetchPdf((string) $document->id, $this->credentials());
 

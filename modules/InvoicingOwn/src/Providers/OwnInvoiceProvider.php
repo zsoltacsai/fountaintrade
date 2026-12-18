@@ -180,11 +180,6 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
         }
 
         if ($file === null) {
-            $this->pdf->attempt($document);
-            $file = OwnDocumentFile::query()->where('document_id', $document->id)->first();
-        }
-
-        if ($file === null) {
             return null;
         }
 
@@ -229,7 +224,13 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
 
     private function assertEntitled(InvoiceData $invoice): void
     {
-        if (! $this->gate->packageEntitled()) {
+        $profileCountry = $this->activation->settings()?->profile_country_code;
+
+        if ($invoice->seller === null || ($profileCountry !== null && $invoice->seller->countryCode !== $profileCountry)) {
+            throw InvoiceProviderRejected::because('invalid_invoice_state');
+        }
+
+        if (! $this->gate->packageEntitled($invoice->seller->countryCode)) {
             throw InvoiceProviderRejected::because('package_not_entitled');
         }
 

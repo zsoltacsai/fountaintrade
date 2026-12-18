@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
 use FountainTrade\InvoicingOwn\Models\OwnSeries;
+use FountainTrade\InvoicingOwn\Providers\OwnManagementGate;
 use Illuminate\Support\Facades\DB;
 
 final readonly class OwnSeriesManager
@@ -21,11 +22,24 @@ final readonly class OwnSeriesManager
         private TenantTimezone $timezones,
         private OwnInvoicerActivation $activation,
         private AuditLog $audit,
+        private OwnManagementGate $management,
     ) {}
 
     public function numberingConfirmed(): bool
     {
         return config('app.env') !== 'production' || config('invoicing-own.numbering_confirmed') === true;
+    }
+
+    /**
+     * @throws NumberingRefused
+     */
+    private function assertMayManage(int $actorId): void
+    {
+        $blocker = $this->management->blocker($actorId);
+
+        if ($blocker !== null) {
+            throw NumberingRefused::because($blocker);
+        }
     }
 
     /**
@@ -46,6 +60,8 @@ final readonly class OwnSeriesManager
      */
     public function openSeries(int $actorId, string $prefix, ?string $pattern, ?int $year, ?int $width): OwnSeries
     {
+        $this->assertMayManage($actorId);
+
         $pattern ??= OwnNumberFormat::DEFAULT_PATTERN;
         $width ??= OwnNumberFormat::DEFAULT_WIDTH;
         $tenantId = (int) $this->tenants->currentTenantId();
@@ -118,6 +134,8 @@ final readonly class OwnSeriesManager
      */
     public function close(int $actorId, int $seriesId): OwnSeries
     {
+        $this->assertMayManage($actorId);
+
         $tenantId = (int) $this->tenants->currentTenantId();
 
         $series = DB::transaction(function () use ($tenantId, $seriesId): OwnSeries {

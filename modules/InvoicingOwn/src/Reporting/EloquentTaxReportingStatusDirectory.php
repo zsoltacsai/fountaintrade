@@ -48,6 +48,7 @@ final readonly class EloquentTaxReportingStatusDirectory implements TaxReporting
                 acceptedAt: $report->accepted_at,
                 lastOutcomeCode: $report->last_outcome_code,
                 externalReference: $report->external_reference,
+                retryable: TaxReportRetries::mayRetry($report),
             );
         }
 

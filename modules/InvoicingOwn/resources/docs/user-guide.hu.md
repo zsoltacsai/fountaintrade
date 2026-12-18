@@ -1,5 +1,5 @@
 ---
-version: 1.0.3
+version: 1.0.4
 features:
   - invoicing.own.show
   - invoicing.own.activate
@@ -16,6 +16,7 @@ features:
   - invoicing.own.exports.store
   - invoicing.own.exports.show
   - invoicing.own.exports.download
+  - invoicing.own.reports.retry
 ---
 
 # Vendolum Számlázó – felhasználói dokumentáció
@@ -55,6 +56,8 @@ A bizonylat kiállítása a számlák felületén történik. A kiállított biz
 ## 7. Adóhatósági adatszolgáltatás
 
 Magyar profil esetén a kiállított bizonylatokról a számlázó adatot szolgáltat a NAV Online Számla rendszerének. Az állapot a számla oldalán látszik. A beküldés csak akkor fut, ha a NAV technikai felhasználó adatai meg vannak adva.
+
+Ha a NAV elutasította az adatszolgáltatást, vagy a beküldés a technikai felhasználó hibája miatt felfüggesztve áll, a számlalistán a **Bejelentés újraküldése** gombbal (`invoicing.own.reports.retry`) újra elindíthatod, ha van számlakiállítási jogosultságod. Soronként legfeljebb ötször, kétszer is legalább öt perc különbséggel; előtte javítsd az okot (például a NAV-kulcsokat). Ha egy sztornó vagy módosító számla elutasított eredeti számlára vár, a rendszer nem tiltja le a kiállítást, hanem értesít; előbb az eredeti számla bejelentését kell újraindítani. A kiállított bizonylatok bejelentése, állapota és exportja akkor is működik, ha a csomagod vagy a számlázó kapcsolója közben megszűnt; csak új számla nem állítható ki.
 
 Amerikai profil esetén a számlázó bizonylatot készít, adóhatósági bejelentés nem történik, és a rendszer nem állapítja meg, hogy terheli-e adó az ügyletet: az adó nevét és mértékét soronként te adod meg, a számla mértékenként összesíti az adót. Az adókötelezettségek megállapítása és teljesítése a te feladatod. Ezt a közlést a beállítási oldalon, az aktiválás előtt is látod.
 
