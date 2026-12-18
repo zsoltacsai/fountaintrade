@@ -7,9 +7,12 @@ namespace FountainTrade\InvoicingHu\ExchangeRates;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
+use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
 use SimpleXMLElement;
 
 final readonly class ExchangeRateImporter
@@ -118,12 +121,25 @@ final readonly class ExchangeRateImporter
 
     private function fetch(string $url, ?string $soapBody): string
     {
+        if (strtolower((string) parse_url($url, PHP_URL_SCHEME)) !== 'https') {
+            throw ExchangeRateImportFailed::because('insecure_url');
+        }
+
+        $limit = max(1024, (int) config('invoicing-hu.exchange_rates.max_response_bytes', 4194304));
+
         try {
-            $request = Http::timeout(15)->connectTimeout(5)->retry(2, 500, throw: false);
+            $request = Http::timeout(15)->connectTimeout(5)->retry(2, 500, throw: false)->withOptions([
+                'allow_redirects' => false,
+                'on_headers' => static function (ResponseInterface $response) use ($limit): void {
+                    if ((int) $response->getHeaderLine('Content-Length') > $limit) {
+                        throw new RuntimeException('response_too_large');
+                    }
+                },
+            ]);
             $response = $soapBody === null
                 ? $request->get($url)
                 : $request->withHeaders(['SOAPAction' => '"'.self::MNB_NAMESPACE.'MNBArfolyamServiceSoap/GetExchangeRates"'])->withBody($soapBody, 'text/xml; charset=utf-8')->post($url);
-        } catch (ConnectionException) {
+        } catch (ConnectionException|GuzzleException) {
             throw ExchangeRateImportFailed::because('connection');
         }
 
@@ -131,7 +147,13 @@ final readonly class ExchangeRateImporter
             throw ExchangeRateImportFailed::because('http_'.$response->status());
         }
 
-        return $response->body();
+        $body = $response->body();
+
+        if (strlen($body) > $limit) {
+            throw ExchangeRateImportFailed::because('response_too_large');
+        }
+
+        return $body;
     }
 
     /**

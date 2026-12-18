@@ -29,6 +29,25 @@ final readonly class ForeignCurrencyRules
             return [new ProfileViolation('currency_code', 'foreign_currency_flag_disabled')];
         }
 
+        $violations = $this->structuralViolations($draft);
+        $rate = $draft->exchangeRate;
+
+        if ($rate !== null && $draft->type === InvoiceType::Normal && $violations === [] && ! $this->basisMatches($draft->tenantId, $this->isOfficial($rate->source) ? $rate->source : ExchangeRateBasis::Manual->value)) {
+            $violations[] = new ProfileViolation('exchange_rate_source', 'basis_not_declared');
+        }
+
+        return $violations;
+    }
+
+    /**
+     * @return list<ProfileViolation>
+     */
+    public function structuralViolations(DocumentDraft $draft): array
+    {
+        if (! in_array($draft->currencyCode, HungarianExchangeRateResolver::currencies(), true)) {
+            return [new ProfileViolation('currency_code', 'foreign_currency_not_supported')];
+        }
+
         $rate = $draft->exchangeRate;
 
         if ($rate === null) {
@@ -41,17 +60,16 @@ final readonly class ForeignCurrencyRules
             $violations[] = new ProfileViolation('exchange_rate', 'invalid');
         }
 
-        $official = in_array($rate->source, [ExchangeRateBasis::Mnb->value, ExchangeRateBasis::Ecb->value], true);
-
-        if (! $official && ! str_starts_with($rate->source, HungarianExchangeRateResolver::MANUAL_PREFIX)) {
+        if (! $this->isOfficial($rate->source) && ! str_starts_with($rate->source, HungarianExchangeRateResolver::MANUAL_PREFIX)) {
             $violations[] = new ProfileViolation('exchange_rate_source', 'invalid');
         }
 
-        if ($draft->type === InvoiceType::Normal && $violations === [] && ! $this->basisMatches($draft->tenantId, $official ? $rate->source : ExchangeRateBasis::Manual->value)) {
-            $violations[] = new ProfileViolation('exchange_rate_source', 'basis_not_declared');
-        }
-
         return $violations;
+    }
+
+    private function isOfficial(string $source): bool
+    {
+        return in_array($source, [ExchangeRateBasis::Mnb->value, ExchangeRateBasis::Ecb->value], true);
     }
 
     private function basisMatches(int $tenantId, string $basis): bool

@@ -84,13 +84,13 @@ final class ForeignCurrencyXmlTest extends TestCase
         $this->assertSame('-1200.00', $xpath->evaluate('string(//d:summaryNormal/d:invoiceNetAmount)'));
     }
 
-    public function test_a_foreign_invoice_without_a_declared_rate_basis_cannot_be_built(): void
+    public function test_a_foreign_invoice_without_a_declared_rate_basis_is_refused_at_issuance_but_an_issued_one_still_builds(): void
     {
         [$tenantId] = $this->foreignTenant();
+        $draft = $this->euroDraft($tenantId);
 
-        $this->expectException(InvoiceDataUnbuildable::class);
-        $this->expectExceptionMessage('exchange_rate_source: basis_not_declared');
-        $this->builder()->build($this->euroDraft($tenantId), 'FT-2026/00013');
+        $this->assertContains('exchange_rate_source:basis_not_declared', array_map(static fn ($violation): string => $violation->field.':'.$violation->code, $this->app->make(InvoicingHuServiceProvider::PROFILE_BINDING)->validate($draft)));
+        $this->assertStringContainsString('<exchangeRate>366.200000</exchangeRate>', $this->builder()->build($draft, 'FT-2026/00013'));
     }
 
     public function test_the_forint_amounts_of_many_small_lines_add_up_exactly_to_the_rate_summaries_and_the_totals(): void

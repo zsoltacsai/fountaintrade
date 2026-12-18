@@ -14,7 +14,7 @@ final readonly class IncomingInvoiceGate
 {
     public const string FLAG = 'invoicing-hu.incoming-invoices';
 
-    public const string MODULE = 'invoicing';
+    public const string MODULE = 'invoicing-nav-incoming';
 
     public const string VIEW = 'invoicing.incoming-invoices.view';
 

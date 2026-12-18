@@ -104,7 +104,7 @@ final readonly class InvoiceDataBuilder
      */
     private function render(DocumentDraft $draft, string $documentNumber, ?string $originalDocumentNumber, ?DocumentCorrection $correction, bool $includePrivateBuyerData): string
     {
-        $violations = $this->profile->validate($draft);
+        $violations = $this->profile->validateIssued($draft);
 
         if ($violations !== []) {
             throw InvoiceDataUnbuildable::because(array_map(

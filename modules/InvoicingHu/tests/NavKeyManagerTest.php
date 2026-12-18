@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingHu\Tests;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Invoicing\Contracts\NavEnvironment;
 use FountainTrade\Invoicing\Contracts\NavSoftwareIdentifier;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
+use FountainTrade\InvoicingHu\Keys\NavKeyManager;
 use FountainTrade\InvoicingHu\Keys\NavKeyRefused;
 use FountainTrade\InvoicingHu\Models\NavPendingCredential;
 use FountainTrade\InvoicingHu\Nav\NavCallOutcome;
@@ -205,6 +207,19 @@ final class NavKeyManagerTest extends TestCase
         yield 'no two-factor authentication' => [['twoFactor' => false], NavKeyRefused::TWO_FACTOR_REQUIRED];
         yield 'wrong password' => [[], NavKeyRefused::PASSWORD_INVALID, 'not-the-password'];
         yield 'empty password' => [[], NavKeyRefused::PASSWORD_INVALID, ''];
+    }
+
+    public function test_the_credentials_need_the_hungarian_module_and_not_just_the_general_invoicing_one(): void
+    {
+        [$tenantId, $owner] = $this->navTenant();
+        $this->fakeNav();
+        $entitlements = $this->app->make(Entitlements::class);
+        $entitlements->disableModuleForTenant($tenantId, NavKeyManager::MODULE);
+        $entitlements->forget($tenantId);
+
+        $this->assertTrue($entitlements->hasModule('invoicing'));
+        $this->assertRefused(NavKeyRefused::UNAVAILABLE, fn () => $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null));
+        Http::assertNothingSent();
     }
 
     public function test_incomplete_or_mismatching_credentials_are_refused_before_anything_is_stored(): void

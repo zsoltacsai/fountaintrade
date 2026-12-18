@@ -43,6 +43,8 @@ final class NavTransaction extends Model
 
     public const string ABORTED = 'aborted';
 
+    public const string SUPERSEDED = 'superseded';
+
     protected $table = 'invoicinghu_nav_transactions';
 
     /**

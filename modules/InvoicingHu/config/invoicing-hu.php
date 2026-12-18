@@ -10,7 +10,8 @@ return [
         'lookback_days' => 10,
         'ecb_url' => 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml',
         'ecb_history_url' => 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml',
-        'mnb_url' => 'http://www.mnb.hu/arfolyamok.asmx',
+        'mnb_url' => 'https://www.mnb.hu/arfolyamok.asmx',
+        'max_response_bytes' => 4194304,
     ],
     'incoming' => [
         'disk' => 's3',
