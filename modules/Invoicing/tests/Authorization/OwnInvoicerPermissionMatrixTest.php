@@ -30,6 +30,8 @@ final class OwnInvoicerPermissionMatrixTest extends TestCase
             'invoicing.tax-reporting.view' => [true, true, false, true],
             'invoicing.own.manage' => [true, false, false, false],
             'invoicing.nav-credentials.manage' => [true, false, false, false],
+            'invoicing.incoming-invoices.view' => [true, true, false, true],
+            'invoicing.incoming-invoices.sync' => [true, true, false, false],
         ];
 
         foreach ($matrix as $permission => $allowed) {

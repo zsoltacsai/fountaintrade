@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use FountainTrade\InvoicingHu\Http\Controllers\ExchangeRateController;
+use FountainTrade\InvoicingHu\Http\Controllers\IncomingInvoicesController;
 use FountainTrade\InvoicingHu\Http\Controllers\NavKeysController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,4 +25,14 @@ Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:invoicing-hu.fo
         Route::get('/', [ExchangeRateController::class, 'show'])->name('show');
         Route::put('/', [ExchangeRateController::class, 'declare'])->name('declare');
         Route::delete('/', [ExchangeRateController::class, 'revoke'])->name('revoke');
+    });
+
+Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:invoicing-hu.incoming-invoices'])
+    ->prefix('app/invoicing/hu/incoming-invoices')
+    ->name('invoicing.hu.incoming.')
+    ->group(function (): void {
+        Route::get('/', [IncomingInvoicesController::class, 'index'])->name('index');
+        Route::get('sync', [IncomingInvoicesController::class, 'status'])->name('status');
+        Route::post('sync', [IncomingInvoicesController::class, 'sync'])->middleware('throttle:invoicing-hu-incoming-sync')->name('sync');
+        Route::get('{incomingInvoice}', [IncomingInvoicesController::class, 'show'])->whereNumber('incomingInvoice')->name('show');
     });

@@ -25,6 +25,10 @@ final readonly class NavClient
 
     private const int CONNECT_TIMEOUT_SECONDS = 5;
 
+    public const int MAX_INVOICE_DATA_RESPONSE_BYTES = 25165824;
+
+    public const int MAX_INVOICE_DATA_BYTES = 33554432;
+
     private const int MAX_RESPONSE_BYTES = 1048576;
 
     public function __construct(private NavSoftware $software, private NavThrottle $throttle) {}
@@ -270,6 +274,179 @@ final readonly class NavClient
         return new NavInvoiceCheckResult($call, $result === null ? null : $result === 'true');
     }
 
+    public function queryInvoiceDigest(
+        NavEnvironment $environment,
+        NavTechnicalUserCredentials $credentials,
+        DateTimeImmutable $issuedFrom,
+        DateTimeImmutable $issuedTo,
+        int $page = 1,
+    ): NavInvoiceDigestResult {
+        $requestId = NavRequestSigner::requestId();
+
+        if (! $credentials->configured()) {
+            return new NavInvoiceDigestResult($this->missing($requestId));
+        }
+
+        [$call, $document] = $this->send(
+            $environment,
+            'queryInvoiceDigest',
+            'QueryInvoiceDigestRequest',
+            $credentials,
+            $requestId,
+            static function (XMLWriter $writer) use ($issuedFrom, $issuedTo, $page): void {
+                $writer->writeElement('page', (string) max(1, $page));
+                $writer->writeElement('invoiceDirection', 'INBOUND');
+                $writer->startElement('invoiceQueryParams');
+                $writer->startElement('mandatoryQueryParams');
+                $writer->startElement('invoiceIssueDate');
+                $writer->writeElement('dateFrom', $issuedFrom->format('Y-m-d'));
+                $writer->writeElement('dateTo', $issuedTo->format('Y-m-d'));
+                $writer->endElement();
+                $writer->endElement();
+                $writer->endElement();
+            },
+        );
+
+        if (! $call->succeeded() || $document === null) {
+            return new NavInvoiceDigestResult($call);
+        }
+
+        $digests = [];
+
+        foreach ($document->xpath('//*[local-name()="invoiceDigest"]') ?: [] as $node) {
+            $digest = $this->digest($node);
+
+            if ($digest !== null) {
+                $digests[] = $digest;
+            }
+        }
+
+        return new NavInvoiceDigestResult(
+            $call,
+            $digests,
+            max(1, $this->integer($this->first($document, 'currentPage'))),
+            max(1, $this->integer($this->first($document, 'availablePage'))),
+        );
+    }
+
+    public function queryInvoiceData(
+        NavEnvironment $environment,
+        NavTechnicalUserCredentials $credentials,
+        string $invoiceNumber,
+        ?string $supplierTaxNumber = null,
+    ): NavInvoiceDataResult {
+        $requestId = NavRequestSigner::requestId();
+
+        if (! $credentials->configured()) {
+            return new NavInvoiceDataResult($this->missing($requestId));
+        }
+
+        [$call, $document] = $this->send(
+            $environment,
+            'queryInvoiceData',
+            'QueryInvoiceDataRequest',
+            $credentials,
+            $requestId,
+            static function (XMLWriter $writer) use ($invoiceNumber, $supplierTaxNumber): void {
+                $writer->startElement('invoiceNumberQuery');
+                $writer->writeElement('invoiceNumber', $invoiceNumber);
+                $writer->writeElement('invoiceDirection', 'INBOUND');
+
+                if ($supplierTaxNumber !== null) {
+                    $writer->writeElement('supplierTaxNumber', $supplierTaxNumber);
+                }
+
+                $writer->endElement();
+            },
+            [],
+            self::MAX_INVOICE_DATA_RESPONSE_BYTES,
+        );
+
+        if (! $call->succeeded() || $document === null) {
+            return new NavInvoiceDataResult($call);
+        }
+
+        $encoded = $this->first($document, 'invoiceData');
+        $xml = $encoded === null || $encoded === '' ? null : $this->decodeInvoiceData($encoded, $this->first($document, 'compressedContentIndicator') === 'true');
+
+        if ($xml === null) {
+            return new NavInvoiceDataResult(new NavCallResult(NavCallOutcome::Rejected, $requestId, 'INVALID_INVOICE_DATA', $call->httpStatus));
+        }
+
+        return new NavInvoiceDataResult($call, $xml);
+    }
+
+    private function digest(SimpleXMLElement $node): ?NavInvoiceDigest
+    {
+        $number = $this->child($node, 'invoiceNumber');
+        $supplier = $this->child($node, 'supplierTaxNumber');
+        $issued = $this->child($node, 'invoiceIssueDate');
+
+        if (
+            $number === null || $number === '' || mb_strlen($number) > 50
+            || $supplier === null || preg_match('/^[0-9]{8}(?:-[0-9]-[0-9]{2})?$/D', $supplier) !== 1
+            || $issued === null || preg_match('/^\d{4}-\d{2}-\d{2}$/D', $issued) !== 1
+        ) {
+            return null;
+        }
+
+        $transactionId = $this->child($node, 'transactionId');
+        $original = $this->child($node, 'originalInvoiceNumber');
+        $modification = $this->child($node, 'modificationIndex');
+        $inserted = $this->child($node, 'insDate');
+        $payment = $this->child($node, 'paymentDate');
+        $delivery = $this->child($node, 'invoiceDeliveryDate');
+        $currency = $this->child($node, 'currency');
+
+        return new NavInvoiceDigest(
+            $number,
+            substr($supplier, 0, 8),
+            $this->text($this->child($node, 'supplierName'), 512),
+            $this->text($this->child($node, 'customerTaxNumber'), 16),
+            $this->text($this->child($node, 'customerName'), 512),
+            $issued,
+            $delivery !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $delivery) === 1 ? $delivery : null,
+            $payment !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $payment) === 1 ? $payment : null,
+            $this->text($this->child($node, 'paymentMethod'), 32),
+            $currency !== null && preg_match('/^[A-Z]{3}$/D', $currency) === 1 ? $currency : 'HUF',
+            $this->text($this->child($node, 'invoiceCategory'), 16) ?? 'NORMAL',
+            $this->text($this->child($node, 'invoiceOperation'), 16) ?? 'CREATE',
+            $this->amount($this->child($node, 'invoiceNetAmountHUF') ?? $this->child($node, 'invoiceNetAmount')),
+            $this->amount($this->child($node, 'invoiceVatAmountHUF') ?? $this->child($node, 'invoiceVatAmount')),
+            $transactionId !== null && preg_match('/^[+a-zA-Z0-9_]{1,30}$/D', $transactionId) === 1 ? $transactionId : null,
+            $original !== null && $original !== '' && mb_strlen($original) <= 50 ? $original : null,
+            $modification !== null && ctype_digit($modification) ? (int) $modification : null,
+            $inserted !== null && $inserted !== '' && strtotime($inserted) !== false ? gmdate('Y-m-d H:i:s', (int) strtotime($inserted)) : null,
+        );
+    }
+
+    private function amount(?string $value): ?string
+    {
+        return $value !== null && preg_match('/^-?\d{1,15}(?:\.\d{1,6})?$/D', $value) === 1 ? $value : null;
+    }
+
+    private function text(?string $value, int $limit): ?string
+    {
+        return $value === null || $value === '' ? null : mb_substr($value, 0, $limit);
+    }
+
+    private function decodeInvoiceData(string $encoded, bool $compressed): ?string
+    {
+        $decoded = base64_decode($encoded, true);
+
+        if (! is_string($decoded) || $decoded === '') {
+            return null;
+        }
+
+        if (! $compressed) {
+            return strlen($decoded) <= self::MAX_INVOICE_DATA_BYTES ? $decoded : null;
+        }
+
+        $inflated = @gzdecode($decoded, self::MAX_INVOICE_DATA_BYTES);
+
+        return is_string($inflated) && $inflated !== '' ? $inflated : null;
+    }
+
     /**
      * @return list<NavProcessingResult>
      */
@@ -343,6 +520,7 @@ final readonly class NavClient
         string $requestId,
         ?Closure $body = null,
         array $signedInvoices = [],
+        int $maxResponseBytes = self::MAX_RESPONSE_BYTES,
     ): array {
         $endpoint = NavEndpoint::for($environment);
         $url = $endpoint->url($operation);
@@ -373,16 +551,16 @@ final readonly class NavClient
             return [$this->unreachable($requestId), null];
         }
 
-        return $this->interpret($response, $requestId);
+        return $this->interpret($response, $requestId, $maxResponseBytes);
     }
 
     /**
      * @return array{0: NavCallResult, 1: SimpleXMLElement|null}
      */
-    private function interpret(Response $response, string $requestId): array
+    private function interpret(Response $response, string $requestId, int $maxResponseBytes): array
     {
         $status = $response->status();
-        $document = $this->parse($response->body());
+        $document = $this->parse($response->body(), $maxResponseBytes);
         $functionCode = $document === null ? null : $this->first($document, 'funcCode');
 
         if ($response->successful() && $document !== null && $functionCode === 'OK') {
@@ -396,9 +574,9 @@ final readonly class NavClient
         return [new NavCallResult($outcome, $requestId, $errorCode ?? 'HTTP_'.$status, $status), null];
     }
 
-    private function parse(string $body): ?SimpleXMLElement
+    private function parse(string $body, int $maxResponseBytes): ?SimpleXMLElement
     {
-        if ($body === '' || strlen($body) > self::MAX_RESPONSE_BYTES || stripos($body, '<!DOCTYPE') !== false || stripos($body, '<!ENTITY') !== false) {
+        if ($body === '' || strlen($body) > $maxResponseBytes || stripos($body, '<!DOCTYPE') !== false || stripos($body, '<!ENTITY') !== false) {
             return null;
         }
 

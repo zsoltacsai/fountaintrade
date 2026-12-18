@@ -179,6 +179,16 @@ return [
             'note' => 'The recipient address, the message and the event details are cleared; the delivery status and timestamps stay. The address block list (hashes only) is kept until tenant erasure.',
         ],
         [
+            'id' => 'invoicing-hu.incoming_invoices',
+            'module' => 'InvoicingHu',
+            'data' => 'Incoming invoices fetched from NAV Online Számla (supplier, lines, VAT summary, stored raw XML)',
+            'period' => ['kind' => 'days', 'config' => 'invoicing-hu.incoming.retention_years', 'default' => 8, 'days_per_unit' => 365],
+            'basis' => 'legal_obligation',
+            'action' => 'delete',
+            'enforced_by' => 'ft:invoicing-hu:prune-incoming',
+            'note' => 'A read-only copy of what NAV holds; counted from the invoice issue date. The tenant can fetch it again while NAV still serves it.',
+        ],
+        [
             'id' => 'pos.sales',
             'module' => 'Pos',
             'data' => 'Sales, returns, receipts and daily closings (cashier reference)',

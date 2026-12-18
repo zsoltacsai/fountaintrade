@@ -49,6 +49,27 @@ final class FakeNavOnlineInvoice
 
     public int $listPageSize = 100;
 
+    public int $digestPageSize = 100;
+
+    public bool $compressInvoiceData = false;
+
+    public bool $missingQueryRight = false;
+
+    /**
+     * @var array<int, array{0: string, 1: int}>
+     */
+    public array $failingDigestPages = [];
+
+    /**
+     * @var list<string>
+     */
+    public array $failingInvoiceData = [];
+
+    /**
+     * @var list<array{number: string, supplier: string, supplierName: string, customer: string, issueDate: string, currency: string, category: string, operation: string, transactionId: string, insDate: string, modificationIndex: int|null, original: string|null, xml: string}>
+     */
+    public array $inbound = [];
+
     private int $sequence = 0;
 
     private bool $scriptConsumed = false;
@@ -146,6 +167,8 @@ final class FakeNavOnlineInvoice
             'queryTransactionStatus' => $this->statusResponse($document, $requestId),
             'queryTransactionList' => $this->listResponse($document, $requestId),
             'queryInvoiceCheck' => $this->checkResponse($document, $requestId),
+            'queryInvoiceDigest' => $this->digestResponse($document, $requestId),
+            'queryInvoiceData' => $this->invoiceDataResponse($document, $requestId),
             default => $this->error('INVALID_REQUEST', 400),
         };
     }
@@ -413,6 +436,159 @@ final class FakeNavOnlineInvoice
         }
 
         return $this->ok('QueryInvoiceCheckResponse', $requestId, '<invoiceCheckResult>'.($exists ? 'true' : 'false').'</invoiceCheckResult>');
+    }
+
+    public function reviseInbound(string $number, string $transactionId, string $insDate): void
+    {
+        foreach ($this->inbound as $index => $entry) {
+            if ($entry['number'] === $number) {
+                $this->inbound[$index]['transactionId'] = $transactionId;
+                $this->inbound[$index]['insDate'] = $insDate;
+            }
+        }
+    }
+
+    /**
+     * @param  array{number?: string, supplier?: string, supplierName?: string, customer?: string, issueDate?: string, currency?: string, category?: string, operation?: string, transactionId?: string, insDate?: string, modificationIndex?: int|null, original?: string|null, xml?: string, lines?: list<array{description: string, net: string, rate: string}>}  $spec
+     */
+    public function addInbound(array $spec): void
+    {
+        $number = $spec['number'] ?? 'SZ-'.str_pad((string) (count($this->inbound) + 1), 5, '0', STR_PAD_LEFT);
+        $entry = [
+            'number' => $number,
+            'supplier' => $spec['supplier'] ?? '11111111',
+            'supplierName' => $spec['supplierName'] ?? 'Beszállító Kft.',
+            'customer' => $spec['customer'] ?? '12345678',
+            'issueDate' => $spec['issueDate'] ?? '2026-12-01',
+            'currency' => $spec['currency'] ?? 'HUF',
+            'category' => $spec['category'] ?? 'NORMAL',
+            'operation' => $spec['operation'] ?? 'CREATE',
+            'transactionId' => $spec['transactionId'] ?? 'TRXIN'.str_pad((string) (count($this->inbound) + 1), 5, '0', STR_PAD_LEFT),
+            'insDate' => $spec['insDate'] ?? '2026-12-01T10:00:00.000Z',
+            'modificationIndex' => $spec['modificationIndex'] ?? null,
+            'original' => $spec['original'] ?? null,
+            'xml' => '',
+        ];
+        $entry['xml'] = $spec['xml'] ?? self::inboundXml($entry, $spec['lines'] ?? [['description' => 'Konzultáció', 'net' => '1000.00', 'rate' => '0.2700']]);
+        $this->inbound[] = $entry;
+    }
+
+    /**
+     * @param  array{number: string, supplier: string, supplierName: string, customer: string, issueDate: string, currency: string, original: string|null, modificationIndex: int|null}  $entry
+     * @param  list<array{description: string, net: string, rate: string}>  $lines
+     */
+    public static function inboundXml(array $entry, array $lines): string
+    {
+        $body = '';
+        $summary = [];
+        $netTotal = 0.0;
+        $vatTotal = 0.0;
+
+        foreach ($lines as $index => $line) {
+            $net = (float) $line['net'];
+            $vat = round($net * (float) $line['rate'], 2);
+            $netTotal += $net;
+            $vatTotal += $vat;
+            $summary[$line['rate']] = [($summary[$line['rate']][0] ?? 0.0) + $net, ($summary[$line['rate']][1] ?? 0.0) + $vat];
+            $body .= '<line><lineNumber>'.($index + 1).'</lineNumber><lineDescription>'.htmlspecialchars($line['description']).'</lineDescription><quantity>1</quantity><unitOfMeasure>PIECE</unitOfMeasure>'
+                .'<lineAmountsNormal><lineNetAmountData><lineNetAmount>'.number_format($net, 2, '.', '').'</lineNetAmount><lineNetAmountHUF>'.number_format($net, 2, '.', '').'</lineNetAmountHUF></lineNetAmountData>'
+                .'<lineVatRate><vatPercentage>'.$line['rate'].'</vatPercentage></lineVatRate>'
+                .'<lineVatData><lineVatAmount>'.number_format($vat, 2, '.', '').'</lineVatAmount><lineVatAmountHUF>'.number_format($vat, 2, '.', '').'</lineVatAmountHUF></lineVatData>'
+                .'<lineGrossAmountData><lineGrossAmountNormal>'.number_format($net + $vat, 2, '.', '').'</lineGrossAmountNormal><lineGrossAmountNormalHUF>'.number_format($net + $vat, 2, '.', '').'</lineGrossAmountNormalHUF></lineGrossAmountData></lineAmountsNormal></line>';
+        }
+
+        $rates = '';
+
+        foreach ($summary as $rate => [$net, $vat]) {
+            $rates .= '<summaryByVatRate><vatRate><vatPercentage>'.$rate.'</vatPercentage></vatRate>'
+                .'<vatRateNetData><vatRateNetAmount>'.number_format($net, 2, '.', '').'</vatRateNetAmount><vatRateNetAmountHUF>'.number_format($net, 2, '.', '').'</vatRateNetAmountHUF></vatRateNetData>'
+                .'<vatRateVatData><vatRateVatAmount>'.number_format($vat, 2, '.', '').'</vatRateVatAmount><vatRateVatAmountHUF>'.number_format($vat, 2, '.', '').'</vatRateVatAmountHUF></vatRateVatData>'
+                .'<vatRateGrossData><vatRateGrossAmount>'.number_format($net + $vat, 2, '.', '').'</vatRateGrossAmount><vatRateGrossAmountHUF>'.number_format($net + $vat, 2, '.', '').'</vatRateGrossAmountHUF></vatRateGrossData></summaryByVatRate>';
+        }
+
+        $reference = $entry['original'] === null ? '' : '<invoiceReference><originalInvoiceNumber>'.$entry['original'].'</originalInvoiceNumber><modifyWithoutMaster>false</modifyWithoutMaster><modificationIndex>'.($entry['modificationIndex'] ?? 1).'</modificationIndex></invoiceReference>';
+
+        return '<?xml version="1.0" encoding="UTF-8"?><InvoiceData xmlns="http://schemas.nav.gov.hu/OSA/3.0/data" xmlns:base="http://schemas.nav.gov.hu/OSA/3.0/base">'
+            .'<invoiceNumber>'.$entry['number'].'</invoiceNumber><invoiceIssueDate>'.$entry['issueDate'].'</invoiceIssueDate><completenessIndicator>false</completenessIndicator>'
+            .'<invoiceMain><invoice>'.$reference.'<invoiceHead><supplierInfo><supplierTaxNumber><base:taxpayerId>'.$entry['supplier'].'</base:taxpayerId></supplierTaxNumber><supplierName>'.htmlspecialchars($entry['supplierName']).'</supplierName></supplierInfo>'
+            .'<customerInfo><customerVatStatus>DOMESTIC</customerVatStatus><customerName>Vevő Kft.</customerName></customerInfo>'
+            .'<invoiceDetail><invoiceCategory>NORMAL</invoiceCategory><invoiceDeliveryDate>'.$entry['issueDate'].'</invoiceDeliveryDate><currencyCode>'.$entry['currency'].'</currencyCode><exchangeRate>1</exchangeRate><paymentMethod>TRANSFER</paymentMethod><paymentDate>'.$entry['issueDate'].'</paymentDate></invoiceDetail></invoiceHead>'
+            .'<invoiceLines><mergedItemIndicator>false</mergedItemIndicator>'.$body.'</invoiceLines>'
+            .'<invoiceSummary><summaryNormal>'.$rates.'<invoiceNetAmount>'.number_format($netTotal, 2, '.', '').'</invoiceNetAmount><invoiceNetAmountHUF>'.number_format($netTotal, 2, '.', '').'</invoiceNetAmountHUF><invoiceVatAmount>'.number_format($vatTotal, 2, '.', '').'</invoiceVatAmount><invoiceVatAmountHUF>'.number_format($vatTotal, 2, '.', '').'</invoiceVatAmountHUF></summaryNormal>'
+            .'<summaryGrossData><invoiceGrossAmount>'.number_format($netTotal + $vatTotal, 2, '.', '').'</invoiceGrossAmount><invoiceGrossAmountHUF>'.number_format($netTotal + $vatTotal, 2, '.', '').'</invoiceGrossAmountHUF></summaryGrossData></invoiceSummary>'
+            .'</invoice></invoiceMain></InvoiceData>';
+    }
+
+    private function digestResponse(SimpleXMLElement $document, string $requestId): mixed
+    {
+        if ($this->missingQueryRight) {
+            return $this->error('INVALID_USER_RELATION', 401);
+        }
+
+        $from = $this->first($document, 'dateFrom');
+        $to = $this->first($document, 'dateTo');
+        $page = max(1, (int) $this->first($document, 'page'));
+
+        if ($this->first($document, 'invoiceDirection') !== 'INBOUND' || strtotime($from) === false || strtotime($to) === false || strtotime($to) < strtotime($from) || (strtotime($to) - strtotime($from)) / 86400 > 34) {
+            return $this->error('INVALID_REQUEST', 400);
+        }
+
+        if (isset($this->failingDigestPages[$page])) {
+            [$code, $status] = $this->failingDigestPages[$page];
+            unset($this->failingDigestPages[$page]);
+
+            return $this->error($code, $status);
+        }
+
+        $matching = array_values(array_filter($this->inbound, static fn (array $entry): bool => $entry['issueDate'] >= $from && $entry['issueDate'] <= $to));
+        $pages = max(1, (int) ceil(count($matching) / $this->digestPageSize));
+        $rows = '';
+
+        foreach (array_slice($matching, ($page - 1) * $this->digestPageSize, $this->digestPageSize) as $index => $entry) {
+            $reader = simplexml_load_string($entry['xml']);
+            $net = $reader === false ? '0' : $this->first($reader, 'invoiceNetAmountHUF');
+            $vat = $reader === false ? '0' : $this->first($reader, 'invoiceVatAmountHUF');
+            $rows .= '<invoiceDigest><invoiceNumber>'.$entry['number'].'</invoiceNumber><invoiceOperation>'.$entry['operation'].'</invoiceOperation><invoiceCategory>'.$entry['category'].'</invoiceCategory>'
+                .'<invoiceIssueDate>'.$entry['issueDate'].'</invoiceIssueDate><supplierTaxNumber>'.$entry['supplier'].'</supplierTaxNumber><supplierName>'.htmlspecialchars($entry['supplierName']).'</supplierName>'
+                .'<customerTaxNumber>'.$entry['customer'].'</customerTaxNumber><customerName>Vevő Kft.</customerName><paymentMethod>TRANSFER</paymentMethod><paymentDate>'.$entry['issueDate'].'</paymentDate>'
+                .'<invoiceAppearance>ELECTRONIC</invoiceAppearance><source>WEB</source><invoiceDeliveryDate>'.$entry['issueDate'].'</invoiceDeliveryDate><currency>'.$entry['currency'].'</currency>'
+                .'<invoiceNetAmount>'.$net.'</invoiceNetAmount><invoiceNetAmountHUF>'.$net.'</invoiceNetAmountHUF><invoiceVatAmount>'.$vat.'</invoiceVatAmount><invoiceVatAmountHUF>'.$vat.'</invoiceVatAmountHUF>'
+                .'<transactionId>'.$entry['transactionId'].'</transactionId><index>'.($index + 1).'</index>'
+                .($entry['original'] === null ? '' : '<originalInvoiceNumber>'.$entry['original'].'</originalInvoiceNumber>')
+                .($entry['modificationIndex'] === null ? '' : '<modificationIndex>'.$entry['modificationIndex'].'</modificationIndex>')
+                .'<insDate>'.$entry['insDate'].'</insDate><completenessIndicator>false</completenessIndicator></invoiceDigest>';
+        }
+
+        return $this->ok('QueryInvoiceDigestResponse', $requestId, $this->softwareBlock().'<invoiceDigestResult><currentPage>'.$page.'</currentPage><availablePage>'.$pages.'</availablePage>'.$rows.'</invoiceDigestResult>');
+    }
+
+    private function invoiceDataResponse(SimpleXMLElement $document, string $requestId): mixed
+    {
+        if ($this->missingQueryRight) {
+            return $this->error('INVALID_USER_RELATION', 401);
+        }
+
+        $number = $this->first($document, 'invoiceNumber');
+        $supplier = $this->first($document, 'supplierTaxNumber');
+
+        if ($this->first($document, 'invoiceDirection') !== 'INBOUND' || in_array($number, $this->failingInvoiceData, true)) {
+            return $this->error('INVALID_REQUEST', 400);
+        }
+
+        foreach ($this->inbound as $entry) {
+            if ($entry['number'] === $number && ($supplier === '' || $supplier === $entry['supplier'])) {
+                $content = $this->compressInvoiceData ? (string) gzencode($entry['xml']) : $entry['xml'];
+
+                return $this->ok('QueryInvoiceDataResponse', $requestId, $this->softwareBlock().'<invoiceDataResult><invoiceData>'.base64_encode($content).'</invoiceData><auditData><insdate>'.$entry['insDate'].'</insdate><insCusUser>supplieruser</insCusUser><source>WEB</source><transactionId>'.$entry['transactionId'].'</transactionId><index>1</index><originalRequestVersion>3.0</originalRequestVersion></auditData><compressedContentIndicator>'.($this->compressInvoiceData ? 'true' : 'false').'</compressedContentIndicator></invoiceDataResult>');
+            }
+        }
+
+        return $this->error('INVALID_REQUEST', 400);
+    }
+
+    private function softwareBlock(): string
+    {
+        return '<software><softwareId>FOUNTAINTRADE-2000</softwareId><softwareName>FountainTrade</softwareName><softwareOperation>ONLINE_SERVICE</softwareOperation><softwareMainVersion>2.0</softwareMainVersion><softwareDevName>Fountainbridge</softwareDevName><softwareDevContact>dev@example.com</softwareDevContact></software>';
     }
 
     private function childText(SimpleXMLElement $node, string $name): string

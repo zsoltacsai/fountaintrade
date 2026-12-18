@@ -41,7 +41,7 @@
 | OI18 | Határidő-figyelő, értesítések, kiállítás-tiltás (elkészült 2026-12-18; az éles előtt a TD13 jogi megítélése nyitott) | InvoicingOwn, InvoicingHu, Invoicing | a meglévők | OI10; TD13 | M |
 | OI19 | Megfigyelhetőség, preflight, platform admin nézet, runbook, go-live pontok | több | – | OI18; TD17 | M |
 | OI20 | Egyidejűségi és terheléses mérés, kötegelés, az éles próba előkészítése | több | – | OI19 | M |
-| OI21a | Bejövő számlák: NAV-lekérdezés (`queryInvoiceDigest`, `queryInvoiceData`), bérlőnkénti másolat, szinkron | InvoicingHu | `invoicing-hu.incoming-invoices` | OI7, OI10; TD47 (döntve, 2026-12-17); az éles bekapcsolás előtt OI11 | M |
+| OI21a | Bejövő számlák: NAV-lekérdezés (`queryInvoiceDigest`, `queryInvoiceData`), bérlőnkénti másolat, szinkron (elkészült 2026-12-18; valódi NAV-val az OI11 mérése, M8 előtt nem próbált) | InvoicingHu | `invoicing-hu.incoming-invoices` | OI7, OI10; TD47 (döntve, 2026-12-17); az éles bekapcsolás előtt OI11 | M |
 | OI21b | Bejövő számlák: „Bejövő számlák” menü, részletező nézet, útmutató | InvoicingHu, frontend | u.a. | OI21a | M |
 
 Összesen kb. 48–62 munkanap. Mérföldkövek: **bizonylat és PDF hamis profillal** az OI5 után (kb. 13–17 nap); **magyar számla beküldve a NAV tesztkörnyezetébe** az OI11 után; **megfelelési minimum** az OI12–OI13 és az OI18 után; **éles próbára kész** az OI20 után (a bejövő számlák, OI21a–b, a NAV-ágtól függetlenül az OI10 után készülhetnek, valódi NAV-val az OI11 mérése után kapcsolhatók be), a tulajdonosi és a jogi-könyvelői feltételekkel. Az OI14–OI15 (e-mail) és az OI17 (USA) a NAV-ágtól függetlenül, párhuzamosítható sorrendben készülhet, de a CI-ban így is egyszerre egy PR lehet.

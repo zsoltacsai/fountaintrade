@@ -12,6 +12,15 @@ return [
         'ecb_history_url' => 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml',
         'mnb_url' => 'http://www.mnb.hu/arfolyamok.asmx',
     ],
+    'incoming' => [
+        'disk' => 's3',
+        'initial_days' => 90,
+        'overlap_days' => 2,
+        'window_days' => 35,
+        'max_pages_per_window' => 200,
+        'max_details_per_run' => 500,
+        'retention_years' => 8,
+    ],
     'nav' => [
         'production_enabled' => false,
         'requests_per_second' => 10,

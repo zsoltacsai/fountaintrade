@@ -1,6 +1,6 @@
 {
     "name": "invoicing",
-    "version": "2.11.0",
+    "version": "2.12.0",
     "description": "Tenant-scoped draft and issued invoices with a frozen buyer snapshot and invoice lines.",
     "requires": {
         "core": "^2.0",
@@ -35,6 +35,14 @@
         "invoicing.nav-credentials.manage": {
             "description": "Manage the tax authority (NAV Online Számla) technical user credentials: save, verify, replace and revoke.",
             "roles": []
+        },
+        "invoicing.incoming-invoices.view": {
+            "description": "List the invoices issued to the tenant that were fetched from NAV Online Számla and read their details and the synchronisation status.",
+            "roles": ["manager", "accountant"]
+        },
+        "invoicing.incoming-invoices.sync": {
+            "description": "Start the fetching of the incoming invoices from NAV Online Számla by hand.",
+            "roles": ["manager"]
         }
     },
     "plans": [],
