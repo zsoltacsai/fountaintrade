@@ -21,6 +21,9 @@ final class PlanSeeder extends Seeder
         'import',
         'customers',
         'invoicing',
+        'invoicing-own',
+        'invoicing-hu',
+        'invoicing-us',
         'reports',
         'receipt-data',
     ];

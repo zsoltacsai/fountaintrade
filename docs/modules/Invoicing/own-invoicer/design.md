@@ -163,7 +163,7 @@ A kiállítás **dátuma a lezárás napja** az országprofil időzónájában (
 | SZ4 | országonként érvényesített adókezelési katalógus a `vat_rate_code` értékeihez (a meglévő nyitott feladat), a NAV `vatRate` választási ágaira leképezhetően | Core/Invoicing | a kulcs százalékából következtetni tilos (2026-12-02-i döntés) |
 | SZ5 | a NAV technikai felhasználó **környezetenkénti** tárolása (`test` / `production`) és rotációs metaadat (mikor változott, mikor igazolt utoljára); megfontolandó a jelszó helyett a SHA-512 lenyomat tárolása | Invoicing (`NavTechnicalUserSettingsDirectory`) | a teszt- és az éles regisztráció nem felcserélhető (F3) |
 | SZ6 | közös NAV-szoftverazonosító konfiguráció (`softwareId`, név, verzió, fejlesztő neve és élő e-mail-címe, országkód, adószám) az Invoicing magban, a `config/invoicing-nav-incoming.php` értékeinek kiváltásával | Invoicing, InvoicingNavIncoming | ugyanaz a szoftverpéldány ugyanazt az azonosítót küldje (F3 1.3.3); a mai értékek a belső nevet viszik ki (TD12) |
-| SZ7 | csomag: az `invoicing-own`, `invoicing-hu`, `invoicing-us` modul a megfelelő csomagokban; korlátkulcsok (`own_invoices_per_month`, `invoice_emails_per_month`); adatmigráció a már telepített csomagsorokra | Core (`PlanSeeder`) | 9.2 pont, TD24 |
+| SZ7 | csomag: az `invoicing-own`, `invoicing-hu`, `invoicing-us` modul minden csomagban; korlátkulcsok (`own_invoices_per_month`, `invoice_emails_per_month`); adatmigráció a már telepített csomagsorokra (**elkészült, 2026-12-18**) | Core (`PlanSeeder`) | 9.2 pont, TD24, TD39 |
 | SZ8 | Core levél-szerződés kézbesítési állapottal: küldés hivatkozással (a szolgáltató üzenetazonosítója visszaadva), aláírás-ellenőrzött webhook-fogadó az `app/` rétegben, `MailDeliveryStatusChanged` esemény, tiltólista-olvasó | Core, `app/Mail/Resend` | a modul nem érheti el az `app/` réteget; 8. pont |
 | SZ9 | a NAV Online Számla kérés-aláíró és kliens közös helye (ma az `invoicing-nav-incoming` `Services` névterében van egy része) | Invoicing / InvoicingHu | kódismétlés elkerülése; nem blokkol |
 | SZ10 | árfolyamforrás szerződése (`ExchangeRateSource`: adott napra érvényes hivatalos árfolyam, forrásmegjelöléssel), vagy a tervezett `exchange-rates` modul | Core vagy új modul | a külföldi pénznemű számla forintos ÁFÁja (6.5 pont); OI16 blokkoló |
@@ -494,7 +494,9 @@ Szabályok: a PDF a bizonylat `payload`-jából készül, nem a piszkozatból; *
 
 A jogosultság minden kérésen ellenőrzött (`ft-security`); a mátrix a [`permissions.md`](../../../permissions.md) `## invoicing` szakaszával együtt változik.
 
-### 9.2 Csomag és korlát (TD24: az irány elfogadva 2026-12-13, a keretszámok előzetesek; TD25: javaslat)
+### 9.2 Csomag és korlát (TD24 és TD39 döntve 2026-12-13: minden csomagban, csomagonként havi kerettel; a bekötés, SZ7, elkészült 2026-12-18; TD25 és TD40: figyelmeztet és enged)
+
+> **Döntött állapot (TD24 C variáns, TD39).** A saját számlázó és a számla e-mail-küldése **minden csomagban** benne van; a havi keret: Kezdő 50 kiállított számla + 50 levél, Üzlet 100 + 100, Prémium 500 + 500, Vállalati és Barát korlátlan (`null`). A lenti táblázat és a „Indok” bekezdés az eredeti, **elavult** javaslatot („csak az Üzlettől”, „a Startban nincs”) őrzi a döntés hátteréül; a mérvadó a TD24 és a TD39.
 
 | | Start | Üzlet (12 990 Ft) | Prémium (24 990 Ft) | Barát |
 |---|---|---|---|---|
