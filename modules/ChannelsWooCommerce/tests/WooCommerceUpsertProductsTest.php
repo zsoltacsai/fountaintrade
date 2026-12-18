@@ -208,7 +208,9 @@ final class WooCommerceUpsertProductsTest extends TestCase
         $this->assertSame('77', $result->resultFor('key-1')?->externalId);
         $batches = array_values(array_filter($this->sent, static fn (Request $request): bool => str_ends_with($request->url(), '/products/batch')));
         $this->assertCount(1, $batches);
-        $this->assertSame('GET', $this->sent[array_key_last($this->sent)]->method());
+        $last = end($this->sent);
+        $this->assertInstanceOf(Request::class, $last);
+        $this->assertSame('GET', $last->method());
     }
 
     private function product(string $key, ?string $externalId, string $sku): OutboundProduct
