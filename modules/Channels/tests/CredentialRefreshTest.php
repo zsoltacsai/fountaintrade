@@ -71,6 +71,17 @@ final class CredentialRefreshTest extends TestCase
         return $this->app->make(ConnectorSessions::class);
     }
 
+    private function failureOf(callable $call): ConnectorFailure
+    {
+        try {
+            $call();
+        } catch (ConnectorFailure $failure) {
+            return $failure;
+        }
+
+        $this->fail('The call did not fail.');
+    }
+
     private function stored(int $id): Connection
     {
         return Connection::query()->withoutGlobalScopes()->findOrFail($id);
