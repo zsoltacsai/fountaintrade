@@ -1098,9 +1098,56 @@ sync_backup() {
     ok "backed up the current host files to $SYNC_BACKUP_FILE"
 }
 
+sync_restore() {
+    local added=$1 path name restored before after
+
+    [[ -n $SYNC_BACKUP_FILE && -s $SYNC_BACKUP_FILE ]] || return 1
+
+    while IFS= read -r path; do
+        [[ -n $path ]] || continue
+        if [[ $path != compose.prod.yaml && $path != ops/* || $path == *..* ]]; then
+            return 1
+        fi
+        rm -rf -- "${PROJECT_DIR:?}/$path" || return 1
+    done <<<"$added"
+
+    tar -xzf "$SYNC_BACKUP_FILE" -C "$PROJECT_DIR" || return 1
+
+    restored=$SYNC_TMP/restored
+    rm -rf -- "$restored"
+    mkdir -p -- "$restored"
+    tar -xzf "$SYNC_BACKUP_FILE" -C "$restored" || return 1
+
+    for name in compose.prod.yaml ops .source-ref .source-commit; do
+        if [[ -e $restored/$name ]]; then
+            [[ -e $PROJECT_DIR/$name ]] || return 1
+            diff -rq -- "$restored/$name" "$PROJECT_DIR/$name" >/dev/null 2>&1 || return 1
+            before=$(cd -- "$restored" && find "$name" -printf '%m %y %p\n' | sort)
+            after=$(cd -- "$PROJECT_DIR" && find "$name" -printf '%m %y %p\n' | sort)
+            [[ $before == "$after" ]] || return 1
+        elif [[ $name == .source-ref || $name == .source-commit ]] && [[ -e $PROJECT_DIR/$name ]]; then
+            return 1
+        fi
+    done
+}
+
+sync_rollback() {
+    local reason=$1 added=$2
+
+    if [[ -z $SYNC_BACKUP_FILE ]]; then
+        fail "$reason; there was no backup to restore from (no host files existed before)"
+    elif sync_restore "$added"; then
+        rm -f -- "$(state_dir)/host-sync.pending"
+        fail "$reason; the host files were restored from $SYNC_BACKUP_FILE and compared with it, so they are as they were before the sync; fix the cause and run the sync again"
+    else
+        fail "$reason; restoring them from $SYNC_BACKUP_FILE failed or could not be verified, so the host files may be half replaced: restore by hand with tar -xzf $SYNC_BACKUP_FILE -C $PROJECT_DIR (and remove the files the release added), then run the sync again"
+    fi
+    exit "$EXIT_PROBLEM"
+}
+
 sync_release() {
     local version=$1 tag=$SYNC_TAG repo api release_json asset_url meta revision tarball tree listing changed hosted
-    local current_ref current_commit pending resume=0 line status path
+    local current_ref current_commit pending resume=0 line status path added
 
     for path in curl jq tar gzip diff cmp; do
         if ! command -v "$path" >/dev/null 2>&1; then
@@ -1219,16 +1266,15 @@ sync_release() {
     printf '%s\n' "$tag" >"$pending"
 
     if [[ -n $changed || $current_commit != "$revision" ]]; then
+        added=$(sed -n 's/^A\t//p' <<<"$changed")
         sync_backup
 
         if ! tar -C "$tree" -cf - compose.prod.yaml ops | tar -C "$PROJECT_DIR" -xf - --no-same-owner; then
-            fail "replacing the host files failed halfway; restore them from $SYNC_BACKUP_FILE (tar -xzf it into $PROJECT_DIR) and run the sync again"
-            exit "$EXIT_PROBLEM"
+            sync_rollback "replacing the host files failed halfway" "$added"
         fi
 
-        if listing=$(sync_listing "$tree") && grep -q '^[MA]' <<<"$listing"; then
-            fail "the host files still differ from $tag after the replacement; restore them from $SYNC_BACKUP_FILE"
-            exit "$EXIT_PROBLEM"
+        if ! listing=$(sync_listing "$tree") || grep -q '^[MA]' <<<"$listing"; then
+            sync_rollback "the host files still differ from $tag after the replacement" "$added"
         fi
 
         printf '%s\n' "$tag" >"$PROJECT_DIR/.source-ref"

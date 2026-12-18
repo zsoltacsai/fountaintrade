@@ -511,3 +511,89 @@ PROBE
     [[ $output == *"ok    project file compose.prod.yaml"* ]]
     [[ $output != *"under $BATS_TEST_TMPDIR"* ]]
 }
+
+make_tar_wrapper() {
+    local real
+    real=$(command -v tar)
+    mkdir -p "$BATS_TEST_TMPDIR/wrap"
+    cat >"$BATS_TEST_TMPDIR/wrap/tar" <<W
+#!/usr/bin/env bash
+if [[ -n "\${WRAP_TAR_NO_RESTORE:-}" && " \$* " == *" -xzf "*"fountaintrade-host-"* ]]; then exit 1; fi
+"$real" "\$@" || exit \$?
+if [[ " \$* " == *" -xf - "* && -n "\${WRAP_TAR_MODE:-}" ]]; then
+    target=
+    while (( \$# )); do
+        if [[ \$1 == -C ]]; then target=\$2; fi
+        shift
+    done
+    printf 'half written\n' >"\$target/compose.prod.yaml"
+    printf 'half written\n' >"\$target/ops/vps/ft-bootstrap"
+    chmod 600 "\$target/ops/vps/ft-bootstrap"
+    if [[ \$WRAP_TAR_MODE == fail ]]; then
+        exit 1
+    fi
+fi
+W
+    chmod +x "$BATS_TEST_TMPDIR/wrap/tar"
+    export PATH=$BATS_TEST_TMPDIR/wrap:$PATH
+}
+
+snapshot_tree() {
+    (cd "$1" && find compose.prod.yaml ops .source-ref .source-commit -printf '%m %y %p\n' | sort && find compose.prod.yaml ops .source-ref .source-commit -type f -exec sha256sum {} + | sort)
+}
+
+@test "a replacement that breaks off halfway restores the backup, removes the added files and leaves the host-only files alone" {
+    make_release_host
+    printf 'new in the release\n' >"$WORK/ops/new-in-release.sh"
+    git -C "$WORK" add -A
+    publish_remote_release 1.1.0
+    printf 'local\n' >"$HOST/ops/local-note.txt"
+    chmod 640 "$HOST/ops/local-note.txt"
+    printf 'v1.0.0\n' >"$HOST/.source-ref"
+    printf '%s\n' "$(revision_of 1.0.0)" >"$HOST/.source-commit"
+    snapshot_tree "$HOST" >"$BATS_TEST_TMPDIR/before"
+    make_tar_wrapper
+    export WRAP_TAR_MODE=fail
+
+    run sync_release 1.1.0 --apply
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"replacing the host files failed halfway; the host files were restored from "* ]]
+    [[ $output == *"as they were before the sync"* ]]
+    snapshot_tree "$HOST" >"$BATS_TEST_TMPDIR/after"
+    cmp "$BATS_TEST_TMPDIR/before" "$BATS_TEST_TMPDIR/after"
+    [ ! -e "$HOST/ops/new-in-release.sh" ]
+    [ "$(cat "$HOST/ops/local-note.txt")" = local ]
+    [ "$(stat -c %a "$HOST/ops/local-note.txt")" = 640 ]
+    [ "$(cat "$HOST/.source-ref")" = v1.0.0 ]
+    [ ! -e "$FT_ROOT/var/lib/fountaintrade/host-sync.pending" ]
+}
+
+@test "a replacement that still differs from the release afterwards is restored the same way" {
+    make_release_host
+    publish_remote_release 1.1.0
+    snapshot_tree "$HOST" >"$BATS_TEST_TMPDIR/before"
+    make_tar_wrapper
+    export WRAP_TAR_MODE=silent
+
+    run sync_release 1.1.0 --apply
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"still differ from v1.1.0 after the replacement; the host files were restored from "* ]]
+    snapshot_tree "$HOST" >"$BATS_TEST_TMPDIR/after"
+    cmp "$BATS_TEST_TMPDIR/before" "$BATS_TEST_TMPDIR/after"
+}
+
+@test "when the restore cannot be verified the message gives the manual steps" {
+    make_release_host
+    publish_remote_release 1.1.0
+    make_tar_wrapper
+    export WRAP_TAR_MODE=fail
+    export WRAP_TAR_NO_RESTORE=1
+
+    run sync_release 1.1.0 --apply
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"failed or could not be verified"* ]]
+    [[ $output == *"restore by hand with tar -xzf "* ]]
+}
