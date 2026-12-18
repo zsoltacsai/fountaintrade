@@ -97,6 +97,18 @@ async function settle(): Promise<void> {
     }
 }
 
+async function waitUntil(
+    condition: () => boolean,
+    timeoutMs = 3000,
+): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+
+    while (!condition() && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        await nextTick();
+    }
+}
+
 async function mountPanel(
     props: { canAudit?: boolean; canPdf?: boolean; pollMs?: number } = {},
 ): Promise<void> {
@@ -546,17 +558,17 @@ describe('own export panel', () => {
             { status: 200, body: { data: [row()] } },
         ];
 
-        await mountPanel();
+        await mountPanel({ pollMs: 150 });
         expect(el('own-export-download')).toBeNull();
 
-        await new Promise((resolve) => setTimeout(resolve, 80));
+        await waitUntil(() => el('own-export-download') !== null);
         await settle();
 
         expect(el('own-export-download')).not.toBeNull();
         const listCalls = calls.filter((call) => call.init?.method !== 'POST');
         const settled = listCalls.length;
 
-        await new Promise((resolve) => setTimeout(resolve, 80));
+        await new Promise((resolve) => setTimeout(resolve, 450));
 
         expect(
             calls.filter((call) => call.init?.method !== 'POST'),
