@@ -214,3 +214,10 @@ A döntés: [`../../operations/owner-decisions.md`](../../operations/owner-decis
 - A jelölt profilnál az `IssueInvoice` a kiállításkor a tárolt soron futtatja a profil `readiness()`-ét, `validate()`-jét és a kulcsonkénti adóújraszámítást (`VatCalculator`, HalfUp); eltérésnél `invalid_vat_treatment`, nem kész profilnál `provider_unavailable`.
 - Új `invoicing_invoices.buyer_state` oszlop (bővítő migráció) és `InvoiceData::$buyerState`, `DocumentBuyer::$state` (a kérésben `buyer_state`, nagybetűsítve); a `CountryDisclosure` új, elhagyható `notices` listája a profil figyelmeztetéseinek.
 - A `DocumentDraft::taxCurrencyConverter()` `?string` adópénznemet fogad; `null` esetén nincs átváltás.
+
+## Üzemeltetési mérőszámok: kézbesítési egészség (OI19, 2.13.0)
+
+- **Szerződés:** `Contracts\Operations\DeliveryHealth::report(CarbonImmutable $since)` → `DeliveryHealthReport` (átadott, kézbesített, visszapattant, panaszolt; `bounceRatePercent()` = (visszapattant + panasz) × 100 / átadott, egy tizedesre kerekítve, `null`, ha nincs átadott levél) és `TenantDeliveryHealth` (bérlőnkénti számok; csak a visszapattanással rendelkező bérlők szerepelnek, legfeljebb 200). Megvalósítás: `Delivery\EloquentDeliveryHealth` (az `invoicingmail_deliveries` állapotai: `sent`, `delayed`, `delivered`, `bounced`, `complained` számítanak átadottnak). Vevő-címet vagy számla-adatot nem ad.
+- **Szerződés az országprofiloknak:** `Contracts\Country\AuthorityHealth::report(int $hours)` → `AuthorityHealthReport` (nyitott kimaradások: `AuthorityOpenOutage`; a hívások műveletenként: `AuthorityOperationStat`, hibaaránnyal). A NAV-megvalósítás az InvoicingHu-ban él.
+- **Naplóesemény:** az `ApplyMailDeliveryStatus` az `invoicing.delivery.bounced` eseményt írja, amikor a levél állapota visszapattanásra vagy panaszra vált (`tenant_id`, `invoice_id`, `delivery_id`, `status`, `permanent`); a címzett címe nem kerül a naplóba.
+- **Nincs kipróbálva:** valódi Resend-visszapattanás.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\IntegrationAccessController;
+use App\Http\Controllers\Admin\InvoicingController;
 use App\Http\Controllers\Admin\ModuleController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\SystemController;
@@ -44,6 +45,10 @@ Route::middleware(['auth', 'verified', 'platform', 'platform.2fa'])
         Route::post('updates/sync', [UpdateController::class, 'syncHost'])->middleware('throttle:6,1')->name('updates.sync');
         Route::post('updates/rollback', [UpdateController::class, 'rollback'])->middleware('throttle:6,1')->name('updates.rollback');
     });
+
+Route::middleware(['platform.concealed', 'platform.2fa'])
+    ->get('admin/invoicing', InvoicingController::class)
+    ->name('admin.invoicing');
 
 Route::middleware(['platform.concealed', 'platform.2fa'])
     ->prefix('admin/integrations')

@@ -8,6 +8,7 @@ use FountainTrade\InvoicingOwn\Models\OwnDocument;
 use FountainTrade\InvoicingOwn\Models\OwnSeries;
 use FountainTrade\InvoicingOwn\Numbering\OwnNumberFormat;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 final readonly class OwnDocumentWriter
 {
@@ -50,22 +51,22 @@ final readonly class OwnDocumentWriter
             $year = (int) $input->issueDate->format('Y');
 
             if ($series->year !== null && $series->year !== $year) {
-                throw OwnIssueRefused::because('series_year_mismatch');
+                $this->refuseSequence('series_year_mismatch', $series);
             }
 
             if ($series->last_issued_date !== null && $input->issueDate->toDateString() < $series->last_issued_date->toDateString()) {
-                throw OwnIssueRefused::because('issue_date_before_last_issued');
+                $this->refuseSequence('issue_date_before_last_issued', $series);
             }
 
             if ($series->next_sequence > OwnNumberFormat::largestSequence($series->sequence_width)) {
-                throw OwnIssueRefused::because('series_exhausted');
+                $this->refuseSequence('series_exhausted', $series);
             }
 
             $sequence = $series->next_sequence;
             $number = OwnNumberFormat::render($series->pattern, $series->prefix, $series->year, $sequence, $series->sequence_width);
 
             if (! $input->numbering->accepts($number)) {
-                throw OwnIssueRefused::because('number_rejected_by_profile');
+                $this->refuseSequence('number_rejected_by_profile', $series);
             }
 
             $payload = CanonicalJson::encode([...$input->body, ...($correction === null ? [] : ['correction' => $correction->block]), 'document' => [
@@ -111,5 +112,15 @@ final readonly class OwnDocumentWriter
 
             return $document;
         });
+    }
+
+    /**
+     * @throws OwnIssueRefused
+     */
+    private function refuseSequence(string $reason, OwnSeries $series): never
+    {
+        Log::error('invoicing-own.issue.sequence_guard', ['tenant_id' => $series->tenant_id, 'series_id' => $series->id, 'reason' => $reason]);
+
+        throw OwnIssueRefused::because($reason);
     }
 }

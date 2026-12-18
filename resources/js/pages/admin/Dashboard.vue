@@ -66,6 +66,12 @@ const { isActive } = useFeatures();
                     {{ t('admin.nav.system') }}
                 </Link>
                 <Link
+                    href="/admin/invoicing"
+                    class="rounded-lg border px-3 py-1.5 hover:bg-muted"
+                >
+                    {{ t('admin.nav.invoicing') }}
+                </Link>
+                <Link
                     href="/admin/updates"
                     class="rounded-lg border px-3 py-1.5 hover:bg-muted"
                 >

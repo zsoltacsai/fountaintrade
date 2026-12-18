@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingHu\Nav;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Invoicing\Contracts\Country\AuthorityOpenOutage;
 use FountainTrade\Invoicing\Contracts\Country\AuthorityOutage;
 use FountainTrade\Invoicing\Contracts\NavEnvironment;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,24 @@ final readonly class NavOutageLog
     public function ended(string $scopeKey, CarbonImmutable $at): void
     {
         DB::table(self::TABLE)->where('scope_key', $scopeKey)->whereNull('ended_at')->update(['ended_at' => $at, 'updated_at' => $at]);
+    }
+
+    /**
+     * @param  callable(string): bool  $isOpen
+     * @return list<AuthorityOpenOutage>
+     */
+    public function open(callable $isOpen): array
+    {
+        $rows = DB::table(self::TABLE)->whereNull('ended_at')->orderBy('started_at')->get(['environment', 'tenant_id', 'scope_key', 'started_at']);
+        $open = [];
+
+        foreach ($rows as $row) {
+            if ($isOpen((string) $row->scope_key)) {
+                $open[] = new AuthorityOpenOutage((string) $row->environment, $row->tenant_id === null ? null : (int) $row->tenant_id, CarbonImmutable::parse($row->started_at));
+            }
+        }
+
+        return $open;
     }
 
     /**

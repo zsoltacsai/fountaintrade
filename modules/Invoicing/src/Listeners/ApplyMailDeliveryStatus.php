@@ -123,6 +123,16 @@ final readonly class ApplyMailDeliveryStatus
                 occurredAt: $event->occurredAt,
             ));
         }
+
+        if (isset($changes['status']) && in_array($status, [DeliveryStatus::Bounced, DeliveryStatus::Complained], true)) {
+            $this->logger->warning('invoicing.delivery.bounced', [
+                'tenant_id' => $delivery->tenant_id,
+                'invoice_id' => $delivery->invoice_id,
+                'delivery_id' => $delivery->id,
+                'status' => $status->value,
+                'permanent' => $event->permanent,
+            ]);
+        }
     }
 
     private function block(InvoiceDelivery $delivery, string $reason): void

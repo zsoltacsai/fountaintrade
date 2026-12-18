@@ -1,0 +1,1 @@
+- OI19: `Nav\NavCallStats` (a NAV-hívások sikere és hibája műveletenként), `Nav\NavAuthorityHealth`; a `NavClient` konstruktora bővült (`NavCallStats`); a nyitott kimaradások lekérdezése a megszakítón és a naplón.

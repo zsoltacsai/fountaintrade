@@ -6,6 +6,7 @@ namespace Tests\Feature\Monitoring;
 
 use App\Monitoring\ExceptionCounter;
 use App\Monitoring\SchedulerHeartbeat;
+use FountainTrade\InvoicingOwn\Contracts\OwnOperations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -95,6 +96,55 @@ final class MetricsEndpointTest extends TestCase
         $this->assertStringContainsString('ft_failed_jobs 0', (string) $body);
         $this->assertStringContainsString('ft_exceptions_window{minutes="5"} 0', (string) $body);
         $this->assertStringStartsWith('text/plain', (string) $response->headers->get('Content-Type'));
+    }
+
+    public function test_the_own_invoicer_metrics_are_reported_without_tenant_data(): void
+    {
+        $response = $this->getJson('/health/metrics')
+            ->assertOk()
+            ->assertJsonPath('invoicing.window_hours', 24)
+            ->assertJsonPath('invoicing.tax_reports.pending', 0)
+            ->assertJsonPath('invoicing.tax_reports.oldest_pending_age_seconds', null)
+            ->assertJsonPath('invoicing.tax_reports.halted', 0)
+            ->assertJsonPath('invoicing.issue_to_accepted_seconds.samples', 0)
+            ->assertJsonPath('invoicing.pdf.pending', 0)
+            ->assertJsonPath('invoicing.pdf.alert_after_seconds', 900)
+            ->assertJsonPath('invoicing.nav.breaker_open', false)
+            ->assertJsonPath('invoicing.nav.operations', [])
+            ->assertJsonPath('invoicing.delivery.bounce_rate_percent', null);
+
+        $this->assertStringNotContainsString('tenant_id', (string) $response->getContent());
+        $this->assertTrue(Cache::has('monitoring:invoicing-operations'));
+    }
+
+    public function test_the_own_invoicer_metrics_are_cached_for_a_minute(): void
+    {
+        $this->getJson('/health/metrics')->assertJsonPath('invoicing.tax_reports.rejected', 0);
+        Cache::put('monitoring:invoicing-operations', ['window_hours' => 99], 60);
+
+        $this->getJson('/health/metrics')->assertOk()->assertJsonPath('invoicing.window_hours', 99);
+    }
+
+    public function test_a_failing_own_invoicer_source_does_not_break_the_endpoint(): void
+    {
+        $this->app->bind(OwnOperations::class, static fn (): never => throw new RuntimeException('unavailable'));
+
+        $this->getJson('/health/metrics')
+            ->assertOk()
+            ->assertJsonPath('version', '2.0.1')
+            ->assertJsonMissingPath('invoicing');
+    }
+
+    public function test_the_prometheus_format_lists_the_own_invoicer_numbers(): void
+    {
+        $body = (string) $this->get('/health/metrics?format=prometheus')->assertOk()->getContent();
+
+        $this->assertStringContainsString('ft_invoicing_tax_reports{state="pending"} 0', $body);
+        $this->assertStringContainsString('ft_invoicing_tax_reports{state="halted"} 0', $body);
+        $this->assertStringContainsString('ft_invoicing_pending_pdfs 0', $body);
+        $this->assertStringContainsString('ft_invoicing_nav_breaker_open 0', $body);
+        $this->assertStringContainsString('ft_invoicing_deliveries{outcome="bounced"} 0', $body);
+        $this->assertStringNotContainsString('ft_invoicing_pending_pdf_oldest_age_seconds', $body);
     }
 
     public function test_the_metrics_hold_no_secret_looking_data(): void

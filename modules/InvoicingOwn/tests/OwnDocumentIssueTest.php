@@ -18,8 +18,10 @@ use FountainTrade\InvoicingOwn\Models\OwnSeries;
 use FountainTrade\InvoicingOwn\Providers\OwnInvoiceProvider;
 use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -129,10 +131,18 @@ final class OwnDocumentIssueTest extends TestCase
         $this->issue($tenantId, 'key-1');
         OwnSeries::query()->update(['last_issued_date' => CarbonImmutable::now('Europe/Budapest')->addDay()->toDateString()]);
 
+        $logged = [];
+        Log::listen(static function (MessageLogged $event) use (&$logged): void {
+            if ($event->message === 'invoicing-own.issue.sequence_guard') {
+                $logged[] = $event->context;
+            }
+        });
+
         $this->assertRejected('issue_date_before_last_issued', fn () => $this->issue($tenantId, 'key-2'));
 
         $this->assertSame(1, OwnDocument::query()->count());
         $this->assertDatabaseHas('core_audit_logs', ['action' => 'invoicing-own.issue.refused', 'tenant_id' => $tenantId]);
+        $this->assertSame([['tenant_id' => $tenantId, 'series_id' => $this->openSeriesRow()->id, 'reason' => 'issue_date_before_last_issued']], $logged);
     }
 
     public function test_the_invoice_date_must_be_today_in_the_tenant_time_zone(): void

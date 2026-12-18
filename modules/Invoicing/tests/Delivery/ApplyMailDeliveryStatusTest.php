@@ -13,7 +13,9 @@ use FountainTrade\Invoicing\Models\InvoiceDeliveryEvent;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use FountainTrade\Invoicing\Tests\Concerns\PreparesInvoiceDeliveries;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 final class ApplyMailDeliveryStatusTest extends TestCase
@@ -151,6 +153,40 @@ final class ApplyMailDeliveryStatusTest extends TestCase
         $this->assertSame(0, DeliveryBlock::query()->count());
         $this->actAsTenant($tenantId);
         $this->assertSame(1, DeliveryBlock::query()->count());
+    }
+
+    public function test_a_bounce_is_logged_with_identifiers_only(): void
+    {
+        [$tenantId, , $invoice] = $this->deliveryTenant();
+        $delivery = $this->queuedDelivery($tenantId, $invoice, 'gone@example.com', DeliveryStatus::Sent);
+        $logged = [];
+        Log::listen(static function (MessageLogged $event) use (&$logged): void {
+            if ($event->message === 'invoicing.delivery.bounced') {
+                $logged[] = $event->context;
+            }
+        });
+
+        $this->dispatchStatus($delivery->id, MailDeliveryStatus::Bounced, 'evt-log', permanent: true);
+        $this->dispatchStatus($delivery->id, MailDeliveryStatus::Bounced, 'evt-log', permanent: true);
+
+        $this->assertCount(1, $logged);
+        $this->assertSame(['tenant_id', 'invoice_id', 'delivery_id', 'status', 'permanent'], array_keys($logged[0]));
+        $this->assertSame('bounced', $logged[0]['status']);
+        $this->assertStringNotContainsString('gone@example.com', json_encode($logged, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_a_delivered_event_is_not_logged_as_a_bounce(): void
+    {
+        [$tenantId, , $invoice] = $this->deliveryTenant();
+        $delivery = $this->queuedDelivery($tenantId, $invoice, status: DeliveryStatus::Sent);
+        $logged = [];
+        Log::listen(static function (MessageLogged $event) use (&$logged): void {
+            $logged[] = $event->message;
+        });
+
+        $this->dispatchStatus($delivery->id, MailDeliveryStatus::Delivered, 'evt-ok');
+
+        $this->assertNotContains('invoicing.delivery.bounced', $logged);
     }
 
     private function dispatchStatus(int $deliveryId, MailDeliveryStatus $status, string $eventId, bool $permanent = false): void

@@ -240,6 +240,34 @@ check_metrics() {
     fi
 }
 
+check_invoicing() {
+    local age limit halted breaker messages=()
+
+    [[ -n ${METRIC_CACHE[json]:-} ]] || return 0
+    [[ $(metric 'has("invoicing")') == true ]] || return 0
+
+    age=$(metric '.invoicing.pdf.oldest_pending_age_seconds // "null"')
+    limit=$(metric '.invoicing.pdf.alert_after_seconds // 900')
+    halted=$(metric '.invoicing.tax_reports.halted // 0')
+    breaker=$(metric '.invoicing.nav.breaker_open // false')
+
+    if [[ $age != null ]] && ((age >= limit)); then
+        messages+=("a document has had no PDF for ${age}s")
+    fi
+    if ((halted > 0)); then
+        messages+=("$halted tax reports are halted")
+    fi
+    if [[ $breaker == true ]]; then
+        messages+=("the NAV outage breaker is open")
+    fi
+
+    if ((${#messages[@]} == 0)); then
+        record invoicing ok "own invoicer queues within limits"
+    else
+        record invoicing warn "$(IFS=';'; printf '%s' "${messages[*]}")"
+    fi
+}
+
 check_disk() {
     local line used available
 
@@ -448,6 +476,7 @@ run_checks() {
 
     check_ready
     check_metrics
+    check_invoicing
     check_disk
     check_backups
     check_agent

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Monitoring;
 
+use Closure;
 use Illuminate\Queue\DatabaseQueue;
 use Illuminate\Queue\QueueManager;
 use Illuminate\Queue\RedisQueue;
@@ -14,6 +15,7 @@ final readonly class MetricsCollector
 {
     /**
      * @param  list<string>  $queues
+     * @param  (Closure(): InvoicingOperations)|null  $invoicing
      */
     public function __construct(
         private QueueManager $manager,
@@ -22,6 +24,7 @@ final readonly class MetricsCollector
         private array $queues,
         private string $version,
         private int $exceptionWindow,
+        private ?Closure $invoicing = null,
     ) {}
 
     /**
@@ -29,7 +32,7 @@ final readonly class MetricsCollector
      */
     public function collect(): array
     {
-        return [
+        $metrics = [
             'version' => $this->version,
             'queues' => $this->queueDepths(),
             'failed_jobs' => $this->failedJobs(),
@@ -39,6 +42,26 @@ final readonly class MetricsCollector
                 'count' => $this->exceptions->lastMinutes($this->exceptionWindow),
             ],
         ];
+
+        $invoicing = $this->invoicing();
+
+        if ($invoicing !== null) {
+            $metrics['invoicing'] = $invoicing;
+        }
+
+        return $metrics;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function invoicing(): ?array
+    {
+        try {
+            return $this->invoicing === null ? null : ($this->invoicing)()->metrics();
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**

@@ -14,7 +14,7 @@ final readonly class NavEndpoint
 
     public const string BASE_PATH = '/invoiceService/v3';
 
-    private const array OPERATIONS = ['tokenExchange', 'queryTaxpayer', 'manageInvoice', 'queryTransactionStatus', 'queryTransactionList', 'queryInvoiceCheck', 'queryInvoiceDigest', 'queryInvoiceData'];
+    public const array OPERATIONS = ['tokenExchange', 'queryTaxpayer', 'manageInvoice', 'queryTransactionStatus', 'queryTransactionList', 'queryInvoiceCheck', 'queryInvoiceDigest', 'queryInvoiceData'];
 
     private function __construct(public NavEnvironment $environment) {}
 
