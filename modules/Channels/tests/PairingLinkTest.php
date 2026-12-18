@@ -224,14 +224,13 @@ final class PairingLinkTest extends TestCase
 
     public function test_the_callback_endpoint_is_throttled_and_refuses_an_oversized_body(): void
     {
-        for ($i = 0; $i < 5; $i++) {
+        $this->call('POST', '/api/channels/v1/pairing/authorize-callback', [], [], [], ['CONTENT_TYPE' => 'application/json'], str_repeat('a', 5000))->assertStatus(413);
+
+        for ($i = 0; $i < 4; $i++) {
             $this->postJson('/api/channels/v1/pairing/authorize-callback', ['user_id' => 'x'])->assertNotFound();
         }
 
         $this->postJson('/api/channels/v1/pairing/authorize-callback', ['user_id' => 'x'])->assertStatus(429);
-
-        RateLimiter::clear('channels-pairing');
-        $this->call('POST', '/api/channels/v1/pairing/authorize-callback', [], [], [], ['CONTENT_TYPE' => 'application/json'], str_repeat('a', 5000))->assertStatus(413);
     }
 
     public function test_the_issuing_endpoint_needs_the_password_confirmation_and_is_never_cached(): void

@@ -126,7 +126,7 @@ final readonly class Connections
     /**
      * @param  array<string, mixed>  $credentials
      */
-    public function pairFromAuthorization(int $id, array $credentials): void
+    public function pairFromAuthorization(int $id, array $credentials): ConnectionDetail
     {
         $this->gate->assert(self::FLAG);
 
@@ -136,7 +136,7 @@ final readonly class Connections
         $clean = $this->cleanCredentials($connection->connector, $credentials);
         $this->urls->target($connection->base_url);
 
-        $this->storeCredentials($id, $clean);
+        return ConnectionDetail::of($this->storeCredentials($id, $clean));
     }
 
     /**
