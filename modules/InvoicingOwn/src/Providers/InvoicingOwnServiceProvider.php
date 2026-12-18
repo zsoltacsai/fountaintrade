@@ -12,6 +12,7 @@ use FountainTrade\InvoicingOwn\Console\CheckReportingDeadlines;
 use FountainTrade\InvoicingOwn\Console\CompleteOwnPdfs;
 use FountainTrade\InvoicingOwn\Console\ProcessTaxReports;
 use FountainTrade\InvoicingOwn\Console\PruneOwnExports;
+use FountainTrade\InvoicingOwn\Console\PruneOwnPdfStaging;
 use FountainTrade\InvoicingOwn\Console\ReleaseHaltedReports;
 use FountainTrade\InvoicingOwn\Console\VerifyOwnDocuments;
 use FountainTrade\InvoicingOwn\Contracts\IssuanceDeadlineHealth;
@@ -79,7 +80,7 @@ final class InvoicingOwnServiceProvider extends ServiceProvider
         ]);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([VerifyOwnDocuments::class, CompleteOwnPdfs::class, ProcessTaxReports::class, PruneOwnExports::class, CheckReportingDeadlines::class, ReleaseHaltedReports::class]);
+            $this->commands([VerifyOwnDocuments::class, CompleteOwnPdfs::class, ProcessTaxReports::class, PruneOwnExports::class, PruneOwnPdfStaging::class, CheckReportingDeadlines::class, ReleaseHaltedReports::class]);
         }
 
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
@@ -87,6 +88,7 @@ final class InvoicingOwnServiceProvider extends ServiceProvider
             $schedule->command(ProcessTaxReports::NAME)->everyMinute()->withoutOverlapping(5);
             $schedule->command(CheckReportingDeadlines::NAME)->everyFiveMinutes()->withoutOverlapping(10);
             $schedule->command(PruneOwnExports::NAME)->dailyAt('03:30')->withoutOverlapping(30);
+            $schedule->command(PruneOwnPdfStaging::NAME)->dailyAt('03:45')->withoutOverlapping(30);
         });
 
         Event::listen(NavTechnicalUserCredentialsChanged::class, ReleaseHaltedTaxReports::class);

@@ -77,6 +77,25 @@ final class OwnForeignCurrencyIssueTest extends TestCase
         $this->assertStringContainsString('<invoiceVatAmountHUF>102536.00</invoiceVatAmountHUF>', $xml);
     }
 
+    public function test_an_issued_euro_document_still_builds_its_report_after_the_flag_is_off_and_the_declaration_changed(): void
+    {
+        $tenantId = $this->hungarianTenant('mnb');
+        $document = $this->app->make(IssueOwnDocument::class)->issue($this->euroInvoice($tenantId, 'eur-later'), 'eur-later');
+
+        $this->disableFeature('invoicing-hu.foreign-currency', FeatureScope::tenant($tenantId));
+        DB::table('invoicinghu_exchange_rate_settings')->where('tenant_id', $tenantId)->update(['basis' => 'ecb']);
+
+        $data = $this->app->make(ReportedDocuments::class)->forAudit(OwnDocument::query()->findOrFail($document->id));
+        $profile = $this->hungarianProfile();
+        $this->assertInstanceOf(TaxAuditDataSource::class, $profile);
+
+        $this->assertStringContainsString('<exchangeRate>366.200000</exchangeRate>', $profile->auditXml($data, true));
+        $this->assertStringContainsString('<currencyCode>EUR</currencyCode>', $profile->auditXml($data, false));
+
+        $freshInvoice = $this->euroInvoice($tenantId, 'eur-refused');
+        $this->assertRefusedWith('currency_code:foreign_currency_flag_disabled', fn () => $this->app->make(IssueOwnDocument::class)->issue($freshInvoice, 'eur-refused'));
+    }
+
     public function test_a_forint_document_payload_has_no_exchange_rate_block(): void
     {
         $tenantId = $this->hungarianTenant('mnb');

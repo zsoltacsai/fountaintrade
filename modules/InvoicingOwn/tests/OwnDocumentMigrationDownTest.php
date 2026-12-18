@@ -84,6 +84,12 @@ final class OwnDocumentMigrationDownTest extends TestCase
         $correction = require dirname(__DIR__).'/database/migrations/2026_12_30_100000_add_correction_columns_to_invoicing_own_documents_table.php';
         $correction->up();
         $this->assertTrue(Schema::hasColumn('invoicing_own_documents', 'original_document_id'));
+
+        foreach (['2027_01_08_100000_add_wide_money_columns_to_invoicing_own_documents_table.php', '2027_01_08_110000_add_unique_invoice_to_invoicing_own_documents_table.php'] as $file) {
+            (require dirname(__DIR__).'/database/migrations/'.$file)->up();
+        }
+
+        $this->assertTrue(Schema::hasColumn('invoicing_own_documents', 'gross_minor'));
     }
 
     public function test_the_correction_columns_down_migration_is_empty_and_keeps_the_chain_data(): void
@@ -117,6 +123,8 @@ final class OwnDocumentMigrationDownTest extends TestCase
             '2026_12_29_100000_add_render_columns_to_invoicing_own_documents_table.php',
             '2026_12_29_110000_create_invoicing_own_document_files_table.php',
             '2026_12_30_100000_add_correction_columns_to_invoicing_own_documents_table.php',
+            '2027_01_08_100000_add_wide_money_columns_to_invoicing_own_documents_table.php',
+            '2027_01_08_110000_add_unique_invoice_to_invoicing_own_documents_table.php',
         ];
 
         foreach ($direction === 'down' ? array_reverse($files) : $files as $file) {

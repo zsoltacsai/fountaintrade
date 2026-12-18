@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Invoices;
 
+use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Models\Invoice;
 use Illuminate\Support\Carbon;
@@ -11,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class RevertRejectedInvoice
 {
+    public function __construct(private TenantTimezone $timezones) {}
+
     public function revert(int $invoiceId, string $operationKey): ?Invoice
     {
         return DB::transaction(function () use ($invoiceId, $operationKey): ?Invoice {
@@ -26,7 +29,7 @@ final readonly class RevertRejectedInvoice
             }
 
             $derived = $invoice->original_invoice_id !== null;
-            $today = Carbon::now('Europe/Budapest')->toDateString();
+            $today = Carbon::now($this->timezones->forTenant($invoice->tenant_id))->toDateString();
             $staleDate = $invoice->invoice_date !== null && $invoice->invoice_date->toDateString() < $today;
 
             $invoice->forceFill([

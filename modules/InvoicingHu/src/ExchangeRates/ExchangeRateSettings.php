@@ -22,7 +22,7 @@ final readonly class ExchangeRateSettings
 
     public const string PERMISSION = 'invoicing.own.manage';
 
-    public const string MODULE = 'invoicing';
+    public const string MODULE = 'invoicing-hu';
 
     public const string COUNTRY = 'HU';
 

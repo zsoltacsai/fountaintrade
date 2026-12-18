@@ -33,7 +33,7 @@ final readonly class NavKeyManager
 
     public const string PERMISSION = 'invoicing.nav-credentials.manage';
 
-    public const string MODULE = 'invoicing';
+    public const string MODULE = 'invoicing-hu';
 
     public const string COUNTRY = 'HU';
 

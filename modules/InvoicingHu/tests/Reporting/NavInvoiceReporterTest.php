@@ -12,7 +12,6 @@ use FountainTrade\Invoicing\Contracts\Country\IssuedDocumentData;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportNotSent;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportNotSentReason;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportOutcomeKind;
-use FountainTrade\Invoicing\Contracts\Country\TaxReportReceipt;
 use FountainTrade\Invoicing\Contracts\InvoiceAppearance;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\Invoicing\Contracts\NavEnvironment;
@@ -429,19 +428,17 @@ final class NavInvoiceReporterTest extends TestCase
         $this->assertSame(0, DB::table('invoicinghu_nav_transactions')->where('tenant_id', $second)->count());
     }
 
-    public function test_with_the_flag_off_nothing_is_sent_and_checks_and_lookups_wait(): void
+    public function test_an_issued_document_is_still_sent_and_checked_with_the_flag_off(): void
     {
         [$tenantId, $fake] = $this->reportingTenant(flag: false);
         $document = $this->document($tenantId);
 
-        $this->assertNotSent(fn () => $this->reporter()->submit($document), TaxReportNotSentReason::RetryLater, 'feature_disabled');
-        $this->assertNotSent(fn () => $this->reporter()->recover($document, CarbonImmutable::now()), TaxReportNotSentReason::RetryLater, 'feature_disabled');
-        $outcome = $this->reporter()->check(new TaxReportReceipt('TRX000001', CarbonImmutable::now()));
+        $receipt = $this->reporter()->submit($document);
 
-        $this->assertSame(TaxReportOutcomeKind::RetryLater, $outcome->kind);
-        $this->assertSame('feature_disabled', $outcome->code);
-        $this->assertSame([], $fake->requests);
-        $this->assertSame(0, NavTransaction::query()->count());
+        $this->assertSame('TRX000001', $receipt->reference);
+        $this->assertSame(TaxReportOutcomeKind::Accepted, $this->reporter()->check($receipt)->kind);
+        $this->assertSame(1, $this->manageInvoiceRequests($fake));
+        $this->assertSame(1, NavTransaction::query()->count());
     }
 
     public function test_the_production_host_needs_the_platform_switch_and_the_tenant_flag(): void
@@ -521,42 +518,48 @@ final class NavInvoiceReporterTest extends TestCase
         $this->assertInstanceOf(NavInvoiceReporter::class, $profile->reporter());
     }
 
-    public function test_without_the_package_nothing_is_sent_and_checks_and_lookups_wait(): void
+    public function test_an_issued_document_is_still_sent_and_checked_without_the_package(): void
     {
         [$tenantId, $fake] = $this->reportingTenant(entitled: false);
         $document = $this->document($tenantId);
 
-        $this->assertNotSent(fn () => $this->reporter()->submit($document), TaxReportNotSentReason::RetryLater, 'package_not_entitled');
-        $this->assertNotSent(fn () => $this->reporter()->recover($document, CarbonImmutable::now()), TaxReportNotSentReason::RetryLater, 'package_not_entitled');
-        $outcome = $this->reporter()->check(new TaxReportReceipt('TRX000001', CarbonImmutable::now()));
+        $receipt = $this->reporter()->submit($document);
 
-        $this->assertSame(TaxReportOutcomeKind::RetryLater, $outcome->kind);
-        $this->assertSame('package_not_entitled', $outcome->code);
-        $this->assertSame([], $fake->requests);
-        $this->assertSame(0, NavTransaction::query()->count());
+        $this->assertSame(TaxReportOutcomeKind::Accepted, $this->reporter()->check($receipt)->kind);
+        $this->assertSame(1, $this->manageInvoiceRequests($fake));
     }
 
-    public function test_an_interactive_caller_without_the_issue_permission_is_refused_on_every_entry_point(): void
+    public function test_the_reporting_is_a_system_action_that_does_not_depend_on_the_permission_of_the_caller(): void
     {
-        [$tenantId, $fake, $owner] = $this->reportingTenant();
+        [$tenantId, $fake] = $this->reportingTenant();
         $document = $this->document($tenantId);
         $receipt = $this->reporter()->submit($document);
-        $requests = count($fake->requests);
 
         $this->actingAs(User::factory()->create());
 
-        $this->assertNotSent(fn () => $this->reporter()->submit($this->document($tenantId, 'FT-2026/00002')), TaxReportNotSentReason::RetryLater, 'not_authorized');
-        $this->assertNotSent(fn () => $this->reporter()->recover($document, CarbonImmutable::now()), TaxReportNotSentReason::RetryLater, 'not_authorized');
-        $outcome = $this->reporter()->check($receipt);
-
-        $this->assertSame(TaxReportOutcomeKind::RetryLater, $outcome->kind);
-        $this->assertSame('not_authorized', $outcome->code);
-        $this->assertCount($requests, $fake->requests);
-
-        $this->actingAs($owner);
-
         $this->assertSame(TaxReportOutcomeKind::Accepted, $this->reporter()->check($receipt)->kind);
         $this->assertSame('TRX000002', $this->reporter()->submit($this->document($tenantId, 'FT-2026/00002'))->reference);
+        $this->assertSame(2, $this->manageInvoiceRequests($fake));
+    }
+
+    public function test_a_superseded_rejection_lets_the_document_be_submitted_again_under_a_new_request(): void
+    {
+        [$tenantId, $fake] = $this->reportingTenant();
+        $document = $this->document($tenantId);
+        $this->reporter()->submit($document);
+        $transaction = NavTransaction::query()->sole();
+        $transaction->forceFill(['status' => NavTransaction::ABORTED, 'transaction_id' => 'TRX000001'])->save();
+
+        $this->assertNotSent(fn () => $this->reporter()->submit($document), TaxReportNotSentReason::Rejected, 'already_rejected_by_authority');
+
+        $this->reporter()->supersedeRejected($tenantId, $document->documentNumber);
+        $receipt = $this->reporter()->submit($document);
+
+        $this->assertSame(NavTransaction::SUPERSEDED, $transaction->refresh()->status);
+        $this->assertSame(2, NavTransaction::query()->count());
+        $this->assertSame(2, $this->manageInvoiceRequests($fake));
+        $this->assertNotSame('TRX000001', $receipt->reference);
+        $this->assertNotSame($transaction->request_id, NavTransaction::query()->latest('id')->firstOrFail()->request_id);
     }
 
     public function test_the_same_transaction_id_at_another_tenant_does_not_hide_a_candidate_of_this_tenant(): void

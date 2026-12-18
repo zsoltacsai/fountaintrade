@@ -123,7 +123,7 @@ final class OwnTaxReportGuardsTest extends TestCase
         Queue::assertNotPushed(ProcessTaxReport::class);
     }
 
-    public function test_the_processor_pauses_every_report_of_a_tenant_whose_flag_is_off_and_resumes_when_it_is_back(): void
+    public function test_the_processor_keeps_reporting_an_issued_document_after_the_flag_is_switched_off(): void
     {
         [$tenantId, $reporter] = $this->reportingTenant();
         $this->issueInvoice($tenantId, 'guard-flag');
@@ -132,21 +132,11 @@ final class OwnTaxReportGuardsTest extends TestCase
 
         $report = $this->processReport($report);
 
-        $this->assertSame(TaxReportingState::Pending, $report->status);
-        $this->assertSame('feature_disabled', $report->last_outcome_code);
-        $this->assertSame(0, $report->attempts);
-        $this->assertSame([], $reporter->submitted);
-        $this->assertTrue($report->next_attempt_at?->greaterThan(now()->addMinutes(10)) ?? false);
-
-        $this->enableFeature('invoicing-own.provider');
-        $this->makeDue($report);
-        $report = $this->processReport($report);
-
         $this->assertSame(TaxReportingState::AwaitingResult, $report->status);
         $this->assertCount(1, $reporter->submitted);
     }
 
-    public function test_the_processor_pauses_a_report_of_a_tenant_without_the_invoicing_package(): void
+    public function test_the_processor_keeps_reporting_an_issued_document_after_the_package_is_lost(): void
     {
         [$tenantId, $reporter] = $this->reportingTenant();
         $this->issueInvoice($tenantId, 'guard-package');
@@ -157,9 +147,8 @@ final class OwnTaxReportGuardsTest extends TestCase
 
         $report = $this->processReport($report);
 
-        $this->assertSame('package_not_entitled', $report->last_outcome_code);
-        $this->assertSame(TaxReportingState::Pending, $report->status);
-        $this->assertSame([], $reporter->submitted);
+        $this->assertSame(TaxReportingState::AwaitingResult, $report->status);
+        $this->assertCount(1, $reporter->submitted);
     }
 
     public function test_queueing_a_report_needs_the_flag_the_package_and_the_issue_permission(): void

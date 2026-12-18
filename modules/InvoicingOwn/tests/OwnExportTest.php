@@ -189,7 +189,7 @@ final class OwnExportTest extends TestCase
         $this->assertSame(2, OwnExport::query()->count());
     }
 
-    public function test_the_service_enforces_flag_package_and_permission_on_its_own(): void
+    public function test_the_service_enforces_the_permission_but_an_issued_document_stays_exportable_without_the_package(): void
     {
         [$tenantId, , $owner] = $this->reportingTenant();
         $this->issueDatedInvoices($tenantId, 'exp-gate', ['2026-12-01']);
@@ -200,11 +200,10 @@ final class OwnExportTest extends TestCase
         $entitlements = $this->app->make(Entitlements::class);
         $entitlements->disableModuleForTenant($tenantId, OwnIssuanceGate::MODULE);
         $entitlements->forget($tenantId);
-        $this->assertRefused('package_not_entitled', fn () => $this->exports()->request($owner, OwnExport::TYPE_TAX_AUDIT, 'date', '2026-12-01', '2026-12-01', null, null));
-        $this->assertSame(0, OwnExport::query()->count());
+        $this->assertSame(OwnExport::QUEUED, $this->exports()->request($owner, OwnExport::TYPE_TAX_AUDIT, 'date', '2026-12-01', '2026-12-01', null, null)->status);
     }
 
-    public function test_listing_the_exports_needs_the_flag_and_the_package_as_well(): void
+    public function test_listing_the_exports_does_not_depend_on_the_flag_or_the_package(): void
     {
         [$tenantId, , $owner] = $this->reportingTenant();
         $this->issueDatedInvoices($tenantId, 'exp-list', ['2026-12-01']);
@@ -212,13 +211,13 @@ final class OwnExportTest extends TestCase
         $this->assertCount(1, $this->exports()->recent($owner));
 
         $this->disableFeature('invoicing-own.provider');
-        $this->assertRefused('feature_disabled', fn () => $this->exports()->recent($owner));
+        $this->assertCount(1, $this->exports()->recent($owner));
         $this->enableFeature('invoicing-own.provider');
 
         $entitlements = $this->app->make(Entitlements::class);
         $entitlements->disableModuleForTenant($tenantId, OwnIssuanceGate::MODULE);
         $entitlements->forget($tenantId);
-        $this->assertRefused('package_not_entitled', fn () => $this->exports()->recent($owner));
+        $this->assertCount(1, $this->exports()->recent($owner));
     }
 
     public function test_a_failed_write_to_the_disk_fails_the_export_instead_of_marking_it_ready(): void

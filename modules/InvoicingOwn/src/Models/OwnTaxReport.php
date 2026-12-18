@@ -27,6 +27,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property list<string>|null $message_codes
  * @property string|null $external_reference
  * @property int|null $depends_on_report_id
+ * @property int $resubmissions
+ * @property CarbonImmutable|null $last_resubmitted_at
  * @property CarbonImmutable $updated_at
  */
 final class OwnTaxReport extends Model
@@ -47,6 +49,7 @@ final class OwnTaxReport extends Model
             'last_attempt_at' => 'immutable_datetime',
             'first_sent_at' => 'immutable_datetime',
             'accepted_at' => 'immutable_datetime',
+            'last_resubmitted_at' => 'immutable_datetime',
             'message_codes' => 'array',
         ];
     }

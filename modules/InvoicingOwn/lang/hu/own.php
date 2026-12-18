@@ -59,6 +59,7 @@ return [
             'series_closed' => 'A tömb már le van zárva, nem nyitható újra.',
             'profile_rejects_numbering' => 'Az országprofil ezt a számozást nem fogadja el.',
             'invalid_numbering' => 'Az előtag, a minta, az év vagy a jegyek száma érvénytelen.',
+            'not_permitted' => 'A csomagod vagy a jogosultságaid nem engedik a számlatömbök kezelését.',
         ],
     ],
     'errors' => [
@@ -67,6 +68,14 @@ return [
         'no_country_profile' => 'A cége országához nincs számlázási profil.',
         'profile_not_enabled' => 'A cége országának számlázási profilja ennél a bérlőnél nincs bekapcsolva.',
         'declarations_incomplete' => 'Minden nyilatkozatot el kell fogadni.',
+    ],
+    'reporting' => [
+        'retried' => 'A jelentés újra sorba került.',
+        'errors' => [
+            'retry_limit_reached' => 'A jelentést már a megengedett legtöbbször küldtük újra; fordulj az ügyfélszolgálathoz.',
+            'retry_too_soon' => 'A jelentést épp most küldtük újra; várj néhány percet.',
+            'not_retryable' => 'Ez a jelentés a jelenlegi állapotában nem küldhető újra.',
+        ],
     ],
     'branding' => [
         'heading' => 'Arculat',
@@ -90,6 +99,7 @@ return [
             'logo_dimensions_not_allowed' => 'A logó mérete nem megengedett.',
             'logo_unreadable' => 'A logó nem olvasható.',
             'footer_too_long' => 'A lábléc-szöveg túl hosszú.',
+            'not_permitted' => 'A csomagod vagy a jogosultságaid nem engedik a számlaarculat módosítását.',
         ],
     ],
     'preview' => [

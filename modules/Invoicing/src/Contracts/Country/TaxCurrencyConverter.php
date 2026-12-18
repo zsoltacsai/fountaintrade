@@ -77,6 +77,13 @@ final readonly class TaxCurrencyConverter
      */
     private function distribute(array $minorAmounts, int $target): array
     {
+        if ($target < 0) {
+            return array_map(
+                static fn (int $part): int => -$part,
+                $this->distribute(array_map(static fn (int $minor): int => -$minor, $minorAmounts), -$target),
+            );
+        }
+
         $bases = [];
         $fractions = [];
 

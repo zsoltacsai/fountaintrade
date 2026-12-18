@@ -36,6 +36,8 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderDeriv
 
     public static ?\Throwable $reconcileFailure = null;
 
+    public static ?InvoiceProviderResult $reconcileResult = null;
+
     public static ?\Throwable $stornoFailure = null;
 
     public static ?InvoiceProviderResult $derivedResult = null;
@@ -133,7 +135,7 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderDeriv
             throw self::$reconcileFailure;
         }
 
-        return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null);
+        return self::$reconcileResult ?? new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null);
     }
 
     public function reconcileDerived(

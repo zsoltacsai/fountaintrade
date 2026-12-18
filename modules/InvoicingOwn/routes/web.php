@@ -8,6 +8,7 @@ use FountainTrade\InvoicingOwn\Http\Controllers\OwnGuideController;
 use FountainTrade\InvoicingOwn\Http\Controllers\OwnInvoicerController;
 use FountainTrade\InvoicingOwn\Http\Controllers\OwnPreviewController;
 use FountainTrade\InvoicingOwn\Http\Controllers\OwnSeriesController;
+use FountainTrade\InvoicingOwn\Http\Controllers\OwnTaxReportController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:invoicing-own.provider', 'throttle:invoicing-own-manage'])
@@ -33,7 +34,7 @@ Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:invoicing-own.p
         Route::get('guide', [OwnGuideController::class, 'download'])->name('guide.download');
     });
 
-Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:invoicing-own.provider', 'throttle:invoicing-own-export'])
+Route::middleware(['web', 'auth', 'verified', 'tenant', 'throttle:invoicing-own-export'])
     ->prefix('app/invoicing/own/exports')
     ->name('invoicing.own.exports.')
     ->group(function (): void {
@@ -41,4 +42,11 @@ Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:invoicing-own.p
         Route::post('/', [OwnExportController::class, 'store'])->name('store');
         Route::get('{export}', [OwnExportController::class, 'show'])->whereNumber('export')->name('show');
         Route::get('{export}/download', [OwnExportController::class, 'download'])->whereNumber('export')->name('download');
+    });
+
+Route::middleware(['web', 'auth', 'verified', 'tenant', 'throttle:invoicing-own-manage'])
+    ->prefix('app/invoicing')
+    ->name('invoicing.own.reports.')
+    ->group(function (): void {
+        Route::post('{invoice}/tax-report/retry', [OwnTaxReportController::class, 'retry'])->whereNumber('invoice')->name('retry');
     });

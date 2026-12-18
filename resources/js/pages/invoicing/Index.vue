@@ -63,6 +63,7 @@ type Invoice = {
         first_sent_at: string | null;
         accepted_at: string | null;
         last_outcome_code: string | null;
+        can_retry?: boolean;
     } | null;
     buyer_name: string;
     buyer_tax_number: string | null;
@@ -466,6 +467,28 @@ const issueInvoice = (invoice: Invoice): void => {
 };
 
 const deliveryInvoice = ref<Invoice | null>(null);
+
+const retryTaxReport = (invoice: Invoice): void => {
+    if (!invoice.tax_reporting?.can_retry) {
+        return;
+    }
+
+    if (
+        !window.confirm(
+            t('invoicing::invoicing.tax_reporting.retry_confirm', {
+                number: invoice.invoice_number ?? invoice.id,
+            }),
+        )
+    ) {
+        return;
+    }
+
+    router.post(
+        `/app/invoicing/${invoice.id}/tax-report/retry`,
+        {},
+        { preserveScroll: true },
+    );
+};
 
 const reconcileInvoice = (invoice: Invoice): void => {
     if (invoice.status !== 'uncertain') {
@@ -1424,6 +1447,20 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                     @click="deliveryInvoice = invoice"
                                 >
                                     {{ t('invoicing::delivery.ui.action') }}
+                                </Button>
+                                <Button
+                                    v-if="invoice.tax_reporting?.can_retry"
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    data-test="tax-report-retry"
+                                    @click="retryTaxReport(invoice)"
+                                >
+                                    {{
+                                        t(
+                                            'invoicing::invoicing.tax_reporting.retry',
+                                        )
+                                    }}
                                 </Button>
                                 <template v-if="canManage || canIssue">
                                     <Button

@@ -25,9 +25,12 @@ use Throwable;
 
 final readonly class ReportDeadlineMonitor
 {
+    private const int MAX_CHAIN_DEPTH = 50;
+
     public const array OPEN = [
         TaxReportingState::Pending,
         TaxReportingState::Submitting,
+        TaxReportingState::AwaitingResult,
         TaxReportingState::RetryLater,
         TaxReportingState::Unknown,
         TaxReportingState::Halted,
@@ -56,8 +59,25 @@ final readonly class ReportDeadlineMonitor
         $outages = $this->outagesFor($tenantId, array_values($open->all()));
         $raised = [];
         $overdue = 0;
+        $byId = [];
 
         foreach ($open as $report) {
+            $byId[$report->id] = $report;
+        }
+
+        foreach ($open as $report) {
+            $rejectedAncestor = $this->rejectedAncestor($report, $byId);
+
+            if ($rejectedAncestor !== null) {
+                $days = $this->workingDaysSince($rejectedAncestor->updated_at, $now);
+
+                if ($days >= $thresholds->rejectedWorkingDays && $this->raise($tenantId, $report, DeadlineLevel::Waiting, $rejectedAncestor->updated_at, $days)) {
+                    $raised[] = ['report_id' => $report->id, 'level' => DeadlineLevel::Waiting->value];
+                }
+
+                continue;
+            }
+
             $start = $this->ownSideStart($report, $outages[$report->country_code] ?? []);
 
             if ($start === null) {
@@ -88,6 +108,39 @@ final readonly class ReportDeadlineMonitor
         }
 
         return $raised;
+    }
+
+    /**
+     * @param  array<int, OwnTaxReport>  $open
+     */
+    private function rejectedAncestor(OwnTaxReport $report, array $open): ?OwnTaxReport
+    {
+        $current = $report;
+
+        for ($depth = 0; $depth < self::MAX_CHAIN_DEPTH; $depth++) {
+            if ($current->depends_on_report_id === null) {
+                return null;
+            }
+
+            $parent = $open[$current->depends_on_report_id]
+                ?? OwnTaxReport::query()->where('tenant_id', $report->tenant_id)->whereKey($current->depends_on_report_id)->first();
+
+            if ($parent === null) {
+                return null;
+            }
+
+            if ($parent->status === TaxReportingState::Rejected) {
+                return $parent;
+            }
+
+            if (! in_array($parent->status, self::OPEN, true)) {
+                return null;
+            }
+
+            $current = $parent;
+        }
+
+        return null;
     }
 
     /**

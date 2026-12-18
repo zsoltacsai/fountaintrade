@@ -3,10 +3,12 @@ import { createApp, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const routerPost = vi.hoisted(() => vi.fn());
+
 vi.mock('@inertiajs/vue3', () => ({
     Head: { render: () => null },
     Link: { render: () => h('a') },
-    router: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
+    router: { get: vi.fn(), post: routerPost, delete: vi.fn() },
     usePage: () => ({ props: { errors: {} } }),
     useForm: (data: Record<string, unknown>) =>
         reactive({
@@ -257,5 +259,53 @@ describe('invoice currency and exchange rate', () => {
         const rate = all('invoice-exchange-rate')[0].textContent ?? '';
         expect(rate).toContain('Bank árfolyam');
         expect(rate).not.toContain('manual:');
+    });
+});
+
+describe('tax report retry action', () => {
+    const rejected = (canRetry: boolean) => ({
+        invoices: [
+            invoice(1, {
+                tax_reporting: {
+                    state: 'rejected',
+                    label: 'Elutasítva',
+                    can_retry: canRetry,
+                },
+            }),
+        ],
+    });
+
+    it('offers no retry where the status does not allow it', async () => {
+        await mountPage(rejected(false));
+
+        expect(all('tax-report-retry')).toHaveLength(0);
+    });
+
+    it('offers the retry where the status allows it', async () => {
+        await mountPage(rejected(true));
+
+        expect(all('tax-report-retry')).toHaveLength(1);
+    });
+
+    it('posts the retry only after the user confirms it', async () => {
+        const confirm = vi
+            .fn()
+            .mockReturnValueOnce(false)
+            .mockReturnValue(true);
+        vi.stubGlobal('confirm', confirm);
+        window.confirm = confirm;
+        await mountPage(rejected(true));
+
+        all('tax-report-retry')[0].click();
+        await settle();
+        expect(routerPost).not.toHaveBeenCalled();
+
+        all('tax-report-retry')[0].click();
+        await settle();
+        expect(routerPost).toHaveBeenCalledWith(
+            '/app/invoicing/1/tax-report/retry',
+            {},
+            { preserveScroll: true },
+        );
     });
 });

@@ -119,7 +119,7 @@ final class OwnReportingDeadlinesTest extends TestCase
         yield 'retry later' => [TaxReportingState::RetryLater, true];
         yield 'unknown' => [TaxReportingState::Unknown, true];
         yield 'halted' => [TaxReportingState::Halted, true];
-        yield 'awaiting the authority result' => [TaxReportingState::AwaitingResult, false];
+        yield 'awaiting the authority result' => [TaxReportingState::AwaitingResult, true];
         yield 'accepted' => [TaxReportingState::Accepted, false];
         yield 'accepted with warnings' => [TaxReportingState::AcceptedWithWarnings, false];
     }

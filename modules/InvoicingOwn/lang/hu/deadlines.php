@@ -19,6 +19,10 @@ return [
         'title' => 'Az adatszolgáltatást kézzel kell teljesíteni',
         'body' => 'A(z) :document számla adatszolgáltatását a NAV elutasította, és :days munkanapja nem javították. Az adatszolgáltatást kézzel kell teljesítened a hiba elhárításáig.',
     ],
+    'waiting' => [
+        'title' => 'Egy jelentés elutasított jelentésre vár',
+        'body' => 'A(z) :document számla jelentése nem küldhető el, mert az általa javított bizonylat jelentését :days munkanapja elutasították. A hiba javítása után küldd újra az elutasított jelentést, vagy add meg kézzel az adatokat.',
+    ],
     'mail' => [
         'action' => 'Számlázás megnyitása',
     ],

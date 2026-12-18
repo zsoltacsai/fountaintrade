@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingOwn\Tests;
 
 use App\Models\User;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
@@ -14,6 +16,7 @@ use FountainTrade\InvoicingOwn\Numbering\OwnSeriesManager;
 use FountainTrade\InvoicingOwn\Providers\OwnInvoiceProvider;
 use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
 final class OwnInvoiceProviderTest extends TestCase
@@ -153,6 +156,8 @@ final class OwnInvoiceProviderTest extends TestCase
 
     private function openSeries(User $owner): void
     {
+        Artisan::call('ft:plans:seed');
+        $this->app->make(Entitlements::class)->assignPlanForTenant((int) $this->app->make(TenantContext::class)->currentTenantId(), 'business');
         $this->app->make(OwnSeriesManager::class)->openSeries($owner->id, 'FT', null, (int) now('Europe/Budapest')->format('Y'), null);
     }
 

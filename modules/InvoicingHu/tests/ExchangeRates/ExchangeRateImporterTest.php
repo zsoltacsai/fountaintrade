@@ -88,6 +88,21 @@ XML;
         ExchangeRateImporter::parseEcb('<broken', ['EUR']);
     }
 
+    public function test_a_plain_http_source_is_refused_and_an_oversized_answer_is_dropped(): void
+    {
+        Http::fake(['unused.test/*' => Http::response(self::MNB)]);
+        config(['invoicing-hu.exchange_rates.mnb_url' => 'http://mnb.test/service']);
+
+        $this->assertNotSame(0, Artisan::call('ft:invoicing-hu:import-rates', ['source' => 'mnb']));
+        Http::assertNothingSent();
+
+        config(['invoicing-hu.exchange_rates.mnb_url' => 'https://mnb.test/service', 'invoicing-hu.exchange_rates.max_response_bytes' => 1024]);
+        Http::fake(['mnb.test/*' => Http::response(str_repeat('x', 4096))]);
+
+        $this->assertNotSame(0, Artisan::call('ft:invoicing-hu:import-rates', ['source' => 'mnb']));
+        $this->assertSame(0, DB::table('invoicinghu_exchange_rates')->count());
+    }
+
     public function test_rows_with_a_malformed_date_unit_or_non_positive_rate_are_dropped(): void
     {
         $bad = str_replace(['unit="1" curr="EUR"&gt;366,2', 'date="2026-12-16"'], ['unit="0" curr="EUR"&gt;366,2', 'date="16-12-2026"'], self::MNB);

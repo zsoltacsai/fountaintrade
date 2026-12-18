@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Invoicing\Contracts\Country\IssuedDocumentData;
 use FountainTrade\Invoicing\Contracts\Country\ReportsAuthorityOutages;
+use FountainTrade\Invoicing\Contracts\Country\SupersedesRejectedReports;
 use FountainTrade\Invoicing\Contracts\Country\TaxAuthorityReporter;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportNotSent;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportNotSentReason;
@@ -36,7 +37,7 @@ use FountainTrade\InvoicingHu\Nav\Xml\InvoiceDataUnbuildable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
-final readonly class NavInvoiceReporter implements ReportsAuthorityOutages, TaxAuthorityReporter
+final readonly class NavInvoiceReporter implements ReportsAuthorityOutages, SupersedesRejectedReports, TaxAuthorityReporter
 {
     public const int RECOVERY_WAIT_SECONDS = 300;
 
@@ -55,7 +56,6 @@ final readonly class NavInvoiceReporter implements ReportsAuthorityOutages, TaxA
     public function __construct(
         private TenantContext $tenants,
         private NavReportingEnvironment $environments,
-        private NavReportingGate $gate,
         private NavTechnicalUserSettingsDirectory $directory,
         private NavClient $client,
         private NavOutageBreaker $breaker,
@@ -68,11 +68,21 @@ final readonly class NavInvoiceReporter implements ReportsAuthorityOutages, TaxA
         return $this->breaker->outagesSince($this->environments->for($tenantId), $tenantId, $since);
     }
 
+    public function supersedeRejected(int $tenantId, string $documentNumber): void
+    {
+        $this->assertTenant($tenantId);
+
+        NavTransaction::query()
+            ->where('tenant_id', $tenantId)
+            ->where('status', NavTransaction::ABORTED)
+            ->whereHas('items', static fn ($items) => $items->where('tenant_id', $tenantId)->where('invoice_number', $documentNumber))
+            ->update(['status' => NavTransaction::SUPERSEDED]);
+    }
+
     public function submit(IssuedDocumentData $document): TaxReportReceipt
     {
         $tenantId = $document->document->tenantId;
         $this->assertTenant($tenantId);
-        $this->gate->assertOpen($tenantId);
         $environment = $this->environments->for($tenantId);
         $credentials = $this->credentials($environment);
         $operation = $this->operationFor($document, $this->xmlFor($document));
@@ -147,7 +157,6 @@ final readonly class NavInvoiceReporter implements ReportsAuthorityOutages, TaxA
     {
         $tenantId = $document->document->tenantId;
         $this->assertTenant($tenantId);
-        $this->gate->assertOpen($tenantId);
 
         $found = NavTransaction::query()
             ->where('tenant_id', $tenantId)
@@ -211,7 +220,6 @@ final readonly class NavInvoiceReporter implements ReportsAuthorityOutages, TaxA
         }
 
         $tenantId = (int) $current;
-        $this->gate->assertOpen($tenantId);
 
         $transaction = NavTransaction::query()
             ->where('tenant_id', $tenantId)

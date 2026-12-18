@@ -39,6 +39,7 @@ return [
         'chroot' => storage_path('app/own-pdf/chroot'),
         'pending_alert_minutes' => 15,
         'pending_min_age_seconds' => 60,
+        'staging_retention_hours' => 24,
     ],
     'program' => [
         'name' => 'Vendolum Számlázó',
@@ -50,7 +51,11 @@ return [
         'urgent_hours' => 40,
         'rejected_working_days' => 3,
     ],
-    'documentation_version' => '1.0.3',
+    'reporting' => [
+        'manual_retry_limit' => 5,
+        'manual_retry_cooldown_seconds' => 300,
+    ],
+    'documentation_version' => '1.0.4',
     'exports' => [
         'disk' => 's3',
         'chunk_size' => 100,

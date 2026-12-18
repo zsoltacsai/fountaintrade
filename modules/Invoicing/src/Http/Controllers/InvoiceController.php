@@ -573,6 +573,7 @@ final readonly class InvoiceController
                 'first_sent_at' => $status->firstSentAt?->toIso8601String(),
                 'accepted_at' => $status->acceptedAt?->toIso8601String(),
                 'last_outcome_code' => $status->lastOutcomeCode,
+                'can_retry' => $status->retryable && Gate::allows('invoicing.invoices.issue'),
             ]];
         }, $invoices);
     }

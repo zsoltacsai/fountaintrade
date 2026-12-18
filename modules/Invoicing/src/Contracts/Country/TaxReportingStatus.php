@@ -18,5 +18,6 @@ final readonly class TaxReportingStatus
         public ?CarbonImmutable $acceptedAt = null,
         public ?string $lastOutcomeCode = null,
         public ?string $externalReference = null,
+        public bool $retryable = false,
     ) {}
 }

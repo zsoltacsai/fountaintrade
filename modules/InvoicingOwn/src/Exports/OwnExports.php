@@ -12,11 +12,9 @@ use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfileRegistry;
 use FountainTrade\Invoicing\Contracts\Country\TaxAuditDataSource;
-use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
 use FountainTrade\InvoicingOwn\Jobs\GenerateOwnExport;
 use FountainTrade\InvoicingOwn\Models\OwnDocument;
 use FountainTrade\InvoicingOwn\Models\OwnExport;
-use FountainTrade\InvoicingOwn\Providers\OwnIssuanceGate;
 use Illuminate\Support\Facades\DB;
 
 final readonly class OwnExports
@@ -28,8 +26,6 @@ final readonly class OwnExports
     public function __construct(
         private TenantContext $tenants,
         private TenantPermissions $permissions,
-        private OwnInvoicerActivation $activation,
-        private OwnIssuanceGate $gate,
         private InvoiceCountryProfileRegistry $profiles,
         private AuditLog $audit,
     ) {}
@@ -116,7 +112,6 @@ final readonly class OwnExports
     public function recent(User $actor): array
     {
         $tenantId = $this->tenantId();
-        $this->assertAvailable();
         $types = array_values(array_filter(
             [OwnExport::TYPE_TAX_AUDIT, OwnExport::TYPE_PDF_BUNDLE],
             fn (string $type): bool => $this->permissions->allows($actor, (string) self::permissionFor($type)),
@@ -194,27 +189,12 @@ final readonly class OwnExports
         }
 
         $tenantId = $this->tenantId();
-        $this->assertAvailable();
 
         if (! $this->permissions->allows($actor, $permission)) {
             throw ExportRefused::because('not_authorized');
         }
 
         return $tenantId;
-    }
-
-    /**
-     * @throws ExportRefused
-     */
-    private function assertAvailable(): void
-    {
-        if (! $this->activation->flagActive()) {
-            throw ExportRefused::because('feature_disabled');
-        }
-
-        if (! $this->gate->packageEntitled()) {
-            throw ExportRefused::because('package_not_entitled');
-        }
     }
 
     /**

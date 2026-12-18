@@ -187,8 +187,8 @@ final class VerifyOwnDocuments extends Command
             ->orderBy('d.modification_index')
             ->select([
                 'd.id', 'd.tenant_id', 'd.type', 'd.document_number', 'd.original_document_id', 'd.modification_index',
-                'd.net_total', 'd.tax_total', 'd.gross_total',
-                'r.type as root_type', 'r.tenant_id as root_tenant_id', 'r.net_total as root_net', 'r.tax_total as root_tax', 'r.gross_total as root_gross',
+                DB::raw('COALESCE(d.net_minor, d.net_total) as net_total'), DB::raw('COALESCE(d.tax_minor, d.tax_total) as tax_total'), DB::raw('COALESCE(d.gross_minor, d.gross_total) as gross_total'),
+                'r.type as root_type', 'r.tenant_id as root_tenant_id', DB::raw('COALESCE(r.net_minor, r.net_total) as root_net'), DB::raw('COALESCE(r.tax_minor, r.tax_total) as root_tax'), DB::raw('COALESCE(r.gross_minor, r.gross_total) as root_gross'),
             ])
             ->cursor();
 

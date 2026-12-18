@@ -163,3 +163,10 @@ Valódi NAV **tesztkörnyezet** (`api-test.onlineszamla.nav.gov.hu`), a Tulajdon
 - **Minták:** `NavKeys.vue` (oldalszerkezet, `useForm`, átirányítás és üzenet), `pos/Settings.vue` (`Checkbox`), `StatusBadge`, `Alert`, `ActionLink`. Új stílus nincs.
 - **Tesztek:** `ExchangeRate.dom.test.ts` (8), `ForeignCurrencyUiTest` (az oldal, az Inertia-űrlap, a lista prop-jai, a fordított hibaüzenet).
 - **Nincs kipróbálva:** böngészőben; az MNB- és EKB-árfolyamok tényleges betöltése az ütemezőből.
+
+## Felülvizsgálati javítócsomag (2.13.0)
+
+- **Kiállított bizonylat a lezárt tartalomból (M2):** az `InvoiceDataBuilder` a `HungarianInvoiceProfile::validateIssued()`-et hívja: csak szerkezeti ellenőrzés (`ForeignCurrencyRules::structuralViolations()`: pénznem, árfolyam, forrás és nap alakja, a forintos ÁFA egyezése), a bérlő élő állapotát (flag, árfolyam-nyilatkozat alapja) nem. Az élő szabály csak a kiállítás előtti `validate()`-ben van.
+- **Elutasított bejelentés újraküldése (M1):** `NavInvoiceReporter` megvalósítja a `SupersedesRejectedReports` képességet: a bizonylatszám korábbi `ABORTED` `NavTransaction`-jei `superseded` állapotúak lesznek, ezért a `prepare()` duplikáció-védelme (`already_rejected_by_authority`) nem utasítja el az újraküldést; a NAV `requestId` kérésenként új.
+- **Kapuk (K5, K7):** a `NavReportingGate` megszűnt: a beküldés, a lekérdezés és a helyreállítás flag- és csomagvesztés után is fut. A NAV-kulcskezelő (`NavKeyManager::MODULE`) és az árfolyam-beállítás (`ExchangeRateSettings::MODULE`) az `invoicing-hu` modulra, a bejövő számla kapu (`IncomingInvoiceGate::MODULE`) az `invoicing-nav-incoming` modulra kötött (a `PlanSeeder` az utóbbit az Üzlet és efölötti csomagokba sorolja).
+- **MNB-letöltés (A1):** `mnb_url` https, `max_response_bytes` 4 MiB, átirányítás tiltva (`insecure_url`, `response_too_large`).

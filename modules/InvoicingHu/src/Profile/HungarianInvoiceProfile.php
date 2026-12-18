@@ -100,8 +100,24 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile, T
 
     public function validate(DocumentDraft $draft): array
     {
+        return $this->violations($draft, true);
+    }
+
+    /**
+     * @return list<ProfileViolation>
+     */
+    public function validateIssued(DocumentDraft $draft): array
+    {
+        return $this->violations($draft, false);
+    }
+
+    /**
+     * @return list<ProfileViolation>
+     */
+    private function violations(DocumentDraft $draft, bool $live): array
+    {
         return [
-            ...$this->documentViolations($draft),
+            ...$this->documentViolations($draft, $live),
             ...$this->sellerViolations($draft),
             ...$this->buyerViolations($draft),
             ...$this->lineViolations($draft),
@@ -190,12 +206,12 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile, T
     /**
      * @return list<ProfileViolation>
      */
-    private function documentViolations(DocumentDraft $draft): array
+    private function documentViolations(DocumentDraft $draft, bool $live): array
     {
         $violations = [];
 
         if ($draft->currencyCode !== self::CURRENCY) {
-            $violations = [...$violations, ...$this->foreignCurrencyViolations($draft)];
+            $violations = [...$violations, ...$this->foreignCurrencyViolations($draft, $live)];
         } elseif ($draft->exchangeRate !== null) {
             $violations[] = new ProfileViolation('exchange_rate', 'not_allowed_for_tax_currency');
         }
@@ -234,13 +250,15 @@ final readonly class HungarianInvoiceProfile implements InvoiceCountryProfile, T
     /**
      * @return list<ProfileViolation>
      */
-    private function foreignCurrencyViolations(DocumentDraft $draft): array
+    private function foreignCurrencyViolations(DocumentDraft $draft, bool $live): array
     {
         if ($this->foreign === null) {
             return [new ProfileViolation('currency_code', 'foreign_currency_not_supported')];
         }
 
-        return ($this->foreign)()->violations($draft);
+        $rules = ($this->foreign)();
+
+        return $live ? $rules->violations($draft) : $rules->structuralViolations($draft);
     }
 
     /**

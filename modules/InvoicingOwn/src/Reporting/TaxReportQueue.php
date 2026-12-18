@@ -24,7 +24,7 @@ final readonly class TaxReportQueue
     public function assertMayOpen(InvoiceCountryProfile $profile, ?int $actorId): void
     {
         if ($profile->assurance() === CountryAssurance::TaxAuthorityReporting) {
-            $this->gate->assertMayQueue($actorId);
+            $this->gate->assertMayQueue($actorId, $profile->countryCode());
         }
     }
 
@@ -37,7 +37,7 @@ final readonly class TaxReportQueue
             return null;
         }
 
-        $this->gate->assertMayQueue($actorId);
+        $this->gate->assertMayQueue($actorId, $profile->countryCode());
 
         $parent = $document->original_document_id === null
             ? null

@@ -106,6 +106,7 @@ final readonly class OwnBrandingController
                 'logo_type_not_allowed' => __('invoicing-own::own.branding.errors.logo_type_not_allowed'),
                 'logo_dimensions_not_allowed' => __('invoicing-own::own.branding.errors.logo_dimensions_not_allowed'),
                 'footer_too_long' => __('invoicing-own::own.branding.errors.footer_too_long'),
+                'feature_disabled', 'package_not_entitled', 'not_authorized' => __('invoicing-own::own.branding.errors.not_permitted'),
                 default => __('invoicing-own::own.branding.errors.logo_unreadable'),
             },
         ]);

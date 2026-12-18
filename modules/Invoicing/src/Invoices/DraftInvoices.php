@@ -11,6 +11,7 @@ use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Money\RoundingRule;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
+use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Core\Contracts\Vat\VatCalculator;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
@@ -41,6 +42,7 @@ final readonly class DraftInvoices
         private TenantDirectory $tenants,
         private VatCalculator $vat,
         private VatRateResolver $vatRates,
+        private TenantTimezone $timezones,
     ) {}
 
     /**
@@ -128,7 +130,7 @@ final readonly class DraftInvoices
 
     private function today(): string
     {
-        return CarbonImmutable::now('Europe/Budapest')->toDateString();
+        return CarbonImmutable::now($this->timezones->current())->toDateString();
     }
 
     private function assertCanBeCorrected(Invoice $original, InvoiceType $correction): void

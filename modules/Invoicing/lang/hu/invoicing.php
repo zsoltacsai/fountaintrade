@@ -180,5 +180,7 @@ return [
             'retry_later' => 'Később újrapróbáljuk',
             'halted' => 'Leállítva, beavatkozás szükséges',
         ],
+        'retry' => 'Jelentés újraküldése',
+        'retry_confirm' => 'Újraküldöd a :number számla jelentését az adóhatóságnak?',
     ],
 ];

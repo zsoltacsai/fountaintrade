@@ -19,7 +19,7 @@ final class OwnInvoicerPlanTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const array MODULES = ['invoicing-own', 'invoicing-hu', 'invoicing-us'];
+    private const array MODULES = ['invoicing-own', 'invoicing-hu', 'invoicing-us', 'invoicing-uk'];
 
     private const array QUOTAS = [
         'starter' => 50,
@@ -174,8 +174,11 @@ final class OwnInvoicerPlanTest extends TestCase
 
         $migration = require database_path('../modules/Core/database/migrations/2027_01_02_100000_add_own_invoicer_to_core_plans.php');
         $migration->up();
+        $ukMigration = require database_path('../modules/Core/database/migrations/2027_01_08_100000_add_invoicing_uk_to_core_plans.php');
+        $ukMigration->up();
         $snapshot = DB::table('core_plans')->orderBy('id')->get()->all();
         $migration->up();
+        $ukMigration->up();
         $this->flushEntitlementCaches();
 
         $this->assertEquals($snapshot, DB::table('core_plans')->orderBy('id')->get()->all());
@@ -204,7 +207,7 @@ final class OwnInvoicerPlanTest extends TestCase
                 $plan->default_limits['invoice_emails_per_month'],
                 $slug->value,
             );
-            $this->assertSame(3, count(array_intersect($plan->default_modules, self::MODULES)));
+            $this->assertSame(4, count(array_intersect($plan->default_modules, self::MODULES)));
         }
 
         $this->assertEquals($customBefore, DB::table('core_plans')->where('id', $custom->id)->first());
@@ -244,6 +247,44 @@ final class OwnInvoicerPlanTest extends TestCase
             collect($afterUp)->firstWhere('slug', 'start'),
         );
         $this->assertNull(Plan::query()->where('slug', 'friend')->first());
+    }
+
+    public function test_the_united_kingdom_migration_adds_only_that_module_to_standard_plan_rows(): void
+    {
+        $custom = Plan::query()->create([
+            'slug' => 'comped-agency',
+            'name_hu' => 'Egyedi',
+            'name_en' => 'Custom',
+            'description_hu' => 'Egyedi csomag.',
+            'description_en' => 'Custom plan.',
+            'is_public' => false,
+            'sort_order' => 20,
+            'prices' => ['HUF' => 0],
+            'default_limits' => ['users' => 5],
+            'default_modules' => ['core', 'pos'],
+            'default_features' => [],
+            'included_addons' => [],
+        ]);
+
+        foreach (PlanSlug::cases() as $slug) {
+            $plan = Plan::query()->where('slug', $slug->value)->firstOrFail();
+            $plan->default_modules = array_values(array_diff($plan->default_modules, ['invoicing-uk']));
+            $plan->save();
+        }
+
+        $customBefore = DB::table('core_plans')->where('id', $custom->id)->first();
+        $migration = require database_path('../modules/Core/database/migrations/2027_01_08_100000_add_invoicing_uk_to_core_plans.php');
+        $migration->up();
+        $migration->up();
+        $migration->down();
+
+        foreach (PlanSlug::cases() as $slug) {
+            $plan = Plan::query()->where('slug', $slug->value)->firstOrFail();
+            $this->assertSame(1, count(array_keys($plan->default_modules, 'invoicing-uk', true)), $slug->value);
+            $this->assertContains('invoicing-own', $plan->default_modules);
+        }
+
+        $this->assertEquals($customBefore, DB::table('core_plans')->where('id', $custom->id)->first());
     }
 
     private function flushEntitlementCaches(): void

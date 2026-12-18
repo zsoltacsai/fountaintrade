@@ -240,3 +240,10 @@ A döntés: [`../../operations/owner-decisions.md`](../../operations/owner-decis
 - **Hibák:** az árfolyam hibaokai (`exchange_rate_unavailable`) a meglévő számla-hibasávban jelennek meg, ahogy eddig.
 - **Tesztek:** `InvoiceCurrencyFields.dom.test.ts`, `lib/foreignCurrency.test.ts`, `pages/invoicing/Index.dom.test.ts`, és az InvoicingHu `ForeignCurrencyUiTest`.
 - **Nincs kipróbálva:** böngészőben.
+
+## Felülvizsgálati javítócsomag (2.16.0)
+
+- **Szerződésváltozás (Architekt):** új képesség `Contracts\Country\SupersedesRejectedReports` (`supersedeRejected(int $tenantId, string $documentNumber): void`: az országmodul a bizonylat korábbi, elutasított beküldéseit „felváltottnak” jelöli, hogy az újraküldés új kérésként menjen); új, záró mező `TaxReportingStatus::$retryable` (alapérték `false`), a számlalista `tax_reporting.can_retry` jelzője ebből és a `invoicing.invoices.issue` jogosultságból áll elő.
+- **Bérlői időzóna (K3):** a `DraftInvoices`, a `RevertRejectedInvoice` és a `ResolveUncertainInvoice` a Core `TenantTimezone`-ból veszi a „mai” napot (a profil-szerződésnek nincs időzóna-metódusa).
+- **Bizonytalan számla (K2):** a `ResolveUncertainInvoice::revertToDraft` előbb egyeztet a szolgáltatóval; kiállított számlát nem enged piszkozatba (`alreadyIssued`). Ha a szolgáltató elérhetetlen, az operátor nyilatkozata alapján folytatódik.
+- **Forintos ÁFA (A4):** a `TaxCurrencyConverter` negatív célösszegnél a pozitív elosztás tükörképét adja, így a sztornó sorai pontosan ellentettjei az eredetinek.
