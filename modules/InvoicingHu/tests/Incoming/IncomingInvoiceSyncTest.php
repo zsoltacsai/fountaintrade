@@ -7,8 +7,10 @@ namespace FountainTrade\InvoicingHu\Tests\Incoming;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Features\FeatureScope;
 use FountainTrade\Invoicing\Contracts\NavSoftwareIdentifier;
+use FountainTrade\InvoicingHu\Incoming\IncomingInvoiceGate;
 use FountainTrade\InvoicingHu\Incoming\IncomingInvoiceSync;
 use FountainTrade\InvoicingHu\Incoming\IncomingPayloadStore;
 use FountainTrade\InvoicingHu\Incoming\IncomingSyncRefused;
@@ -347,6 +349,18 @@ final class IncomingInvoiceSyncTest extends TestCase
         $this->assertRefused(IncomingSyncRefused::ENVIRONMENT_UNAVAILABLE, fn () => $this->app->make(IncomingInvoiceSync::class)->sync($tenantId, IncomingInvoiceSync::BY_COMMAND));
         Http::assertNothingSent();
         $this->assertSame(0, IncomingSyncRun::query()->count());
+    }
+
+    public function test_a_seeded_business_plan_passes_the_package_gate_and_a_starter_plan_without_the_module_does_not(): void
+    {
+        [$business] = $this->incomingTenant();
+        $this->switchTenant($business);
+        $this->assertNull($this->app->make(IncomingInvoiceGate::class)->blocker($business));
+
+        [$starter] = $this->incomingTenant(entitled: false);
+        $this->switchTenant($starter);
+        $this->app->make(Entitlements::class)->assignPlanForTenant($starter, 'starter');
+        $this->assertSame(IncomingSyncRefused::PACKAGE_NOT_ENTITLED, $this->app->make(IncomingInvoiceGate::class)->blocker($starter));
     }
 
     public function test_the_feature_the_package_and_the_permission_are_checked_before_anything_is_sent(): void
