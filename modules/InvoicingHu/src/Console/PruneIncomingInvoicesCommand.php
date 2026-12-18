@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingHu\Console;
 
-use Carbon\CarbonImmutable;
+use FountainTrade\InvoicingHu\Incoming\IncomingInvoiceSync;
 use FountainTrade\InvoicingHu\Incoming\IncomingPayloadStore;
 use Illuminate\Console\Command;
 use Illuminate\Database\ConnectionInterface;
@@ -31,7 +31,7 @@ final class PruneIncomingInvoicesCommand extends Command
             return self::SUCCESS;
         }
 
-        $cutoff = CarbonImmutable::today()->subYears($years)->toDateString();
+        $cutoff = IncomingInvoiceSync::today()->subYears($years)->toDateString();
         $expired = static fn () => $database->table('invoicinghu_incoming_invoices')->where('issue_date', '<', $cutoff);
 
         if ($this->option('dry-run') === true) {
@@ -43,13 +43,11 @@ final class PruneIncomingInvoicesCommand extends Command
         $deleted = 0;
 
         do {
-            $rows = $expired()->orderBy('id')->limit(self::CHUNK_SIZE)->get(['id', 'raw_path']);
+            $rows = $expired()->orderBy('id')->limit(self::CHUNK_SIZE)->get(['id', 'tenant_id', 'raw_path']);
 
             if ($rows->isEmpty()) {
                 break;
             }
-
-            $ids = $rows->pluck('id')->all();
 
             foreach ($rows as $row) {
                 if (is_string($row->raw_path) && $row->raw_path !== '') {
@@ -57,12 +55,17 @@ final class PruneIncomingInvoicesCommand extends Command
                 }
             }
 
-            $database->transaction(function () use ($database, $ids): void {
-                $database->table('invoicinghu_incoming_invoice_lines')->whereIn('incoming_invoice_id', $ids)->delete();
-                $database->table('invoicinghu_incoming_vat_summary')->whereIn('incoming_invoice_id', $ids)->delete();
-                $database->table('invoicinghu_incoming_invoices')->whereIn('id', $ids)->delete();
-            });
-            $deleted += count($ids);
+            foreach ($rows->groupBy('tenant_id') as $tenantId => $tenantRows) {
+                $ids = $tenantRows->pluck('id')->all();
+
+                $database->transaction(function () use ($database, $tenantId, $ids): void {
+                    $database->table('invoicinghu_incoming_invoice_lines')->where('tenant_id', $tenantId)->whereIn('incoming_invoice_id', $ids)->delete();
+                    $database->table('invoicinghu_incoming_vat_summary')->where('tenant_id', $tenantId)->whereIn('incoming_invoice_id', $ids)->delete();
+                    $database->table('invoicinghu_incoming_invoices')->where('tenant_id', $tenantId)->whereIn('id', $ids)->delete();
+                });
+            }
+
+            $deleted += $rows->count();
         } while ($rows->count() === self::CHUNK_SIZE);
 
         $this->components->info(sprintf('Deleted %d incoming invoices issued before %s.', $deleted, $cutoff));

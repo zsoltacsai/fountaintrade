@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingHu\Tests\Incoming;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Features\FeatureScope;
 use FountainTrade\Invoicing\Contracts\NavSoftwareIdentifier;
 use FountainTrade\InvoicingHu\Incoming\IncomingInvoiceSync;
+use FountainTrade\InvoicingHu\Incoming\IncomingPayloadStore;
 use FountainTrade\InvoicingHu\Incoming\IncomingSyncRefused;
 use FountainTrade\InvoicingHu\Models\IncomingInvoice;
 use FountainTrade\InvoicingHu\Models\IncomingInvoiceLine;
@@ -18,10 +20,12 @@ use FountainTrade\InvoicingHu\Tests\Concerns\PreparesIncomingInvoices;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class IncomingInvoiceSyncTest extends TestCase
@@ -77,8 +81,14 @@ final class IncomingInvoiceSyncTest extends TestCase
         $this->assertStringStartsWith('tenants/'.$tenantId.'/invoicing-hu/incoming/', (string) $invoice->raw_path);
         $stored = Storage::disk('s3')->get((string) $invoice->raw_path);
         $this->assertIsString($stored);
-        $this->assertStringContainsString('<invoiceNumber>SZ-1</invoiceNumber>', (string) gzdecode($stored));
-        $this->assertSame(hash('sha256', (string) gzdecode($stored)), $invoice->raw_sha256);
+        $xml = $this->app->make(IncomingPayloadStore::class)->read((string) $invoice->raw_path);
+        $this->assertIsString($xml);
+        $this->assertStringContainsString('<invoiceNumber>SZ-1</invoiceNumber>', $xml);
+        $this->assertSame(hash('sha256', $xml), $invoice->raw_sha256);
+        $this->assertStringNotContainsString('SZ-1', $stored);
+        $this->assertStringNotContainsString('invoiceNumber', $stored);
+        $this->assertStringStartsNotWith("\x1f\x8b", $stored);
+        $this->assertSame($xml, gzdecode(Crypt::decryptString($stored)));
     }
 
     public function test_every_page_of_a_window_is_read_and_compressed_invoice_data_is_decoded(): void
@@ -128,6 +138,36 @@ final class IncomingInvoiceSyncTest extends TestCase
         $this->assertSame(3, IncomingInvoice::query()->count());
         $this->assertSame(3, IncomingInvoiceLine::query()->count());
         $this->assertSame('TRXCHANGED', IncomingInvoice::query()->where('invoice_number', 'SZ-2')->value('nav_transaction_id'));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function hungarianCalendarDays(): array
+    {
+        return [
+            'winter, after midnight in Budapest' => ['2026-12-18 23:30:00', '2026-12-19'],
+            'winter, before midnight in Budapest' => ['2026-12-18 22:30:00', '2026-12-18'],
+            'summer, one minute before midnight in Budapest' => ['2026-06-30 21:59:00', '2026-06-30'],
+            'summer, at midnight in Budapest' => ['2026-06-30 22:00:00', '2026-07-01'],
+            'autumn clock change day, just after local midnight' => ['2026-10-24 22:30:00', '2026-10-25'],
+            'autumn clock change day, late evening' => ['2026-10-25 22:30:00', '2026-10-25'],
+            'spring clock change day, just after local midnight' => ['2026-03-28 23:30:00', '2026-03-29'],
+            'spring clock change day, late evening' => ['2026-03-29 21:30:00', '2026-03-29'],
+        ];
+    }
+
+    #[DataProvider('hungarianCalendarDays')]
+    public function test_the_run_ends_on_the_hungarian_calendar_day_whatever_the_server_clock_says(string $now, string $expectedDay): void
+    {
+        [$tenantId, , $fake] = $this->incomingTenant();
+        $this->travelTo($now);
+
+        $this->incomingSync($tenantId);
+
+        $digests = $this->requestedOperations($fake, 'queryInvoiceDigest');
+        $this->assertSame($expectedDay, $this->between($digests[count($digests) - 1], 'dateTo'));
+        $this->assertSame(CarbonImmutable::parse($expectedDay)->subDays(90)->toDateString(), $this->between($digests[0], 'dateFrom'));
     }
 
     public function test_the_next_run_starts_two_days_before_the_end_of_the_last_successful_window(): void

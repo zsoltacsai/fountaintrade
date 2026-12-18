@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingHu\Incoming;
 
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -17,15 +18,32 @@ final readonly class IncomingPayloadStore
             return null;
         }
 
-        $path = sprintf('%s/%s.xml.gz', $this->directory($tenantId), hash('sha256', $environment."\0".$supplierTaxNumber."\0".$invoiceNumber));
+        $path = sprintf('%s/%s.xml.gz.enc', $this->directory($tenantId), hash('sha256', $environment."\0".$supplierTaxNumber."\0".$invoiceNumber));
 
         try {
-            $written = Storage::disk($this->disk())->put($path, $compressed, ['visibility' => 'private', 'ContentType' => 'application/gzip']);
+            $written = Storage::disk($this->disk())->put($path, Crypt::encryptString($compressed), ['visibility' => 'private', 'ContentType' => 'application/octet-stream']);
         } catch (Throwable) {
             return null;
         }
 
         return $written === true ? $path : null;
+    }
+
+    public function read(string $path): ?string
+    {
+        try {
+            $stored = Storage::disk($this->disk())->get($path);
+
+            if (! is_string($stored)) {
+                return null;
+            }
+
+            $xml = gzdecode(Crypt::decryptString($stored));
+        } catch (Throwable) {
+            return null;
+        }
+
+        return $xml === false ? null : $xml;
     }
 
     public function forget(string $path): void

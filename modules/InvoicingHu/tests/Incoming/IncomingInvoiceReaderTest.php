@@ -103,6 +103,48 @@ final class IncomingInvoiceReaderTest extends TestCase
     }
 
     /**
+     * @return array<string, array{string, string, int}>
+     */
+    public static function missingGrossAmounts(): array
+    {
+        return [
+            'classic binary float sum' => ['0.10', '0.20', 30],
+            'one more cent' => ['0.57', '0.01', 58],
+            'beyond float precision' => ['1000000000000000.10', '0.20', 100000000000000030],
+            'many digits' => ['123456789012345.67', '0.01', 12345678901234568],
+            'negative net' => ['-0.10', '-0.20', -30],
+            'mixed signs' => ['-0.30', '0.10', -20],
+        ];
+    }
+
+    #[DataProvider('missingGrossAmounts')]
+    public function test_a_missing_gross_amount_is_the_exact_decimal_sum_of_the_net_and_the_vat(string $net, string $vat, int $expectedGrossMinor): void
+    {
+        $xml = FakeNavOnlineInvoice::inboundXml([...$this->entry(), 'currency' => 'EUR'], [['description' => 'Díj', 'net' => '1.00', 'rate' => '0.2700']]);
+        $xml = (string) preg_replace('~<lineGrossAmountData>.*?</lineGrossAmountData>|<vatRateGrossData>.*?</vatRateGrossData>~s', '', $xml);
+        $xml = (string) preg_replace(['~<lineNetAmount>[^<]*</lineNetAmount>~', '~<lineVatAmount>[^<]*</lineVatAmount>~', '~<vatRateNetAmount>[^<]*</vatRateNetAmount>~', '~<vatRateVatAmount>[^<]*</vatRateVatAmount>~'], ['<lineNetAmount>'.$net.'</lineNetAmount>', '<lineVatAmount>'.$vat.'</lineVatAmount>', '<vatRateNetAmount>'.$net.'</vatRateNetAmount>', '<vatRateVatAmount>'.$vat.'</vatRateVatAmount>'], $xml);
+
+        $data = (new IncomingInvoiceReader)->read($xml);
+
+        $this->assertSame($expectedGrossMinor, $data->lines[0]->grossMinor);
+        $this->assertSame($expectedGrossMinor, $data->vatSummaries[0]->grossMinor);
+    }
+
+    public function test_a_missing_gross_amount_with_a_non_numeric_part_is_refused(): void
+    {
+        $xml = FakeNavOnlineInvoice::inboundXml($this->entry(), [['description' => 'Díj', 'net' => '1000.00', 'rate' => '0.2700']]);
+        $xml = (string) preg_replace('~<lineGrossAmountData>.*?</lineGrossAmountData>~s', '', $xml);
+        $xml = str_replace('<lineVatAmount>270.00</lineVatAmount>', '<lineVatAmount>1e3</lineVatAmount>', $xml);
+
+        try {
+            (new IncomingInvoiceReader)->read($xml);
+            $this->fail('The reader accepted a non numeric amount.');
+        } catch (IncomingInvoiceUnreadable $unreadable) {
+            $this->assertSame('amount_invalid', $unreadable->reason);
+        }
+    }
+
+    /**
      * @return array{number: string, supplier: string, supplierName: string, customer: string, issueDate: string, currency: string, original: string|null, modificationIndex: int|null}
      */
     private function entry(): array

@@ -113,7 +113,7 @@ final readonly class IncomingInvoiceReader
                 $label,
                 $this->minor($net, $currency),
                 $this->minor($vat, $currency),
-                $this->minor($gross ?? ($net !== null && $vat !== null ? (string) ((float) $net + (float) $vat) : null), $currency),
+                $this->minor($this->gross($gross, $net, $vat), $currency),
             );
         }
 
@@ -138,7 +138,7 @@ final readonly class IncomingInvoiceReader
                 $label,
                 $this->minor($net, $currency),
                 $this->minor($vat, $currency),
-                $this->minor($gross ?? ($net !== null && $vat !== null ? (string) ((float) $net + (float) $vat) : null), $currency),
+                $this->minor($this->gross($gross, $net, $vat), $currency),
             );
         }
 
@@ -167,6 +167,26 @@ final readonly class IncomingInvoiceReader
         }
 
         return [null, null];
+    }
+
+    private function gross(?string $gross, ?string $net, ?string $vat): ?string
+    {
+        if ($gross !== null || $net === null || $vat === null) {
+            return $gross;
+        }
+
+        $pattern = '/^-?\d+(?:\.(\d+))?$/D';
+
+        if (preg_match($pattern, $net, $netParts) !== 1 || preg_match($pattern, $vat, $vatParts) !== 1) {
+            throw new IncomingInvoiceUnreadable('amount_invalid');
+        }
+
+        /** @var numeric-string $left */
+        $left = $net;
+        /** @var numeric-string $right */
+        $right = $vat;
+
+        return bcadd($left, $right, max(strlen($netParts[1] ?? ''), strlen($vatParts[1] ?? '')));
     }
 
     private function minor(?string $amount, string $currency): int

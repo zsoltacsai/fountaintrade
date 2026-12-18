@@ -78,6 +78,36 @@ final class IncomingInvoiceLifecycleTest extends TestCase
         Storage::disk('s3')->assertExists($newPath);
     }
 
+    public function test_the_prune_command_deletes_each_tenants_expired_rows_and_leaves_the_other_tenants_rows_alone(): void
+    {
+        [$first, , $fake] = $this->incomingTenant();
+        $fake->addInbound(['number' => 'A-OLD', 'issueDate' => '2026-12-01']);
+        $fake->addInbound(['number' => 'A-NEW', 'issueDate' => '2026-12-02']);
+        $this->incomingSync($first);
+        [$second] = $this->incomingTenant(fake: $fake);
+        $this->incomingSync($second);
+        $this->assertSame(4, DB::table('invoicinghu_incoming_invoices')->count());
+
+        IncomingInvoice::query()->withoutGlobalScopes()->where('tenant_id', $first)->where('invoice_number', 'A-OLD')->update(['issue_date' => '2018-01-01']);
+        IncomingInvoice::query()->withoutGlobalScopes()->where('tenant_id', $second)->where('invoice_number', 'A-NEW')->update(['issue_date' => '2018-01-02']);
+        $keptIds = DB::table('invoicinghu_incoming_invoices')->where('issue_date', '>', '2020-01-01')->pluck('id')->all();
+        $this->assertCount(2, $keptIds);
+        $linesBefore = DB::table('invoicinghu_incoming_invoice_lines')->whereIn('incoming_invoice_id', $keptIds)->count();
+        $summariesBefore = DB::table('invoicinghu_incoming_vat_summary')->whereIn('incoming_invoice_id', $keptIds)->count();
+        $this->assertGreaterThan(0, $linesBefore);
+
+        $this->assertSame(0, Artisan::call(PruneIncomingInvoicesCommand::NAME));
+
+        $this->assertSame(2, DB::table('invoicinghu_incoming_invoices')->count());
+        $this->assertEqualsCanonicalizing($keptIds, DB::table('invoicinghu_incoming_invoices')->pluck('id')->all());
+        $this->assertSame($linesBefore, DB::table('invoicinghu_incoming_invoice_lines')->count());
+        $this->assertSame($summariesBefore, DB::table('invoicinghu_incoming_vat_summary')->count());
+        $this->assertSame(1, DB::table('invoicinghu_incoming_invoices')->where('tenant_id', $first)->count());
+        $this->assertSame(1, DB::table('invoicinghu_incoming_invoices')->where('tenant_id', $second)->count());
+        $this->assertGreaterThan(0, DB::table('invoicinghu_incoming_invoice_lines')->where('tenant_id', $first)->count());
+        $this->assertGreaterThan(0, DB::table('invoicinghu_incoming_invoice_lines')->where('tenant_id', $second)->count());
+    }
+
     public function test_the_retention_window_is_configurable_and_zero_disables_it(): void
     {
         [$tenantId, , $fake] = $this->incomingTenant();

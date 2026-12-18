@@ -31,7 +31,7 @@ final readonly class IncomingInvoicesController
     {
         $this->authorize($request, IncomingInvoiceGate::VIEW);
         $filters = $request->validated();
-        $query = IncomingInvoice::query()->orderByDesc('issue_date')->orderByDesc('id');
+        $query = IncomingInvoice::query()->where('tenant_id', $this->tenantId())->orderByDesc('issue_date')->orderByDesc('id');
 
         if (is_string($filters['q'] ?? null) && $filters['q'] !== '') {
             $term = '%'.addcslashes($filters['q'], '%_\\').'%';
@@ -65,7 +65,14 @@ final readonly class IncomingInvoicesController
     public function show(Request $request, int $incomingInvoice): JsonResponse
     {
         $this->authorize($request, IncomingInvoiceGate::VIEW);
-        $invoice = IncomingInvoice::query()->with(['lines', 'vatSummaries'])->find($incomingInvoice);
+        $tenantId = $this->tenantId();
+        $invoice = IncomingInvoice::query()
+            ->where('tenant_id', $tenantId)
+            ->with([
+                'lines' => static fn ($query) => $query->where('tenant_id', $tenantId),
+                'vatSummaries' => static fn ($query) => $query->where('tenant_id', $tenantId),
+            ])
+            ->find($incomingInvoice);
         abort_if($invoice === null, 404);
 
         return response()->json(['data' => [
@@ -120,8 +127,8 @@ final readonly class IncomingInvoicesController
 
             if (is_string($from) || is_string($to)) {
                 IncomingSyncWindows::between(
-                    is_string($from) ? CarbonImmutable::parse($from) : $this->sync->nextStart($environment, CarbonImmutable::today()),
-                    is_string($to) ? CarbonImmutable::parse($to) : CarbonImmutable::today(),
+                    is_string($from) ? CarbonImmutable::parse($from) : $this->sync->nextStart($environment, IncomingInvoiceSync::today()),
+                    is_string($to) ? CarbonImmutable::parse($to) : IncomingInvoiceSync::today(),
                 );
             }
         } catch (IncomingSyncRefused $refused) {

@@ -84,7 +84,7 @@ final readonly class IncomingInvoiceSync
     {
         $environment = $this->assertReady($tenantId, $actor);
         $credentials = $this->credentials($environment);
-        $today = CarbonImmutable::today();
+        $today = self::today();
         $end = $to === null || $to->startOfDay()->gt($today) ? $today : $to->startOfDay();
         $start = $from ?? $this->nextStart($environment, $today);
         $windows = IncomingSyncWindows::between($start, $end, $this->setting('window_days', IncomingSyncWindows::MAX_WINDOW_DAYS));
@@ -104,6 +104,11 @@ final readonly class IncomingInvoiceSync
         $this->record($tenantId, $environment, $initiatedBy, $actor, $result);
 
         return $result;
+    }
+
+    public static function today(): CarbonImmutable
+    {
+        return CarbonImmutable::parse(CarbonImmutable::now('Europe/Budapest')->toDateString());
     }
 
     public function nextStart(NavEnvironment $environment, CarbonImmutable $today): CarbonImmutable
@@ -165,7 +170,7 @@ final readonly class IncomingInvoiceSync
             'invoices' => IncomingInvoice::query()->where('environment', $environment->value)->count(),
             'pending_details' => IncomingInvoice::query()->where('environment', $environment->value)->whereNull('details_fetched_at')->count(),
             'unreadable' => IncomingInvoice::query()->where('environment', $environment->value)->whereNotNull('unreadable_reason')->count(),
-            'next_start' => $this->nextStart($environment, CarbonImmutable::today())->toDateString(),
+            'next_start' => $this->nextStart($environment, self::today())->toDateString(),
             'last_ok_at' => is_string($lastOk) ? CarbonImmutable::parse($lastOk)->toIso8601String() : null,
             'runs' => $runs,
         ];
