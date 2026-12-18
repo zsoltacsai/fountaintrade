@@ -15,10 +15,5 @@ return new class extends Migration
         });
     }
 
-    public function down(): void
-    {
-        Schema::table('invoicing_invoices', function (Blueprint $table): void {
-            $table->dropColumn('buyer_state');
-        });
-    }
+    public function down(): void {}
 };
