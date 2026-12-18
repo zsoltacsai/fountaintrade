@@ -84,7 +84,7 @@ publish_release() {
 @test "a directory that is not a git checkout is refused" {
     mkdir -p "$BATS_TEST_TMPDIR/plain"
 
-    run bootstrap sync 1.1.0 --project-dir "$BATS_TEST_TMPDIR/plain"
+    run bootstrap sync 1.1.0 --source git --project-dir "$BATS_TEST_TMPDIR/plain"
 
     [ "$status" -eq 1 ]
     [[ $output == *"is not a git checkout"* ]]

@@ -324,3 +324,68 @@ project_copy() {
     [ "$status" -eq 1 ]
     [[ $output == *"without whitespace or control characters"* ]]
 }
+
+@test "status says the update agent is running when its unit is enabled and active" {
+    run bootstrap install
+    run bootstrap status
+
+    [ "$status" -eq 0 ]
+    [[ $output == *"update agent: running (ft-deploy-agent.service is enabled, active)"* ]]
+}
+
+@test "status says the update agent is not running when it was installed with --no-enable, and how to start it" {
+    run bootstrap install --no-enable
+    export STUB_UNIT_STATE=disabled STUB_UNIT_ACTIVE=inactive
+
+    run bootstrap status
+
+    [ "$status" -eq 0 ]
+    [[ $output == *"update agent: NOT RUNNING (ft-deploy-agent.service: disabled, inactive)"* ]]
+    [[ $output == *"systemctl enable --now ft-deploy-agent.service"* ]]
+}
+
+@test "status reports an agent whose unit is not installed" {
+    run bootstrap status
+
+    [[ $output == *"update agent: NOT RUNNING (ft-deploy-agent.service: missing, "* ]]
+}
+
+@test "status does not start or enable anything" {
+    run bootstrap install --no-enable
+    export STUB_UNIT_STATE=disabled STUB_UNIT_ACTIVE=inactive
+    : >"$STUB_LOG"
+
+    run bootstrap status
+
+    ! grep -qE '^systemctl (enable|start|restart|try-restart)' "$STUB_LOG"
+}
+
+@test "check-env warns about an agent that is not running without failing" {
+    run bootstrap secrets
+    target=$FT_ROOT/etc/fountaintrade/app.env
+    for variable in APP_URL AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION AWS_BUCKET AWS_ENDPOINT UPDATE_REQUEST_SIGNING_KEY; do
+        sed -i "s#^$variable=.*#$variable=value#" "$target"
+    done
+    export STUB_UNIT_STATE=disabled STUB_UNIT_ACTIVE=inactive
+
+    run bootstrap check-env
+
+    [ "$status" -eq 0 ]
+    [[ $output == *"warn  the update agent ft-deploy-agent.service is not enabled and running"* ]]
+    [[ $output == *"no update agent heartbeat"* ]]
+}
+
+@test "check-env stays silent about the agent when it runs" {
+    run bootstrap install
+    sed -i "s#ghcr.io/OWNER/#ghcr.io/acme/#; s#github.com/OWNER/#github.com/acme/#; s#=OWNER/#=acme/#" "$FT_ROOT/etc/fountaintrade/deploy.env"
+    run bootstrap secrets
+    target=$FT_ROOT/etc/fountaintrade/app.env
+    for variable in APP_URL AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION AWS_BUCKET AWS_ENDPOINT UPDATE_REQUEST_SIGNING_KEY; do
+        sed -i "s#^$variable=.*#$variable=value#" "$target"
+    done
+
+    run bootstrap check-env
+
+    [ "$status" -eq 0 ]
+    [[ $output != *"update agent"* ]]
+}

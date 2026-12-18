@@ -26,6 +26,14 @@ case ${1:-} in
         [[ ${STUB_NO_DAEMON:-0} != 1 ]]
         exit
         ;;
+    login)
+        cat >"${STUB_LOGIN_STDIN:-/dev/null}"
+        if [[ -n ${STUB_LOGIN_FAIL:-} ]]; then
+            printf 'Error response from daemon: denied\n' >&2
+            exit 1
+        fi
+        exit 0
+        ;;
     run)
         letsencrypt=""
         domain=""
