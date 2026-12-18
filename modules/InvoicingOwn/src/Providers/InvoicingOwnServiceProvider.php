@@ -8,10 +8,14 @@ use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportingStatusDirectory;
 use FountainTrade\Invoicing\Events\NavTechnicalUserCredentialsChanged;
 use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
+use FountainTrade\InvoicingOwn\Console\CheckReportingDeadlines;
 use FountainTrade\InvoicingOwn\Console\CompleteOwnPdfs;
 use FountainTrade\InvoicingOwn\Console\ProcessTaxReports;
 use FountainTrade\InvoicingOwn\Console\PruneOwnExports;
 use FountainTrade\InvoicingOwn\Console\VerifyOwnDocuments;
+use FountainTrade\InvoicingOwn\Contracts\IssuanceDeadlineHealth;
+use FountainTrade\InvoicingOwn\Deadlines\EloquentIssuanceDeadlineHealth;
+use FountainTrade\InvoicingOwn\Deadlines\IssuanceBlock;
 use FountainTrade\InvoicingOwn\Documents\IssueOwnDocument;
 use FountainTrade\InvoicingOwn\Documents\OwnDocumentWriter;
 use FountainTrade\InvoicingOwn\Lifecycle\OwnInvoicingDataPurger;
@@ -37,6 +41,8 @@ final class InvoicingOwnServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/invoicing-own.php', 'invoicing-own');
         $this->app->scoped(OwnInvoicerActivation::class);
         $this->app->scoped(OwnInvoiceQuota::class);
+        $this->app->scoped(IssuanceBlock::class);
+        $this->app->bind(IssuanceDeadlineHealth::class, EloquentIssuanceDeadlineHealth::class);
         $this->app->scoped(OwnInvoiceProvider::class);
         $this->app->scoped(OwnSeriesManager::class);
         $this->app->scoped(OwnDocumentWriter::class);
@@ -69,12 +75,13 @@ final class InvoicingOwnServiceProvider extends ServiceProvider
         ]);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([VerifyOwnDocuments::class, CompleteOwnPdfs::class, ProcessTaxReports::class, PruneOwnExports::class]);
+            $this->commands([VerifyOwnDocuments::class, CompleteOwnPdfs::class, ProcessTaxReports::class, PruneOwnExports::class, CheckReportingDeadlines::class]);
         }
 
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(CompleteOwnPdfs::NAME)->everyFiveMinutes()->withoutOverlapping(10);
             $schedule->command(ProcessTaxReports::NAME)->everyMinute()->withoutOverlapping(5);
+            $schedule->command(CheckReportingDeadlines::NAME)->everyFiveMinutes()->withoutOverlapping(10);
             $schedule->command(PruneOwnExports::NAME)->dailyAt('03:30')->withoutOverlapping(30);
         });
 

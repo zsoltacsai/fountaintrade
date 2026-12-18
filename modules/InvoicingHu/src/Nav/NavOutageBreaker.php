@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingHu\Nav;
 
+use Carbon\CarbonImmutable;
+use FountainTrade\Invoicing\Contracts\Country\AuthorityOutage;
 use FountainTrade\Invoicing\Contracts\NavEnvironment;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -13,6 +15,22 @@ final readonly class NavOutageBreaker
     public const string MAINTENANCE_MODE = 'MAINTENANCE_MODE';
 
     private const int OPEN_TTL_SECONDS = 86400;
+
+    public function __construct(private NavOutageLog $log) {}
+
+    /**
+     * @return list<AuthorityOutage>
+     */
+    public function outagesSince(NavEnvironment $environment, int $tenantId, CarbonImmutable $since): array
+    {
+        return $this->log->since(
+            $environment,
+            $tenantId,
+            $since,
+            fn (string $scope): bool => Cache::has($this->key($scope, 'open')),
+            CarbonImmutable::now(),
+        );
+    }
 
     public function allows(NavEnvironment $environment, int $tenantId): bool
     {
@@ -79,6 +97,7 @@ final readonly class NavOutageBreaker
         }
 
         Cache::put($this->key($scope, 'probe'), 1, $this->setting('probe_seconds', 30));
+        $this->log->started($environment, $tenantId, $scope, CarbonImmutable::now());
         Log::error('invoicing_hu.nav.outage_started', ['environment' => $environment->value, 'scope' => $tenantId === null ? 'platform' : 'tenant', 'tenant_id' => $tenantId, 'code' => $call->errorCode]);
     }
 
@@ -92,6 +111,7 @@ final readonly class NavOutageBreaker
         }
 
         Cache::forget($this->key($scope, 'probe'));
+        $this->log->ended($scope, CarbonImmutable::now());
         Log::notice('invoicing_hu.nav.outage_ended', [
             'environment' => $environment->value,
             'scope' => $tenantId === null ? 'platform' : 'tenant',

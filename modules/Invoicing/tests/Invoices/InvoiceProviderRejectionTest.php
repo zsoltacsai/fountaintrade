@@ -54,6 +54,7 @@ final class InvoiceProviderRejectionTest extends TestCase
         ));
         $this->app->instance(VatRateResolver::class, $rates);
         FakeInvoiceProvider::$ready = true;
+        FakeInvoiceProvider::$issuanceBlocked = false;
         FakeInvoiceProvider::$issueResult = null;
         FakeInvoiceProvider::$issueFailure = null;
         FakeInvoiceProvider::$whileIssuing = null;
@@ -65,6 +66,23 @@ final class InvoiceProviderRejectionTest extends TestCase
         FakeInvoiceProvider::$issueCalls = 0;
         config(['invoicing.providers.fake' => FakeInvoiceProvider::class]);
         Queue::fake();
+    }
+
+    public function test_a_provider_that_blocks_issuing_gives_a_422_with_the_blocking_message_and_leaves_the_draft_untouched(): void
+    {
+        [$manager, $invoice] = $this->draftInvoice();
+        FakeInvoiceProvider::$issuanceBlocked = true;
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12))])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['invoice'])
+            ->assertJsonPath('errors.invoice.0', __('invoicing::invoicing.errors.issuance_blocked'));
+
+        $invoice->refresh();
+        $this->assertSame(InvoiceStatus::Draft, $invoice->status);
+        $this->assertNull($invoice->operation_key);
+        $this->assertSame(0, FakeInvoiceProvider::$issueCalls);
     }
 
     public function test_a_definitive_provider_rejection_returns_the_invoice_to_a_reissuable_draft_and_logs_a_reference(): void

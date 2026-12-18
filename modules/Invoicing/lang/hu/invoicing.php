@@ -133,6 +133,7 @@ return [
         'pdf_already_stored' => 'Ehhez a számlához már tartozik egy PDF.',
         'missing_seller_profile' => 'A számla kiállításához teljes eladói számlázási profil szükséges.',
         'provider_unavailable' => 'Ehhez a munkaterülethez nincs számlázó szolgáltató beállítva.',
+        'issuance_blocked' => 'Új számla most nem állítható ki: korábbi számlák több mint 24 órája nem jutottak el az adóhatósághoz a mi vagy a te oldaladon lévő hiba miatt. Sztornó és módosító számla továbbra is kiállítható. Hárítsd el a jelzett hibát; a kiállítás a számlák beküldése után magától újraindul.',
         'foreign_currency_unavailable' => 'A kért pénznemmel nem állítható ki számla: a külföldi pénznem nincs engedélyezve vagy nem támogatott.',
         'exchange_rate_unavailable' => 'A számlához nem állapítható meg az árfolyam: :cause',
         'exchange_rate_causes' => [

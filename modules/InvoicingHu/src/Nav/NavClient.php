@@ -17,13 +17,24 @@ use XMLWriter;
 
 final readonly class NavClient
 {
-    private const int TIMEOUT_SECONDS = 15;
+    public const int BASE_TIMEOUT_SECONDS = 15;
+
+    public const int MAX_TIMEOUT_SECONDS = 60;
+
+    public const int EXTRA_SECONDS_PER_MEBIBYTE = 2;
 
     private const int CONNECT_TIMEOUT_SECONDS = 5;
 
     private const int MAX_RESPONSE_BYTES = 1048576;
 
     public function __construct(private NavSoftware $software, private NavThrottle $throttle) {}
+
+    public static function timeoutFor(int $requestBytes): int
+    {
+        $extra = intdiv(max(0, $requestBytes), 1048576) * self::EXTRA_SECONDS_PER_MEBIBYTE;
+
+        return min(self::MAX_TIMEOUT_SECONDS, self::BASE_TIMEOUT_SECONDS + $extra);
+    }
 
     public function tokenExchange(NavEnvironment $environment, NavTechnicalUserCredentials $credentials): NavTokenResult
     {
@@ -356,7 +367,7 @@ final readonly class NavClient
                 ->withBody($payload, 'application/xml; charset=UTF-8')
                 ->withOptions(['allow_redirects' => false])
                 ->connectTimeout(self::CONNECT_TIMEOUT_SECONDS)
-                ->timeout(self::TIMEOUT_SECONDS)
+                ->timeout(self::timeoutFor(strlen($payload)))
                 ->post($url);
         } catch (Throwable) {
             return [$this->unreachable($requestId), null];

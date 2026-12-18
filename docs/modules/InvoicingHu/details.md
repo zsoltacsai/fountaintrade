@@ -106,3 +106,9 @@ Valódi NAV **tesztkörnyezet** (`api-test.onlineszamla.nav.gov.hu`), a Tulajdon
 - OI11 elkészült (lásd „Mérések”); a `readiness()` `reporting_not_available` jelzése az éles beüzemelésig marad. Az `invoicing-nav-incoming` saját `tokenExchange` megvalósításának egyesítése az OI7 kliensével az SZ9 dolga (modulhatár: nem hivatkozhatnak egymásra).
 - SZ7 csomagbeosztás Tulajdonosi döntés után.
 - Az `HungarianIssuanceAdvisor` bekötése és a figyelmeztetések megjelenítése.
+
+## NAV-kimaradás napló és időkorlát (OI18)
+
+- A `NavOutageBreaker` a megszakító nyitásakor és zárásakor tartósan naplóz az `invoicinghu_nav_outages` táblába (környezet, bérlő vagy platform-hatókör, kezdet, vég; bővítő migráció). A gyorsítótár-kulcs 24 óra után lejár; az ilyen nyitott sort a `NavOutageBreaker::outagesSince()` olvasáskor a pillanatnyi idővel lezárja. A `NavInvoiceReporter::outagesSince()` a bérlő környezetének kimaradásait adja (a platformszintű karbantartás minden bérlőnek).
+- A kimaradásokat az InvoicingOwn határidő-figyelője kérdezi a `ReportsAuthorityOutages` szerződésen át; a Hu modul nem tud a figyelőről.
+- **Időkorlát (M15):** a NAV-kérés időkorlátja `NavClient::timeoutFor(kérés bájtjai)`: 15 s alap, minden teljes MiB után +2 s, legfeljebb 60 s. Az 5000 soros `manageInvoice` mért válaszideje 11,5 s volt (a kérés kb. 10 MiB), az új korlát rá 35 s. A kis kérések (tokenExchange, lekérdezések, tipikus számla) korlátja változatlanul 15 s. A kötegelés (≤ 100 számla kérésenként) az OI20 mérése után dől el. Nincs kipróbálva: valódi NAV a nagy kérésre az új korláttal (csak a függvény és a hamis NAV teszt fedi).

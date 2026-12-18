@@ -7,6 +7,7 @@ namespace FountainTrade\InvoicingHu\Reporting;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Invoicing\Contracts\Country\IssuedDocumentData;
+use FountainTrade\Invoicing\Contracts\Country\ReportsAuthorityOutages;
 use FountainTrade\Invoicing\Contracts\Country\TaxAuthorityReporter;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportNotSent;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportNotSentReason;
@@ -35,7 +36,7 @@ use FountainTrade\InvoicingHu\Nav\Xml\InvoiceDataUnbuildable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
-final readonly class NavInvoiceReporter implements TaxAuthorityReporter
+final readonly class NavInvoiceReporter implements ReportsAuthorityOutages, TaxAuthorityReporter
 {
     public const int RECOVERY_WAIT_SECONDS = 300;
 
@@ -61,6 +62,11 @@ final readonly class NavInvoiceReporter implements TaxAuthorityReporter
         private InvoiceDataBuilder $builder,
         private NavPayloadStore $payloads,
     ) {}
+
+    public function outagesSince(int $tenantId, CarbonImmutable $since): array
+    {
+        return $this->breaker->outagesSince($this->environments->for($tenantId), $tenantId, $since);
+    }
 
     public function submit(IssuedDocumentData $document): TaxReportReceipt
     {

@@ -22,6 +22,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $default_appearance
  * @property string|null $footer_text
  * @property string|null $logo_sha256
+ * @property CarbonImmutable|null $issuance_blocked_at
+ * @property string|null $issuance_block_reason
  */
 final class OwnInvoicingSetting extends Model
 {
@@ -53,6 +55,7 @@ final class OwnInvoicingSetting extends Model
         return [
             'activated_at' => 'immutable_datetime',
             'deactivated_at' => 'immutable_datetime',
+            'issuance_blocked_at' => 'immutable_datetime',
             'declarations' => 'array',
         ];
     }

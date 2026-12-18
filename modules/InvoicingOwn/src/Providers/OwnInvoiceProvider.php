@@ -6,6 +6,7 @@ namespace FountainTrade\InvoicingOwn\Providers;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfileRegistry;
+use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoicePdfStore;
@@ -19,6 +20,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
+use FountainTrade\InvoicingOwn\Deadlines\IssuanceBlock;
 use FountainTrade\InvoicingOwn\Documents\IssueOwnDocument;
 use FountainTrade\InvoicingOwn\Documents\OwnIssueRefused;
 use FountainTrade\InvoicingOwn\Models\OwnDocument;
@@ -40,6 +42,7 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
         private InvoicePdfStore $store,
         private InvoiceCountryProfileRegistry $profiles,
         private OwnIssuanceGate $gate,
+        private IssuanceBlock $block,
     ) {}
 
     public function code(): string
@@ -76,6 +79,10 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
             return $original !== null && $this->derivedReady($invoice, $this->typeOf($operation), $original);
         }
 
+        if ($this->block->active()) {
+            throw InvalidInvoice::issuanceBlocked();
+        }
+
         return $this->issuanceReady()
             && $invoice->seller?->countryCode === $this->activation->settings()?->profile_country_code;
     }
@@ -86,7 +93,7 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
             throw InvoiceProviderRejected::because('invalid_invoice_state');
         }
 
-        $existing = OwnDocument::query()->where('operation_key', $operationKey)->first();
+        $existing = OwnDocument::query()->where('tenant_id', $invoice->tenantId)->where('operation_key', $operationKey)->first();
 
         if ($existing === null) {
             $this->assertEntitled($invoice);
@@ -94,6 +101,10 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
 
         if ($existing === null && ! $this->issuanceReady()) {
             throw InvoiceProviderRejected::because('own_issuance_not_ready');
+        }
+
+        if ($existing === null && $this->block->active()) {
+            throw InvoiceProviderRejected::because('issuance_blocked');
         }
 
         return $this->issueAndRender($invoice, $operationKey, null);
@@ -203,7 +214,7 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
             throw InvoiceProviderRejected::because('invalid_invoice_state');
         }
 
-        $existing = OwnDocument::query()->where('operation_key', $operationKey)->first();
+        $existing = OwnDocument::query()->where('tenant_id', $invoice->tenantId)->where('operation_key', $operationKey)->first();
 
         if ($existing === null) {
             $this->assertEntitled($invoice);

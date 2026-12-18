@@ -407,7 +407,7 @@ A hibakódok zárt listája szándékosan nincs a sémában (a NAV bővítheti: 
 
 - **NAV-oldali kimaradás** alatt a kiállítás **nem áll le**: a számlák kiállíthatók, a beküldés a megszűnés után 24 órán belül megtörténik (F2, 13/B. § (3)); a kimaradást a platform egyetlen, közös megszakítója (circuit breaker) érzékeli, hogy ne minden bérlő külön próbálkozzon.
 - **`halted`** állapotból a bérlő a kulcsok javításával és sikeres `tokenExchange` próbával lép ki; a függő sorok ezután maguktól kimennek.
-- A küszöbök konfigurálhatók (`config/invoicing-hu.php`), érvénytelen érték esetén fail-closed (a `ft:preflight` FAIL-t ad).
+- A küszöbök konfigurálhatók (OI18: `invoicing-own.deadlines` az InvoicingOwn modulban, mert a figyelő országfüggetlen), érvénytelen érték esetén fail-closed (a `ft:preflight` FAIL-t ad). Megvalósítás és a pontos szabályok: [`docs/modules/InvoicingOwn/details.md`](../../InvoicingOwn/details.md) „Határidő-figyelő és kiállítás-tiltás (OI18)”.
 - Hogy a saját oldali hiba hány óra után tiltsa az új kiállítást, jogi megítélést is kér (a számlakibocsátási kötelezettség attól még fennáll): TD13.
 
 ### 7.9 Az XML tartalma (OI8, OI13)
