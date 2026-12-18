@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Catalog\Http\Controllers;
 
+use FountainTrade\Catalog\Contracts\ProductImageSize;
 use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Services\ProductImages;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
@@ -20,21 +21,28 @@ final readonly class ChannelProductImageController
             abort(404);
         }
 
+        $imageSize = ProductImageSize::tryFrom($size);
+
+        if ($imageSize === null) {
+            abort(404);
+        }
+
         $productId = (int) $product;
+        $tenantId = (int) $tenant;
 
         try {
-            $stream = Product::forTenant((int) $tenant, function () use ($productId, $version, $size) {
+            $stream = Product::forTenant($tenantId, function () use ($tenantId, $productId, $version, $imageSize) {
                 if (! $this->entitlements->hasModule('catalog')) {
                     return null;
                 }
 
-                $model = Product::query()->whereKey($productId)->first();
+                $model = Product::query()->where('tenant_id', $tenantId)->withoutTrashed()->whereKey($productId)->first();
 
                 if ($model === null || $model->image_version !== $version) {
                     return null;
                 }
 
-                return $this->images->stream($model, $size);
+                return $this->images->stream($model, $imageSize->value);
             });
         } catch (MissingTenantContext) {
             $stream = null;

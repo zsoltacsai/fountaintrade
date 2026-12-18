@@ -18,6 +18,7 @@ use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
@@ -239,6 +240,43 @@ final class ProductImageSourceTest extends TestCase
             'size' => 'thumb',
         ]);
         $this->get($huge)->assertNotFound();
+    }
+
+    public function test_a_validly_signed_url_with_an_unknown_size_or_version_is_not_found(): void
+    {
+        $product = $this->productWithImage($this->tenantId);
+
+        foreach ([['size' => 'huge', 'version' => $product->image_version], ['size' => 'thumb', 'version' => 'zzzz'], ['size' => 'THUMB', 'version' => $product->image_version]] as $override) {
+            $url = URL::temporarySignedRoute('catalog.channel-images.show', now()->addMinutes(5), [
+                'tenant' => $this->tenantId,
+                'product' => $product->id,
+                ...$override,
+            ]);
+
+            $this->get($url)->assertNotFound();
+        }
+    }
+
+    public function test_the_contract_filters_by_tenant_id_explicitly_even_without_the_global_scope(): void
+    {
+        [$otherTenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $foreign = $this->productWithImage($otherTenantId);
+
+        $this->assertNull($this->source->temporaryUrl($foreign->id, ProductImageSize::Original));
+        $this->assertNull($this->source->open($foreign->id, ProductImageSize::Original));
+
+        $queries = [];
+        DB::listen(static function ($query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+        $this->source->temporaryUrl($foreign->id, ProductImageSize::Original);
+
+        $productQueries = array_values(array_filter($queries, static fn (string $sql): bool => str_contains($sql, 'catalog_products')));
+        $this->assertNotEmpty($productQueries);
+
+        foreach ($productQueries as $sql) {
+            $this->assertGreaterThanOrEqual(2, substr_count($sql, 'tenant_id'));
+        }
     }
 
     public function test_a_tenant_without_the_catalog_module_gets_a_typed_error_and_no_image(): void

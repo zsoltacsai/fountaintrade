@@ -12,6 +12,8 @@ use FountainTrade\Catalog\Contracts\ProductImageUrl;
 use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Services\ProductImages;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
+use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Support\Facades\URL;
 
 final readonly class EloquentProductImageSource implements ProductImageSource
@@ -21,6 +23,7 @@ final readonly class EloquentProductImageSource implements ProductImageSource
     public function __construct(
         private ProductImages $images,
         private Entitlements $entitlements,
+        private TenantContext $tenantContext,
     ) {}
 
     public function temporaryUrl(int|string $productId, ProductImageSize $size): ?ProductImageUrl
@@ -76,7 +79,17 @@ final readonly class EloquentProductImageSource implements ProductImageSource
             return null;
         }
 
-        $product = Product::query()->whereKey((int) $productId)->first();
+        $tenantId = $this->tenantContext->currentTenantId();
+
+        if ($tenantId === null || $tenantId === '') {
+            throw MissingTenantContext::forModel(Product::class);
+        }
+
+        $product = Product::query()
+            ->where('tenant_id', (int) $tenantId)
+            ->withoutTrashed()
+            ->whereKey((int) $productId)
+            ->first();
 
         return $product === null || $product->image_version === null ? null : $product;
     }
