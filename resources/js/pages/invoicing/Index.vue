@@ -27,6 +27,7 @@ import PageContainer from '@/components/PageContainer.vue';
 import ActionLink from '@/components/ActionLink.vue';
 import ActionLinkBar from '@/components/ActionLinkBar.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
+import InvoiceDeliveryDialog from '@/components/invoicing/InvoiceDeliveryDialog.vue';
 
 type InvoiceLine = {
     id: number;
@@ -96,6 +97,7 @@ const props = defineProps<{
     canManage: boolean;
     canIssue: boolean;
     canSend: boolean;
+    deliveryEmailEnabled: boolean;
     billingoSettingsUrl: string | null;
     navIncomingSettingsUrl: string | null;
     receiptDataSettingsUrl: string | null;
@@ -415,6 +417,8 @@ const issueInvoice = (invoice: Invoice): void => {
         { preserveScroll: true },
     );
 };
+
+const deliveryInvoice = ref<Invoice | null>(null);
 
 const reconcileInvoice = (invoice: Invoice): void => {
     if (invoice.status !== 'uncertain') {
@@ -1291,6 +1295,20 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                         {{ t('invoicing::invoicing.form.pdf') }}
                                     </a>
                                 </Button>
+                                <Button
+                                    v-if="
+                                        deliveryEmailEnabled &&
+                                        invoice.status === 'issued' &&
+                                        invoice.has_pdf
+                                    "
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    data-test="invoice-email"
+                                    @click="deliveryInvoice = invoice"
+                                >
+                                    {{ t('invoicing::delivery.ui.action') }}
+                                </Button>
                                 <template v-if="canManage || canIssue">
                                     <Button
                                         v-if="
@@ -1404,6 +1422,17 @@ const reconcileInvoice = (invoice: Invoice): void => {
                 </TableBody>
             </Table>
         </PageSection>
+
+        <InvoiceDeliveryDialog
+            v-if="deliveryEmailEnabled"
+            :invoice-id="deliveryInvoice?.id ?? null"
+            :invoice-number="
+                deliveryInvoice?.invoice_number ??
+                String(deliveryInvoice?.id ?? '')
+            "
+            :can-send="canSend"
+            @close="deliveryInvoice = null"
+        />
 
         <nav
             v-if="pagination.last_page > 1"

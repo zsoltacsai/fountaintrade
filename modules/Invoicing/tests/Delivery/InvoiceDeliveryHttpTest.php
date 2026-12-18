@@ -22,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
+use Inertia\Testing\AssertableInertia as Assert;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -93,6 +94,26 @@ final class InvoiceDeliveryHttpTest extends TestCase
         $this->actingAs($manager)->postJson($this->storeUrl($invoice), ['recipients' => ['buyer@example.com']])->assertNotFound();
         $this->actingAs($manager)->getJson($this->historyUrl($invoice))->assertNotFound();
         $this->assertSame(0, InvoiceDelivery::query()->count());
+    }
+
+    public function test_the_list_page_tells_the_ui_whether_the_e_mail_sending_is_available(): void
+    {
+        [$tenantId, $manager] = $this->deliveryTenant();
+
+        $this->actingAs($manager)->get(route('invoicing.index'))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
+            ->where('deliveryEmailEnabled', true));
+
+        $this->disableFeature(InvoiceDeliveries::FLAG);
+
+        $this->actingAs($manager)->get(route('invoicing.index'))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
+            ->where('deliveryEmailEnabled', false));
+
+        $this->enableFeature(InvoiceDeliveries::FLAG);
+        $this->app->make(Entitlements::class)->disableModuleForTenant($tenantId, InvoiceDeliveries::MODULE);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)->get(route('invoicing.index'))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
+            ->where('deliveryEmailEnabled', false));
     }
 
     public function test_it_is_refused_without_the_module_entitlement(): void

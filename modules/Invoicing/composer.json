@@ -2,7 +2,7 @@
     "name": "fountaintrade/module-invoicing",
     "description": "FountainTrade Invoicing module.",
     "type": "library",
-    "version": "2.13.0",
+    "version": "2.14.0",
     "license": "proprietary",
     "require": {
         "php": "^8.5"
