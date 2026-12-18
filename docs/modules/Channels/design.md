@@ -144,7 +144,7 @@ Figyelt: a 4.2 tábla Catalog- és Inventory-eseményei. A figyelők **csak megj
 | SZ5 | Customers | író szerződés: vevő keresése e-mail vagy adószám szerint és létrehozása külső forrásból (`findOrCreate`), forrásjelöléssel (megvalósítva: `Contracts\CustomerResolver`) | C13 |
 | SZ6 | Invoicing | számlapiszkozat létrehozása külső bizonylatból (a privát API belső szolgáltatásával közös mag), külső hivatkozás szerinti egyediséggel (megvalósítva: `Contracts\ExternalDraftInvoices`) | C13; D16, TD12 |
 | SZ7 | Reports | a webshop-rendelések megjelenítése a `ChannelOrderReportSource`-ból (a Reports ügynök szelete) | C10 után |
-| SZ8 | Catalog | termékkép kiadása a csatornának (rövid életű aláírt URL vagy bájtfolyam, méret szerint) és a kategória útvonala | C12 |
+| SZ8 | Catalog | termékkép kiadása a csatornának (rövid életű aláírt URL vagy bájtfolyam, méret szerint) és a kategória útvonala | C12 (a kép kiadása megvalósítva, a kategória-útvonal még nincs bekötve) |
 | SZ9 | Core | állásfoglalás a közös token-kódról: a privát API és a POS után az `ai` modul a harmadik, amely hash-elt bearer tokent kezel; érdemes-e a Core-ba emelni (`Contracts\Tokens`) | nem blokkol (C23) |
 | SZ10 | Core | kimenő HTTP célcím-védelem (9.5) közös helye: első körben a Channels belső osztálya; ha más modul is bérlő által megadott címet hív, a Core-ba emelendő | nem blokkol (C3) |
 | SZ11 | Core | az audit bejegyzés kapjon eredet-jelölést (`origin`: `ui`, `api`, `channel`, `ai`), hogy az AI nevében végzett művelet a modulok saját auditjában is megkülönböztethető legyen; az `AuditEntry` mai mezői **ellenőrizendők** | C24 |

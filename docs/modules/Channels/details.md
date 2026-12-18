@@ -93,3 +93,11 @@ Titkosított (`APP_KEY`-függő) mezők, amelyeket a megvalósításkor a [`app-
 - `Contracts\ChannelHealth::report(): ChannelHealthReport`: a teljes platform (minden bérlő) visszavont kapcsolatok nélküli állapota: darabszám állapot szerint, `live` és `shadow` mód szerint, és hány kapcsolat `degraded` hosszabb ideje, mint a `channels.degraded_alert_after_hours` (alapból 24). Titkot és bérlői adatot nem ad; a megvalósítás (`Services\EloquentChannelHealth`) a bérlő-szűrő nélkül, csak összesít.
 - `App\Preflight\Sections\ChannelsSection` (az `ft:preflight` része): `channels-connections` (tájékoztató, `OK`: kapcsolatok száma, éles és árnyék mód), `channels-auth` (`WARN`, ha van `auth_failed` kapcsolat), `channels-degraded` (`WARN`, ha van 24 óránál régebben `degraded` kapcsolat). `--strict` mellett a figyelmeztetés hibának számít. Üres platformon minden `OK`.
 - A C14 többi része (terhelési teszt a hamis bolttal, B párosítási mód, admin csatorna-állapot, `docs/pilot/onboarding.md`, az árnyék-hét előkészítése) külön szeletekben jön.
+
+## Termékkép a közzétételkor (C12, SZ8)
+
+- A `ProductPublisher` a **létrehozáskor** (üres `external_id`) és csak ha a `ProductData::$hasImage` igaz, a Catalog `ProductImageSource::temporaryUrl(termék, Original)` címét kéri, és `Contracts\OutboundImage`-ként (cím, lejárat, verzió, MIME) az `OutboundProduct::$image` mezőbe teszi. A cím a futás idejére készül, **nem tárolódik** (sem a kapcsolaton, sem sorosított feladatban, sem eseményben); az `OutboundImage::__debugInfo` kitakarja. Újrapróbálásnál új cím készül.
+- **Későbbi frissítésnél kép nem megy ki** (a kép igazságforrása alapból a bolt, design 7.3); a képcsere nem jelöli meg a terméket.
+- A hiányzó kép, a hiányzó fájl vagy a `CatalogUnavailable` nem akadályozza a közzétételt: a termék kép nélkül jön létre.
+- WooCommerce (`channels-woocommerce`): a létrehozó sorba `images: [{src: <cím>}]` kerül, ha a cím még nem járt le; a bolt maga tölti le a képet, ezért az `APP_URL`-nek nyilvánosan elérhetőnek kell lennie. A bolt képletöltési hibája (`…image…` hibakód) tételenként `rejected` / `image_rejected` (a közzététel `conflict` állapotba kerül, a cím és a válasz törzse nélkül); a `ProductPublisher` ezt a konfliktuskódok közé veszi.
+- A feltöltéses (`open`) út nincs használatban, a kategória-útvonal (`ProductCategoryPaths`) bekötése külön szelet.

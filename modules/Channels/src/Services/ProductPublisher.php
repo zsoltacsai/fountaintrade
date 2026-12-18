@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace FountainTrade\Channels\Services;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Catalog\Contracts\CatalogUnavailable;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductData;
+use FountainTrade\Catalog\Contracts\ProductImageSize;
+use FountainTrade\Catalog\Contracts\ProductImageSource;
 use FountainTrade\Channels\Contracts\ConnectionMode;
 use FountainTrade\Channels\Contracts\ConnectionStatus;
 use FountainTrade\Channels\Contracts\ConnectorFailure;
@@ -15,6 +18,7 @@ use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\FieldGroup;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Contracts\LinkStatus;
+use FountainTrade\Channels\Contracts\OutboundImage;
 use FountainTrade\Channels\Contracts\OutboundPrice;
 use FountainTrade\Channels\Contracts\OutboundProduct;
 use FountainTrade\Channels\Contracts\PushItemResult;
@@ -53,13 +57,14 @@ final readonly class ProductPublisher
 
     private const array BACKOFF = [60, 300, 900, 3600, 10800, 21600, 43200, 86400];
 
-    private const array CONFLICT_CODES = ['sku_taken', 'sku_ambiguous', 'sku_missing', 'publish_key_conflict'];
+    private const array CONFLICT_CODES = ['sku_taken', 'sku_ambiguous', 'sku_missing', 'publish_key_conflict', 'image_rejected'];
 
     public function __construct(
         private ChannelsGate $gate,
         private ConnectorRegistry $registry,
         private ConnectorSessions $sessions,
         private ProductCatalog $catalog,
+        private ProductImageSource $images,
         private OutboundQuantity $quantity,
         private OutboundPriceCalculator $prices,
         private TenantContext $tenantContext,
@@ -219,6 +224,7 @@ final readonly class ProductPublisher
                 $price instanceof OutboundPrice ? $price->amountMinor : null,
                 $price instanceof OutboundPrice ? $price->currencyCode : (string) ($connection->store_currency ?? ''),
                 $stock[$link->product_id] ?? null,
+                image: $this->imageFor($link, $product),
             );
             $send[(string) $link->publish_key] = [$link, $outbound, $price instanceof OutboundPrice ? $this->prices->hash($price) : null, $stock[$link->product_id] ?? null];
         }
@@ -241,6 +247,21 @@ final readonly class ProductPublisher
         $this->apply($connection, $send, $result);
 
         return 1;
+    }
+
+    private function imageFor(ProductLink $link, ProductData $product): ?OutboundImage
+    {
+        if ($link->external_id !== null || ! $product->hasImage) {
+            return null;
+        }
+
+        try {
+            $url = $this->images->temporaryUrl($product->id, ProductImageSize::Original);
+        } catch (CatalogUnavailable) {
+            return null;
+        }
+
+        return $url === null ? null : new OutboundImage($url->url, $url->expiresAt, $url->version, $url->mimeType);
     }
 
     private function reserve(Connection $connection, ProductData $product): string

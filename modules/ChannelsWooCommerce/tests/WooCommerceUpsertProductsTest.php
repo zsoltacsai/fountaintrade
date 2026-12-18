@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace FountainTrade\ChannelsWooCommerce\Tests;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Channels\Contracts\ConnectionAccess;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
+use FountainTrade\Channels\Contracts\OutboundImage;
 use FountainTrade\Channels\Contracts\OutboundProduct;
 use FountainTrade\Channels\Contracts\OutboundTarget;
 use FountainTrade\Channels\Contracts\PushStatus;
@@ -142,6 +144,41 @@ final class WooCommerceUpsertProductsTest extends TestCase
         $result = $connector->upsertProducts($this->access(), [$this->product('key-1', null, 'SKU-1')]);
 
         $this->assertSame(PushStatus::Retryable, $result->resultFor('key-1')?->status);
+    }
+
+    public function test_an_image_url_goes_out_only_on_creation_and_an_expired_one_is_left_out(): void
+    {
+        $connector = $this->connector(fn (Request $request) => str_contains($request->url(), 'products/batch')
+            ? Factory::response(['create' => [['id' => 501], ['id' => 502]], 'update' => [['id' => 9]]], 200)
+            : Factory::response([], 200));
+        $fresh = new OutboundImage('https://app.example.com/img?signature=canary-image-sig', CarbonImmutable::now()->addMinutes(5), 'v1');
+        $stale = new OutboundImage('https://app.example.com/img?signature=canary-stale-sig', CarbonImmutable::now()->subMinute(), 'v1');
+
+        $connector->upsertProducts($this->access(), [
+            new OutboundProduct('key-1', null, 'SKU-1', 'Name', null, 1300, 'HUF', '4', true, $fresh),
+            new OutboundProduct('key-2', null, 'SKU-2', 'Name', null, 1300, 'HUF', '4', true, $stale),
+            new OutboundProduct('key-3', '9', 'SKU-3', 'Name', null, 1300, 'HUF', '4', true, $fresh),
+        ]);
+
+        $batch = array_values(array_filter($this->sent, static fn (Request $request): bool => str_ends_with($request->url(), '/products/batch')))[0]->data();
+        $this->assertSame([['src' => 'https://app.example.com/img?signature=canary-image-sig']], $batch['create'][0]['images']);
+        $this->assertArrayNotHasKey('images', $batch['create'][1]);
+        $this->assertArrayNotHasKey('images', $batch['update'][0]);
+    }
+
+    public function test_a_store_side_image_failure_is_a_rejection_without_the_url_or_the_response_body(): void
+    {
+        $connector = $this->connector(fn (Request $request) => str_contains($request->url(), 'products/batch')
+            ? Factory::response(['create' => [['error' => ['code' => 'woocommerce_product_image_upload_error', 'message' => 'Error getting remote image https://app.example.com/img?signature=canary-image-sig']]]], 200)
+            : Factory::response([], 200));
+
+        $result = $connector->upsertProducts($this->access(), [
+            new OutboundProduct('key-1', null, 'SKU-1', 'Name', null, 1300, 'HUF', '4', true, new OutboundImage('https://app.example.com/img?signature=canary-image-sig', CarbonImmutable::now()->addMinutes(5), 'v1')),
+        ]);
+
+        $this->assertSame(PushStatus::Rejected, $result->resultFor('key-1')?->status);
+        $this->assertSame('image_rejected', $result->resultFor('key-1')->errorCode);
+        $this->assertStringNotContainsString('canary-image-sig', serialize($result));
     }
 
     private function product(string $key, ?string $externalId, string $sku): OutboundProduct
