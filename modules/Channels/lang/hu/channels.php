@@ -250,6 +250,8 @@ return [
         'unsupported_version' => 'A bolt platformjának verziója túl régi. Frissítsd a bolt szoftverét, majd próbáld újra.',
         'limit_exceeded' => 'A csomagod nem enged több kapcsolatot. Vonj vissza egyet, vagy válts csomagot.',
         'invalid_credentials' => 'A hozzáférési adatok hiányosak vagy érvénytelenek.',
+        'pairing_link_unsupported' => 'Ezt a csatlakozót nem lehet engedélyező hivatkozással párosítani.',
+        'callback_not_https' => 'Az engedélyező hivatkozáshoz az alkalmazásnak https címen kell futnia.',
         'invalid_name' => 'Adj meg legfeljebb 120 karakteres nevet.',
         'invalid_reason' => 'Válassz okot a listából.',
         'unknown_connector' => 'Ez a csatlakozó nem érhető el.',

@@ -114,6 +114,8 @@ final class ChannelsServiceProvider extends ServiceProvider
 
         $this->commands([DispatchOutboundCommand::class, DoctorCommand::class, MaintainInboundLogCommand::class, PauseConnectionCommand::class, PollOrdersCommand::class, PruneChannelsCommand::class, ReconcileCommand::class, RehashBuyerEmailsCommand::class, PruneWebhookSecretsCommand::class, ResumeConnectionCommand::class, SendConnectionAlertsCommand::class]);
 
+        RateLimiter::for('channels-pairing', static fn (Request $request): Limit => Limit::perMinute(5)->by('ip:'.$request->ip()));
+
         RateLimiter::for('channels-webhooks', static fn (Request $request): array => [
             Limit::perMinute(600)->by('ip:'.$request->ip()),
             Limit::perMinute(300)->by('key:'.hash('sha256', (string) $request->route('webhookKey'))),

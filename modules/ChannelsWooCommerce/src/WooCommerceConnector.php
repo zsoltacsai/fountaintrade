@@ -8,6 +8,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\Exception\MathException;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
+use FountainTrade\Channels\Contracts\AuthorizeLinkConnector;
 use FountainTrade\Channels\Contracts\ChannelConnector;
 use FountainTrade\Channels\Contracts\ConnectionAccess;
 use FountainTrade\Channels\Contracts\ConnectorCapabilities;
@@ -32,7 +33,7 @@ use FountainTrade\Core\Contracts\Money\Currency;
 use SensitiveParameter;
 use Throwable;
 
-final readonly class WooCommerceConnector implements ChannelConnector
+final readonly class WooCommerceConnector implements AuthorizeLinkConnector, ChannelConnector
 {
     public const string KEY = 'woocommerce';
 
@@ -49,6 +50,33 @@ final readonly class WooCommerceConnector implements ChannelConnector
     private const string PUBLISH_META_KEY = '_ft_publish_key';
 
     public function __construct(private WooCommerceClient $client, private OrderMapper $orders = new OrderMapper) {}
+
+    public function authorizeUrl(string $baseUrl, #[SensitiveParameter] string $pairingToken, string $callbackUrl, string $returnUrl): string
+    {
+        return rtrim($baseUrl, '/').'/wc-auth/v1/authorize?'.http_build_query([
+            'app_name' => 'Vendolum',
+            'scope' => 'read_write',
+            'user_id' => $pairingToken,
+            'return_url' => $returnUrl,
+            'callback_url' => $callbackUrl,
+        ], '', '&', PHP_QUERY_RFC3986);
+    }
+
+    public function credentialsFromCallback(#[SensitiveParameter] array $payload): ?array
+    {
+        $key = $payload['consumer_key'] ?? null;
+        $secret = $payload['consumer_secret'] ?? null;
+
+        if (! is_string($key) || ! is_string($secret) || ($payload['key_permissions'] ?? null) !== 'read_write') {
+            return null;
+        }
+
+        if (preg_match('/^ck_[A-Za-z0-9]{16,100}$/', $key) !== 1 || preg_match('/^cs_[A-Za-z0-9]{16,100}$/', $secret) !== 1) {
+            return null;
+        }
+
+        return ['consumer_key' => $key, 'consumer_secret' => $secret];
+    }
 
     public function key(): string
     {

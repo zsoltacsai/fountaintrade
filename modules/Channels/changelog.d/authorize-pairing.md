@@ -1,0 +1,1 @@
+- Engedélyező hivatkozásos párosítás (B mód): `PairingLinks`, `AuthorizeLinkConnector`, kiadó és visszahívó végpont, egyszer használható, lejáró, kivonattal tárolt kód (C14d).
