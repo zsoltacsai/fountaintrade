@@ -41,6 +41,23 @@ final class IncomingInvoiceReaderTest extends TestCase
         $this->assertSame(array_sum(array_map(static fn ($line): int => $line->netMinor, $data->lines)), $data->netMinor);
     }
 
+    public function test_it_reads_the_supplier_address_of_a_detailed_address(): void
+    {
+        $xml = FakeNavOnlineInvoice::inboundXml($this->entry(), [['description' => 'Díj', 'net' => '1000.00', 'rate' => '0.2700']]);
+
+        $this->assertSame('1051 Budapest, Fő utca 12', (new IncomingInvoiceReader)->read($xml)->supplierAddress);
+    }
+
+    public function test_it_reads_a_simple_and_a_foreign_supplier_address_and_tolerates_none(): void
+    {
+        $xml = FakeNavOnlineInvoice::inboundXml($this->entry(), [['description' => 'Díj', 'net' => '1000.00', 'rate' => '0.2700']]);
+        $detailed = (string) preg_replace('~<supplierAddress>.*?</supplierAddress>~s', '', $xml);
+        $simple = str_replace('</supplierName>', '</supplierName><supplierAddress><base:simpleAddress><base:countryCode>AT</base:countryCode><base:postalCode>1010</base:postalCode><base:city>Wien</base:city><base:additionalAddressDetail>Ring 1</base:additionalAddressDetail></base:simpleAddress></supplierAddress>', $detailed);
+
+        $this->assertNull((new IncomingInvoiceReader)->read($detailed)->supplierAddress);
+        $this->assertSame('AT, 1010 Wien, Ring 1', (new IncomingInvoiceReader)->read($simple)->supplierAddress);
+    }
+
     public function test_it_reads_the_modification_marker_and_the_referenced_invoice(): void
     {
         $xml = FakeNavOnlineInvoice::inboundXml([...$this->entry(), 'original' => 'SZ-00000', 'modificationIndex' => 2], [['description' => 'Jóváírás', 'net' => '-500.00', 'rate' => '0.2700']]);

@@ -42,7 +42,7 @@
 | OI19 | Megfigyelhetőség, preflight, platform admin nézet, runbook, go-live pontok | több | – | OI18; TD17 | M |
 | OI20 | Egyidejűségi és terheléses mérés, kötegelés, az éles próba előkészítése | több | – | OI19 | M |
 | OI21a | Bejövő számlák: NAV-lekérdezés (`queryInvoiceDigest`, `queryInvoiceData`), bérlőnkénti másolat, szinkron (elkészült 2026-12-18; valódi NAV-val az OI11 mérése, M8 előtt nem próbált) | InvoicingHu | `invoicing-hu.incoming-invoices` | OI7, OI10; TD47 (döntve, 2026-12-17); az éles bekapcsolás előtt OI11 | M |
-| OI21b | Bejövő számlák: „Bejövő számlák” menü, részletező nézet, útmutató | InvoicingHu, frontend | u.a. | OI21a | M |
+| OI21b | Bejövő számlák: „Bejövő számlák” menü, részletező nézet, útmutató (elkészült 2026-12-18; a megjelenítés hamis NAV-adatból tesztelt, valódi NAV-val nem) | InvoicingHu, frontend | u.a. | OI21a | M |
 
 Összesen kb. 48–62 munkanap. Mérföldkövek: **bizonylat és PDF hamis profillal** az OI5 után (kb. 13–17 nap); **magyar számla beküldve a NAV tesztkörnyezetébe** az OI11 után; **megfelelési minimum** az OI12–OI13 és az OI18 után; **éles próbára kész** az OI20 után (a bejövő számlák, OI21a–b, a NAV-ágtól függetlenül az OI10 után készülhetnek, valódi NAV-val az OI11 mérése után kapcsolhatók be), a tulajdonosi és a jogi-könyvelői feltételekkel. Az OI14–OI15 (e-mail) és az OI17 (USA) a NAV-ágtól függetlenül, párhuzamosítható sorrendben készülhet, de a CI-ban így is egyszerre egy PR lehet.
 
@@ -209,6 +209,8 @@
 
 - **Cél:** mért teljesítmény és a belső éles próba feltételeinek ellenőrzése (design 12., 14.).
 - **Érintett:** terheléses mérés a `loadtest/` eszközeivel (egyidejű kiállítás több bérlőn és egy bérlőn belül; PDF; a NAV-sor áteresztése a hamis NAV-val és a limiterrel); ha a mérés indokolja, kötegelt `manageInvoice` (≤ 100 számla kérésenként, paraméterezve, emberi beavatkozás nélkül); az eredmények a `docs/` alatt; az éles próba ellenőrzőlistájának kitöltése (mi teljesült, mi nyitott).
+- **Az éles NAV bekapcsolásának terve (leírás, ebben a szeletben készül):** a `docs/operations/` alatti dokumentum, amely lépésenként írja le (parancsot és felületet megnevezve) a bérlői éles kulcsok igazolásától a platformkapcsoló és a bérlői flag együttes bekapcsolásáig és a visszalépésig vezető utat a TD31 előfeltételei szerint (jogi és könyvelői válaszok, tesztkörnyezeti mérés, a valódi visszaállítási próba, a runbook). **Csak leírás: az éles NAV nem kapcsolódik be, és kód vagy konfiguráció nem változik.**
+- **Nagy kérések időkorlátja:** a NAV-kérés időkorlátját az OI18 már a kérés méretéhez köti (`NavClient::timeoutFor`: 15 s alap, MiB-onként +2 s, legfeljebb 60 s; az 5000 soros számla mért 11,5 s-os válasza ezzel 35 s-os korlátot kap). Az OI20 mérése ezt a kötegelt (≤ 100 számla) kérésre is ellenőrzi, és a mért értékekkel a korlátot finomítja; a hamis NAV-val a függvény és a kérés tesztelt, valódi NAV-val nem.
 - **Nem része:** az éles kapcsoló bekapcsolása (TD31: a Tulajdonos jóváhagyása kell).
 - **Elfogadás:** (1) a mérés számai és a lefuttatott parancsok a dokumentumban; a design 12. pontjának céljaihoz viszonyítva; (2) a mérés után a `ft:invoicing-own:verify` minden mérő-bérlőre hibátlan; (3) kötegelésnél: egy tétel hibája nem akasztja meg a köteg többi tételét, és a tételenkénti eredmény a megfelelő bizonylathoz kerül (teszt); (4) a nyitott tulajdonosi, jogi és könyvelői pontok listája naprakész az [`owner-decisions.md`](owner-decisions.md)-ben.
 
@@ -228,6 +230,7 @@
 - **Érintett:** az Invoicing navigációja (a menüpont csak a flaggal, a jogosultsággal és a magyar profil aktivitásakor látszik); lista oldal (keresés eladó és számlaszám szerint, dátum- és státuszszűrő, lapozás, a szinkron állapota és „Frissítés most” gomb, az utolsó siker ideje); részletező nézet: fejléc (számlaszám, kiállítás, teljesítés, fizetési határidő, fizetési mód, pénznem), eladó (név, adószám, cím), tételek, ÁFA-összesítő, NAV-státusz és -tranzakció, módosító/sztornó jelölés a hivatkozással; üres és hibaállapotok (nincs kulcs, nincs lekérdezési jog a NAV-nál: a teendők leírásával, szinkron fut, szinkron hibás); a `nav-keys` oldalon és a felhasználói útmutatóban (`docs/`, a Súgó oldal) a „lekérdezési jog engedélyezése a NAV Online Számlában” lépései; hu/en fordítások; Vitest és DOM teszt.
 - **Nem része:** a 21a „Nem része” listája; szerkesztés; export.
 - **Elfogadás:** (1) a menüpont és az oldal csak jogosultsággal és flaggal érhető el, enélkül a menü nem mutatja, a végpont tiltja; (2) a részletező nézet minden szakasza hamis NAV-adatból tesztelt; (3) az üres és hibaállapotok szövege a teendőt mondja meg; (4) a nézet nem ír a NAV felé semmit; (5) hu/en kulcspárhuzam (`ft:i18n:check`); (6) az útmutató lépései a valódi NAV-felülettel nincsenek kipróbálva, és ez szerepel a szövegben a TD10 teszt-regisztráció utáni ellenőrzésig.
+- **Megvalósítás (2026-12-18):** lásd [`InvoicingHu/details.md`](../../InvoicingHu/details.md) „Bejövő számlák felülete”; a státuszszűrő a típus (számla, módosító, sztornó), a NAV-művelet a részletek között látszik; az eladó címe új oszlopban és olvasómezőben érkezik.
 - **Méret:** M.
 
 ## Ami szándékosan nincs a szeletek között

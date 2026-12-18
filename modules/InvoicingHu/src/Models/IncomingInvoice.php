@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $invoice_number
  * @property string $supplier_tax_number
  * @property string|null $supplier_name
+ * @property string|null $supplier_address
  * @property string|null $customer_tax_number
  * @property string|null $customer_name
  * @property CarbonImmutable $issue_date
@@ -44,7 +45,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $updated_at
  */
 #[Fillable([
-    'environment', 'invoice_number', 'supplier_tax_number', 'supplier_name', 'customer_tax_number', 'customer_name',
+    'environment', 'invoice_number', 'supplier_tax_number', 'supplier_name', 'supplier_address', 'customer_tax_number', 'customer_name',
     'issue_date', 'delivery_date', 'payment_date', 'payment_method', 'currency_code', 'invoice_category', 'nav_operation',
     'original_invoice_number', 'modification_index', 'net_huf_minor', 'vat_huf_minor', 'net_minor', 'vat_minor', 'gross_minor',
     'nav_transaction_id', 'nav_inserted_at', 'raw_path', 'raw_sha256', 'unreadable_reason', 'fetched_at', 'details_fetched_at',

@@ -1,0 +1,1 @@
+- OI21b: „Bejövő számlák” menüpont, lista és részletező nézet (Inertia-oldalak a JSON-nal azonos útvonalon), üres és hibaállapotok, útmutató a lekérdezési jog engedélyezéséhez; új `supplier_address` oszlop (bővítő migráció) és olvasómező.

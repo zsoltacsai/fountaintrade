@@ -7,6 +7,7 @@ import {
     Factory,
     FileText,
     FileUp,
+    Inbox,
     LayoutGrid,
     Package,
     Settings2,
@@ -226,6 +227,13 @@ export function useNavigation(): {
                     href: '/app/invoicing',
                     icon: FileText,
                     permission: 'invoicing.invoices.view',
+                },
+                {
+                    title: 'invoicing-hu::incoming.nav',
+                    href: '/app/invoicing/hu/incoming-invoices',
+                    icon: Inbox,
+                    feature: 'invoicing-hu.incoming-invoices',
+                    permission: 'invoicing.incoming-invoices.view',
                 },
                 {
                     title: 'reports::reports.nav',

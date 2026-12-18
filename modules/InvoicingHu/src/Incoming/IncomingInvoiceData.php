@@ -13,6 +13,7 @@ final readonly class IncomingInvoiceData
     public function __construct(
         public string $invoiceNumber,
         public string $currencyCode,
+        public ?string $supplierAddress,
         public ?string $deliveryDate,
         public ?string $paymentDate,
         public ?string $paymentMethod,
