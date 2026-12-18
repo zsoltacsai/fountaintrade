@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingOwn\Tests;
 
+use FountainTrade\Core\Contracts\Audit\AuditEntry;
+use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportingState;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportOutcomeKind;
 use FountainTrade\InvoicingOwn\Console\ReleaseHaltedReports;
@@ -13,6 +15,7 @@ use FountainTrade\InvoicingOwn\Tests\Fakes\ScriptedTaxAuthorityReporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\TestCase;
 
 final class OwnReleaseHaltedCommandTest extends TestCase
@@ -54,15 +57,51 @@ final class OwnReleaseHaltedCommandTest extends TestCase
         $this->assertSame(TaxReportingState::Halted, $this->taxReport(0)->status);
     }
 
-    public function test_it_does_not_touch_the_halted_reports_of_another_tenant(): void
+    public function test_it_releases_only_the_named_tenants_halted_reports_and_nothing_with_a_wrong_tenant_id(): void
     {
-        $this->haltedTenant(1);
-        [$otherTenantId] = $this->tenantWithMember();
+        [$tenantA] = $this->haltedTenant(1);
+        [$tenantB] = $this->haltedTenant(1);
+        $this->assertNotSame($tenantA, $tenantB);
 
-        $exit = Artisan::call(ReleaseHaltedReports::NAME, ['--tenant' => (string) $otherTenantId, '--reason' => 'Wrong tenant on purpose']);
+        $wrong = Artisan::call(ReleaseHaltedReports::NAME, ['--tenant' => (string) ($tenantB + 1000), '--reason' => 'Wrong tenant id on purpose']);
+
+        $this->assertSame(1, $wrong);
+        $this->assertSame(TaxReportingState::Halted, $this->reportOf($tenantA)->status);
+        $this->assertSame(TaxReportingState::Halted, $this->reportOf($tenantB)->status);
+
+        $exit = Artisan::call(ReleaseHaltedReports::NAME, ['--tenant' => (string) $tenantA, '--reason' => 'Tenant A was fixed at NAV']);
 
         $this->assertSame(0, $exit, Artisan::output());
-        $this->assertSame(TaxReportingState::Halted, OwnTaxReport::withoutTenantScope()->orderBy('id')->firstOrFail()->status);
+        $this->assertNotSame(TaxReportingState::Halted, $this->reportOf($tenantA)->status);
+        $this->assertSame(TaxReportingState::Halted, $this->reportOf($tenantB)->status);
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'invoicing-own.tax_report.released')->where('tenant_id', $tenantA)->count());
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'invoicing-own.tax_report.released')->where('tenant_id', $tenantB)->count());
+    }
+
+    public function test_a_failing_audit_write_rolls_the_release_back(): void
+    {
+        [$tenantId] = $this->haltedTenant(2);
+        $this->app->instance(AuditLog::class, new class implements AuditLog
+        {
+            public function record(AuditEntry $entry): void
+            {
+                throw new RuntimeException('The audit store is unavailable.');
+            }
+
+            public function recent(?int $tenantId = null, int $limit = 50): array
+            {
+                return [];
+            }
+        });
+
+        try {
+            Artisan::call(ReleaseHaltedReports::NAME, ['--tenant' => (string) $tenantId, '--reason' => 'The audit store is down on purpose']);
+            $this->fail('The command should have failed with the audit write.');
+        } catch (RuntimeException $failure) {
+            $this->assertSame('The audit store is unavailable.', $failure->getMessage());
+        }
+
+        $this->assertSame(2, OwnTaxReport::query()->where('status', TaxReportingState::Halted)->count());
         $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'invoicing-own.tax_report.released')->count());
     }
 
@@ -110,7 +149,25 @@ final class OwnReleaseHaltedCommandTest extends TestCase
         $this->assertSame(2, Artisan::call(ReleaseHaltedReports::NAME, ['--tenant' => (string) $tenantId]));
         $this->assertSame(2, Artisan::call(ReleaseHaltedReports::NAME, ['--tenant' => (string) $tenantId, '--reason' => 'short']));
         $this->assertSame(2, Artisan::call(ReleaseHaltedReports::NAME, ['--tenant' => (string) $tenantId, '--report' => '0', '--reason' => 'A reason that is long enough']));
+        $valid = ['--tenant' => (string) $tenantId, '--reason' => 'A reason that is long enough'];
+
+        foreach (['--by' => ['', str_repeat('a', 65), 'two words', "trailing\n", "line\nbreak", 'név', 'a/b', '<script>']] as $option => $values) {
+            foreach ($values as $value) {
+                $this->assertSame(2, Artisan::call(ReleaseHaltedReports::NAME, [...$valid, $option => $value]), 'Operator '.json_encode($value).' should be refused.');
+            }
+        }
+
+        $this->assertSame(2, Artisan::call(ReleaseHaltedReports::NAME, [...$valid, '--reason' => str_repeat('x', ReleaseHaltedReports::MAXIMUM_REASON_LENGTH + 1)]));
+        $this->assertSame(2, Artisan::call(ReleaseHaltedReports::NAME, [...$valid, '--reason' => "First line\nsecond line"]));
         $this->assertSame(TaxReportingState::Halted, $this->taxReport(0)->status);
+
+        $this->assertSame(0, Artisan::call(ReleaseHaltedReports::NAME, [...$valid, '--by' => 'ops.user_1:ft@host-2', '--reason' => str_repeat('x', ReleaseHaltedReports::MAXIMUM_REASON_LENGTH)]), Artisan::output());
+        $this->assertNotSame(TaxReportingState::Halted, $this->taxReport(0)->status);
+    }
+
+    private function reportOf(int $tenantId): OwnTaxReport
+    {
+        return OwnTaxReport::withoutTenantScope()->where('tenant_id', $tenantId)->orderBy('id')->firstOrFail();
     }
 
     /**
@@ -122,7 +179,7 @@ final class OwnReleaseHaltedCommandTest extends TestCase
         $reporter->willReturn(TaxReportOutcomeKind::Halted, 'INVALID_SECURITY_USER');
 
         for ($index = 0; $index < $reports; $index++) {
-            $this->issueInvoice($tenantId, 'release-halt-'.$index);
+            $this->issueInvoice($tenantId, 'release-halt-'.$tenantId.'-'.$index);
         }
 
         $first = $this->taxReport(0);
