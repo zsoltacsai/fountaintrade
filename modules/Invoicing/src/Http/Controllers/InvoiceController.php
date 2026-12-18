@@ -25,6 +25,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\Invoicing\Contracts\LegacyProviderPolicy;
+use FountainTrade\Invoicing\Delivery\InvoiceDeliveries;
 use FountainTrade\Invoicing\Events\InvoiceProviderSelected;
 use FountainTrade\Invoicing\Http\Requests\StoreInvoiceRequest;
 use FountainTrade\Invoicing\Http\Requests\UpdateInvoiceRequest;
@@ -116,6 +117,7 @@ final readonly class InvoiceController
         private FeatureFlags $features,
         private PersonalDataAccessLog $accessLog,
         private AuditLog $audit,
+        private InvoiceDeliveries $deliveries,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -168,6 +170,7 @@ final readonly class InvoiceController
             'canManage' => Gate::allows('invoicing.invoices.manage'),
             'canIssue' => Gate::allows('invoicing.invoices.issue'),
             'canSend' => Gate::allows('invoicing.invoices.send'),
+            'deliveryEmailEnabled' => $this->deliveries->available(),
             'billingoSettingsUrl' => Route::has('invoicing.billingo.settings') && $this->legacyProviders->selectable('billingo')
                 ? route('invoicing.billingo.settings')
                 : null,

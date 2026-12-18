@@ -120,6 +120,11 @@ final readonly class InvoiceDeliveries
             ->all());
     }
 
+    public function available(): bool
+    {
+        return $this->features->active(self::FLAG) && $this->entitlements->hasModule(self::MODULE);
+    }
+
     public static function maskAddress(?string $address): ?string
     {
         if ($address === null || ! str_contains($address, '@')) {
