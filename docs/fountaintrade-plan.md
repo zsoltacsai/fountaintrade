@@ -202,10 +202,12 @@ Az árak **javaslatok**, piackutatás nélkül; kiindulás az `AGENTS.md` előze
 
 ### Csomagok
 
+A nyilvános havi árak a D29 döntés szerint (nettó): Kezdő 5 990 Ft, Üzlet 12 990 Ft, Prémium 24 990 Ft; az alábbi táblázat Start oszlopa a régi, nem publikus sor (3 990 Ft), a Kezdő csomag korlátait a `docs/operations/owner-decisions.md` D29 pontja rögzíti.
+
 | | **Start** | **Üzlet** | **Prémium** | **Barát** (rejtett) |
 |---|---|---|---|---|
 | Kinek | egy kisbolt, egy kassza | több telephely, webshop | lánc, nagy forgalom | csak kóddal hívható elő |
-| Havi díj (nettó) | 3 990 Ft / € 10.90 / £ 9.90 / $ 11.90 | 7 990 Ft / € 19.90 / £ 17.90 / $ 21.90 | 14 990 Ft / € 39.90 / £ 34.90 / $ 42.90 | 0 |
+| Havi díj (nettó) | 3 990 Ft / € 10.90 / £ 9.90 / $ 11.90 | 12 990 Ft / € 34.90 / £ 29.90 / $ 37.90 | 24 990 Ft / € 67.90 / £ 57.90 / $ 72.90 | 0 |
 | Telephely | 1 | 3 | 10 | korlátlan* |
 | Pénztárgép (kassza-eszköz) | 1 | 3 | 15 | korlátlan* |
 | Felhasználó | 2 | 10 | 50 | korlátlan* |
@@ -244,7 +246,7 @@ Példa a csomagválasztó végösszegére (havi, nettó):
 
 | | Start | Üzlet | Prémium |
 |---|---|---|---|
-| csak csomag | 3 990 Ft / € 10.90 | 7 990 Ft / € 19.90 | 14 990 Ft / € 39.90 |
+| csak csomag | 3 990 Ft / € 10.90 | 12 990 Ft / € 34.90 | 24 990 Ft / € 67.90 |
 | + Marketplace | 4 990 Ft / € 13.90 | 8 990 Ft / € 22.90 | 15 990 Ft / € 42.90 |
 | + Marketplace + AI | 5 990 Ft / € 16.90 | 9 990 Ft / € 25.90 | 16 990 Ft / € 45.90 |
 
