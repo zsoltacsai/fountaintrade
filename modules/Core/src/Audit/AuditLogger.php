@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditFilter;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Audit\AuditLogReader;
+use FountainTrade\Core\Contracts\Audit\AuditOrigin;
 use FountainTrade\Core\Contracts\Audit\AuditPage;
 use FountainTrade\Core\Contracts\Audit\AuditRecord;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
@@ -43,6 +44,7 @@ final readonly class AuditLogger implements AuditLog, AuditLogReader
                 'tenant_id' => $entry->tenantId ?? $this->currentTenantId(),
                 'actor_id' => $entry->actorId,
                 'actor_type' => $entry->actorType ?? ($entry->actorId === null ? null : 'user'),
+                'origin' => $entry->origin->value,
                 'action' => $entry->action,
                 'subject_type' => $entry->subjectType,
                 'subject_id' => $entry->subjectId === null ? null : (string) $entry->subjectId,
@@ -109,6 +111,10 @@ final readonly class AuditLogger implements AuditLog, AuditLogReader
 
         if ($filter->actorId !== null) {
             $query->where('actor_id', $filter->actorId);
+        }
+
+        if ($filter->origin !== null) {
+            $query->where('origin', $filter->origin->value);
         }
 
         if ($filter->from !== null) {
@@ -208,6 +214,7 @@ final readonly class AuditLogger implements AuditLog, AuditLogReader
             ip: is_string($data['ip'] ?? null) ? $data['ip'] : null,
             userAgent: is_string($data['user_agent'] ?? null) ? $data['user_agent'] : null,
             occurredAt: CarbonImmutable::parse($occurredAt),
+            origin: is_string($data['origin'] ?? null) ? (AuditOrigin::tryFrom($data['origin']) ?? AuditOrigin::Ui) : AuditOrigin::Ui,
         );
     }
 

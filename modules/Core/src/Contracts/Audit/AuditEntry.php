@@ -22,5 +22,6 @@ final readonly class AuditEntry
         public ?string $ip = null,
         public ?string $userAgent = null,
         public ?CarbonImmutable $occurredAt = null,
+        public AuditOrigin $origin = AuditOrigin::Ui,
     ) {}
 }

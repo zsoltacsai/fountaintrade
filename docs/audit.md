@@ -19,6 +19,7 @@ Ez a dokumentum a Core modul audit naplóját és az értesítési alapot írja 
 | `tenant_id` | bigint, nullable | A bérlő, amelyben a művelet történt; platformszintű eseménynél `NULL`. Nincs idegen kulcs: a napló a bérlő törlése után is megmarad. |
 | `actor_id` | bigint, nullable | A végrehajtó felhasználó azonosítója, ha van. |
 | `actor_type` | string(32), nullable | `user` (a `actor_id` felhasználó), `system` (rendszer vagy parancssor, a végrehajtó a `context.actor` mezőben), `NULL` (nincs aktor). |
+| `origin` | string(16), alapérték `ui` | Honnan indult a művelet: `ui` (ügyfélfelület, parancs és minden eddigi hívó), `api` (privát API), `channel` (csatorna-csatlakozó, webhook), `ai` (az AI eszköz-réteg vagy jóváhagyott javaslat, SZ11). Az `AuditEntry::$origin` és az `AuditFilter::$origin` kezeli; ismeretlen érték olvasáskor `ui`. |
 | `action` | string(100) | Pontokkal tagolt műveletkulcs, pl. `auth.login`. |
 | `subject_type`, `subject_id` | string(100), nullable | Az érintett objektum (user, tenant, role, tenant_invitation, feature_flag, module, entitlement_override). |
 | `context` | json, nullable | A művelet részletei, **titok nélkül**. |
@@ -26,7 +27,7 @@ Ez a dokumentum a Core modul audit naplóját és az értesítési alapot írja 
 | `occurred_at` | timestamp | A művelet ideje (az esemény saját időpontja, ha hordozza). |
 | `created_at` | timestamp, nullable | A naplózás ideje. |
 
-Indexek: `(tenant_id, occurred_at)`, `(action, occurred_at)`, `(subject_type, subject_id)`.
+Indexek: `(tenant_id, occurred_at)`, `(action, occurred_at)`, `(subject_type, subject_id)`, `(tenant_id, origin, occurred_at)`.
 
 ### `core_notifications`
 
