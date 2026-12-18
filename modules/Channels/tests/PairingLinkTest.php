@@ -56,13 +56,15 @@ final class PairingLinkTest extends TestCase
     {
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
-        return (string) $query['user_id'];
+        $token = $query['user_id'] ?? '';
+
+        return is_string($token) ? $token : '';
     }
 
     /**
      * @return array<string, string>
      */
-    private function callback(string $token): array
+    private function callbackBody(string $token): array
     {
         return ['user_id' => $token, 'api_key' => 'key-callback-1234', 'api_secret' => 'secret-callback-5678'];
     }
@@ -89,13 +91,13 @@ final class PairingLinkTest extends TestCase
     {
         $token = $this->issue();
 
-        $this->assertTrue($this->links()->redeem($token, $this->callback($token)));
+        $this->assertTrue($this->links()->redeem($token, $this->callbackBody($token)));
 
         $connection = Connection::query()->findOrFail($this->connectionId);
         $this->assertSame(ConnectionStatus::Paired, $connection->status);
         $this->assertSame(['api_key' => 'key-callback-1234', 'api_secret' => 'secret-callback-5678'], $connection->credentials);
         $this->assertNull($connection->last_verified_at);
-        $this->assertFalse($this->links()->redeem($token, [...$this->callback($token), 'api_key' => 'key-second-attempt-1']));
+        $this->assertFalse($this->links()->redeem($token, [...$this->callbackBody($token), 'api_key' => 'key-second-attempt-1']));
         $this->assertSame('key-callback-1234', Connection::query()->findOrFail($this->connectionId)->credentials['api_key'] ?? null);
     }
 
@@ -104,9 +106,9 @@ final class PairingLinkTest extends TestCase
         $token = $this->issue();
         $this->travel(11)->minutes();
 
-        $this->assertFalse($this->links()->redeem($token, $this->callback($token)));
-        $this->assertFalse($this->links()->redeem(str_repeat('a', 43), $this->callback(str_repeat('a', 43))));
-        $this->assertFalse($this->links()->redeem('short', $this->callback('short')));
+        $this->assertFalse($this->links()->redeem($token, $this->callbackBody($token)));
+        $this->assertFalse($this->links()->redeem(str_repeat('a', 43), $this->callbackBody(str_repeat('a', 43))));
+        $this->assertFalse($this->links()->redeem('short', $this->callbackBody('short')));
         $this->assertFalse($this->links()->redeem(null, []));
         $this->assertNull(Connection::query()->findOrFail($this->connectionId)->credentials);
         $this->assertSame(ConnectionStatus::Pending, Connection::query()->findOrFail($this->connectionId)->status);
@@ -117,8 +119,8 @@ final class PairingLinkTest extends TestCase
         $first = $this->issue();
         $second = $this->issue();
 
-        $this->assertFalse($this->links()->redeem($first, $this->callback($first)));
-        $this->assertTrue($this->links()->redeem($second, $this->callback($second)));
+        $this->assertFalse($this->links()->redeem($first, $this->callbackBody($first)));
+        $this->assertTrue($this->links()->redeem($second, $this->callbackBody($second)));
     }
 
     public function test_an_invalid_payload_does_not_consume_the_code_but_five_of_them_kill_it(): void
@@ -133,7 +135,7 @@ final class PairingLinkTest extends TestCase
             $this->links()->redeem($token, ['user_id' => $token]);
         }
 
-        $this->assertFalse($this->links()->redeem($token, $this->callback($token)));
+        $this->assertFalse($this->links()->redeem($token, $this->callbackBody($token)));
         $this->assertNull(Connection::query()->findOrFail($this->connectionId)->credentials);
     }
 
@@ -142,7 +144,7 @@ final class PairingLinkTest extends TestCase
         $token = $this->issue();
         Connection::query()->whereKey($this->connectionId)->update(['status' => ConnectionStatus::Revoked->value]);
 
-        $this->assertFalse($this->links()->redeem($token, $this->callback($token)));
+        $this->assertFalse($this->links()->redeem($token, $this->callbackBody($token)));
         $this->assertNull(Connection::query()->findOrFail($this->connectionId)->credentials);
         $this->assertNull(DB::table('channels_pairings')->value('consumed_at'));
     }
@@ -155,7 +157,7 @@ final class PairingLinkTest extends TestCase
         $this->actingAs($otherOwner);
         $otherConnection = $this->connectionIn(ConnectionStatus::Pending, 'Other shop');
 
-        $this->assertTrue($this->links()->redeem($token, $this->callback($token)));
+        $this->assertTrue($this->links()->redeem($token, $this->callbackBody($token)));
 
         $this->assertNull(Connection::query()->withoutGlobalScopes()->findOrFail($otherConnection->id)->credentials);
         $this->assertSame(ConnectionStatus::Paired, Connection::query()->withoutGlobalScopes()->findOrFail($this->connectionId)->status);
@@ -166,7 +168,7 @@ final class PairingLinkTest extends TestCase
         $token = $this->issue();
 
         $this->disableFeature('channels.connections');
-        $this->assertFalse($this->links()->redeem($token, $this->callback($token)));
+        $this->assertFalse($this->links()->redeem($token, $this->callbackBody($token)));
         $reason = null;
 
         try {
@@ -179,7 +181,7 @@ final class PairingLinkTest extends TestCase
         $this->enableFeature('channels.connections');
 
         $this->app->make(Entitlements::class)->disableModuleForTenant($this->tenantId, 'channels');
-        $this->assertFalse($this->links()->redeem($token, $this->callback($token)));
+        $this->assertFalse($this->links()->redeem($token, $this->callbackBody($token)));
         $this->app->make(Entitlements::class)->enableModuleForTenant($this->tenantId, 'channels');
 
         $this->actingAs($this->addMember($this->tenantId, SystemRole::Manager));
@@ -205,10 +207,10 @@ final class PairingLinkTest extends TestCase
     {
         $token = $this->issue();
 
-        $unknown = $this->postJson('/api/channels/v1/pairing/authorize-callback', $this->callback(str_repeat('b', 43)));
+        $unknown = $this->postJson('/api/channels/v1/pairing/authorize-callback', $this->callbackBody(str_repeat('b', 43)));
         $malformed = $this->postJson('/api/channels/v1/pairing/authorize-callback', ['user_id' => 'x']);
-        $ok = $this->postJson('/api/channels/v1/pairing/authorize-callback', $this->callback($token));
-        $again = $this->postJson('/api/channels/v1/pairing/authorize-callback', $this->callback($token));
+        $ok = $this->postJson('/api/channels/v1/pairing/authorize-callback', $this->callbackBody($token));
+        $again = $this->postJson('/api/channels/v1/pairing/authorize-callback', $this->callbackBody($token));
 
         $ok->assertOk();
         $this->assertStringNotContainsString('secret-callback-5678', $ok->getContent() ?: '');
