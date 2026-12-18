@@ -62,6 +62,8 @@ ft-deploy rollback [verzió|image:tag]  vissza az inaktív szín rögzített kia
 ft-deploy status                       aktív és inaktív kiadás, visszalépési határ, fut-e, az utolsó eredmény
 ```
 
+A `status` futó telepítés alatt `running: yes (…)` sort ír, utána a `current step:` sort (a napló legutolsó sora), és az előző futás eredményét `last result (of an earlier run, not the one in progress):` néven; így egy folyamatban lévő telepítés mellett nem az előző (akár `refused`) eredmény látszik aktuálisnak. Ha nem fut semmi, a sor `last result:`.
+
 Kilépési kódok: 0 siker, 1 hiba és sikeres visszalépés, 2 használati hiba, 3 megtagadva (előellenőrzés, mentés, már telepítve), 4 zárolva (másik futás), 5 a visszalépés is elbukott (kézi beavatkozás kell).
 
 Verzió megadásakor az image `FT_APP_REPOSITORY:<verzió>` és `FT_WEB_REPOSITORY:<verzió>`; image-hivatkozásnál a web image `FT_WEB_REPOSITORY:<tag>`. Letöltés után a telepítő a digestre rögzít (`repo@sha256:…`), az aláírást is ezen ellenőrzi, és ezt írja az állapotba.
@@ -110,11 +112,47 @@ Előfeltétel a gazdagépen: Docker Engine és compose plugin, bash 5, a tár `c
 1. `/etc/fountaintrade/deploy.env` a `ops/deploy/deploy.env.example` alapján (repository, cosign-beállítás, időzítések).
 2. `/etc/fountaintrade/app.env` (`chmod 600`, root tulajdon): az alkalmazás titkai (`APP_KEY`, `APP_URL`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `REDIS_PASSWORD`, `AWS_*`, opcionálisan `HEALTH_TOKEN`, `HTTP_PORT`). A telepítő ezt nem olvassa, csak `--env-file`-ként adja a compose-nak.
 3. `mkdir -p /var/lib/fountaintrade/backups && chmod 700 /var/lib/fountaintrade`.
-4. Ha a registry privát: `docker login ghcr.io` egy csak olvasási jogú tokennel (a token nem kerül a tárba).
+4. Ha a registry privát: a GHCR olvasási tokenje a `/etc/fountaintrade/ghcr-read.token` fájlba (lásd „Tokenek a gazdagépen”). Az `ft-deploy` ebből maga jelentkezik be; kézi `docker login` nem kell, és az ügynöknek nem is segítene (lásd lent).
 5. Első telepítés: `ft-deploy install 2.0.0`. Utána `ft-deploy status`.
 6. Frissítés: `ft-deploy deploy 2.0.1`. Kézi visszalépés: `ft-deploy rollback`.
+7. A frissítő ügynök (`ft-deploy-agent.service`) bekapcsolása: lásd „A frissítő ügynök bekapcsolása”.
 
 A kilépési kód és a napló `result` sora a riasztás alapja (a 26. pont 9. intézkedése); az értesítés bekötése még nincs kész.
+
+### Tokenek a gazdagépen
+
+Két külön, csak olvasási jogú token van; a tulajdonos hozza létre és írja a fájlba a VPS-en. A titok nem kerül a tárba, a naplóba, a jelentésbe, a parancssorba vagy a shell-előzménybe, és a csomagolt dokumentáció sem tartalmaz értéket.
+
+| Fájl (`0600`, root) | Mire | Token | `deploy.env` |
+|---|---|---|---|
+| `/etc/fountaintrade/ghcr-read.token` | az `ft-deploy` ebből jelentkezik be a `ghcr.io`-ra az image-ek letöltése előtt (`install`, `deploy`, `rollback`); az `ft-bootstrap sync` a cosign-ellenőrzéshez | klasszikus GitHub personal access token egyetlen joggal: `read:packages` (a GHCR a megírásakor csak klasszikus tokent fogad; a lejárat legyen rövid, és a csomagokhoz csak olvasási hozzáférése legyen) | `FT_GHCR_TOKEN_FILE` (alapból ez a fájl a `deploy.env` mappájában), `FT_GHCR_USER` (alapból az image tulajdonosa, `ghcr.io/<tulajdonos>/…`) |
+| `/etc/fountaintrade/github-releases.token` | `ft-deploy check` és az ügynök óránkénti kiadás-ellenőrzése (kiadási lista, `release-meta.json`); az `ft-bootstrap sync` kiadási módja (kiadás, melléklet, forrásarchívum) | finomhangolt token, **csak erre az egy tárra**, repository-jog: `Contents: Read-only` (a `Metadata: Read` automatikus), más jog nem | `FT_GITHUB_TOKEN_FILE` |
+
+A fájl létrehozása a VPS-en (a token beillesztése nem látszik és nem kerül se a shell-előzménybe, se a folyamatlistába, mert a `read` és a `printf` shell-beépítések):
+
+```sh
+umask 077
+read -r -s -p 'GHCR token: ' TOKEN && printf '%s\n' "$TOKEN" >/etc/fountaintrade/ghcr-read.token; unset TOKEN
+chown root:root /etc/fountaintrade/ghcr-read.token && chmod 600 /etc/fountaintrade/ghcr-read.token
+```
+
+A GitHub-token ugyanígy, a `github-releases.token` fájlba. A token lejártakor vagy visszavonásakor ugyanezzel a lépéssel kell lecserélni; a tárba, a naplóba semmi nem kerül.
+
+Viselkedés (bats-tesztekkel igazolt, `registry.bats`, `check.bats`, `sync-release.bats`; valódi GitHubbal és GHCR-rel **nincs kipróbálva**):
+
+- **GHCR.** Az `ft-deploy` az első letöltés előtt, `ghcr.io`-s image-nél, a fájlból `docker login ghcr.io --username <tulajdonos> --password-stdin` hívással jelentkezik be (a token csak a szabványos bemeneten megy át, parancssorban nem látszik, a naplóba és az állapotfájlokba nem kerül). A bejelentkezés egy privát Docker-konfigurációs mappában él (`/var/lib/fountaintrade/docker-config.*`, `0700`), amelyet a `docker pull` és a `cosign verify` használ, és az előellenőrzés végén törlődik; a `/root/.docker` fájlhoz az `ft-deploy` nem nyúl. Ez azért kell, mert az ügynök egysége `ProtectHome=true`-val fut, tehát a `/root/.docker/config.json` kézi bejelentkezése az ügynök számára nem látszik. Más registry (nem `ghcr.io`) esetén nincs bejelentkezés.
+- **A fájl hiányzik:** nincs bejelentkezés, a letöltés nyilvános csomagra így is megy; privát csomagnál a megtagadás üzenete: `cannot pull …: the registry requires authentication. no registry token file at …`.
+- **A fájl üres vagy a futtató nem olvassa:** az előellenőrzés megtagadja (3), az üzenet megmondja, mi a baj (`is empty`, `is not readable by …; chown root, chmod 600`).
+- **A bejelentkezést elutasítják:** `login to ghcr.io as <tulajdonos> failed: the token in … is expired, revoked, not a classic token with read:packages, or does not belong to <tulajdonos>`; a letöltés el sem indul. Ha a token érvényes, de az adott csomagot nem érheti el: `the registry refused the token in …`.
+- **Kiadás-ellenőrzés (`ft-deploy check`).** Ha a `FT_GITHUB_TOKEN_FILE` által megnevezett fájl **nincs meg**, a lekérdezés token nélkül megy (nyilvános tárhoz ez elég, nincs szükség tokenre); privát tárnál a GitHub 404-et ad, és az üzenet jelzi: `no token file at …; works for a public repository only`. Ha a fájl megvan, de **üres** vagy **nem olvasható**, a `check` hibával áll meg és megmondja az okot (`is empty`, `exists but is not readable by …`), hálózati kérés nélkül.
+
+### A frissítő ügynök bekapcsolása
+
+A `ft-deploy agent` a kérés-postaládát olvassa és óránként ellenőrzi a kiadásokat (8. pont); önmagában nem telepít, telepítést csak aláírt, ellenőrzött kérésre indít. A systemd-egység (`ft-deploy-agent.service`) az `ft-bootstrap install` része:
+
+- `ft-bootstrap install` (alapesetben) telepíti és `enable --now`-val indítja. **`--no-enable`-lel** (az `operations/install.md` 2.1 pontja az első futásnál ezt ajánlja) az egység csak telepítve van, az ügynök **nem fut**. Ilyenkor a gazdagép-figyelő `agent` ellenőrzése `no update agent heartbeat` figyelmeztetést ad, és az admin „Frissítések” oldal nem éri el az ügynököt. Ez volt a `2.0.0-alpha.4` telepítésén.
+- Az `ft-bootstrap status` kiírja: `update agent: running (…)` vagy `update agent: NOT RUNNING (ft-deploy-agent.service: <engedélyezve>, <aktív>)` az indítási paranccsal; az `ft-bootstrap check-env` ugyanezt figyelmeztetésként jelzi (a kilépési kód nem változik). **Egyik sem kapcsol be semmit**, és az `ft-bootstrap sync` csak `try-restart`-ot ad, tehát egy leállított ügynököt nem indít el.
+- Bekapcsolás (a tulajdonos döntése; élő rendszerre hat): előbb legyen kész a `deploy.env` (nincs `OWNER` helyőrző, `FT_GITHUB_REPOSITORY`), a token(ek), és ha az admin felületről is frissítenének, az `update-request.pub` (9. pont). Ezután: `systemctl enable --now ft-deploy-agent.service`. Ellenőrzés: `ft-bootstrap status` (`update agent: running`), `systemctl status ft-deploy-agent`, `cat /var/lib/fountaintrade/status/agent.json` (a `heartbeat_at` percenként frissül), `ft-monitor check` (`agent` ok), kiadás-ellenőrzés: `ft-deploy check` vagy az `available.json`.
 
 ## 4. GHCR és cosign: a kiadási workflow
 
@@ -190,7 +228,7 @@ Két teljes futás volt. A táblázat a második (`e2e.sh prepare`, `scenarios`;
 
 - Valódi VPS (Contabo), a gazdagép systemd-egysége, a `docker` csoport jogai, a lemezméret-ellenőrzés valódi lemezen.
 - TLS és a tanúsítvány megújítása valódi CA-val és DNS-sel: az edge TLS-konfigurációja (`ops/deploy/edge/nginx-tls.conf`, HSTS, `X-Forwarded-Proto: https`) és az `ops/vps/ft-tls` elkészült és helyben tesztelt, de valódi gépen **nincs kipróbálva** ([`operations/tls.md`](operations/tls.md)); az edge alapból továbbra is csak HTTP-t szolgál, amíg az `ft-tls enable` nem fut.
-- GHCR-ből húzás privát tokennel, cosign-ellenőrzés valódi aláírással (csak a bats-teszt ellenőrzi, hogy a hívás megtörténik és a hibája megtagad).
+- GHCR-ből húzás privát tokennel és cosign-ellenőrzés valódi aláírással: a token-fájlból történő bejelentkezés, a hibaágak és a `cosign` hívása csak bats-tesztben (stub `docker`, `cosign`) vannak ellenőrizve; valódi GHCR-rel és valódi aláírással nincs kipróbálva.
 - A mentés és a visszaállítás a 0.13-ban elkészült (`docs/backup.md`): az alapértelmezett horog most `ops/backup/ft-backup full` (adatbázis és objektumtár, titkosítva, külső helyre); a 0.12 e2e-je továbbra is a régi `hooks/backup-mariadb.sh`-t használja.
 - Hosszú kérések és WebSocket a reload alatt; a worker és az ütemező viselkedése valódi sorfeladatokkal az átváltás körül.
 - Az admin felület gombja (aláírt kérés a sorba) és az értesítés sikertelen telepítésnél.
@@ -312,7 +350,7 @@ ft-deploy maintenance on|off   a karbantartási oldal kézi be- és kikapcsolás
 
 ### Kiadás-ellenőrzés (`check`)
 
-A GitHub Releases API-t olvassa (`FT_GITHUB_REPOSITORY` vagy `FT_RELEASES_URL`; privát tárnál `FT_GITHUB_TOKEN_FILE`, a token csak fejlécként megy ki, parancssorban és naplóban nem jelenik meg). Minden nem piszkozat kiadásnál a `release-meta.json` mellékletet olvassa (`docs/release-process.md` 7. pont), és csak az aktívnál újabb verziókat veszi fel az `available.json`-ba (legújabb elöl): `installable` és `reason` (előkiadás; a telepített verzió régebbi a `min_upgrade_from`-nál, tehát előbb a közbenső kiadás kell; nincs telepítve), `requires_maintenance`, a változott modulok, a migrációk száma, a jegyzet hivatkozása. Hiba esetén az előző lista marad és az `error` mező kitöltődik; a forrás-URL-be írt hitelesítő adat (`user:token@`) a `source` és az `error` mezőben `***`-ra cserélődik. A hibás típusú metaadatú kiadást (`modules`, `migrations`) kihagyja. Az ügynök `FT_CHECK_INTERVAL` másodpercenként (alapból óránként) ellenőriz; 0 kikapcsolja.
+A GitHub Releases API-t olvassa (`FT_GITHUB_REPOSITORY` vagy `FT_RELEASES_URL`; privát tárnál `FT_GITHUB_TOKEN_FILE`; a token csak fejlécként megy ki, parancssorban és naplóban nem jelenik meg; ha a fájl nincs meg, token nélkül kérdez, ami nyilvános tárnál elég: „Tokenek a gazdagépen”, 3. pont). Minden nem piszkozat kiadásnál a `release-meta.json` mellékletet olvassa (`docs/release-process.md` 7. pont), és csak az aktívnál újabb verziókat veszi fel az `available.json`-ba (legújabb elöl): `installable` és `reason` (előkiadás; a telepített verzió régebbi a `min_upgrade_from`-nál, tehát előbb a közbenső kiadás kell; nincs telepítve), `requires_maintenance`, a változott modulok, a migrációk száma, a jegyzet hivatkozása. Hiba esetén az előző lista marad és az `error` mező kitöltődik; a forrás-URL-be írt hitelesítő adat (`user:token@`) a `source` és az `error` mezőben `***`-ra cserélődik. A hibás típusú metaadatú kiadást (`modules`, `migrations`) kihagyja. Az ügynök `FT_CHECK_INTERVAL` másodpercenként (alapból óránként) ellenőriz; 0 kikapcsolja.
 
 ### Karbantartási mód
 
@@ -369,3 +407,71 @@ Az `/admin/updates` oldal (platform admin, 2FA) az ügynök állapot-exportját 
 
 - Kipróbálva (PHPUnit): hozzáférés (nem admin 403), az oldal állapotfájlok nélkül és ezekkel, a szívverés lejárata, az aláírt kérés felépítése és az **`openssl pkeyutl -rawin` ellenőrzés** a PHP-val aláírt kérésen, a jelszó-megerősítés, ismeretlen és nem telepíthető verzió elutasítása, offline ügynök és folyamatban lévő frissítés, a függő kérés feloldása, hiányzó kulcs, audit-bejegyzés, a kulcsgenerálás, az értesítések egyszeri küldése.
 - **Nincs kipróbálva:** a postaláda jogosultságai valódi konténerrel és hoszt-felhasználóval (az `ft-deploy` ellenőrzi a hoszton), egy valódi e-mail kiküldése, a Vue oldal böngészőben (csak típus- és build-ellenőrzés fut), a frissítés végigfutása az admin felületről valódi hoszton.
+
+## 10. Gazdagép-fájlok szinkronja: git-klón és kiadási archívum
+
+A `compose.prod.yaml` és az `ops/` nem része az image-nek (`operations/install.md`, „Ismert hiányok”): ha egy kiadás `release-meta.json`-jában `host_files.requires_update` igaz, a gazdagépen szinkron kell, mielőtt a `ft-deploy deploy` fut. Az `ft-bootstrap sync X.Y.Z` két forrásból dolgozik; a forrást a projektmappa dönti el (`--source git|release` felülírja):
+
+| Forrás | Mikor | Mit csinál `--apply`-nál |
+|---|---|---|
+| `git` | a `FT_PROJECT_DIR` git-klón | `git fetch --tags`, a címke kicsekkolása, idempotens `install`, ügynök-újraindítás; helyi módosítás esetén megtagad |
+| `release` | a mappa **nem** git-klón (pl. `git archive`-ból vagy a kiadási archívumból készült, mint a Hostman-gépen) | az alábbiak; a `.git` nem kell |
+
+A parancs a `/usr/local/bin/ft-bootstrap` linken át is a valódi helyéről számolja a projektmappát (korábban a link mappájából: `/usr`-t vett projektnek, innen a `/usr is not a git checkout` hiba).
+
+### Kiadási mód (`release`)
+
+Beállítás a `deploy.env`-ből: `FT_GITHUB_REPOSITORY` (kötelező, `tulajdonos/név`), `FT_GITHUB_TOKEN_FILE` (privát tárhoz; hiányzó fájlnál token nélkül), `FT_COSIGN_VERIFY` és `FT_COSIGN_ARGS` (mint a telepítőnél), `FT_GHCR_TOKEN_FILE` és `FT_GHCR_USER` (a cosign-ellenőrzés registry-bejelentkezéséhez). Környezeti változók: `FT_CONFIG` (a `deploy.env` helye), `FT_SYNC_TIMEOUT` (letöltési időkorlát, alapból 120 s), `FT_GITHUB_API` (a GitHub API alap-URL-je, tesztekhez).
+
+Lépések (az előnézet 1–5. lépése csak olvas és letölt; semmit nem ír a projektmappába):
+
+1. A `GET /repos/<tár>/releases/tags/vX.Y.Z` kiadás (nem piszkozat) `release-meta.json` melléklete: `schema` 1, a `version` és a `tag` egyezik, a `revision` 40 jegyű commit-azonosító. A token fejlécként, fájlleíróról megy ki.
+2. A forrásarchívum a **commit-azonosító** szerint töltődik le (`GET /repos/<tár>/tarball/<revision>`, legfeljebb 100 MiB), nem a címke neve szerint, így egy később áthelyezett címke nem változtat rajta.
+3. **Az archívum a kiadott commitból való:** a `git archive` pax-fejlécében lévő commit-azonosító egyezik a `revision`-nel; ha az archívumnak nincs ilyen fejléce, a legfelső mappa nevének végén álló rövid azonosító a `revision` előtagja kell legyen. Eltérésnél megáll.
+4. **Aláírás (a telepítő szabálya szerint):** `FT_COSIGN_VERIFY=1` mellett (alapérték) a `cosign verify` a `release-meta.json` `images.app` digest-hivatkozását ellenőrzi a `FT_COSIGN_ARGS`-szal (a `release.yml` identitása a címkén), és az aláírásba foglalt `githubWorkflowSha` pontosan a `revision` kell legyen; így az archívum és az aláírt image ugyanahhoz a commithoz tartozik. Hiányzó `cosign`, digest nélküli meta vagy eltérő commit esetén megáll. `FT_COSIGN_VERIFY=0` mellett látható figyelmeztetés van, és csak a 3. lépés véd.
+5. Kicsomagolás ideiglenes mappába: csak a `compose.prod.yaml` és az `ops/`; link, speciális fájl, setuid/setgid bit esetén megáll.
+6. **Előnézet:** a mai fájlok és a kiadás összevetése: `M` (eltér), `A` (új), és külön lista a csak a gazdagépen lévő fájlokról (**ezeket soha nem törli**). `--diff` az eltérő fájlok egységes diffjét is kiírja. A mappában lévő `.source-ref` és `.source-commit` a mai állapotot mutatja (`unknown`, ha nincsenek).
+7. `--apply`: a telepítés zárja (`deploy.lock`; fut telepítés: kilépési kód 4, semmi nem változik) → **mentés** `/var/backups/fountaintrade-host-<időbélyeg>-<mai ref>.tar.gz` (`0600`: `compose.prod.yaml`, `ops/`, a két jelölőfájl) → a fájlok cseréje tarral, a módok megőrzésével (a futó szkriptet a csere nem szakítja meg) → ellenőrzés, hogy nem maradt eltérés; **ha a csere félbeszakad, vagy utána még van eltérés, a szkript maga visszaállítja a mentést** (a kiadás által újonnan hozott fájlokat törli, a mentést visszacsomagolja, majd a fák tartalmát és módjait összeveti a mentéssel), és csak utána jelez hibát: `restored from …` (a fák úgy vannak, ahogy a sync előtt, a következő futás tiszta lappal indul) vagy `restoring them … failed or could not be verified` (kézi lépés: `tar -xzf` a mentésből és a kiadás által hozott fájlok törlése), mindkét esetben kilépési kód 1 → a `.source-ref` (`vX.Y.Z`) és a `.source-commit` (a teljes azonosító) frissítése → az idempotens `ft-bootstrap install` az **új** szkripttel (egységek, linkek, mintafájlok; meglévő konfigurációt nem ír felül) → `systemctl try-restart ft-deploy-agent.service` (`--no-restart` nélkül; leállított ügynököt nem indít el). A `compose.prod.yaml` változása a következő `ft-deploy deploy`-jal lép életbe.
+8. Ha az `install` elbukik, a fájlok már az új kiadáson vannak, és a következő `sync X.Y.Z --apply` **megismétli** az `install`-t (nem „nothing to apply”). A helyi módosításokat a csere felülírja: a mentésben megvannak; visszaállítás: `tar -xzf /var/backups/fountaintrade-host-….tar.gz -C /opt/fountaintrade`, majd `ft-bootstrap install`.
+
+Az admin felület „Gazdagép-fájlok frissítése” gombja (8. és 9. pont) ugyanezt futtatja (`--apply --no-restart`), tehát kiadási módban is működik.
+
+### Kézi lépések (a gép még a régi `ft-bootstrap`-pal fut, vagy a GitHub nem érhető el)
+
+A kiadási mód az `alpha.5`-tel jön; egy `alpha.4`-es gépen az `alpha.4` parancs még nem tudja, ezért az **első** átállás kézi, ugyanazokkal a védelmekkel. A `<tulajdonos>` a GitHub-szervezet, az `X.Y.Z` a kiadás; minden parancs root-ként fut, a token a fájlból olvasódik, nem kerül a parancssorba vagy az előzménybe.
+
+```sh
+VERSION=X.Y.Z
+BASE=https://api.github.com/repos/<tulajdonos>/fountaintrade
+AUTH=/etc/fountaintrade/github-releases.token
+WORK=$(mktemp -d) && cd "$WORK"
+api() { curl --fail --silent --show-error --location --header @<(printf 'Authorization: Bearer %s\n' "$(tr -d '\r\n' <"$AUTH")") "$@"; }
+
+api --header 'Accept: application/vnd.github+json' "$BASE/releases/tags/v$VERSION" -o release.json
+api --header 'Accept: application/octet-stream' "$(jq -r '.assets[] | select(.name == "release-meta.json") | .url' release.json)" -o meta.json
+REVISION=$(jq -r .revision meta.json)
+api --header 'Accept: application/vnd.github+json' "$BASE/tarball/$REVISION" -o source.tar.gz
+
+head -c 2048 < <(gzip -dc source.tar.gz) | tr -d '\0' | grep -a -o 'comment=[0-9a-f]\{40\}'   # a REVISION értéke kell legyen
+cosign verify <a deploy.env FT_COSIGN_ARGS értékei> "$(jq -r .images.app meta.json)" | jq -r '.[].optional.githubWorkflowSha'   # ugyanaz a REVISION
+
+TOP=$(tar -tzf source.tar.gz | head -n 1 | cut -d/ -f1)
+mkdir tree && tar -xzf source.tar.gz -C tree --strip-components=1 --no-same-owner -- "$TOP/compose.prod.yaml" "$TOP/ops"
+find tree ! -type f ! -type d     # nem lehet kimenet
+diff -ru /opt/fountaintrade/ops tree/ops; diff -u /opt/fountaintrade/compose.prod.yaml tree/compose.prod.yaml
+
+flock -n /var/lib/fountaintrade/deploy.lock true || echo "fut egy telepítés, várj"
+( cd /opt/fountaintrade && umask 077 && tar -czf "/var/backups/fountaintrade-host-$(date -u +%Y%m%dT%H%M%SZ)-manual.tar.gz" compose.prod.yaml ops .source-ref .source-commit )
+tar -C tree -cf - compose.prod.yaml ops | tar -C /opt/fountaintrade -xf - --no-same-owner
+printf 'v%s\n' "$VERSION" >/opt/fountaintrade/.source-ref; printf '%s\n' "$REVISION" >/opt/fountaintrade/.source-commit
+/opt/fountaintrade/ops/vps/ft-bootstrap install --project-dir /opt/fountaintrade
+systemctl try-restart ft-deploy-agent.service
+cd / && rm -rf "$WORK"
+```
+
+Ha az `install` a mappában még nem fut jól az új kiadásnál, a mentésből visszaállítható (fent). A kézi lépések az `alpha.4 → alpha.5` átálláson **nincs kipróbálva** valódi gépen; utána minden további kiadás `ft-bootstrap sync X.Y.Z` (előnézet), `ft-bootstrap sync X.Y.Z --apply`.
+
+### Mi van kipróbálva és mi nincs (a gazdagép-szinkron kiadási módja)
+
+- Kipróbálva (bats, `ops/vps/tests/sync-release.bats`, stub `curl`, `cosign`, `docker`, `systemctl`; a kiadás és az archívum helyi `git archive`-ból készül): az előnézet git-klón nélkül, `--diff`, a csak a gazdagépen lévő fájlok megtartása, a félbeszakadt csere automatikus visszaállítása a mentésből (az újonnan hozott fájlok törlésével, a gazdagépes fájlok érintetlenek), az eltérő módok és a csere utáni eltérés visszaállítása, a mentés és a csere a módok megőrzésével, a jelölőfájlok, az ügynök újraindítása és a `--no-restart`, a zár (4), a `--dry-run`, a sikertelen `install` ismétlése, a token fejlécként és soha nem parancssorban, token nélküli kérés, a hiányzó kiadás, piszkozat, hibás `release-meta.json`, másik commit archívuma, a pax-fejléc nélküli archívum két ága, link az archívumban, hiányzó `compose.prod.yaml`, a cosign minden ága (egyezik, eltérő commit, elbukik, digest nélkül, kikapcsolva), a registry-bejelentkezés a cosignhoz és annak törlése, a symlinken át indítás.
+- **Nincs kipróbálva:** valódi GitHub API és token (a `curl` stub); hogy a GitHub `tarball` archívuma a `git archive` pax-fejlécét hordozza (ezen alapul a 3. lépés fő ága; ha nem, a mappanév-ág véd); a valódi `cosign verify` kimenete a `githubWorkflowSha` mezővel (a keyless GitHub-azonosságú aláírások tanúsítványkiterjesztéséből jön; ha a mező hiányzik, a sync megáll és a kézi lépések maradnak); valódi GHCR-bejelentkezés; a systemd alatt futó ügynök `sync` kérése; a valódi VPS.

@@ -20,7 +20,26 @@ for pattern in ${STUB_FAIL:-}; do
     fi
 done
 
+printf '%s %s\n' "${1:-}" "${DOCKER_CONFIG:-}" >>"${STUB_CONFIG_LOG:-/dev/null}"
+
 case $arguments in
+    *" login "*)
+        token=$(cat)
+        printf '%s\n' "$token" >"${STUB_LOGIN_STDIN:-/dev/null}"
+        if [[ -n ${STUB_LOGIN_FAIL:-} ]]; then
+            printf 'Error response from daemon: Get "https://ghcr.io/v2/": denied: denied\n' >&2
+            exit 1
+        fi
+        [[ -z ${DOCKER_CONFIG:-} ]] || printf '{"auths":{}}\n' >"$DOCKER_CONFIG/config.json"
+        exit 0
+        ;;
+    *" pull --quiet "*)
+        if [[ -n ${STUB_PULL_ERROR:-} ]]; then
+            printf '%s\n' "$STUB_PULL_ERROR" >&2
+            exit 1
+        fi
+        exit 0
+        ;;
     *" info "*)
         exit 0
         ;;

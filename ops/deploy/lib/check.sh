@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 
 CHECK_ERROR=""
+CHECK_TOKEN=""
+CHECK_TOKEN_HINT=""
 
 check_url() {
     if [[ -n $FT_RELEASES_URL ]]; then
@@ -10,17 +12,39 @@ check_url() {
     fi
 }
 
+check_token() {
+    CHECK_TOKEN_HINT=""
+    CHECK_TOKEN=""
+
+    if [[ -z $FT_GITHUB_TOKEN_FILE ]]; then
+        CHECK_TOKEN_HINT="no token is configured; a private repository needs one (docs/deploy.md, GitHub token)"
+        return 0
+    fi
+
+    if [[ ! -e $FT_GITHUB_TOKEN_FILE ]]; then
+        CHECK_TOKEN_HINT="no token file at $FT_GITHUB_TOKEN_FILE; works for a public repository only (docs/deploy.md)"
+        return 0
+    fi
+
+    if [[ ! -r $FT_GITHUB_TOKEN_FILE ]]; then
+        CHECK_ERROR="the token file $FT_GITHUB_TOKEN_FILE exists but is not readable by $(id -un); it must be readable by the user running ft-deploy (chown root, chmod 600)"
+        return 1
+    fi
+
+    CHECK_TOKEN=$(tr -d '\r\n' <"$FT_GITHUB_TOKEN_FILE")
+
+    if [[ -z $CHECK_TOKEN ]]; then
+        CHECK_ERROR="the token file $FT_GITHUB_TOKEN_FILE is empty; write the read-only token into it or remove the file for a public repository (docs/deploy.md, GitHub token)"
+        return 1
+    fi
+}
+
 check_fetch() {
-    local url=$1 accept=$2 token=""
+    local url=$1 accept=$2
     local -a arguments=(--fail --silent --show-error --location --max-time "$FT_CHECK_TIMEOUT" --header "Accept: $accept" --header "X-GitHub-Api-Version: 2022-11-28")
 
-    if [[ -n $FT_GITHUB_TOKEN_FILE ]]; then
-        if [[ ! -r $FT_GITHUB_TOKEN_FILE ]]; then
-            printf "the token file %s is not readable" "$FT_GITHUB_TOKEN_FILE"
-            return 1
-        fi
-        token=$(tr -d '\r\n' <"$FT_GITHUB_TOKEN_FILE")
-        curl "${arguments[@]}" --header @<(printf 'Authorization: Bearer %s\n' "$token") -- "$url"
+    if [[ -n $CHECK_TOKEN ]]; then
+        curl "${arguments[@]}" --header @<(printf 'Authorization: Bearer %s\n' "$CHECK_TOKEN") -- "$url"
         return
     fi
 
@@ -86,8 +110,14 @@ check_releases() {
         return 1
     fi
 
+    if ! check_token; then
+        check_fail "$CHECK_ERROR"
+
+        return 1
+    fi
+
     if ! listing=$(check_fetch "$url" "application/vnd.github+json" 2>&1) || ! jq -e 'type == "array"' >/dev/null 2>&1 <<<"$listing"; then
-        check_fail "cannot read the release list: $(check_redact "${listing:0:200}")"
+        check_fail "cannot read the release list: $(check_redact "${listing:0:200}")${CHECK_TOKEN_HINT:+; $CHECK_TOKEN_HINT}"
 
         return 1
     fi

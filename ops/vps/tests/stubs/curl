@@ -1,6 +1,46 @@
 #!/usr/bin/env bash
 printf 'curl %s\n' "$*" >>"${STUB_LOG:?}"
 
+if [[ -n ${STUB_RELEASE_DIR:-} ]]; then
+    output=""
+    previous=""
+    for argument in "$@"; do
+        if [[ $previous == --header && $argument == @* ]]; then
+            cat "${argument#@}" >>"$STUB_RELEASE_DIR/auth-seen"
+        fi
+        if [[ $previous == --output ]]; then
+            output=$argument
+        fi
+        previous=$argument
+    done
+
+    url=${*: -1}
+
+    if [[ ${STUB_RELEASE_FAIL:-0} == 1 ]]; then
+        printf 'curl: (22) The requested URL returned error: 404\n' >&2
+        exit 22
+    fi
+
+    case $url in
+        */releases/tags/*) file=$STUB_RELEASE_DIR/release-${url##*/}.json ;;
+        */assets/*) file=$STUB_RELEASE_DIR/${url##*/}.json ;;
+        */tarball/*) file=$STUB_RELEASE_DIR/tarball-${url##*/}.tar.gz ;;
+        *) file="" ;;
+    esac
+
+    if [[ -z $file || ! -f $file ]]; then
+        printf 'curl: (22) The requested URL returned error: 404\n' >&2
+        exit 22
+    fi
+
+    if [[ -n $output ]]; then
+        cp -- "$file" "$output"
+    else
+        cat -- "$file"
+    fi
+    exit 0
+fi
+
 if [[ ${STUB_CURL_FAIL:-0} == 1 ]]; then
     exit 7
 fi

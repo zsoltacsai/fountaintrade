@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+printf 'cosign %s\n' "$*" >>"${STUB_LOG:?}"
+printf 'cosign-docker-config %s\n' "${DOCKER_CONFIG:-}" >>"${STUB_LOG:?}"
+
+if [[ ${STUB_COSIGN_FAIL:-0} == 1 ]]; then
+    exit 1
+fi
+
+printf '[{"critical":{"type":"cosign container image signature"},"optional":{"Issuer":"https://token.actions.githubusercontent.com","githubWorkflowRef":"refs/tags/v1.1.0","githubWorkflowSha":"%s"}}]\n' "${STUB_COSIGN_SHA:-}"

@@ -105,7 +105,7 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 | `backup/binlog crit` | `ft-backup full` / `binlog` kézzel; a `backup.log` utolsó sorai; külső tároló elérhetősége (`docs/backup.md`). Binlog-kimaradás az RPO-t sérti: ne telepíts, amíg nincs friss feltöltés. |
 | `drill warn/crit` | `warn`: a havi próba elmaradt vagy még nem futott: `systemctl status ft-backup-drill.timer`, `ft-backup drill` kézzel; `crit`: az utolsó próba elbukott: a `backup.log` utolsó sorai és a `FT_BACKUP_DRILL_DIR` jelentése; a mentés visszaállíthatósága addig nem igazolt, a [`operations/backup-restore-runbook.md`](operations/backup-restore-runbook.md) D. pontja szerint. Ne telepíts, amíg nincs sikeres próba. |
 | `invoicing warn` | a saját számlázó teendői: [`operations/own-invoicer-runbook.md`](operations/own-invoicer-runbook.md); az admin „Saját számlázó” nézet (`/admin/invoicing`) megmutatja a bérlőket és a NAV-állapotot. |
-| `agent warn` | `systemctl status ft-deploy-agent`, `journalctl -u ft-deploy-agent`. |
+| `agent warn` | `ft-bootstrap status` (az `update agent:` sor), `systemctl status ft-deploy-agent`, `journalctl -u ft-deploy-agent`. Ha az egység telepítve van, de nem fut (`ft-bootstrap install --no-enable` után), a bekapcsolás a `docs/deploy.md` „A frissítő ügynök bekapcsolása” szerint; semmi nem indítja el magától. |
 | `deploy crit` | `ft-deploy status`, a `deploy.log` utolsó sorai; az automatikus visszalépés eredménye (`docs/deploy.md` 7. pont). |
 | `maintenance crit` | a karbantartási mód be maradt: `ft-deploy maintenance off`. |
 | `certificate warn/crit` | `ft-tls status`, `ft-tls renew`, `systemctl status ft-tls-renew.timer` ([`operations/tls.md`](operations/tls.md)). |

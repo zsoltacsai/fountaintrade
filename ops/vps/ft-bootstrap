@@ -5,7 +5,7 @@ readonly EXIT_PROBLEM=1
 readonly EXIT_USAGE=2
 readonly EXIT_BUSY=4
 
-SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+SCRIPT_DIR=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)
 readonly SCRIPT_DIR
 
 ROOT=${FT_ROOT:-}
@@ -20,8 +20,18 @@ SYNC_FETCH=1
 SYNC_VERIFY=0
 SYNC_RESTART=1
 SYNC_REMOTE=${FT_SYNC_REMOTE:-origin}
+SYNC_SOURCE=auto
+SYNC_DIFF=0
+SYNC_TAG=""
+SYNC_TMP=""
+SYNC_DOCKER_CONFIG=""
+SYNC_LOCK_FD=""
+SYNC_TOKEN=""
+SYNC_TOKEN_NOTE=""
+SYNC_BACKUP_FILE=""
+readonly SYNC_MAX_BYTES=104857600
 
-readonly REQUIRED_COMMANDS=(docker jq flock gzip openssl curl sha256sum sed awk)
+readonly REQUIRED_COMMANDS=(docker jq flock gzip tar openssl curl sha256sum sed awk)
 readonly HOST_PATHS=(compose.prod.yaml ops)
 readonly REQUIRED_APP_VARIABLES=(
     APP_KEY APP_URL DB_PASSWORD DB_ROOT_PASSWORD REDIS_PASSWORD
@@ -75,19 +85,23 @@ commands:
   secrets      create /etc/fountaintrade/app.env with generated secrets (never overwrites)
   check-env    list the variables app.env still lacks (names only)
   status       show what is installed and enabled
-  sync VERSION update compose.prod.yaml and ops/ to the release tag vVERSION (preview; --apply to do it)
+  sync VERSION update compose.prod.yaml and ops/ to the release vVERSION (preview; --apply to do it): from the git
+               checkout when the project directory is one, otherwise from the GitHub release (signed source archive)
 
 options:
   --dry-run        print what would change, change nothing
   --no-enable      install the units but do not enable or start them
   --with-tls       also install the certificate renewal timer (ft-tls)
   --project-dir D  the directory holding compose.prod.yaml and ops/ (default: this checkout)
-  --apply          sync: check out the tag, re-run install and restart the update agent
-  --no-fetch       sync: do not run git fetch --tags first
-  --verify-tag     sync: require a valid git tag signature
+  --apply          sync: check out the tag (or replace the files from the release), re-run install and restart the update agent
+  --source S       sync: git or release (default: git when the project directory is a git checkout, else release)
+  --diff           sync (release): print a unified diff of the files that differ
+  --no-fetch       sync (git): do not run git fetch --tags first
+  --verify-tag     sync (git): require a valid git tag signature
   --no-restart     sync: do not restart the update agent (the agent restarts itself afterwards)
 
-Environment: FT_ROOT (prefix for /etc, /var and /usr, for tests), FT_ALLOW_NON_ROOT=1, FT_SYNC_REMOTE (default origin).
+Environment: FT_ROOT (prefix for /etc, /var and /usr, for tests), FT_ALLOW_NON_ROOT=1, FT_SYNC_REMOTE (default origin),
+FT_CONFIG (deploy.env, default /etc/fountaintrade/deploy.env), FT_GITHUB_API (default https://api.github.com).
 Exit code: 0 when ready, 1 when a check failed, 2 on usage errors, 4 when a deployment holds the lock (sync).
 USAGE
     exit "$EXIT_USAGE"
@@ -590,6 +604,10 @@ cmd_check_env() {
         warn "UPDATE_REQUEST_SIGNING_KEY is empty: the one-click update stays disabled (docs/deploy.md, update keys)"
     fi
 
+    if ! agent_report >/dev/null; then
+        warn "the update agent ft-deploy-agent.service is not enabled and running, so the host monitor reports 'no update agent heartbeat' and the admin updates page stays offline: start it on purpose with systemctl enable --now ft-deploy-agent.service when the host is ready (docs/deploy.md, update agent)"
+    fi
+
     if grep -Eq '^[A-Z_]+=.*OWNER' "$(config_dir)/deploy.env" 2>/dev/null; then
         fail "deploy.env still contains the OWNER placeholder (FT_APP_REPOSITORY, FT_WEB_REPOSITORY, FT_GITHUB_REPOSITORY, FT_COSIGN_ARGS)"
         missing=1
@@ -608,18 +626,105 @@ project_git() {
     git -c safe.directory="$PROJECT_DIR" -C "$PROJECT_DIR" "$@"
 }
 
-cmd_sync() {
-    local version=${SYNC_VERSION#v} tag target current listing local_changes tls_flag=() lock pending lock_fd resume=0
-
-    [[ -n $version ]] || usage
-    if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-        printf 'ft-bootstrap: %s is not a semantic version\n' "$SYNC_VERSION" >&2
-        exit "$EXIT_USAGE"
+sync_cleanup() {
+    if [[ -n $SYNC_TMP ]]; then
+        rm -rf -- "$SYNC_TMP"
+        SYNC_TMP=""
     fi
-    tag=v$version
+
+    if [[ -n $SYNC_DOCKER_CONFIG ]]; then
+        rm -rf -- "$SYNC_DOCKER_CONFIG"
+        SYNC_DOCKER_CONFIG=""
+    fi
+}
+
+deploy_setting() {
+    local name=$1 default=${2:-} file=${FT_CONFIG:-$(config_dir)/deploy.env}
+
+    if [[ -v $name ]]; then
+        printf '%s' "${!name}"
+        return
+    fi
+
+    if [[ -f $file ]]; then
+        (
+            set +eu
+            # shellcheck source=/dev/null
+            source "$file" >/dev/null 2>&1
+            printf '%s' "${!name:-$default}"
+        )
+        return
+    fi
+
+    printf '%s' "$default"
+}
+
+sync_source() {
+    case $SYNC_SOURCE in
+        git | release)
+            printf '%s' "$SYNC_SOURCE"
+            ;;
+        *)
+            if [[ -e $PROJECT_DIR/.git ]] && project_git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+                printf git
+            else
+                printf release
+            fi
+            ;;
+    esac
+}
+
+sync_lock_dry_run() {
+    local lock
+
+    lock=$(state_dir)/deploy.lock
+
+    if [[ -e $lock ]] && ! flock -n "$lock" true; then
+        fail "a deployment is running (flock on $lock); try again when it has finished"
+        exit "$EXIT_BUSY"
+    fi
+}
+
+sync_lock() {
+    local lock
+
+    lock=$(state_dir)/deploy.lock
+
+    mkdir -p "$(state_dir)"
+    exec {SYNC_LOCK_FD}>>"$lock"
+    if ! flock -n "$SYNC_LOCK_FD"; then
+        fail "a deployment is running (flock on $lock); try again when it has finished"
+        exit "$EXIT_BUSY"
+    fi
+}
+
+sync_install() {
+    local version=$1 tag=$2 tls_flag=()
+
+    if [[ -e $(unit_dir)/ft-tls-renew.timer ]]; then
+        tls_flag=(--with-tls)
+    fi
+
+    FT_ROOT=$ROOT FT_PROJECT_DIR=$PROJECT_DIR "$PROJECT_DIR/ops/vps/ft-bootstrap" install "${tls_flag[@]}" --project-dir "$PROJECT_DIR" || {
+        fail "ft-bootstrap install from $tag failed; the host files stay at $tag. Fix the cause and run ft-bootstrap sync $version --apply again: it repeats the install"
+        exit "$EXIT_PROBLEM"
+    }
+
+    rm -f "$(state_dir)/host-sync.pending"
+    if ((SYNC_RESTART)); then
+        run_systemctl try-restart ft-deploy-agent.service
+    else
+        say "the update agent was not restarted (--no-restart)"
+    fi
+    exec {SYNC_LOCK_FD}>&-
+    say "sync: done. compose.prod.yaml changes take effect with the next deployment (ft-deploy deploy $version)."
+}
+
+sync_git() {
+    local version=$1 tag=$SYNC_TAG target current listing local_changes pending resume=0
 
     if ! project_git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-        fail "$PROJECT_DIR is not a git checkout; the host files cannot be synced"
+        fail "$PROJECT_DIR is not a git checkout; the host files cannot be synced from git (a copy made from a release archive is synced from the GitHub release: leave out --source git)"
         exit "$EXIT_PROBLEM"
     fi
 
@@ -674,23 +779,13 @@ cmd_sync() {
         return 0
     fi
 
-    lock=$(state_dir)/deploy.lock
-
     if ((DRY_RUN)); then
-        if [[ -e $lock ]] && ! flock -n "$lock" true; then
-            fail "a deployment is running (flock on $lock); try again when it has finished"
-            exit "$EXIT_BUSY"
-        fi
+        sync_lock_dry_run
         say "would check out $tag, run ft-bootstrap install and restart ft-deploy-agent.service"
         return 0
     fi
 
-    mkdir -p "$(state_dir)"
-    exec {lock_fd}>>"$lock"
-    if ! flock -n "$lock_fd"; then
-        fail "a deployment is running (flock on $lock); try again when it has finished"
-        exit "$EXIT_BUSY"
-    fi
+    sync_lock
 
     printf '%s\n' "$tag" >"$pending"
 
@@ -701,23 +796,535 @@ cmd_sync() {
         say "the checkout is already at $tag; repeating the install that did not finish"
     fi
 
-    if [[ -e $(unit_dir)/ft-tls-renew.timer ]]; then
-        tls_flag=(--with-tls)
+    sync_install "$version" "$tag"
+}
+
+github_token_load() {
+    local file
+
+    SYNC_TOKEN=""
+    SYNC_TOKEN_NOTE=""
+    file=$(deploy_setting FT_GITHUB_TOKEN_FILE)
+
+    if [[ -z $file ]]; then
+        SYNC_TOKEN_NOTE="no FT_GITHUB_TOKEN_FILE is configured; a private repository needs a read-only token (docs/deploy.md, GitHub token)"
+        return 0
     fi
 
-    FT_ROOT=$ROOT FT_PROJECT_DIR=$PROJECT_DIR "$PROJECT_DIR/ops/vps/ft-bootstrap" install "${tls_flag[@]}" --project-dir "$PROJECT_DIR" || {
-        fail "ft-bootstrap install from $tag failed; the checkout stays at $tag. Fix the cause and run ft-bootstrap sync $version --apply again: it repeats the install"
+    if [[ ! -e $file ]]; then
+        SYNC_TOKEN_NOTE="no token file at $file; GitHub was asked without a token, which works for a public repository only (docs/deploy.md, GitHub token)"
+        return 0
+    fi
+
+    if [[ ! -r $file ]]; then
+        fail "the token file $file exists but is not readable by $(id -un); it must be readable by the user running ft-bootstrap (chown root, chmod 600)"
         exit "$EXIT_PROBLEM"
-    }
-
-    rm -f "$pending"
-    if ((SYNC_RESTART)); then
-        run_systemctl try-restart ft-deploy-agent.service
-    else
-        say "the update agent was not restarted (--no-restart)"
     fi
-    exec {lock_fd}>&-
-    say "sync: done. compose.prod.yaml changes take effect with the next deployment (ft-deploy deploy $version)."
+
+    SYNC_TOKEN=$(tr -d '\r\n' <"$file")
+
+    if [[ -z $SYNC_TOKEN ]]; then
+        fail "the token file $file is empty; write the read-only token into it or remove the file for a public repository (docs/deploy.md, GitHub token)"
+        exit "$EXIT_PROBLEM"
+    fi
+}
+
+github_request() {
+    local url=$1 accept=$2 output=${3:-}
+    local -a arguments=(--fail --silent --show-error --location --max-time "${FT_SYNC_TIMEOUT:-120}" --header "Accept: $accept" --header "X-GitHub-Api-Version: 2022-11-28")
+
+    if [[ -n $output ]]; then
+        arguments+=(--max-filesize "$SYNC_MAX_BYTES" --output "$output")
+    fi
+
+    if [[ -n $SYNC_TOKEN ]]; then
+        curl "${arguments[@]}" --header @<(printf 'Authorization: Bearer %s\n' "$SYNC_TOKEN") -- "$url"
+        return
+    fi
+
+    curl "${arguments[@]}" -- "$url"
+}
+
+sync_redact() {
+    local text=$1
+
+    if [[ -n ${2:-} ]]; then
+        text=${text//"$2"/***}
+    fi
+
+    printf '%s' "$text"
+}
+
+tarball_commit() {
+    local header
+
+    header=$(head -c 2048 < <(gzip -dc -- "$1" 2>/dev/null) | tr -d '\000' || true)
+
+    if [[ $header =~ comment=([0-9a-f]{40}) ]]; then
+        printf '%s' "${BASH_REMATCH[1]}"
+    fi
+}
+
+tarball_top() {
+    local top=""
+
+    IFS= read -r top < <(tar -tzf "$1" 2>/dev/null) || true
+    top=${top%%/*}
+
+    if [[ $top =~ ^[A-Za-z0-9._-]+$ ]]; then
+        printf '%s' "$top"
+    fi
+}
+
+sync_check_archive() {
+    local tarball=$1 revision=$2 top commit suffix
+
+    top=$(tarball_top "$tarball")
+    if [[ -z $top ]]; then
+        fail "the downloaded archive is not a readable tar.gz with one top directory"
+        return 1
+    fi
+
+    commit=$(tarball_commit "$tarball")
+    suffix=${top##*-}
+
+    if [[ -n $commit ]]; then
+        if [[ $commit != "$revision" ]]; then
+            fail "the downloaded archive was made from commit ${commit:0:12}, not from the released commit ${revision:0:12}"
+            return 1
+        fi
+    elif ! [[ $suffix =~ ^[0-9a-f]{7,40}$ && $revision == "$suffix"* ]]; then
+        fail "the downloaded archive does not name the commit it was made from, and its directory $top does not match the released commit ${revision:0:12}"
+        return 1
+    fi
+
+    ok "the archive is the released commit ${revision:0:12}"
+}
+
+sync_extract() {
+    local tarball=$1 tree=$2 top
+
+    top=$(tarball_top "$tarball")
+    mkdir -p "$tree"
+
+    if ! tar -xzf "$tarball" -C "$tree" --strip-components=1 --no-same-owner -- "$top/compose.prod.yaml" "$top/ops" 2>/dev/null; then
+        fail "the archive does not hold compose.prod.yaml and ops/, or it could not be extracted"
+        return 1
+    fi
+
+    if [[ -n $(find "$tree" ! -type f ! -type d -print -quit) ]]; then
+        fail "the archive holds links or special files under compose.prod.yaml or ops/; refusing to extract it"
+        return 1
+    fi
+
+    if [[ -n $(find "$tree" -perm /6000 -print -quit) ]]; then
+        fail "the archive holds setuid or setgid files; refusing to extract it"
+        return 1
+    fi
+
+    local required
+
+    for required in compose.prod.yaml ops/vps/ft-bootstrap ops/deploy/ft-deploy; do
+        if [[ ! -f $tree/$required ]]; then
+            fail "the archive has no $required"
+            return 1
+        fi
+    done
+}
+
+sync_registry_session() {
+    local image=$1 host=${1%%/*} file user token output
+
+    SYNC_DOCKER_CONFIG=""
+
+    if [[ $host != ghcr.io ]]; then
+        return 0
+    fi
+
+    file=$(deploy_setting FT_GHCR_TOKEN_FILE "$(config_dir)/ghcr-read.token")
+
+    if [[ -z $file || ! -e $file ]]; then
+        say "no registry token file at ${file:-FT_GHCR_TOKEN_FILE}: cosign asks ghcr.io without a login (fine for a public package)"
+        return 0
+    fi
+
+    if [[ ! -r $file ]]; then
+        fail "the registry token file $file exists but is not readable by $(id -un); it must be readable by the user running ft-bootstrap (chown root, chmod 600)"
+        return 1
+    fi
+
+    token=$(tr -d '\r\n' <"$file")
+    if [[ -z $token ]]; then
+        fail "the registry token file $file is empty (docs/deploy.md, GHCR token)"
+        return 1
+    fi
+
+    user=$(deploy_setting FT_GHCR_USER)
+    if [[ -z $user ]]; then
+        user=${image#*/}
+        user=${user%%/*}
+    fi
+
+    SYNC_DOCKER_CONFIG=$(mktemp -d)
+    if ! output=$(DOCKER_CONFIG=$SYNC_DOCKER_CONFIG docker login "$host" --username "$user" --password-stdin <<<"$token" 2>&1); then
+        output=$(sync_redact "$(grep -v -e '^WARNING' -e '^[[:space:]]*$' <<<"$output" | tail -n 1 | cut -c 1-200)" "$token")
+        fail "login to $host as $user failed: the token in $file is expired, revoked, not a classic token with read:packages, or does not belong to $user${output:+ ($output)}"
+        return 1
+    fi
+}
+
+sync_verify_signature() {
+    local meta=$1 revision=$2 verify image output shas
+    local -a arguments=() runner=()
+
+    verify=$(deploy_setting FT_COSIGN_VERIFY 1)
+
+    if [[ $verify != 1 ]]; then
+        warn "the release signature was not verified (FT_COSIGN_VERIFY=$verify in deploy.env); the archive was checked against the commit in release-meta.json only"
+        return 0
+    fi
+
+    if ! command -v cosign >/dev/null 2>&1; then
+        fail "cosign is missing but FT_COSIGN_VERIFY=1: the release signature cannot be verified"
+        return 1
+    fi
+
+    image=$(jq -r '.images.app // empty' <<<"$meta")
+    if ! [[ $image =~ ^[a-z0-9][a-z0-9._/:-]*@sha256:[0-9a-f]{64}$ ]]; then
+        fail "release-meta.json has no digest reference for the app image, so the signature cannot be verified"
+        return 1
+    fi
+
+    read -ra arguments <<<"$(deploy_setting FT_COSIGN_ARGS)"
+    sync_registry_session "$image" || return 1
+
+    if [[ -n $SYNC_DOCKER_CONFIG ]]; then
+        runner=(env "DOCKER_CONFIG=$SYNC_DOCKER_CONFIG")
+    fi
+
+    if ! output=$("${runner[@]}" cosign verify "${arguments[@]}" "$image" 2>/dev/null); then
+        rm -rf -- "$SYNC_DOCKER_CONFIG"
+        SYNC_DOCKER_CONFIG=""
+        fail "the cosign signature of $image could not be verified with the FT_COSIGN_ARGS of deploy.env"
+        return 1
+    fi
+
+    if [[ -n $SYNC_DOCKER_CONFIG ]]; then
+        rm -rf -- "$SYNC_DOCKER_CONFIG"
+        SYNC_DOCKER_CONFIG=""
+    fi
+
+    shas=$(jq -r '[.[]? | .optional.githubWorkflowSha // empty] | unique | join(",")' <<<"$output" 2>/dev/null || true)
+
+    if [[ $shas != "$revision" ]]; then
+        fail "the signature binds the workflow commit '${shas:-none}', not the released commit ${revision:0:12}"
+        return 1
+    fi
+
+    ok "cosign verified the signed app image; the signature binds the released commit ${revision:0:12}"
+}
+
+sync_listing() {
+    local tree=$1 line rest rc=0 output
+
+    if [[ ! -e $PROJECT_DIR/compose.prod.yaml ]]; then
+        printf 'A\tcompose.prod.yaml\n'
+    elif ! cmp -s -- "$PROJECT_DIR/compose.prod.yaml" "$tree/compose.prod.yaml"; then
+        printf 'M\tcompose.prod.yaml\n'
+    fi
+
+    if [[ ! -d $PROJECT_DIR/ops ]]; then
+        (cd -- "$tree" && find ops -type f | sort | sed 's/^/A\t/')
+        return 0
+    fi
+
+    output=$(diff -rq -- "$PROJECT_DIR/ops" "$tree/ops" 2>&1) || rc=$?
+    if ((rc > 1)); then
+        fail "comparing $PROJECT_DIR/ops with the release failed: $output"
+        return 1
+    fi
+
+    while IFS= read -r line; do
+        case $line in
+            "Files $PROJECT_DIR/"*" and $tree/"*" differ")
+                rest=${line#*" and $tree/"}
+                printf 'M\t%s\n' "${rest% differ}"
+                ;;
+            "Only in $tree/"*)
+                rest=${line#"Only in $tree/"}
+                printf 'A\t%s/%s\n' "${rest%%: *}" "${rest#*: }"
+                ;;
+            "Only in $PROJECT_DIR/"*)
+                rest=${line#"Only in $PROJECT_DIR/"}
+                printf 'H\t%s/%s\n' "${rest%%: *}" "${rest#*: }"
+                ;;
+            "")
+                ;;
+            *)
+                printf 'M\t%s\n' "$line"
+                ;;
+        esac
+    done <<<"$output"
+}
+
+sync_backup() {
+    local directory stamp reference name
+    local -a members=()
+
+    directory=$(path_of /var/backups)
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    reference=unknown
+
+    if [[ -r $PROJECT_DIR/.source-ref ]]; then
+        reference=$(head -n 1 "$PROJECT_DIR/.source-ref" | tr -d '\r\n' | tr -c 'A-Za-z0-9._-' '_' | cut -c 1-60)
+    fi
+
+    for name in compose.prod.yaml ops .source-ref .source-commit; do
+        if [[ -e $PROJECT_DIR/$name ]]; then
+            members+=("$name")
+        fi
+    done
+
+    ((${#members[@]} > 0)) || return 0
+
+    mkdir -p "$directory"
+    SYNC_BACKUP_FILE=$directory/fountaintrade-host-$stamp-$reference.tar.gz
+
+    if ! (umask 077 && tar -czf "$SYNC_BACKUP_FILE" -C "$PROJECT_DIR" -- "${members[@]}"); then
+        fail "the backup of the current host files to $SYNC_BACKUP_FILE failed; nothing was replaced"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    ok "backed up the current host files to $SYNC_BACKUP_FILE"
+}
+
+sync_restore() {
+    local added=$1 path name restored before after
+
+    [[ -n $SYNC_BACKUP_FILE && -s $SYNC_BACKUP_FILE ]] || return 1
+
+    while IFS= read -r path; do
+        [[ -n $path ]] || continue
+        if [[ $path != compose.prod.yaml && $path != ops/* || $path == *..* ]]; then
+            return 1
+        fi
+        rm -rf -- "${PROJECT_DIR:?}/$path" || return 1
+    done <<<"$added"
+
+    tar -xzf "$SYNC_BACKUP_FILE" -C "$PROJECT_DIR" || return 1
+
+    restored=$SYNC_TMP/restored
+    rm -rf -- "$restored"
+    mkdir -p -- "$restored"
+    tar -xzf "$SYNC_BACKUP_FILE" -C "$restored" || return 1
+
+    for name in compose.prod.yaml ops .source-ref .source-commit; do
+        if [[ -e $restored/$name ]]; then
+            [[ -e $PROJECT_DIR/$name ]] || return 1
+            diff -rq -- "$restored/$name" "$PROJECT_DIR/$name" >/dev/null 2>&1 || return 1
+            before=$(cd -- "$restored" && find "$name" -printf '%m %y %p\n' | sort)
+            after=$(cd -- "$PROJECT_DIR" && find "$name" -printf '%m %y %p\n' | sort)
+            [[ $before == "$after" ]] || return 1
+        elif [[ $name == .source-ref || $name == .source-commit ]] && [[ -e $PROJECT_DIR/$name ]]; then
+            return 1
+        fi
+    done
+}
+
+sync_rollback() {
+    local reason=$1 added=$2
+
+    if [[ -z $SYNC_BACKUP_FILE ]]; then
+        fail "$reason; there was no backup to restore from (no host files existed before)"
+    elif sync_restore "$added"; then
+        rm -f -- "$(state_dir)/host-sync.pending"
+        fail "$reason; the host files were restored from $SYNC_BACKUP_FILE and compared with it, so they are as they were before the sync; fix the cause and run the sync again"
+    else
+        fail "$reason; restoring them from $SYNC_BACKUP_FILE failed or could not be verified, so the host files may be half replaced: restore by hand with tar -xzf $SYNC_BACKUP_FILE -C $PROJECT_DIR (and remove the files the release added), then run the sync again"
+    fi
+    exit "$EXIT_PROBLEM"
+}
+
+sync_release() {
+    local version=$1 tag=$SYNC_TAG repo api release_json asset_url meta revision tarball tree listing changed hosted
+    local current_ref current_commit pending resume=0 line status path added
+
+    for path in curl jq tar gzip diff cmp; do
+        if ! command -v "$path" >/dev/null 2>&1; then
+            fail "$path is required to sync the host files from a release"
+            exit "$EXIT_PROBLEM"
+        fi
+    done
+
+    repo=$(deploy_setting FT_GITHUB_REPOSITORY)
+    if ! [[ $repo =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
+        fail "$PROJECT_DIR is not a git checkout, and FT_GITHUB_REPOSITORY is not set to owner/name in deploy.env: there is nothing to sync the host files from"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    api=${FT_GITHUB_API:-https://api.github.com}
+    github_token_load
+    SYNC_TMP=$(mktemp -d)
+    trap sync_cleanup EXIT
+
+    if ! release_json=$(github_request "$api/repos/$repo/releases/tags/$tag" application/vnd.github+json 2>&1); then
+        fail "cannot read the release $tag of $repo: $(sync_redact "${release_json:0:200}" "$SYNC_TOKEN")${SYNC_TOKEN_NOTE:+; $SYNC_TOKEN_NOTE}"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    if ! jq -e --arg tag "$tag" '.tag_name == $tag and .draft == false' >/dev/null 2>&1 <<<"$release_json"; then
+        fail "the release $tag of $repo is a draft or does not match the tag"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    asset_url=$(jq -r '[.assets[]? | select(.name == "release-meta.json")][0].url // empty' <<<"$release_json")
+    if [[ -z $asset_url ]]; then
+        fail "the release $tag has no release-meta.json asset"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    if ! meta=$(github_request "$asset_url" application/octet-stream 2>&1); then
+        fail "cannot read release-meta.json of $tag: $(sync_redact "${meta:0:200}" "$SYNC_TOKEN")"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    if ! jq -e --arg version "$version" --arg tag "$tag" '.schema == 1 and .version == $version and .tag == $tag and (.revision | type == "string" and test("^[0-9a-f]{40}$"))' >/dev/null 2>&1 <<<"$meta"; then
+        fail "release-meta.json of $tag is not a schema 1 document for $version with a commit"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    revision=$(jq -r '.revision' <<<"$meta")
+    tarball=$SYNC_TMP/source.tar.gz
+    tree=$SYNC_TMP/tree
+
+    if ! github_request "$api/repos/$repo/tarball/$revision" application/vnd.github+json "$tarball" 2>"$SYNC_TMP/curl.err"; then
+        fail "cannot download the source of $tag ($repo@${revision:0:12}): $(sync_redact "$(head -c 200 "$SYNC_TMP/curl.err")" "$SYNC_TOKEN")${SYNC_TOKEN_NOTE:+; $SYNC_TOKEN_NOTE}"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    sync_check_archive "$tarball" "$revision" || exit "$EXIT_PROBLEM"
+    sync_verify_signature "$meta" "$revision" || exit "$EXIT_PROBLEM"
+    sync_extract "$tarball" "$tree" || exit "$EXIT_PROBLEM"
+
+    current_ref=unknown
+    current_commit=unknown
+    [[ ! -r $PROJECT_DIR/.source-ref ]] || current_ref=$(head -n 1 "$PROJECT_DIR/.source-ref")
+    [[ ! -r $PROJECT_DIR/.source-commit ]] || current_commit=$(head -n 1 "$PROJECT_DIR/.source-commit")
+
+    say "host files:    $current_ref (commit $current_commit, not a git checkout)"
+    say "target:        $tag (commit $revision)"
+    say "release says:  host files require an update: $(jq -r '.host_files.requires_update' <<<"$meta")"
+
+    if ! listing=$(sync_listing "$tree"); then
+        printf '%s\n' "$listing"
+        exit "$EXIT_PROBLEM"
+    fi
+    changed=$(grep -v '^H' <<<"$listing" || true)
+    hosted=$(grep '^H' <<<"$listing" || true)
+
+    if [[ -z $changed ]]; then
+        ok "compose.prod.yaml and ops/ already match $tag"
+    else
+        say "host files that differ:"
+        printf '%s\n' "$changed" | sed 's/^\(.\)\t/  \1 /'
+    fi
+
+    if [[ -n $hosted ]]; then
+        say "files only on the host (kept, never deleted):"
+        printf '%s\n' "$hosted" | sed 's/^.\t/  /'
+    fi
+
+    if ((SYNC_DIFF)) && [[ -n $changed ]]; then
+        while IFS=$'\t' read -r status path; do
+            [[ $status == M ]] || continue
+            diff -u -- "$PROJECT_DIR/$path" "$tree/$path" || true
+        done <<<"$changed"
+    fi
+
+    if ((!SYNC_APPLY)); then
+        say "preview only. Apply with: ft-bootstrap sync $version --apply (the current files are backed up to $(path_of /var/backups) first; local edits in them are overwritten)"
+        return 0
+    fi
+
+    pending=$(state_dir)/host-sync.pending
+    if [[ -f $pending && $(<"$pending") == "$tag" ]]; then
+        resume=1
+    fi
+
+    if [[ -z $changed && $current_commit == "$revision" ]] && ((!resume)); then
+        say "the host files are already at $tag, nothing to apply"
+        return 0
+    fi
+
+    if ((DRY_RUN)); then
+        sync_lock_dry_run
+        say "would back up the host files, replace compose.prod.yaml and ops/ with $tag, run ft-bootstrap install and restart ft-deploy-agent.service"
+        return 0
+    fi
+
+    sync_lock
+    printf '%s\n' "$tag" >"$pending"
+
+    if [[ -n $changed || $current_commit != "$revision" ]]; then
+        added=$(sed -n 's/^A\t//p' <<<"$changed")
+        sync_backup
+
+        if ! tar -C "$tree" -cf - compose.prod.yaml ops | tar -C "$PROJECT_DIR" -xf - --no-same-owner; then
+            sync_rollback "replacing the host files failed halfway" "$added"
+        fi
+
+        if ! listing=$(sync_listing "$tree") || grep -q '^[MA]' <<<"$listing"; then
+            sync_rollback "the host files still differ from $tag after the replacement" "$added"
+        fi
+
+        printf '%s\n' "$tag" >"$PROJECT_DIR/.source-ref"
+        printf '%s\n' "$revision" >"$PROJECT_DIR/.source-commit"
+        ok "replaced compose.prod.yaml and ops/ with $tag, and recorded .source-ref and .source-commit"
+    else
+        say "the host files are already at $tag; repeating the install that did not finish"
+    fi
+
+    sync_install "$version" "$tag"
+}
+
+cmd_sync() {
+    local version=${SYNC_VERSION#v}
+
+    [[ -n $version ]] || usage
+    if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+        printf 'ft-bootstrap: %s is not a semantic version\n' "$SYNC_VERSION" >&2
+        exit "$EXIT_USAGE"
+    fi
+    SYNC_TAG=v$version
+
+    if [[ $(sync_source) == git ]]; then
+        sync_git "$version"
+    else
+        sync_release "$version"
+    fi
+}
+
+unit_active() {
+    local unit_name=$1 systemctl=${FT_SYSTEMCTL:-systemctl} state
+
+    state=$("$systemctl" is-active "$unit_name" 2>/dev/null) || true
+    printf '%s' "${state:-inactive}"
+}
+
+agent_report() {
+    local unit_name=ft-deploy-agent.service enabled active
+
+    enabled=$(unit_state "$unit_name")
+    active=$(unit_active "$unit_name")
+
+    if [[ $enabled == enabled && $active == active ]]; then
+        printf 'update agent: running (%s is %s, %s)\n' "$unit_name" "$enabled" "$active"
+        return 0
+    fi
+
+    printf 'update agent: NOT RUNNING (%s: %s, %s). The one-click update and the release check need it; nothing starts it by itself after ft-bootstrap install --no-enable.\n' "$unit_name" "$enabled" "$active"
+    printf '  When the host is ready, start it on purpose: systemctl enable --now %s (docs/deploy.md, update agent)\n' "$unit_name"
+    return 1
 }
 
 unit_state() {
@@ -747,6 +1354,8 @@ cmd_status() {
             printf '%-28s missing\n' "$relative"
         fi
     done
+
+    agent_report || true
 }
 
 main() {
@@ -764,6 +1373,13 @@ main() {
             --no-fetch) SYNC_FETCH=0 ;;
             --verify-tag) SYNC_VERIFY=1 ;;
             --no-restart) SYNC_RESTART=0 ;;
+            --diff) SYNC_DIFF=1 ;;
+            --source)
+                (($# >= 2)) || usage
+                [[ $2 == git || $2 == release ]] || usage
+                SYNC_SOURCE=$2
+                shift
+                ;;
             --project-dir)
                 (($# >= 2)) || usage
                 PROJECT_DIR=$2

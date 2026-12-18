@@ -9,6 +9,8 @@ source "$FT_DEPLOY_HOME/lib/common.sh"
 source "$FT_DEPLOY_HOME/lib/semver.sh"
 # shellcheck source=lib/state.sh
 source "$FT_DEPLOY_HOME/lib/state.sh"
+# shellcheck source=lib/registry.sh
+source "$FT_DEPLOY_HOME/lib/registry.sh"
 # shellcheck source=lib/release.sh
 source "$FT_DEPLOY_HOME/lib/release.sh"
 # shellcheck source=lib/contract.sh
@@ -352,7 +354,7 @@ cmd_agent() {
 }
 
 cmd_status() {
-    local active other lock_fd
+    local active other lock_fd running
 
     if ! state_load; then
         printf 'installed: no\n'
@@ -376,13 +378,20 @@ cmd_status() {
 
     exec {lock_fd}>>"$LOCK_FILE"
     if flock -n "$lock_fd"; then
+        running=0
         printf 'running: no\n'
     else
-        printf 'running: yes\n'
+        running=1
+        printf 'running: yes (a deploy, rollback or install holds the lock)\n'
     fi
 
     if [[ -f $LOG_FILE ]]; then
-        printf 'last result: %s\n' "$(grep '"step":"result"' "$LOG_FILE" | tail -n 1)"
+        if ((running)); then
+            printf 'current step: %s\n' "$(tail -n 1 "$LOG_FILE")"
+            printf 'last result (of an earlier run, not the one in progress): %s\n' "$(grep '"step":"result"' "$LOG_FILE" | tail -n 1)"
+        else
+            printf 'last result: %s\n' "$(grep '"step":"result"' "$LOG_FILE" | tail -n 1)"
+        fi
     fi
 
     compose ps --all --format '{{.Service}} {{.State}} {{.Status}}' 2>/dev/null
