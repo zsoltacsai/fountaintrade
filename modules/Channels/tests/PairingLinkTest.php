@@ -16,6 +16,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 final class PairingLinkTest extends TestCase
@@ -187,7 +188,9 @@ final class PairingLinkTest extends TestCase
     {
         $token = $this->issue();
         [$otherTenantId] = $this->tenantWithMember();
+        Schema::disableForeignKeyConstraints();
         DB::table('channels_pairings')->update(['tenant_id' => $otherTenantId]);
+        Schema::enableForeignKeyConstraints();
 
         $this->assertFalse($this->links()->redeem($token, $this->callbackBody($token)));
         $this->assertNull(Connection::query()->withoutGlobalScopes()->findOrFail($this->connectionId)->credentials);
