@@ -120,7 +120,31 @@ final readonly class Connections
         $clean = $this->cleanCredentials($connection->connector, $credentials);
         $this->urls->target($connection->base_url);
 
-        return ConnectionDetail::of(DB::transaction(function () use ($id, $clean): Connection {
+        return ConnectionDetail::of($this->storeCredentials($id, $clean));
+    }
+
+    /**
+     * @param  array<string, mixed>  $credentials
+     */
+    public function pairFromAuthorization(int $id, array $credentials): void
+    {
+        $this->gate->assert(self::FLAG);
+
+        $connection = $this->find($id);
+        $this->assertStatus($connection, [ConnectionStatus::Pending, ConnectionStatus::Paired, ConnectionStatus::AuthFailed]);
+
+        $clean = $this->cleanCredentials($connection->connector, $credentials);
+        $this->urls->target($connection->base_url);
+
+        $this->storeCredentials($id, $clean);
+    }
+
+    /**
+     * @param  array<string, string>  $clean
+     */
+    private function storeCredentials(int $id, array $clean): Connection
+    {
+        return DB::transaction(function () use ($id, $clean): Connection {
             $locked = $this->lock($id);
             $this->assertStatus($locked, [ConnectionStatus::Pending, ConnectionStatus::Paired, ConnectionStatus::AuthFailed]);
 
@@ -136,7 +160,7 @@ final readonly class Connections
             $this->announce($locked, 'paired');
 
             return $locked;
-        }));
+        });
     }
 
     public function verify(int $id): ConnectionDetail

@@ -8,6 +8,8 @@ use FountainTrade\Channels\Http\Controllers\InboundWebhookController;
 use FountainTrade\Channels\Http\Controllers\OrderController;
 use FountainTrade\Channels\Http\Controllers\OutboundController;
 use FountainTrade\Channels\Http\Controllers\OverviewController;
+use FountainTrade\Channels\Http\Controllers\PairingCallbackController;
+use FountainTrade\Channels\Http\Controllers\PairingLinkController;
 use FountainTrade\Channels\Http\Controllers\ProductLinkController;
 use FountainTrade\Channels\Http\Controllers\PublishController;
 use FountainTrade\Channels\Http\Controllers\SyncMonitorController;
@@ -17,6 +19,10 @@ use Illuminate\Support\Facades\Route;
 Route::post('api/channels/v1/hooks/{webhookKey}', InboundWebhookController::class)
     ->middleware('throttle:channels-webhooks')
     ->name('channels.hooks.receive');
+
+Route::post('api/channels/v1/pairing/authorize-callback', PairingCallbackController::class)
+    ->middleware('throttle:channels-pairing')
+    ->name('channels.pairing.callback');
 
 Route::middleware(['web', 'feature:channels.connections', 'auth', 'verified', 'tenant', 'entitlement:channels'])
     ->prefix('app/channels')
@@ -40,6 +46,10 @@ Route::middleware(['web', 'feature:channels.connections', 'auth', 'verified', 't
             ->whereNumber('connection')
             ->middleware('password.confirm')
             ->name('connections.pair');
+        Route::post('connections/{connection}/pairing-link', PairingLinkController::class)
+            ->whereNumber('connection')
+            ->middleware('password.confirm')
+            ->name('connections.pairing-link');
         Route::post('connections/{connection}/verify', [ConnectionController::class, 'verify'])
             ->whereNumber('connection')
             ->name('connections.verify');

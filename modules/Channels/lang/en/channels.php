@@ -250,6 +250,8 @@ return [
         'unsupported_version' => 'This store runs a platform version that is too old. Update the store software and try again.',
         'limit_exceeded' => 'Your plan does not allow more connections. Revoke one or upgrade your plan.',
         'invalid_credentials' => 'The credentials are incomplete or not valid.',
+        'pairing_link_unsupported' => 'This connector cannot be paired with an authorisation link.',
+        'callback_not_https' => 'The authorisation link needs the application to be served over https.',
         'invalid_name' => 'Enter a name of at most 120 characters.',
         'invalid_reason' => 'Choose a reason from the list.',
         'unknown_connector' => 'This connector is not available.',
