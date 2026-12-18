@@ -12,6 +12,8 @@ interface ExchangeRateResolver
 
     public function supports(int $tenantId, string $currencyCode): bool;
 
+    public function availability(int $tenantId): ?ForeignCurrencyAvailability;
+
     /**
      * @throws ExchangeRateUnavailable
      */
