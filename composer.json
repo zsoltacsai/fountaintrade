@@ -28,6 +28,7 @@
         "fountaintrade/module-invoicing-nav-incoming": "^2.0",
         "fountaintrade/module-invoicing-own": "^2.0",
         "fountaintrade/module-invoicing-szamlazz": "^2.0",
+        "fountaintrade/module-invoicing-uk": "^2.0",
         "fountaintrade/module-invoicing-us": "^2.0",
         "fountaintrade/module-manufacturing": "^2.0",
         "fountaintrade/module-pos": "^2.0",
@@ -87,7 +88,8 @@
                                        "LoadTest\\":  "loadtest/src/",
                                        "LoadTest\\Tests\\":  "loadtest/tests/",
                                        "FountainTrade\\InvoicingSzamlazz\\Tests\\":  "modules/InvoicingSzamlazz/tests/",
-                                       "FountainTrade\\InvoicingUs\\Tests\\":  "modules/InvoicingUs/tests/"
+                                       "FountainTrade\\InvoicingUs\\Tests\\":  "modules/InvoicingUs/tests/",
+                                       "FountainTrade\\InvoicingUk\\Tests\\":  "modules/InvoicingUk/tests/"
                                    }
                      },
     "scripts":  {

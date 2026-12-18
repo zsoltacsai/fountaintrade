@@ -461,7 +461,7 @@ final readonly class DocumentHtml
     {
         $state = $this->nullableString($buyer['state'] ?? null);
 
-        if ($state === null) {
+        if ($state === null && ! $this->postalCodeAfterCity($buyer['country'] ?? null)) {
             return $this->address([$buyer['postal_code'] ?? null, $buyer['city'] ?? null, $buyer['address_line'] ?? null, $buyer['street'] ?? null, $buyer['house_number'] ?? null]);
         }
 
@@ -480,7 +480,7 @@ final readonly class DocumentHtml
         $state = $this->nullableString($seller['state'] ?? null);
         $street = [$seller['houseNumber'] ?? null, $seller['streetName'] ?? null, $seller['streetType'] ?? null];
 
-        if ($state === null) {
+        if ($state === null && ! $this->postalCodeAfterCity($seller['countryCode'] ?? null)) {
             return $this->address([$seller['postalCode'] ?? null, $seller['city'] ?? null, $seller['streetName'] ?? null, $seller['streetType'] ?? null, $seller['houseNumber'] ?? null]);
         }
 
@@ -489,6 +489,11 @@ final readonly class DocumentHtml
             $this->address([$seller['city'] ?? null]),
             $this->address([$state, $seller['postalCode'] ?? null]),
         ], static fn (string $part): bool => $part !== ''));
+    }
+
+    private function postalCodeAfterCity(mixed $country): bool
+    {
+        return $country === 'GB';
     }
 
     private function rate(int $basisPoints, string $locale): string

@@ -1,5 +1,5 @@
 ---
-version: 1.0.2
+version: 1.0.3
 features:
   - invoicing.own.show
   - invoicing.own.activate
@@ -57,6 +57,8 @@ A bizonylat kiállítása a számlák felületén történik. A kiállított biz
 Magyar profil esetén a kiállított bizonylatokról a számlázó adatot szolgáltat a NAV Online Számla rendszerének. Az állapot a számla oldalán látszik. A beküldés csak akkor fut, ha a NAV technikai felhasználó adatai meg vannak adva.
 
 Amerikai profil esetén a számlázó bizonylatot készít, adóhatósági bejelentés nem történik, és a rendszer nem állapítja meg, hogy terheli-e adó az ügyletet: az adó nevét és mértékét soronként te adod meg, a számla mértékenként összesíti az adót. Az adókötelezettségek megállapítása és teljesítése a te feladatod. Ezt a közlést a beállítási oldalon, az aktiválás előtt is látod.
+
+Brit profil esetén a számlázó szintén csak bizonylatot készít: nincs bejelentés a HMRC felé, a rendszer nem állapítja meg, hogy terheli-e áfa (VAT) az ügyletet, és nem tölti ki az áfa-mértéket. Az áfa nevét és mértékét soronként te adod meg, a számla mértékenként összesíti az áfát; áfa felszámításához az eladó áfa-azonosítója (VAT-szám) kötelező. Az adókötelezettségek, az áfabevallásokat is beleértve, a te feladatod. A közlést a beállítási oldalon az aktiválás előtt is látod.
 
 ## 8. Letölthető dokumentáció (`invoicing.own.guide.download`)
 

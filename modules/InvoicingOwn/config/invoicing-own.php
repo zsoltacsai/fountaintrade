@@ -20,6 +20,12 @@ return [
             'retention_is_tenant_responsibility',
             'profile_confirmation_pending',
         ],
+        'GB' => [
+            'authorized_to_issue_invoices',
+            'tax_obligations_are_tenant_responsibility',
+            'retention_is_tenant_responsibility',
+            'profile_confirmation_pending_uk',
+        ],
     ],
     'quota' => [
         'monthly_limit_key' => 'own_invoices_per_month',
@@ -44,7 +50,7 @@ return [
         'urgent_hours' => 40,
         'rejected_working_days' => 3,
     ],
-    'documentation_version' => '1.0.2',
+    'documentation_version' => '1.0.3',
     'exports' => [
         'disk' => 's3',
         'chunk_size' => 100,

@@ -32,6 +32,7 @@ return [
             'authorized_to_issue_invoices' => 'I confirm that I am authorised to issue invoices on behalf of the company.',
             'tax_obligations_are_tenant_responsibility' => 'I acknowledge that determining the tax that applies to my sales and fulfilling the company\'s tax obligations is my responsibility; the system does not determine, report or pay any tax.',
             'profile_confirmation_pending' => 'I understand that the United States invoice template has not been confirmed by a US tax adviser or lawyer, and that I must have the required invoice content and tax wording confirmed before I rely on it.',
+            'profile_confirmation_pending_uk' => 'I understand that the United Kingdom invoice template has not been confirmed by a UK tax adviser or lawyer, and that I must have the required VAT invoice content and wording confirmed before I rely on it.',
         ],
     ],
     'password' => 'Confirm your password',

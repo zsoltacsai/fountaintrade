@@ -1,0 +1,17 @@
+{
+    "name": "fountaintrade/module-invoicing-uk",
+    "description": "FountainTrade United Kingdom invoice country profile.",
+    "type": "library",
+    "version": "2.0.0",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.5",
+        "fountaintrade/module-core": "^2.0",
+        "fountaintrade/module-invoicing": "^2.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "FountainTrade\\InvoicingUk\\": "src/"
+        }
+    }
+}
