@@ -1,1 +1,0 @@
-- OI19: `Contracts\Operations\DeliveryHealth` és `Contracts\Country\AuthorityHealth` (+ jelentés-értékobjektumok), `Delivery\EloquentDeliveryHealth`; az `ApplyMailDeliveryStatus` `invoicing.delivery.bounced` naplóeseménye.

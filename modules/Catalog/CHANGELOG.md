@@ -2,6 +2,11 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Catalog/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Catalog`.
 
+## 2.2.0
+
+- Új `Contracts\ProductImageSource` (`temporaryUrl`, `open`), `ProductImageSize`, `ProductImageUrl`, `ProductImageFile`: a termékkép kiadása a csatornának méret szerint, rövid életű, aláírt, az S3 kulcsot nem felfedő címen vagy bájtfolyamként (Channels SZ8). Új, aláírt `GET /catalog/channel-images/{bérlő}/{termék}/{verzió}/{méret}` végpont; a lejárat a `catalog.images.channel_url_seconds` beállítással állítható.
+- Új `Contracts\ProductCategoryPaths` (`forProduct`, `forProducts`): a termék kategória-útvonala, tömegesen állandó lekérdezésszámmal.
+
 ## 2.1.0
 
 - Javítva (Fable záró átvizsgálás, közepes/alacsony tételek): a törölt (véglegesen eltávolított, pl. import-visszavonással) termék tombstone-ként (`catalog_product_tombstones`) megjelenik a `changedSince` deltában `archived`, nem aktív állapottal, így a terminál nem tartja meg.

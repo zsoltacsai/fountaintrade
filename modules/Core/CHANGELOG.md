@@ -2,6 +2,14 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Core/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Core`.
 
+## 2.3.0
+
+- C20 (SZ11): az audit bejegyzés eredet-jelölése: `Contracts\Audit\AuditOrigin` (`ui`, `api`, `channel`, `ai`), `AuditEntry::$origin`, `AuditRecord::$origin`, `AuditFilter::$origin` (mind bővítő, alapérték `ui`; a meglévő hívók változatlanok); bővítő migráció (`2027_01_03_100000_add_origin_to_core_audit_logs_table`: `origin` string(16) alapértékkel, `(tenant_id, origin, occurred_at)` index, üres `down()`); az olvasó ismeretlen értéket `ui`-nak olvas.
+- OI14: követett levélküldés szerződése (`Contracts\Mail\TrackedMailSender`, `TrackedMailReceipt`, `MailTracking`), a szolgáltatói kézbesítési események (`MailProviderEvent`, `MailDeliveryEvents`, `MailDeliveryStatus`), a tiltólista-olvasó (`MailSuppressions`, kivonatos) és a `Events\MailDeliveryStatusChanged` esemény; `Mail\MailDeliveryRecorder` (idempotens), új bővítő táblák: `core_mail_events`, `core_mail_suppressions`.
+- 2.3.0: az `invoicing-uk` modul a `PlanSeeder` minden csomagjának modullistájában; bővítő adatmigráció a telepített szabványos csomagsorokra (`2027_01_08_100000_add_invoicing_uk_to_core_plans`, idempotens, üres `down()`).
+- 2.3.0: az `invoicing-nav-incoming` modul a meglévő Üzlet, Prémium, Vállalati és Barát csomagsorokon (`2027_01_08_110000_add_invoicing_nav_incoming_to_core_plans`, idempotens, üres `down()`): a `PlanSeeder` meglévő sort nem módosít, a bejövő számla kapu pedig ezt a kulcsot kéri.
+- SZ7: a saját számlázó minden csomagban: az `invoicing-own`, `invoicing-hu` és `invoicing-us` modul a `PlanSeeder` minden csomagjának modullistájában (a havi keretek, `own_invoices_per_month` és `invoice_emails_per_month`, a meglévő limitkulcsok: Kezdő és Start 50, Üzlet 100, Prémium 500, Vállalati és Barát korlátlan); bővítő adatmigráció a telepített szabványos csomagsorokra (`2027_01_02_100000_add_own_invoicer_to_core_plans`, idempotens, üres `down()`, egyedi csomagot és bérlői sort nem érint). Kapcsoló, flag és kiállítási kapu változatlan.
+
 ## 2.1.0
 
 - Új `core.default-country` feature flag (alapból be, a `features.platform_defaults` listában): `GET`/`PATCH /app/settings/default-country` oldal és menüpont az alapértelmezett országhoz, a `core.tenant-settings` flagtől függetlenül; a flag, a bérlő és a jogosultság a `Tenancy\DefaultCountrySettings` szolgáltatásban érvényesül, a módosítás auditált.

@@ -1,1 +1,0 @@
-- A termék létrehozása `images` mezővel küldi a kép rövid életű címét; a bolt képhibája `image_rejected` (C12).

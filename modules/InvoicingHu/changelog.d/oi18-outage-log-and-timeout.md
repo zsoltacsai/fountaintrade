@@ -1,2 +1,0 @@
-- OI18: a `NavOutageBreaker` a kimaradás kezdetét és végét tartósan naplózza (`invoicinghu_nav_outages`, bővítő migráció; bérlői és platform-hatókör, környezet szerint); a lejárt gyorsítótár-kulcsú nyitott kimaradást olvasáskor lezárja. A `NavInvoiceReporter` megvalósítja a `ReportsAuthorityOutages` felületet.
-- OI18: a NAV-kérés időkorlátja a kérés méretével nő (`NavClient::timeoutFor`: 15 s + 2 s minden teljes MiB után, legfeljebb 60 s); a 11,5 s-os 5000 soros `manageInvoice`-válasz (M15) így nem fut a 15 s-os korlátba, a kis kérések korlátja változatlan 15 s.

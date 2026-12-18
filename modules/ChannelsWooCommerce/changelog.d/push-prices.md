@@ -1,1 +1,0 @@
-- `pushPrices()`: a `regular_price` kötegelt írása (termék és változat), az akciós ár érintetlen; tételenkénti eredmény.

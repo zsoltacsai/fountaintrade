@@ -1,1 +1,0 @@
-- OI13: `Reporting\CorrectionLineMapper`: a javító okirat különbözet-sorai és hivatkozott sorszámai a lánc tárolt tartalmából; a `ReportedDocuments` ezt az `IssuedDocumentData::correction` mezőbe teszi. Nincs migráció.

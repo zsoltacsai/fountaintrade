@@ -1,1 +1,0 @@
-- OI21a: új jogosultságok a bejövő számlákhoz: `invoicing.incoming-invoices.view` (kezelő, könyvelő; a tulajdonos mindig) és `invoicing.incoming-invoices.sync` (kezelő; a tulajdonos mindig). A pénztáros egyiket sem kapja.

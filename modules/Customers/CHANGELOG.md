@@ -2,6 +2,10 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Customers/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Customers`.
 
+## 2.2.0
+
+- `CustomerResolver` szerződés: vevő keresése és létrehozása külső forrásból forrásjelöléssel (SZ5).
+
 ## 2.1.0
 
 - A vevő űrlap közös címmezőkkel: magyar irányítószámból automatikus városkitöltés (több település esetén választással), az új vevő országa a bérlő alapértelmezett országa.

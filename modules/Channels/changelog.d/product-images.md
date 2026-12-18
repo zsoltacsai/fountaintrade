@@ -1,1 +1,0 @@
-- A közzététel a termék képét a Catalog rövid életű, aláírt címén adja át a boltnak létrehozáskor (`OutboundImage`, SZ8); a kép hiánya nem akadályozza a közzétételt (C12).

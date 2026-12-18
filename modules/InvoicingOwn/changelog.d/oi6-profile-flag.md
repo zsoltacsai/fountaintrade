@@ -1,1 +1,0 @@
-- OI6: az aktiválás elutasítja (`profile_not_enabled`) azt a bérlőt, akinek az országprofilja `profile_flag_disabled` hibát jelez (magyar bérlő a `invoicing-hu.profile` flag nélkül).

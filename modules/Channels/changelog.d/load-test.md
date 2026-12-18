@@ -1,1 +1,0 @@
-- Terheléses forgatókönyv a hamis bolttal: készletváltozás-vihar (20 000 termék) és 1 000 rendelés átvétele a CI tesztkészletében (C14b).

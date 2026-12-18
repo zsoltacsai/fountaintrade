@@ -2,6 +2,10 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Inventory/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Inventory`.
 
+## 2.3.0
+
+- Leltár: a számlálás cikkszám helyett vonalkóddal is rögzíthető; ha egy kód az egyik termék cikkszáma és másik termék vonalkódja, a számlálás érthető hibával elutasítva.
+
 ## 2.2.0
 
 - `StockMovementInput::allowNegativeProduction` (csak gyártási fogyasztás és visszavonás) és `resulted_negative` jelölés a mozgáson.

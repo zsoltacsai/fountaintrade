@@ -2,6 +2,10 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/InvoicingBillingo/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog InvoicingBillingo`.
 
+## 2.1.1
+
+- Az útvonalai a `invoicing.provider-visible:billingo` middleware mögé kerültek: a saját számlázó platform-szintű élesítése után 404 (a főadmin `invoicing.legacy-providers-visible` felülbírálatáig); a kód, a tesztek és az adatok változatlanok.
+
 ## 2.1.0
 
 - `BillingoTenantData`: a bérlő törlésekor a Billingo-beállítás, a partner- és az ÁFA-megfeleltetés törlődik.

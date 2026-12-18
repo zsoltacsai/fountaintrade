@@ -1,1 +1,0 @@
-- 2.14.0: a számlalistán „E-mail” művelet és `InvoiceDeliveryDialog` a számla e-mailes küldéséhez, az előzményhez és az újraküldéshez (OI15 felület); a lista oldal új `deliveryEmailEnabled` prop-ja (`InvoiceDeliveries::available()`: flag és modul-jogosultság); `invoicing::delivery.ui.*` fordítások (hu, en).

@@ -1,1 +1,0 @@
-- Futtatókönyv az első valódi bolt árnyék-hetéhez (`docs/operations/channels-shadow-week.md`), csak dokumentáció (C14c).

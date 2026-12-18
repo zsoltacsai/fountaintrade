@@ -1,1 +1,0 @@
-- A szinkron-monitor Vue oldala (hibasor-műveletek, egyeztetés indítása és megerősítése, számok), hivatkozás a kapcsolat oldaláról; Playwright-spec a monitor megnyitására.
