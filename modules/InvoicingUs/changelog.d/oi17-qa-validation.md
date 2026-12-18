@@ -1,1 +1,0 @@
-- OI17 (QA): az állam (57 kód) és az irányítószám (ZIP, ZIP+4) ellenőrzése az eladónál és az amerikai vevőnél, a vevő állama (`buyer.state`), a TD23 figyelmeztetés a közlésben (`notices`).

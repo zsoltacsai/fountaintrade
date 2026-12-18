@@ -1,1 +1,0 @@
-- A hibák és figyelmeztetések soronként, mezőnévvel mondatban jelennek meg („A(z) 5. sorban hiányzik a(z) Cikkszám.”); a hibajelentés CSV mezőcímkét és mondatot ad, és megismétli az eredeti fájl fejlécét, így a javított sorok újra feltölthetők.

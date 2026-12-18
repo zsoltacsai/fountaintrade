@@ -15,10 +15,5 @@ return new class extends Migration
         });
     }
 
-    public function down(): void
-    {
-        Schema::table('invoicing_invoices', function (Blueprint $table): void {
-            $table->dropColumn('tax_total_tax_currency');
-        });
-    }
+    public function down(): void {}
 };

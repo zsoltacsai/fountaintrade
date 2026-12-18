@@ -1,1 +1,0 @@
-- OI12: a `HungarianInvoiceProfile` megvalósítja a `TaxAuditDataSource` felületet (`auditXml`): az `InvoiceDataBuilder` új, alapból hamis `includePrivateBuyerData` paramétere a magánszemély vevő nevét és címét is kiírja az exportba; a NAV-beküldés útja változatlan. Nincs migráció.

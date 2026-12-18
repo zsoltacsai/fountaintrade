@@ -1,1 +1,0 @@
-- OI17 (QA): országfüggő aktiválási nyilatkozatok (`declarations_by_country`, amerikai készlet hu és en szöveggel), a beállítási oldal `profile.notices` szakasza, az `IssueOwnDocument` `profile_not_enabled` védelme közvetlen hívásnál, az amerikai vevő címe állammal.

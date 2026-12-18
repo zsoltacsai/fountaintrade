@@ -2,6 +2,11 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Import/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Import`.
 
+## 2.2.0
+
+- A hibák és figyelmeztetések soronként, mezőnévvel mondatban jelennek meg („A(z) 5. sorban hiányzik a(z) Cikkszám.”); a hibajelentés CSV mezőcímkét és mondatot ad, és megismétli az eredeti fájl fejlécét, így a javított sorok újra feltölthetők.
+- Az import felülete lépésenkénti varázsló: lépésjelző, mintafájl és mezőlista a feltöltésnél, automatikusan felismert oszlopok mintaértékekkel, haladó beállítások összecsukva, ellenőrzés, indítás előtti áttekintés (a böngésző-megerősítő ablak helyett), eredmény; a hibák soronként, mezőnévvel, mondatban jelennek meg.
+
 ## 2.1.0
 
 - Javítás (Fable-átvizsgálás M1): a `ProcessImportRun` `WithoutOverlapping` zárat kap (`import-run:<id>`, lejárat = az időkorlát), így a sor újrakiadása nem futtathatja párhuzamosan ugyanazt az importot.

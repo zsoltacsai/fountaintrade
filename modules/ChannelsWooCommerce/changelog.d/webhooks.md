@@ -1,1 +1,0 @@
-- `registerWebhooks()`, `removeWebhooks()` és `verifyWebhook()` (HMAC-SHA256 a nyers törzsön, több titokkal).

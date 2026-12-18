@@ -1,2 +1,0 @@
-- OI7: új jogosultság `invoicing.nav-credentials.manage` (Tulajdonos) a NAV technikai felhasználó kulcsainak kezelésére; az `invoicing.own.manage` ehhez nem elég, és leírásából kikerült az adóhatósági kulcs.
-- A jogosultság angol és magyar címkéje a Core `permissions.php` fájljaiban van (a Core `MembersAndRolesPagesTest` minden jogosultságra címkét kér).

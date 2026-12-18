@@ -1,1 +1,0 @@
-- OI6: az `AbstractCountryProfileContract` szerződéses tesztkészlet a `tests/Country` mappából a `src/Contracts/Testing` mappába költözött (`FountainTrade\Invoicing\Contracts\Testing`), hogy az országmodulok tesztjei a modulhatár-szabály megsértése nélkül örökölhessék.

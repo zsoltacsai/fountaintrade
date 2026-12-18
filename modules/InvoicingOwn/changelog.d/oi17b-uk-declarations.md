@@ -1,1 +1,0 @@
-- 2.12.0: a brit profil (OI17b) aktiválási nyilatkozatai (`declarations_by_country.GB`, `profile_confirmation_pending_uk`, hu és en); a PDF-ben a brit eladó és vevő címe „házszám utca, város, irányítószám” sorrendű; a felhasználói útmutató 1.0.3 (brit profil közlése); új `OwnUnitedKingdomProfileTest`.

@@ -1252,11 +1252,11 @@
         },
         {
             "name": "fountaintrade/module-catalog",
-            "version": "2.1.0",
+            "version": "2.2.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Catalog",
-                "reference": "ccee40711c3b342d1cb3c7a574e137f8b6a93852"
+                "reference": "faa7dc82af2885614cf10f2e3290b0a80486ac7c"
             },
             "require": {
                 "php": "^8.5"
@@ -1278,11 +1278,11 @@
         },
         {
             "name": "fountaintrade/module-channels",
-            "version": "2.0.1",
+            "version": "2.1.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Channels",
-                "reference": "32560abce30f84eeec96b36e5922f0023ad50e32"
+                "reference": "d698522d5621bb89fd0cfa71443510bb1e1a57cf"
             },
             "require": {
                 "php": "^8.5"
@@ -1304,11 +1304,11 @@
         },
         {
             "name": "fountaintrade/module-channels-woocommerce",
-            "version": "2.0.0",
+            "version": "2.1.0",
             "dist": {
                 "type": "path",
                 "url": "modules/ChannelsWooCommerce",
-                "reference": "8863d32b698fc3591c1de762aca131fcd9e85667"
+                "reference": "e420c448ee0f755eb1e241da6f5490a277979d9b"
             },
             "require": {
                 "fountaintrade/module-channels": "^2.0",
@@ -1332,11 +1332,11 @@
         },
         {
             "name": "fountaintrade/module-core",
-            "version": "2.2.0",
+            "version": "2.3.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Core",
-                "reference": "3f2833bf39314a3f44c5003c02585af25b52a740"
+                "reference": "85a504bb2e3c01b822a150a5effd4f4755621c20"
             },
             "require": {
                 "brick/money": "^0.15.2",
@@ -1360,11 +1360,11 @@
         },
         {
             "name": "fountaintrade/module-customers",
-            "version": "2.1.0",
+            "version": "2.2.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Customers",
-                "reference": "203d69d32c99730c36fe028ff6c1a15d30f60a01"
+                "reference": "c7d0e7d9a2b305b8efbb8c12bfb86c9c99141ea5"
             },
             "require": {
                 "php": "^8.5"
@@ -1386,11 +1386,11 @@
         },
         {
             "name": "fountaintrade/module-import",
-            "version": "2.1.0",
+            "version": "2.2.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Import",
-                "reference": "18ea4448ec3a7be9783dedcb776028409937da3e"
+                "reference": "2c45cd830ed2ace8463e70baee5017e0886677cd"
             },
             "require": {
                 "php": "^8.5"
@@ -1412,11 +1412,11 @@
         },
         {
             "name": "fountaintrade/module-inventory",
-            "version": "2.2.0",
+            "version": "2.3.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Inventory",
-                "reference": "6bc5de92df6a68301c21270696cfb4e2f555d57d"
+                "reference": "2aa8c3e8df95b08f687d7804861d68f5dbbe1406"
             },
             "require": {
                 "php": "^8.5"
@@ -1438,11 +1438,11 @@
         },
         {
             "name": "fountaintrade/module-invoicing",
-            "version": "2.7.0",
+            "version": "2.16.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Invoicing",
-                "reference": "388c8f674a1893e1a65769ba4699924ec6b40d35"
+                "reference": "6758ca71c93834ad4b524973d8f45509aeb3dfaf"
             },
             "require": {
                 "php": "^8.5"
@@ -1464,11 +1464,11 @@
         },
         {
             "name": "fountaintrade/module-invoicing-billingo",
-            "version": "2.1.0",
+            "version": "2.1.1",
             "dist": {
                 "type": "path",
                 "url": "modules/InvoicingBillingo",
-                "reference": "64bf8d80ccc419caf17d3c58ea652c043f494942"
+                "reference": "202fb3f60490851c34667d53fcecde0e7d8734be"
             },
             "require": {
                 "fountaintrade/module-core": "^2.0",
@@ -1492,11 +1492,11 @@
         },
         {
             "name": "fountaintrade/module-invoicing-hu",
-            "version": "2.6.0",
+            "version": "2.13.0",
             "dist": {
                 "type": "path",
                 "url": "modules/InvoicingHu",
-                "reference": "f4225d28702a80426955bfc1fa019707729008e3"
+                "reference": "f472d4bf117e0c97a9bfd1299f1b522e66b3ea47"
             },
             "require": {
                 "fountaintrade/module-core": "^2.0",
@@ -1548,11 +1548,11 @@
         },
         {
             "name": "fountaintrade/module-invoicing-own",
-            "version": "2.6.0",
+            "version": "2.13.0",
             "dist": {
                 "type": "path",
                 "url": "modules/InvoicingOwn",
-                "reference": "0f95d6179cc833846f85ada00f020ad70e069b21"
+                "reference": "2096828de8c5c9d0604830f57f023979ce0afb1a"
             },
             "require": {
                 "dompdf/dompdf": "^3.1",

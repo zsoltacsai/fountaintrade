@@ -1,1 +1,0 @@
-- `Contracts\ChannelHealth` (platformszintű kapcsolat-állapot) és az `ft:preflight` `channels` szekciója: hibás hitelesítésű és 24 óránál régebben lassuló kapcsolatok figyelmeztetése (C14a).

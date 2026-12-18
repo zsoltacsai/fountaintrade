@@ -1,1 +1,0 @@
-- OI12: kompatibilis szerződésbővítés az ellenőrzési adatexporthoz: `Contracts\Country\TaxAuditDataSource` (opcionális felület az országprofilon) és `TaxAuditDocumentUnbuildable`. Az `InvoiceCountryProfile` nem változott. Nincs migráció.

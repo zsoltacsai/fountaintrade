@@ -1,1 +1,0 @@
-- `fetchOrder()` és `listOrdersModifiedSince()`: a WooCommerce rendelések leképezése (összegek a pénznem tizedesei szerint, ÁFA-kulcs a `tax_lines`-ból, minimalizált vevőadat).

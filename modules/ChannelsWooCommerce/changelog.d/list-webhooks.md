@@ -1,1 +1,0 @@
-- `listWebhooks()`: a bolt webhookjainak listája (azonosító, téma, állapot, címzett cím) az egyeztetés webhook-ellenőrzéséhez.

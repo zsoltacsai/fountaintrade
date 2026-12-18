@@ -1,1 +1,0 @@
-- Az import felülete lépésenkénti varázsló: lépésjelző, mintafájl és mezőlista a feltöltésnél, automatikusan felismert oszlopok mintaértékekkel, haladó beállítások összecsukva, ellenőrzés, indítás előtti áttekintés (a böngésző-megerősítő ablak helyett), eredmény; a hibák soronként, mezőnévvel, mondatban jelennek meg.

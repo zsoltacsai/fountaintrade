@@ -1,3 +1,0 @@
-- OI5: módosító és sztornó bizonylat a saját számlázón (`requestModification`, `requestStorno`, `reconcileDerived`): saját sorszám ugyanabból a sorozatból, lánc az eredeti számlához (`original_document_id`, `modification_index`), a sztornó az eredeti pontos negatívja, a módosító payloadja a különbözetet is rögzíti; az eredeti profilját és pénznemét örökli; nem számít a havi keretbe és sosem blokkolt.
-- Bővítő migráció: `original_document_id`, `modification_index` és a lánc egyedi indexe a `invoicing_own_documents` táblán; a `down()` adatot nem töröl.
-- A PDF címe „Sztornó számla” / „Módosító számla”, hivatkozik az eredeti számlára, módosítónál a változásokat is listázza (hu, en). Az `ft:invoicing-own:verify` a láncot is ellenőrzi.

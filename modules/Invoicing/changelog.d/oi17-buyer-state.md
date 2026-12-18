@@ -1,1 +1,0 @@
-- OI17 (QA): `invoicing_invoices.buyer_state` (bővítő migráció), `InvoiceData::$buyerState`, `DocumentBuyer::$state`, kérés és űrlap `buyer_state`, a módosító/sztornó másolja, az adatvédelmi export és a névtelenítés kezeli; a `CountryDisclosure` elhagyható `notices` listája.
