@@ -13,6 +13,8 @@ import { index as billingIndex } from '@/routes/admin/billing';
 import { store as pricesStore } from '@/routes/admin/billing/prices';
 import PageSection from '@/components/PageSection.vue';
 import PageContainer from '@/components/PageContainer.vue';
+import PriceDraftPanel from '@/components/billing/PriceDraftPanel.vue';
+import type { DraftRow } from '@/components/billing/PriceDraftPanel.vue';
 
 type Cycle = 'monthly' | 'yearly';
 
@@ -26,7 +28,7 @@ type PriceItem = {
 
 type VersionRow = {
     version: number;
-    status: 'draft' | 'active' | 'retired';
+    status: 'draft' | 'active' | 'retired' | 'discarded';
     rows: number;
     valid_from: string | null;
     created_at: string | null;
@@ -40,6 +42,8 @@ const props = defineProps<{
     items: PriceItem[];
     currencies: string[];
     active_prices: Matrix;
+    drafts: DraftRow[];
+    activation_enabled: boolean;
 }>();
 
 const { t, locale, formatDate } = useI18n();
@@ -51,6 +55,12 @@ const form = useForm<{ reason: string; prices: Matrix }>({
 
 function itemName(item: PriceItem): string {
     return locale.value === 'hu' ? item.name_hu : item.name_en;
+}
+
+function itemNameByKey(key: string): string {
+    const item = props.items.find((candidate) => candidate.key === key);
+
+    return item ? itemName(item) : key;
 }
 
 function submit(): void {
@@ -161,6 +171,14 @@ function fieldError(
                 </Table>
             </PageSection>
         </section>
+
+        <PriceDraftPanel
+            v-for="draft in drafts"
+            :key="draft.version"
+            :draft="draft"
+            :enabled="activation_enabled"
+            :item-name="itemNameByKey"
+        />
 
         <PageSection
             as="form"

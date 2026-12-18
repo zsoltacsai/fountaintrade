@@ -39,6 +39,8 @@ final class Price extends Model
 
     public const string STATUS_RETIRED = 'retired';
 
+    public const string STATUS_DISCARDED = 'discarded';
+
     public const string TYPE_PLAN = 'plan';
 
     public const string TYPE_ADDON = 'addon';

@@ -160,6 +160,17 @@ A `StripePaymentProvider` (`billing.payment_provider=stripe`) a `PaymentProvider
 - **Eltérések a döntésektől (2026-12-15 után):** a D22 (a zár csak a fizetett csomag ára), a D23 (egy havi kredit, 12 hónapos plafon, Barát / comped kizárása, kézi jóváírás jelölése) és a D24 (90 napos lejárat) a kódban megvan. Még követő munka: D25 (öncsalás-szabályok: azonos felhasználó vagy e-mail-tulajdonos két bérlőn, az ajánló élő előfizetése, az ajánlott 7 napos kora; a pilot után), D20 és D21 (értesítés és újraárazás, az első áremelés előtt), a nyilvános játékszabály szövege és a jogi jóváhagyás. A `referrer_not_paying` az ajánló `paid` számlázási módját ellenőrzi, nem azt, hogy az előfizetése éppen élő és nem késedelmes (az a D25 része).
 - **Nincs benne / nincs kipróbálva:** az éles kiállítás (SZ5 hiányzik, ezért a `manual` ág az éles), a VIES-ellenőrzés, a sztornó/jóváírás (B12), a számla e-mailes kézbesítése (a Billing értesítése, javaslat), valódi Stripe-fiók. Kipróbálva: Fake adapterrel és mockolt HTTP-vel (`PlatformInvoicingTest`, `TaxTreatmentResolverTest`, `StripePaymentProviderTest`).
 
+## Árverzió-aktiválás (2026-12-19)
+
+- **Állapotok:** `draft` → `active` (az előző aktív `retired`, `valid_until` = az aktiválás ideje; az új aktív `valid_from` = ugyanaz) vagy `draft` → `discarded` (elvetett, nem aktiválható újra). Egyszerre egy verzió aktív.
+- **Belépési pont:** `Prices\PriceVersionActivator::activate` / `discard` (csak a `billing.price-activation` platform flag mellett, különben `InvalidPriceVersion::DISABLED`); admin: `POST /admin/billing/prices/{version}/activate|discard` (`platform` + `platform.2fa`, kötelező indoklás, `throttle:api`); az Árlista oldal a piszkozatot az aktív verzióhoz mért módosuló árakkal mutatja (`PriceVersionDiff`).
+- **Feltételek:** a verzió piszkozat (`not_draft` / `not_found`), újabb az aktívnál (`not_newer`), és az aktív verzió minden `(típus, azonosító, deviza, ciklus)` tételét tartalmazza (`incomplete`).
+- **Egyidejűség:** az első utasítás az aktív és piszkozat sorok `lockForUpdate` olvasása `id` szerint (lock-first, `innodb_snapshot_isolation=ON`), a váltás egy tranzakció.
+- **Hatás:** az új Checkoutok és ajánlatok az új áron mennek. Nem változik: a lezárt vagy folyamatban lévő Checkout-munkamenet összege, a Stripe-ban élő előfizetések ára (inline `price_data`), az árzárak (a zárolt verzió sorait állapottól függetlenül olvassák). A meglévő előfizetők újraárazása és az értesítés (D20, D21, B11b) nincs benne.
+- **Seeder:** a telepítési `ft:billing:prices:seed` új piszkozatot készít, ha nincs piszkozat és a csomagkatalógus ára eltér az aktívtól; elvetés után a következő telepítés újra létrehozza.
+- **Audit:** `billing.price_version.activated` (verzió, előző verzió, módosult és új sorok száma, indoklás) és `.discarded`.
+- **Kipróbálva:** csak PHPUnit-tel a CI-ban (`PriceVersionActivationTest`); élesben nem aktiváltunk.
+
 ## Csomagszerkezet és árak (D29, döntve; nem élő)
 
 A Tulajdonos 2026-12-15-i döntése (D29, [`../../operations/owner-decisions.md`](../../operations/owner-decisions.md)) és a 2026-12-13-i kiegészítés (belépő csomag, számlázás minden csomagban). A belépő csomag részletei és nyitott pontjai: [`plan-business-package.md`](plan-business-package.md). **Nem élő:** a Stripe-árak nem változtak, a flagek (`billing.checkout`, `billing.platform-invoicing`) KI maradnak, az árak a pilot előtt nem élesek (a pilot Barát kóddal megy, fizetés nélkül).
@@ -202,7 +213,7 @@ Az árak havi **nettó** értékek (+27% ÁFA); a nettó az elsődleges, a brutt
 
 ## Kiadott események
 
-`SubscriptionGranted`, `SubscriptionCanceled`, `PriceVersionCreated`, `CouponCreated`, `CouponRevoked`, `CouponRedeemed`, `CouponRedemptionRejected`, `PlatformSettingChanged`, `WebhookReprocessed` és az általános `SubscriptionLifecycleEvent` (próba, fizetés, türelmi idő, felfüggesztés; `action` = `billing.trial.started` stb.) mind `BillingAuditEvent`, a `RecordBillingAudit` egy általános figyelővel naplózza. Az eredeti kettő (`Events` névtér, `final readonly`, `toAuditContext()`): a commit után mennek ki, a `RecordBillingAudit` az audit naplóba írja (`billing.subscription.granted` / `.canceled`, tárgy: `billing_subscription`, a `public_id`). Az elutasított átmenet a `billing.subscription.transition_rejected` auditot adja (esemény nélkül). A Core `plan.changed` audit-sora az entitlement-írásnál külön keletkezik.
+`SubscriptionGranted`, `SubscriptionCanceled`, `PriceVersionCreated`, `PriceVersionActivated`, `PriceVersionDiscarded`, `CouponCreated`, `CouponRevoked`, `CouponRedeemed`, `CouponRedemptionRejected`, `PlatformSettingChanged`, `WebhookReprocessed` és az általános `SubscriptionLifecycleEvent` (próba, fizetés, türelmi idő, felfüggesztés; `action` = `billing.trial.started` stb.) mind `BillingAuditEvent`, a `RecordBillingAudit` egy általános figyelővel naplózza. Az eredeti kettő (`Events` névtér, `final readonly`, `toAuditContext()`): a commit után mennek ki, a `RecordBillingAudit` az audit naplóba írja (`billing.subscription.granted` / `.canceled`, tárgy: `billing_subscription`, a `public_id`). Az elutasított átmenet a `billing.subscription.transition_rejected` auditot adja (esemény nélkül). A Core `plan.changed` audit-sora az entitlement-írásnál külön keletkezik.
 
 ## Figyelt események
 
@@ -230,6 +241,7 @@ A mátrix: [`docs/permissions.md`](../../permissions.md) `## billing`; a HTTP-te
 - `billing.checkout`: a webhook végpont és a platform admin Fizetések oldala (B6, még csak a Fake szolgáltatóval); alapból ki. Éles fizetéshez a terv 6.4 három kapuja (flag, `BILLING_MODE=live`, kulcs-előtag) a B7-ben jön.
 - `billing.platform-invoicing`: a fizetett periódusok rekordja (`billing_invoices`), a havi export és a bérlői számlalista (B9); alapból ki.
 - `billing.price-guarantee`: az árgarancia (árzár, B11): a zárolt bérlő a zárolt árverzión kap árajánlatot; alapból ki, bekapcsolása előtt tulajdonosi és jogi jóváhagyás kell.
+- `billing.price-activation`: a piszkozat árverzió aktiválása és elvetése a platform adminban; alapból ki. Az aktiválás az új Checkoutok és ajánlatok árát váltja, bekapcsolása és használata tulajdonosi jóváhagyáshoz kötött.
 - `billing.referrals`: az ajánlói link, a hozzárendelés és a minősítés (B11); a jutalom csak `pending`-ként rögzül; alapból ki, bekapcsolása előtt tulajdonosi és jogi jóváhagyás kell.
 
 ## Táblák (előtag: `billing_`)
