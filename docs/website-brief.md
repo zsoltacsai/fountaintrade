@@ -26,7 +26,7 @@ A `GET /` útvonalon (`home`, `resources/js/pages/Welcome.vue`) a Laravel starte
    - WooCommerce-szinkron és beérkező webshop-rendelések jóváhagyással;
    - törzsvásárlói program, kuponok, ajándékutalvány;
    - AI Copilot: napi intelligencia, emberi jóváhagyású beszerzési javaslatok.
-3. **Árak** (nettó, induló marketing ár): Start 3 990 Ft/hó (€10.90), Üzlet 7 990 Ft/hó (€19.90), Prémium 14 990 Ft/hó (€39.90); Marketplace és AI kiegészítő +1 000 Ft/hó (+€3). 14 napos próba bankkártya nélkül.
+3. **Árak** (nettó, induló marketing ár): Kezdő 5 990 Ft/hó (€16.90), Üzlet 12 990 Ft/hó (€34.90), Prémium 24 990 Ft/hó (€67.90), a D29 szerint; Marketplace és AI kiegészítő +1 000 Ft/hó (+€3, a D29 kiegészítő-árai a mérvadók). 30 napos próba bankkártya nélkül.
 4. **Bizalom:** magyar nyelv, magyar ÁFA és NAV, adatvédelem (GDPR), adatmentés és visszaállítás, több felhasználó jogosultságokkal.
 5. **Zárás:** kapcsolat (`contact@zsoltacsai.com`), lábléc jogi hivatkozásokkal (ÁSZF, adatkezelés – a szövegek később készülnek, addig ne legyen halott hivatkozás).
 
