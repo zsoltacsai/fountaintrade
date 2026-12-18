@@ -260,3 +260,8 @@
 
 - Kész (InvoicingOwn 2.11.0): `ft:invoicing-own:release-halted --tenant= [--report=] --reason= [--by=]`; a felszabadítás a `HaltedTaxReports` szolgáltatásban van, és a kulcsváltozásra figyelő `ReleaseHaltedTaxReports` is ezt használja. Auditált (`invoicing-own.tax_report.released`, `source` = `operator`). A futtatókönyv 2. pontja és a `details.md` frissítve; az OI19 „nyitott pont”-ja lezárult.
 - Nincs kipróbálva: valódi NAV-hibával és -helyreállással.
+
+### OI15 felület (2026-12-18)
+
+- Kész (Invoicing 2.14.0): a számlalistán az „E-mail” művelet és a `InvoiceDeliveryDialog` (küldés, előzmény, újraküldés, állapotok); részletek: [`docs/modules/Invoicing/details.md`](../details.md) „Számla küldése e-mailben: felület”. A háttér az OI15-ben készült el, itt csak a felület és az `available()` kapcsoló jött.
+- Nincs kipróbálva: valódi Resend; böngésző.
