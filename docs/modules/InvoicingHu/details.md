@@ -98,13 +98,12 @@ Valódi NAV **tesztkörnyezet** (`api-test.onlineszamla.nav.gov.hu`), a Tulajdon
 - A beküldés (OI10) csak hamis NAV-val volt tesztelve (nincs valódi NAV-hívás, nincs mérés; az `originalRequest` formája, a `queryTransactionList` időzítése és a NAV tényleges hibakódjai az OI11-ben mérendők); a módosító és sztornó XML (OI13) is csak hamis NAV-val és a rögzített sémával volt ellenőrizve (a NAV tényleges viselkedése az OI11 M7 mérésében derül ki) és beküldés (OI13), nincs kötegelés (OI20) és technikai érvénytelenítés; a számla-XML-t a NAV nem látta (valódi NAV-hívás nem volt), csak a rögzített hivatalos XSD-vel ellenőrzött; a NAV üzleti ellenőrzései (ÁFA-kerekítés, M4; adókód esetek, M5) az OI11-ben mérendők; nincs külföldi pénznem és a 6.2 elutasított ágai. A NAV-kliens (OI7) csak a specifikáció alapján készült hamis NAV-val volt tesztelve, valódi NAV tesztkörnyezettel nem (TD10); a hibabesorolás a specifikáció szövegéből jön, nem mérésből.
 - A tesztek csak a GitHub CI-ban futnak; helyben csak `php -l`, `git diff --check` és keresés volt.
 - A `HungarianIssuanceAdvisor` nincs bekötve a kiállítási folyamatba; a magbeli `IssueInvoice` útvonal a magyar profillal nincs kipróbálva.
-- A csomagbeosztás (SZ7) nem készült el: a Core `PlanSeeder`-ben az `invoicing-own` és az `invoicing-hu` még nincs csomaghoz rendelve, mert a D29 a számlázó funkció csomagbesorolását és a TD24 keretszámait nyitva hagyta (Tulajdonosi döntés kell).
+- A csomagbeosztás (SZ7) elkészült (2026-12-18, Tulajdonosi döntés: TD24 C variáns, TD39): az `invoicing-own`, `invoicing-hu` és `invoicing-us` modul a Core `PlanSeeder` minden csomagjában benne van, havi kerettel (`own_invoices_per_month`, `invoice_emails_per_month`: Kezdő 50+50, Üzlet 100+100, Prémium 500+500; Vállalati és Barát korlátlan). Az adatmigráció (`2027_01_02_100000_add_own_invoicer_to_core_plans`) a már telepített csomagsorokat is kiegészíti. A kiállítási kapuk (`invoicing` modul, flagek, `INVOICING_OWN_ISSUANCE_ENABLED`) változatlanok: a csomag a hozzáférést adja, a kiállítást továbbra is a flagek és a kapcsolók engedik.
 - A jogszabályi hivatkozás és a kötelező szövegek tartalma a könyvelő jóváhagyására vár (TD21).
 
 ## Nyitott feladatok
 
 - OI11 elkészült (lásd „Mérések”); a `readiness()` `reporting_not_available` jelzése az éles beüzemelésig marad. Az `invoicing-nav-incoming` saját `tokenExchange` megvalósításának egyesítése az OI7 kliensével az SZ9 dolga (modulhatár: nem hivatkozhatnak egymásra).
-- SZ7 csomagbeosztás Tulajdonosi döntés után.
 - Az `HungarianIssuanceAdvisor` bekötése és a figyelmeztetések megjelenítése.
 
 ## NAV-kimaradás napló és időkorlát (OI18)
