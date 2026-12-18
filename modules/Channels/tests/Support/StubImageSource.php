@@ -10,6 +10,7 @@ use FountainTrade\Catalog\Contracts\ProductImageFile;
 use FountainTrade\Catalog\Contracts\ProductImageSize;
 use FountainTrade\Catalog\Contracts\ProductImageSource;
 use FountainTrade\Catalog\Contracts\ProductImageUrl;
+use Throwable;
 
 final class StubImageSource implements ProductImageSource
 {
@@ -20,11 +21,15 @@ final class StubImageSource implements ProductImageSource
      */
     public array $calls = [];
 
-    public function __construct(private readonly bool $unavailable = false, private readonly bool $missing = false) {}
+    public function __construct(private readonly bool $unavailable = false, private readonly bool $missing = false, private readonly ?Throwable $throws = null) {}
 
     public function temporaryUrl(int|string $productId, ProductImageSize $size): ?ProductImageUrl
     {
         $this->calls[] = [$productId, $size];
+
+        if ($this->throws !== null) {
+            throw $this->throws;
+        }
 
         if ($this->unavailable) {
             throw CatalogUnavailable::notEntitled();

@@ -33,8 +33,13 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
+use Throwable;
+use TypeError;
 
 final class ProductPublishTest extends TestCase
 {
@@ -562,5 +567,50 @@ final class ProductPublishTest extends TestCase
         $this->assertStringNotContainsString('canary-signature-9876', $dump);
         $this->assertStringNotContainsString('canary-signature-9876', serialize($this->failures));
         $this->assertStringNotContainsString('canary-signature-9876', (string) json_encode(DB::table('channels_product_links')->get()));
+    }
+
+    /**
+     * @return array<string, array{0: Throwable}>
+     */
+    public static function imageFailures(): array
+    {
+        return [
+            'runtime failure' => [new RuntimeException('timeout fetching '.StubImageSource::URL)],
+            'type error' => [new TypeError('bad value '.StubImageSource::URL)],
+        ];
+    }
+
+    #[DataProvider('imageFailures')]
+    public function test_any_failure_of_the_image_source_never_blocks_the_publish_and_never_logs_the_url(Throwable $failure): void
+    {
+        $this->world();
+        $this->withImage(new StubImageSource(throws: $failure));
+        Log::spy();
+
+        $this->publisher()->request($this->connectionId, [$this->productId]);
+        $this->publisher()->run($this->connectionId);
+
+        $this->assertNull($this->connector->upserted[0]->image);
+        $this->assertSame(LinkStatus::Linked, $this->link()?->status);
+        $this->assertSame([], $this->failures);
+        Log::shouldHaveReceived('warning')->withArgs(static fn (string $message, array $context = []): bool => $message === 'channels.publish.image_skipped'
+            && $context['reason'] === $failure::class
+            && ! str_contains((string) json_encode($context), 'canary-signature-9876'))->once();
+    }
+
+    public function test_an_image_source_that_cannot_be_resolved_never_blocks_the_publish(): void
+    {
+        $this->world();
+        DB::table('catalog_products')->where('id', $this->productId)->update(['image_version' => 'v1']);
+        $this->app->bind(ProductImageSource::class, static fn () => throw new RuntimeException('catalog not bound '.StubImageSource::URL));
+        Log::spy();
+
+        $this->publisher()->request($this->connectionId, [$this->productId]);
+        $this->publisher()->run($this->connectionId);
+
+        $this->assertNull($this->connector->upserted[0]->image);
+        $this->assertSame(LinkStatus::Linked, $this->link()?->status);
+        Log::shouldHaveReceived('warning')->withArgs(static fn (string $message, array $context = []): bool => $message === 'channels.publish.image_skipped'
+            && ! str_contains((string) json_encode($context), 'canary-signature-9876'))->once();
     }
 }

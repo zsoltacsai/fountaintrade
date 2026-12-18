@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace FountainTrade\Channels\Services;
 
 use Carbon\CarbonImmutable;
-use FountainTrade\Catalog\Contracts\CatalogUnavailable;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Catalog\Contracts\ProductImageSize;
@@ -30,12 +29,15 @@ use FountainTrade\Channels\Jobs\PublishProducts;
 use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Models\ProductLink;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Throwable;
 
 final readonly class ProductPublisher
 {
@@ -64,7 +66,7 @@ final readonly class ProductPublisher
         private ConnectorRegistry $registry,
         private ConnectorSessions $sessions,
         private ProductCatalog $catalog,
-        private ProductImageSource $images,
+        private Container $container,
         private OutboundQuantity $quantity,
         private OutboundPriceCalculator $prices,
         private TenantContext $tenantContext,
@@ -256,8 +258,14 @@ final readonly class ProductPublisher
         }
 
         try {
-            $url = $this->images->temporaryUrl($product->id, ProductImageSize::Original);
-        } catch (CatalogUnavailable) {
+            $url = $this->container->make(ProductImageSource::class)->temporaryUrl($product->id, ProductImageSize::Original);
+        } catch (Throwable $exception) {
+            Log::warning('channels.publish.image_skipped', [
+                'connection_id' => $link->connection_id,
+                'product_id' => $product->id,
+                'reason' => $exception::class,
+            ]);
+
             return null;
         }
 

@@ -6,6 +6,7 @@ namespace FountainTrade\ChannelsWooCommerce\Tests;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Channels\Contracts\ConnectionAccess;
+use FountainTrade\Channels\Contracts\ConnectorFailure;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Contracts\OutboundImage;
 use FountainTrade\Channels\Contracts\OutboundProduct;
@@ -13,6 +14,7 @@ use FountainTrade\Channels\Contracts\OutboundTarget;
 use FountainTrade\Channels\Contracts\PushStatus;
 use FountainTrade\ChannelsWooCommerce\Http\WooCommerceClient;
 use FountainTrade\ChannelsWooCommerce\WooCommerceConnector;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Tests\TestCase;
@@ -179,6 +181,34 @@ final class WooCommerceUpsertProductsTest extends TestCase
         $this->assertSame(PushStatus::Rejected, $result->resultFor('key-1')?->status);
         $this->assertSame('image_rejected', $result->resultFor('key-1')->errorCode);
         $this->assertStringNotContainsString('canary-image-sig', serialize($result));
+    }
+
+    public function test_a_retry_after_a_lost_create_response_takes_the_store_product_over_and_sends_no_second_image(): void
+    {
+        $created = false;
+        $connector = $this->connector(function (Request $request) use (&$created) {
+            if (str_ends_with($request->url(), '/products/batch')) {
+                $created = true;
+
+                throw new ConnectionException('timeout');
+            }
+
+            return Factory::response($created ? [['id' => 77, 'sku' => 'SKU-1', 'meta_data' => [['key' => '_ft_publish_key', 'value' => 'key-1']]]] : [], 200);
+        });
+        $item = new OutboundProduct('key-1', null, 'SKU-1', 'Name', null, 1300, 'HUF', '4', true, new OutboundImage('https://app.example.com/img?signature=canary-image-sig', CarbonImmutable::now()->addMinutes(5), 'v1'));
+
+        try {
+            $connector->upsertProducts($this->access(), [$item]);
+            $this->fail('The lost response did not surface.');
+        } catch (ConnectorFailure) {
+        }
+
+        $result = $connector->upsertProducts($this->access(), [$item]);
+
+        $this->assertSame('77', $result->resultFor('key-1')?->externalId);
+        $batches = array_values(array_filter($this->sent, static fn (Request $request): bool => str_ends_with($request->url(), '/products/batch')));
+        $this->assertCount(1, $batches);
+        $this->assertSame('GET', $this->sent[array_key_last($this->sent)]->method());
     }
 
     private function product(string $key, ?string $externalId, string $sku): OutboundProduct
