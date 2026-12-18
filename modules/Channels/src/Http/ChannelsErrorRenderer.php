@@ -22,6 +22,8 @@ final readonly class ChannelsErrorRenderer
         'blocked_address' => 'channels::channels.errors.blocked_address',
         'connection_changed' => 'channels::channels.errors.connection_changed',
         'invalid_credentials' => 'channels::channels.errors.invalid_credentials',
+        'pairing_link_unsupported' => 'channels::channels.errors.pairing_link_unsupported',
+        'callback_not_https' => 'channels::channels.errors.callback_not_https',
         'invalid_name' => 'channels::channels.errors.invalid_name',
         'invalid_reason' => 'channels::channels.errors.invalid_reason',
         'currency_mismatch' => 'channels::channels.errors.currency_mismatch',

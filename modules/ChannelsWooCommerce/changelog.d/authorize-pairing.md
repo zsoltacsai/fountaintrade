@@ -1,0 +1,1 @@
+- A csatlakozó az engedélyező végpont (`wc-auth/v1/authorize`) címét képzi és a visszahívás törzsét ellenőrzi (C14d).

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Channels\Tests\Support;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Channels\Contracts\AuthorizeLinkConnector;
 use FountainTrade\Channels\Contracts\ChannelConnector;
 use FountainTrade\Channels\Contracts\ConnectionAccess;
 use FountainTrade\Channels\Contracts\ConnectorCapabilities;
@@ -26,7 +27,7 @@ use FountainTrade\Channels\Contracts\Testing\StoreScenario;
 use JsonException;
 use SensitiveParameter;
 
-final class FakeConnector implements ChannelConnector
+final class FakeConnector implements AuthorizeLinkConnector, ChannelConnector
 {
     public const string SIGNATURE_HEADER = 'x-fake-signature';
 
@@ -96,6 +97,19 @@ final class FakeConnector implements ChannelConnector
             $this->products[$product->externalId] = $product;
             $this->extras[$product->externalId] = ['price' => $product->priceMinor, 'publishKey' => $product->publishKey];
         }
+    }
+
+    public function authorizeUrl(string $baseUrl, #[SensitiveParameter] string $pairingToken, string $callbackUrl, string $returnUrl): string
+    {
+        return $baseUrl.'/fake-authorize?user_id='.$pairingToken.'&callback_url='.rawurlencode($callbackUrl);
+    }
+
+    public function credentialsFromCallback(#[SensitiveParameter] array $payload): ?array
+    {
+        $key = $payload['api_key'] ?? null;
+        $secret = $payload['api_secret'] ?? null;
+
+        return is_string($key) && is_string($secret) && $key !== '' && $secret !== '' ? ['api_key' => $key, 'api_secret' => $secret] : null;
     }
 
     public function key(): string
