@@ -32,6 +32,7 @@ return [
             'authorized_to_issue_invoices' => 'Megerősítem, hogy jogosult vagyok a cég nevében számlát kiállítani.',
             'tax_obligations_are_tenant_responsibility' => 'Tudomásul veszem, hogy az értékesítéseimre vonatkozó adó megállapítása és a cég adókötelezettségeinek teljesítése az én felelősségem; a rendszer nem állapít meg, nem jelent be és nem fizet adót.',
             'profile_confirmation_pending' => 'Tudomásul veszem, hogy az amerikai számlasablont amerikai adótanácsadó vagy jogász még nem erősítette meg, és a kötelező számlatartalmat és az adószövegeket meg kell erősíttetnem, mielőtt rájuk hagyatkozom.',
+            'profile_confirmation_pending_uk' => 'Tudomásul veszem, hogy a brit számlasablont brit adótanácsadó vagy jogász még nem erősítette meg, és a kötelező áfás számlatartalmat és szövegeket meg kell erősíttetnem, mielőtt rájuk hagyatkozom.',
         ],
     ],
     'password' => 'Jelszó megerősítése',

@@ -37,7 +37,7 @@
 | OI15 | Számla e-mail-kézbesítése: küldés, napló, állapot, újraküldés (a háttér elkészült, a PR a jelzésre nyílik; a felület külön) | Invoicing | `invoicing.delivery-email` | OI0a, OI14; TD26, TD27, TD28, TD33 (mind döntve, 2026-12-17) | L |
 | OI16 | Külföldi pénznem, árfolyam és forintos ÁFA (elkészült 2026-12-17, hamis NAV-val és az M14 méréssel; a könyvelői megerősítés az éles előtt nyitott; a bérlői felület elkészült 2026-12-18-án) | Invoicing, InvoicingOwn, InvoicingHu | `invoicing-hu.foreign-currency` | OI10; SZ10, TD18 (blokkoló) | L |
 | OI17 | `invoicing-us` országprofil (elkészült 2026-12-17, a flag mögött; a TD23 megerősítése az éles előtt nyitott) | InvoicingUs, Invoicing, InvoicingOwn | `invoicing-us.profile` | OI4; TD4, TD23 (blokkoló) | M |
-| OI17b | `invoicing-uk` országprofil | InvoicingUk | `invoicing-uk.profile` | OI17; TD4 (döntve: HU, US, UK, EU), TD46 (éles előtt) | M |
+| OI17b | `invoicing-uk` országprofil (elkészült 2026-12-18; a TD46 megerősítése az éles előtt nyitott) | InvoicingUk | `invoicing-uk.profile` | OI17; TD4 (döntve: HU, US, UK, EU), TD46 (éles előtt) | M |
 | OI18 | Határidő-figyelő, értesítések, kiállítás-tiltás (elkészült 2026-12-18; az éles előtt a TD13 jogi megítélése nyitott) | InvoicingOwn, InvoicingHu, Invoicing | a meglévők | OI10; TD13 | M |
 | OI19 | Megfigyelhetőség, preflight, platform admin nézet, runbook, go-live pontok | több | – | OI18; TD17 | M |
 | OI20 | Egyidejűségi és terheléses mérés, kötegelés, az éles próba előkészítése | több | – | OI19 | M |
@@ -270,3 +270,8 @@
 
 - Kész (Invoicing 2.15.0, InvoicingHu 2.12.0): az „Árfolyam-nyilatkozat” oldal, a pénznem- és árfolyam-mezők a számlaűrlapon, az árfolyam és a forintos ÁFA a listán; részletek: [`docs/modules/Invoicing/details.md`](../details.md) „Pénznem és árfolyam a számlaűrlapon” és [`docs/modules/InvoicingHu/details.md`](../../InvoicingHu/details.md) „Árfolyam-nyilatkozat: felület”.
 - Nincs kipróbálva: böngésző; az árfolyamok tényleges betöltése; a könyvelői megerősítés (TD18).
+
+### OI17b megvalósítás (2026-12-18)
+
+- Kész (InvoicingUk 2.0.0, InvoicingOwn 2.12.0): a brit profil, a `uk.invoice` sablon, a közlés és az aktiválási nyilatkozatok; részletek: [`docs/modules/InvoicingUk/details.md`](../../InvoicingUk/details.md). Az áfa-azonosító áfa felszámításához kötelező, a fizetési határidő nem.
+- Nincs kipróbálva: brit adótanácsadói megerősítés (TD46); a Core csomagba sorolása (Architekt).

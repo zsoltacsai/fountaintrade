@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "dd07099890ed9fc64090bc8aff113532",
+    "content-hash": "b8b660a817f3babb471afc632be9a549",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1597,6 +1597,34 @@
                 "proprietary"
             ],
             "description": "Számlázz.hu Agent provider adapter for FountainTrade Invoicing.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-invoicing-uk",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/InvoicingUk",
+                "reference": "f5b351cdae8a5eb37b965c5167238ef9f67f2add"
+            },
+            "require": {
+                "fountaintrade/module-core": "^2.0",
+                "fountaintrade/module-invoicing": "^2.0",
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\InvoicingUk\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade United Kingdom invoice country profile.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
