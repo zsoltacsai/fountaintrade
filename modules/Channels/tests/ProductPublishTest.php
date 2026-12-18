@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Channels\Tests;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Catalog\Contracts\ProductImageSize;
+use FountainTrade\Catalog\Contracts\ProductImageSource;
 use FountainTrade\Catalog\Contracts\ProductType;
 use FountainTrade\Catalog\Events\ProductUpdated;
 use FountainTrade\Channels\Contracts\ConnectionMode;
@@ -24,14 +26,20 @@ use FountainTrade\Channels\Tests\Concerns\InteractsWithCatalogProducts;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithChannelsTenants;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithConnections;
 use FountainTrade\Channels\Tests\Support\StubConnector;
+use FountainTrade\Channels\Tests\Support\StubImageSource;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
+use Throwable;
+use TypeError;
 
 final class ProductPublishTest extends TestCase
 {
@@ -469,5 +477,140 @@ final class ProductPublishTest extends TestCase
 
         $this->postJson(route('channels.publish.store', $this->connectionId), ['product_ids' => [$this->productId]])->assertNotFound();
         $this->getJson(route('channels.publish.candidates', $this->connectionId).'?term=SKU')->assertNotFound();
+    }
+
+    private function withImage(StubImageSource $source, bool $stored = true): void
+    {
+        $this->app->instance(ProductImageSource::class, $source);
+
+        if ($stored) {
+            DB::table('catalog_products')->where('id', $this->productId)->update(['image_version' => 'v1']);
+        }
+    }
+
+    public function test_a_new_product_with_an_image_gets_a_temporary_url_on_creation_and_none_on_later_updates(): void
+    {
+        $this->world();
+        $source = new StubImageSource;
+        $this->withImage($source);
+
+        $this->publisher()->request($this->connectionId, [$this->productId]);
+        $this->publisher()->run($this->connectionId);
+
+        $image = $this->connector->upserted[0]->image;
+        $this->assertNotNull($image);
+        $this->assertSame(StubImageSource::URL, $image->url);
+        $this->assertSame('v1', $image->version);
+        $this->assertSame([[$this->productId, ProductImageSize::Original]], $source->calls);
+
+        DB::table('catalog_products')->where('id', $this->productId)->update(['name' => 'Renamed']);
+        event(new ProductUpdated($this->tenantId, $this->productId, 'SKU-NEW', 'Renamed', ProductType::RawMaterial, null, now()->toImmutable()));
+        $this->publisher()->run($this->connectionId);
+
+        $this->assertCount(2, $this->connector->upserted);
+        $this->assertNull($this->connector->upserted[1]->image);
+        $this->assertCount(1, $source->calls);
+    }
+
+    public function test_a_product_without_a_stored_image_is_created_without_asking_the_catalog_for_one(): void
+    {
+        $this->world();
+        $source = new StubImageSource;
+        $this->withImage($source, false);
+
+        $this->publisher()->request($this->connectionId, [$this->productId]);
+        $this->publisher()->run($this->connectionId);
+
+        $this->assertNull($this->connector->upserted[0]->image);
+        $this->assertSame([], $source->calls);
+        $this->assertSame(LinkStatus::Linked, $this->link()?->status);
+    }
+
+    public function test_an_unavailable_catalog_never_blocks_the_publish(): void
+    {
+        $this->world();
+        $this->withImage(new StubImageSource(unavailable: true));
+
+        $this->publisher()->request($this->connectionId, [$this->productId]);
+        $this->publisher()->run($this->connectionId);
+
+        $this->assertNull($this->connector->upserted[0]->image);
+        $this->assertSame(LinkStatus::Linked, $this->link()?->status);
+        $this->assertSame([], $this->failures);
+    }
+
+    public function test_a_missing_image_file_never_blocks_the_publish(): void
+    {
+        $this->world();
+        $this->withImage(new StubImageSource(missing: true));
+
+        $this->publisher()->request($this->connectionId, [$this->productId]);
+        $this->publisher()->run($this->connectionId);
+
+        $this->assertNull($this->connector->upserted[0]->image);
+        $this->assertSame(LinkStatus::Linked, $this->link()?->status);
+        $this->assertSame([], $this->failures);
+    }
+
+    public function test_the_signed_image_url_never_reaches_the_link_the_failure_events_or_the_debug_output(): void
+    {
+        $this->world(new StoreScenario(loseCreateResponse: true));
+        $this->withImage(new StubImageSource);
+
+        $this->publisher()->request($this->connectionId, [$this->productId]);
+        $this->publisher()->run($this->connectionId);
+
+        $image = $this->connector->upserted[0]->image;
+        $this->assertNotNull($image);
+        $dump = print_r($image, true);
+        $this->assertStringContainsString('[redacted]', $dump);
+        $this->assertStringNotContainsString('canary-signature-9876', $dump);
+        $this->assertStringNotContainsString('canary-signature-9876', serialize($this->failures));
+        $this->assertStringNotContainsString('canary-signature-9876', (string) json_encode(DB::table('channels_product_links')->get()));
+    }
+
+    /**
+     * @return array<string, array{0: Throwable}>
+     */
+    public static function imageFailures(): array
+    {
+        return [
+            'runtime failure' => [new RuntimeException('timeout fetching '.StubImageSource::URL)],
+            'type error' => [new TypeError('bad value '.StubImageSource::URL)],
+        ];
+    }
+
+    #[DataProvider('imageFailures')]
+    public function test_any_failure_of_the_image_source_never_blocks_the_publish_and_never_logs_the_url(Throwable $failure): void
+    {
+        $this->world();
+        $this->withImage(new StubImageSource(throws: $failure));
+        $log = Log::spy();
+
+        $this->publisher()->request($this->connectionId, [$this->productId]);
+        $this->publisher()->run($this->connectionId);
+
+        $this->assertNull($this->connector->upserted[0]->image);
+        $this->assertSame(LinkStatus::Linked, $this->link()?->status);
+        $this->assertSame([], $this->failures);
+        $log->shouldHaveReceived('warning')->withArgs(static fn (string $message, array $context = []): bool => $message === 'channels.publish.image_skipped'
+            && $context['reason'] === $failure::class
+            && ! str_contains((string) json_encode($context), 'canary-signature-9876'))->once();
+    }
+
+    public function test_an_image_source_that_cannot_be_resolved_never_blocks_the_publish(): void
+    {
+        $this->world();
+        DB::table('catalog_products')->where('id', $this->productId)->update(['image_version' => 'v1']);
+        $this->app->bind(ProductImageSource::class, static fn () => throw new RuntimeException('catalog not bound '.StubImageSource::URL));
+        $log = Log::spy();
+
+        $this->publisher()->request($this->connectionId, [$this->productId]);
+        $this->publisher()->run($this->connectionId);
+
+        $this->assertNull($this->connector->upserted[0]->image);
+        $this->assertSame(LinkStatus::Linked, $this->link()?->status);
+        $log->shouldHaveReceived('warning')->withArgs(static fn (string $message, array $context = []): bool => $message === 'channels.publish.image_skipped'
+            && ! str_contains((string) json_encode($context), 'canary-signature-9876'))->once();
     }
 }

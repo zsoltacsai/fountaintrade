@@ -16,5 +16,6 @@ final readonly class OutboundProduct
         public string $currencyCode,
         public ?string $stockQuantity,
         public bool $draft = true,
+        public ?OutboundImage $image = null,
     ) {}
 }

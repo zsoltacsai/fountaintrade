@@ -364,6 +364,7 @@ final readonly class WooCommerceConnector implements ChannelConnector
                     'type' => 'simple',
                     'status' => $item->draft ? 'draft' : 'publish',
                     'meta_data' => [['key' => self::PUBLISH_META_KEY, 'value' => $item->publishKey]],
+                    ...($item->image !== null && $item->image->expiresAt->isFuture() ? ['images' => [['src' => $item->image->url]]] : []),
                 ]];
             }
         }
@@ -415,6 +416,7 @@ final readonly class WooCommerceConnector implements ChannelConnector
                 $code = is_string($error['code'] ?? null) ? $error['code'] : '';
                 $results[] = PushItemResult::rejected($entry['key'], match (true) {
                     str_contains($code, 'invalid_sku') => $creating ? 'sku_taken' : 'sku_conflict',
+                    str_contains($code, 'image') => 'image_rejected',
                     str_ends_with($code, '_invalid_id') => 'remote_missing',
                     default => 'rejected',
                 });
