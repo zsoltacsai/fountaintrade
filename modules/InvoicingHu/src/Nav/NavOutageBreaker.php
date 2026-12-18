@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingHu\Nav;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Invoicing\Contracts\Country\AuthorityOpenOutage;
 use FountainTrade\Invoicing\Contracts\Country\AuthorityOutage;
 use FountainTrade\Invoicing\Contracts\NavEnvironment;
 use Illuminate\Support\Facades\Cache;
@@ -30,6 +31,14 @@ final readonly class NavOutageBreaker
             fn (string $scope): bool => Cache::has($this->key($scope, 'open')),
             CarbonImmutable::now(),
         );
+    }
+
+    /**
+     * @return list<AuthorityOpenOutage>
+     */
+    public function openOutages(): array
+    {
+        return $this->log->open(fn (string $scope): bool => Cache::has($this->key($scope, 'open')));
     }
 
     public function allows(NavEnvironment $environment, int $tenantId): bool

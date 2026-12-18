@@ -6,6 +6,7 @@ namespace FountainTrade\InvoicingHu\Providers;
 
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
+use FountainTrade\Invoicing\Contracts\Country\AuthorityHealth;
 use FountainTrade\Invoicing\Contracts\Country\ExchangeRateResolver;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfile;
 use FountainTrade\InvoicingHu\Console\ImportExchangeRatesCommand;
@@ -22,6 +23,7 @@ use FountainTrade\InvoicingHu\Keys\NavKeyManager;
 use FountainTrade\InvoicingHu\Lifecycle\ExchangeRateSettingPurger;
 use FountainTrade\InvoicingHu\Lifecycle\IncomingInvoicePurger;
 use FountainTrade\InvoicingHu\Lifecycle\NavPendingCredentialPurger;
+use FountainTrade\InvoicingHu\Nav\NavAuthorityHealth;
 use FountainTrade\InvoicingHu\Nav\NavClient;
 use FountainTrade\InvoicingHu\Nav\NavSoftware;
 use FountainTrade\InvoicingHu\Profile\HungarianInvoiceProfile;
@@ -54,6 +56,7 @@ final class InvoicingHuServiceProvider extends ServiceProvider
         $this->app->scoped(HungarianIssuanceAdvisor::class);
         $this->app->bind(NavSoftware::class, static fn (): NavSoftware => NavSoftware::fromConfig());
         $this->app->scoped(NavClient::class);
+        $this->app->bind(AuthorityHealth::class, NavAuthorityHealth::class);
         $this->app->scoped(NavInvoiceReporter::class);
         $this->app->scoped(NavKeyManager::class);
         $this->app->tag([NavPendingCredentialPurger::class, ExchangeRateSettingPurger::class, IncomingInvoicePurger::class], TenantDataPurger::TAG);

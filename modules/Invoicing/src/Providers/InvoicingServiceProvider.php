@@ -30,7 +30,9 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceReportSource;
 use FountainTrade\Invoicing\Contracts\LegacyProviderPolicy;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
+use FountainTrade\Invoicing\Contracts\Operations\DeliveryHealth;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiAccess;
+use FountainTrade\Invoicing\Delivery\EloquentDeliveryHealth;
 use FountainTrade\Invoicing\Events\InvoiceDeleted;
 use FountainTrade\Invoicing\Events\InvoiceDrafted;
 use FountainTrade\Invoicing\Events\InvoiceIssued;
@@ -83,6 +85,7 @@ final class InvoicingServiceProvider extends ServiceProvider
         $this->app->singleton(InvoiceCountryProfileRegistry::class, TaggedInvoiceCountryProfileRegistry::class);
         $this->app->singleton(VatTreatmentCatalog::class, ResolverVatTreatmentCatalog::class);
         $this->app->bind(InvoicePdfStore::class, ArchivedInvoicePdfStore::class);
+        $this->app->bind(DeliveryHealth::class, EloquentDeliveryHealth::class);
         $this->app->scoped(InvoiceProviderSettingsDirectory::class, EloquentInvoiceProviderSettingsDirectory::class);
         $this->app->scoped(NavTechnicalUserSettingsDirectory::class, EloquentNavTechnicalUserSettingsDirectory::class);
         $this->app->scoped(PrivateApiAccess::class, EloquentPrivateApiAccess::class);

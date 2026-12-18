@@ -20,6 +20,7 @@ use App\Health\ReadinessProbe;
 use App\Logging\RedactSensitiveData;
 use App\Monitoring\ExceptionCounter;
 use App\Monitoring\HostStatusReader;
+use App\Monitoring\InvoicingOperations;
 use App\Monitoring\MetricsCollector;
 use App\Monitoring\SchedulerHeartbeat;
 use App\Preflight\PreflightRunner;
@@ -28,6 +29,7 @@ use App\Preflight\Sections\BillingSection;
 use App\Preflight\Sections\ChannelsSection;
 use App\Preflight\Sections\InfrastructureSection;
 use App\Preflight\Sections\IntegrationSection;
+use App\Preflight\Sections\InvoicingOperationsSection;
 use App\Preflight\Sections\InvoicingOwnSection;
 use App\Preflight\Sections\LegalSection;
 use App\Preflight\Sections\MailSection;
@@ -74,6 +76,7 @@ class AppServiceProvider extends ServiceProvider
             array_values(array_map(strval(...), (array) config('monitoring.queues'))),
             (string) config('monitoring.version'),
             (int) config('monitoring.exception_window_minutes'),
+            static fn (): InvoicingOperations => $app->make(InvoicingOperations::class),
         ));
         $this->app->bind(HostStatusReader::class, fn (): HostStatusReader => new HostStatusReader((string) config('monitoring.status_dir')));
         $this->app->bind(ExceptionCounter::class, fn (Application $app): ExceptionCounter => new ExceptionCounter($app->make(CacheRepository::class)));
@@ -139,6 +142,7 @@ class AppServiceProvider extends ServiceProvider
             $app->make(ReferenceDataSection::class),
             $app->make(ChannelsSection::class),
             $app->make(InvoicingOwnSection::class),
+            $app->make(InvoicingOperationsSection::class),
         ]));
 
         if ($this->app->environment('loadtest') && class_exists(LoadTestServiceProvider::class)) {

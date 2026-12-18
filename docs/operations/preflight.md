@@ -67,6 +67,11 @@ docker compose ... exec -T app-<szín> php artisan ft:preflight --json
 | `invoicing-own-numbering` | a saját számlázó sorszámozási mintájának könyvelői megerősítése rögzítve van (`INVOICING_OWN_NUMBERING_CONFIRMED`), ha a kiállítás BE és az `APP_ENV=production` (TD9) | `FAIL`, ha production és a kiállítás BE, de a megerősítés nincs rögzítve (addig számlatömb nem nyitható és nem állítható ki számla élesben) |
 | `invoicing-billingo-endpoint` | BE kapcsolónál a Billingo API alap-URL-je `https://api.billingo.hu`; KI kapcsolónál nem használt | `FAIL`, ha BE és nem az |
 | `invoicing-development-issuer` | a fejlesztői számozó (`invoicing.development_issuer.enabled`) KI, vagy `local`/`testing` környezet | `WARN`, ha éles környezetben BE (a kód ott nem használja, de a beállítást el kell távolítani) |
+| `invoicing-nav-production-consistency` | az `INVOICING_HU_NAV_PRODUCTION_ENABLED` kapcsoló és a `invoicing-hu.nav-production` platform-flag együtt; a `NAV_SOFTWARE_ID` alakja (18 karakter, nem helyőrző), ha a kapcsoló BE | `OK`, ha mindkettő KI; `FAIL`, ha a kapcsoló BE és a szoftverazonosító hibás; `WARN`, ha bármelyik BE (az éles NAV bekapcsolásához bérlőnként a Tulajdonos írásos jóváhagyása kell, TD31) |
+| `invoicing-nav-limits` | a NAV-kliens korlátai: `requests_per_second`, a megszakító `threshold`, `window_seconds`, `probe_seconds`, a bejövő lekérdezés `window_days` (legfeljebb 35) | `FAIL`, ha nem egész szám vagy kívül esik a tartományon; `WARN`, ha a küszöb > 10 vagy a próbaidő > 300 s |
+| `invoicing-nav-payload-disk` | a NAV-küldemények és a bejövő számlák lemeze (`invoicing-hu.nav.payload_disk`, `invoicing-hu.incoming.disk`) objektumtár (`s3`) | production környezetben `FAIL`, egyébként `WARN`, ha nem `s3` |
+| `invoicing-delivery-webhook` | ha a `invoicing.delivery-email` platform-flag BE: a levélküldő `resend`, és a `RESEND_WEBHOOK_SECRET` megvan és `whsec_` előtagú (érték nélkül) | `FAIL`, ha a titok hiányzik (a visszapattanások nem jutnak el a rendszerig); `WARN`, ha a küldő nem `resend` vagy a titok alakja szokatlan |
+| `invoicing-own-pdf-alert` | a függő PDF riasztási határa (`invoicing-own.pdf.pending_alert_minutes`) és a minimális kor (`pending_min_age_seconds`) | `FAIL`, ha érvénytelen; `WARN`, ha a határ > 60 perc, vagy a minimális kor ≥ a határral |
 | `nav-invoice-endpoint` | a platformszintű `NAV_BASE_URL` a NAV teszt rendszerre mutat | `WARN`, ha nem |
 | `nav-receipt-production` | az `RECEIPT_DATA_PRODUCTION_ENABLED` KI és a `receipt-data.enyugta-production` platform-flag KI | `WARN`, ha bármelyik BE |
 | `reference-data` | a `HU` ország és a magyar általános ÁFA-kulcs (`standard`) betöltve (`ft:reference:seed`) | `FAIL` |
@@ -93,5 +98,7 @@ A parancs **nincs bekötve a telepítőbe** (`ft-deploy`): a telepítő a DevOps
 ## Kipróbálva és nincs kipróbálva
 
 **Kipróbálva (helyben, Docker, PHPUnit):** a tárolási szakasz (`tests/Feature/Preflight/StorageSectionTest.php`, `ObjectStoreProbeTest.php`) és a próba valódi S3-kompatibilis vödrön (RustFS, `tests/Feature/Storage/ObjectStoreProbeS3Test.php`: privát vödör, névtelenül olvasható vödör, elérhetetlen ellenőrzés); **valódi szolgáltatón (Hetzner, Hostman, AWS) nincs kipróbálva**; minden ellenőrzés zöld alapállapotban és a hibaesetekben (59 teszt: `tests/Feature/Preflight/GoLivePreflightTest.php`, `tests/Unit/Preflight/PreflightRunnerTest.php`); a `--strict` és a `--json`; hogy egyetlen titokérték sem kerül a kimenetbe; az összeomló szekció kezelése.
+
+**Kipróbálva (OI19):** a saját számlázó öt új ellenőrzése: `tests/Feature/Preflight/InvoicingOperationsSectionTest.php`.
 
 **Nincs kipróbálva:** valódi, éles stackben (valódi `app.env`, Redis, S3, `ft-monitor` állapotfájl, valódi SMTP-konfiguráció): a teszt a konfigurációt `config()`-gal állítja, a readiness-ellenőrzéseket és az `ft-monitor` állapotfájlját helyettesíti.

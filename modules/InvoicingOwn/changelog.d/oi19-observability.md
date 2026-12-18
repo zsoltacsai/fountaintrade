@@ -1,0 +1,1 @@
+- OI19: `Contracts\OwnOperations` (+ `OwnOperationsReport`, `OwnTenantQueue`, `DurationSummary`), `Operations\EloquentOwnOperations`; új `invoicing-own.issue.sequence_guard` naplóesemény a sorszám-védelem elutasításainál.

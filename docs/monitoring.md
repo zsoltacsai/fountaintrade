@@ -47,6 +47,7 @@ Parancsok: `ft-monitor run` (ellenőrzés, állapotfájlok, riasztás), `ft-moni
 | `application` | – | `/health/ready` nem 200 | – |
 | `scheduler` | a szívverés ≥ 180 s régi | ≥ 600 s régi vagy nincs szívverés | `FT_MONITOR_HEARTBEAT_WARN/CRIT` |
 | `queues` | egy sor mélysége > 1000; a `critical` és `invoicing` soré > 50 | – | `FT_MONITOR_QUEUE_PENDING_WARN`, `FT_MONITOR_CRITICAL_QUEUES`, `FT_MONITOR_CRITICAL_PENDING_WARN` |
+| `invoicing` | egy bizonylatnak a riasztási határnál (alapból 900 s) régebben nincs PDF-je; van felfüggesztett (`halted`) adatszolgáltatási sor; a NAV-megszakító nyitva van (csak ha a `/health/metrics` tartalmaz `invoicing` kulcsot) | – | a határ a `invoicing-own.pdf.pending_alert_minutes` beállításból jön |
 | `failed_jobs` | > 50 sikertelen job | – | `FT_MONITOR_FAILED_JOBS_WARN` |
 | `exceptions` | > 25 kivétel az ablakban | – | `FT_MONITOR_EXCEPTIONS_WARN` |
 | `disk` | ≥ 80 % foglalt | ≥ 90 % foglalt vagy < 2048 MB szabad | `FT_MONITOR_DISK_*` |
@@ -103,6 +104,7 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 | `disk warn/crit` | `docker system df`; a régi image-ek törlése (`docker image prune`), a mentések lejárata (`FT_BACKUP_KEEP_*`), a naplók mérete; a binlog-megőrzés (`DB_BINLOG_EXPIRE_SECONDS`). |
 | `backup/binlog crit` | `ft-backup full` / `binlog` kézzel; a `backup.log` utolsó sorai; külső tároló elérhetősége (`docs/backup.md`). Binlog-kimaradás az RPO-t sérti: ne telepíts, amíg nincs friss feltöltés. |
 | `drill warn/crit` | `warn`: a havi próba elmaradt vagy még nem futott: `systemctl status ft-backup-drill.timer`, `ft-backup drill` kézzel; `crit`: az utolsó próba elbukott: a `backup.log` utolsó sorai és a `FT_BACKUP_DRILL_DIR` jelentése; a mentés visszaállíthatósága addig nem igazolt, a [`operations/backup-restore-runbook.md`](operations/backup-restore-runbook.md) D. pontja szerint. Ne telepíts, amíg nincs sikeres próba. |
+| `invoicing warn` | a saját számlázó teendői: [`operations/own-invoicer-runbook.md`](operations/own-invoicer-runbook.md); az admin „Saját számlázó” nézet (`/admin/invoicing`) megmutatja a bérlőket és a NAV-állapotot. |
 | `agent warn` | `systemctl status ft-deploy-agent`, `journalctl -u ft-deploy-agent`. |
 | `deploy crit` | `ft-deploy status`, a `deploy.log` utolsó sorai; az automatikus visszalépés eredménye (`docs/deploy.md` 7. pont). |
 | `maintenance crit` | a karbantartási mód be maradt: `ft-deploy maintenance off`. |
@@ -119,7 +121,7 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 **Kipróbálva (helyben):**
 
 - A `/health/metrics` végpont és a Prometheus-forma, a szívverés, a kivételszámláló, a hozzáférési korlát: PHPUnit (`tests/Feature/Monitoring`).
-- A figyelő minden ellenőrzése, a küszöbök, a riasztási és helyreállási logika, az ismétlés, a hibás riasztóparancs, a nyilvános oldal tartalma és a belső részletek hiánya: bats (`ops/monitor/tests`, 61 teszt; `docker`, `df` csonkokkal), shellcheck.
+- A figyelő minden ellenőrzése, a küszöbök, a riasztási és helyreállási logika, az ismétlés, a hibás riasztóparancs, a nyilvános oldal tartalma és a belső részletek hiánya: bats (`ops/monitor/tests`, 65 teszt; `docker`, `df` csonkokkal), shellcheck.
 - A tokenes lekérdezés `printf | nc` kérése a valódi busybox `nc`-vel és nginx-szel (`nginx:1.30.8-alpine`, `/_edge/health` ellen: 200).
 - Az edge nginx konfigurációja a `/status` és `/status.json` útvonalakkal: `nginx -t` és valódi kérés a rögzített `nginx:1.30.8-alpine` image-en.
 - A `compose.prod.yaml` naplókorlátja minden szolgáltatáson (`docker compose config`).
@@ -132,3 +134,24 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 - A szívverés-ping (`FT_MONITOR_PING_URL_FILE`) egy valódi külső szolgáltatással és a „elmaradt ping” riasztás.
 - A tanúsítvány-ellenőrzés valódi (Let's Encrypt vagy más) tanúsítványfájllal; a lemezküszöbök valódi lemezen.
 - A küszöbök finomhangolása terhelés alatt (a 500 bérlős terheléses teszt után).
+
+## 8. A saját számlázó mérőszámai és naplói (OI19)
+
+A `/health/metrics` JSON-ja és Prometheus-formája az `invoicing` kulcs alatt (`ft_invoicing_*`) a saját számlázó állapotát is adja; az értékeket az `InvoicingOperations` állítja össze a modulok `Contracts` felületein át (`OwnOperations`, `AuthorityHealth`, `DeliveryHealth`), egy percig gyorsítótárazva. Ha az összeállítás hibázik, a kulcs hiányzik, a végpont többi része változatlan marad, és az `ft-monitor` `invoicing` ellenőrzése kimarad. A mérőszámok **bérlőazonosítót és személyes adatot nem tartalmaznak**; a bérlőnkénti bontás csak a platform-admin „Saját számlázó” nézetén (`/admin/invoicing`) látszik.
+
+| Mérőszám (JSON) | Prometheus | Jelentés |
+|---|---|---|
+| `invoicing.tax_reports.{pending,rejected,halted,blocked_tenants}` | `ft_invoicing_tax_reports{state}`, `ft_invoicing_blocked_tenants` | az adatszolgáltatási sorok állapot szerint; `pending`: függő, beküldés alatt, eredményre váró, újrapróbálandó és bizonytalan |
+| `invoicing.tax_reports.oldest_pending_age_seconds` | `ft_invoicing_oldest_pending_age_seconds` | a legrégebbi függő sor kora |
+| `invoicing.pdf.{pending,oldest_pending_age_seconds,alert_after_seconds}` | `ft_invoicing_pending_pdfs`, `ft_invoicing_pdf_oldest_pending_age_seconds` | PDF nélküli bizonylatok |
+| `invoicing.issue_to_accepted_seconds`, `invoicing.pdf.completion_seconds` | `ft_invoicing_duration_seconds{measure,quantile}` | medián és 95. percentilis az elmúlt 24 órában (legfeljebb 5000 minta) |
+| `invoicing.nav.breaker_open`, `invoicing.nav.operations[]` | `ft_invoicing_nav_breaker_open`, `ft_invoicing_nav_calls{operation,outcome}` | a megszakító és a NAV-hívások sikere műveletenként (óránkénti vödrök a gyorsítótárban, 24 óra) |
+| `invoicing.delivery.*` | `ft_invoicing_deliveries{outcome}` | átadott, kézbesített, visszapattant és panaszolt levelek; a visszapattanási arány = (visszapattant + panasz) / átadott |
+
+**Naplóesemények** (JSON-sorok, a `docker logs <app-szín>` helyen): `invoicing_hu.nav.request_failed`, `invoicing_hu.nav.outage_started`, `invoicing_hu.nav.outage_ended`, `invoicing-own.tax_report.halted`, `invoicing-own.tax_report.paused`, `invoicing-own.tax_report.released`, `invoicing-own.issue.sequence_guard`, `invoicing-own.issuance.blocked`, `invoicing-own.issuance.unblocked`, `invoicing-own.pdf.pending_stale`, `invoicing.delivery.bounced`. A mezők csak azonosítók, kódok és számlálók; a `tests/Unit/Logging/InvoicingLogEventsTest.php` próbája őrzi, hogy az események megvannak, és a kontextus-kulcsok az engedélyezett listában maradnak. (A tervben a pont-alakú, aláhúzásos `invoicing_own.*` nevek szerepeltek; a kód az addig is használt `invoicing-own.*` előtagot viszi tovább.)
+
+A teendők: [`operations/own-invoicer-runbook.md`](operations/own-invoicer-runbook.md).
+
+**Kipróbálva (helyben):** a mérőszámok összeállítása, a bérlői szétválasztás, a hibatűrés és a gyorsítótár (`tests/Feature/Monitoring/MetricsEndpointTest.php`, `modules/*/tests`), az admin nézet és hozzáférés (`tests/Feature/Admin/AdminInvoicingTest.php`), a naplóesemények jelenléte; az `ft-monitor` `invoicing` ellenőrzése (bats, 4 teszt).
+
+**Nincs kipróbálva:** valódi NAV-kimaradás vagy -hiba a mérőszámokban, valódi Resend-visszapattanás, a mérőszámok gyűjtése valódi Prometheusszal, az `ft-monitor` új ellenőrzése a VPS-en.

@@ -570,3 +570,29 @@ heartbeat_setup() {
     [ ! -s "$STUB_CURL_LOG" ]
     grep -q 'FT_MONITOR_PING_FAIL_SUFFIX may only contain' "$FT_STATE_DIR/monitor.log"
 }
+
+@test "the own invoicer check is absent while the metrics carry no invoicing section" {
+    run monitor check
+    [[ $output != *invoicing* ]]
+}
+
+@test "the own invoicer check is ok when the queues are within limits" {
+    printf '{"version":"1.2.3","queues":{"default":{"pending":1}},"failed_jobs":0,"scheduler_heartbeat_age_seconds":20,"exceptions":{"window_minutes":5,"count":0},"invoicing":{"tax_reports":{"halted":0},"pdf":{"oldest_pending_age_seconds":30,"alert_after_seconds":900},"nav":{"breaker_open":false}}}' >"$STUB_METRICS"
+    run monitor check
+    [ "$(result_of invoicing)" = ok ]
+}
+
+@test "a document without a PDF for longer than the alert limit warns" {
+    printf '{"version":"1.2.3","queues":{"default":{"pending":1}},"failed_jobs":0,"scheduler_heartbeat_age_seconds":20,"exceptions":{"window_minutes":5,"count":0},"invoicing":{"tax_reports":{"halted":0},"pdf":{"oldest_pending_age_seconds":901,"alert_after_seconds":900},"nav":{"breaker_open":false}}}' >"$STUB_METRICS"
+    run monitor check
+    [ "$(result_of invoicing)" = warn ]
+    [[ $output == *"no PDF for 901s"* ]]
+}
+
+@test "halted tax reports and an open NAV breaker warn" {
+    printf '{"version":"1.2.3","queues":{"default":{"pending":1}},"failed_jobs":0,"scheduler_heartbeat_age_seconds":20,"exceptions":{"window_minutes":5,"count":0},"invoicing":{"tax_reports":{"halted":2},"pdf":{"oldest_pending_age_seconds":null,"alert_after_seconds":900},"nav":{"breaker_open":true}}}' >"$STUB_METRICS"
+    run monitor check
+    [ "$(result_of invoicing)" = warn ]
+    [[ $output == *"2 tax reports are halted"* ]]
+    [[ $output == *"NAV outage breaker is open"* ]]
+}

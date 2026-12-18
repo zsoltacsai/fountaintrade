@@ -31,7 +31,7 @@ final readonly class NavClient
 
     private const int MAX_RESPONSE_BYTES = 1048576;
 
-    public function __construct(private NavSoftware $software, private NavThrottle $throttle) {}
+    public function __construct(private NavSoftware $software, private NavThrottle $throttle, private NavCallStats $stats) {}
 
     public static function timeoutFor(int $requestBytes): int
     {
@@ -548,10 +548,16 @@ final readonly class NavClient
                 ->timeout(self::timeoutFor(strlen($payload)))
                 ->post($url);
         } catch (Throwable) {
-            return [$this->unreachable($requestId), null];
+            $result = $this->unreachable($requestId);
+            $this->stats->record($operation, false);
+
+            return [$result, null];
         }
 
-        return $this->interpret($response, $requestId, $maxResponseBytes);
+        $interpreted = $this->interpret($response, $requestId, $maxResponseBytes);
+        $this->stats->record($operation, $interpreted[0]->succeeded());
+
+        return $interpreted;
     }
 
     /**

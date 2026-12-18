@@ -241,3 +241,9 @@
 - A platform saját számláinak kiállítása a saját számlázóval (TD32, SZ12).
 - A két NAV-kliens összevonása (SZ9).
 - További országmodulok (TD4).
+
+### OI19 – megvalósítás (2026-12-18)
+
+- Kész: az `InvoicingOperations` (`app/Monitoring`) a `/health/metrics` `invoicing` kulcsát és a `ft_invoicing_*` Prometheus-sorokat adja; platform admin nézet (`/admin/invoicing`); `ft-monitor` `invoicing` ellenőrzés; öt preflight-ellenőrzés (`invoicing-nav-production-consistency`, `invoicing-nav-limits`, `invoicing-nav-payload-disk`, `invoicing-delivery-webhook`, `invoicing-own-pdf-alert`); a futtatókönyv: `docs/operations/own-invoicer-runbook.md`; a go-live és a titok-leltár új pontjai.
+- Eltérések: (1) a naplóesemények a kódban meglévő `invoicing-own.*`, `invoicing_hu.*` és `invoicing.delivery.*` előtagot viszik tovább (a design aláhúzásos `invoicing_own.*` alakja helyett); (2) a NAV-gazdák fixek, ezért nincs „végpont” preflight; (3) a felfüggesztett sorok kézi felszabadítására nincs parancs (a runbookban nyitott pontként).
+- Nincs kipróbálva: valódi NAV-kimaradás, valódi Resend-visszapattanás, Prometheus és `ft-monitor` a VPS-en, a runbook kézi lépései (48 órás bejelentés a NAV felületén, technikai érvénytelenítés).

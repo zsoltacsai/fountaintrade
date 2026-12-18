@@ -1,6 +1,6 @@
 {
     "name": "invoicing-hu",
-    "version": "2.10.0",
+    "version": "2.11.0",
     "description": "Hungarian invoice country profile: mandatory content, first-release scope, legal texts and template for the own invoicer.",
     "requires": {
         "core": "^2.0",
