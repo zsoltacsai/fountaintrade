@@ -74,15 +74,19 @@ release_resolve() {
 }
 
 image_fetch() {
-    local reference=$1
+    local reference=$1 output
 
     if [[ $reference == *@sha256:* ]] && docker image inspect "$reference" >/dev/null 2>&1; then
         return 0
     fi
 
-    if [[ $FT_PULL == 1 ]] && ! docker pull --quiet "$reference" >/dev/null 2>&1; then
-        STEP_MESSAGE="cannot pull $reference"
-        return 1
+    if [[ $FT_PULL == 1 ]]; then
+        registry_login "$reference" || return 1
+
+        if ! output=$(with_registry docker pull --quiet "$reference" 2>&1); then
+            registry_pull_failure "$reference" "$output"
+            return 1
+        fi
     fi
 
     if ! docker image inspect "$reference" >/dev/null 2>&1; then
@@ -131,7 +135,7 @@ image_verify() {
         return 1
     fi
 
-    if ! cosign verify "${arguments[@]}" "$reference" >/dev/null 2>&1; then
+    if ! with_registry cosign verify "${arguments[@]}" "$reference" >/dev/null 2>&1; then
         STEP_MESSAGE="signature verification failed for $reference"
         return 1
     fi
@@ -233,6 +237,16 @@ critical_jobs_idle() {
 }
 
 preflight() {
+    local status
+
+    preflight_checks "$@"
+    status=$?
+    registry_logout
+
+    return "$status"
+}
+
+preflight_checks() {
     local mode=$1
 
     check_disk || return 1

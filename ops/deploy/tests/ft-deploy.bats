@@ -316,6 +316,38 @@ load helpers
     [[ $output == *"running: no"* ]]
 }
 
+@test "status marks a run in progress and does not present the previous result as the current one" {
+    installed_at 2.0.1
+    run ft deploy 2.0.1
+    [ "$status" -eq 3 ]
+    lock=$FT_STATE_DIR/deploy.lock
+    : >"$lock"
+    (flock -x 9 && : >"$BATS_TEST_TMPDIR/locked" && sleep 5) 9>"$lock" &
+    holder=$!
+    until [ -e "$BATS_TEST_TMPDIR/locked" ]; do sleep 0.1; done
+    printf '{"step":"migrate","status":"started"}\n' >>"$FT_STATE_DIR/deploy.log"
+
+    run ft status
+    kill "$holder" 2>/dev/null || true
+
+    [ "$status" -eq 0 ]
+    [[ $output == *"running: yes"* ]]
+    [[ $output == *'current step: {"step":"migrate","status":"started"}'* ]]
+    [[ $output == *"last result (of an earlier run, not the one in progress): "*'"status":"refused"'* ]]
+    [[ $output != *$'\nlast result: '* ]]
+}
+
+@test "status shows the plain last result when nothing is running" {
+    installed_at 2.0.1
+    run ft deploy 2.0.1
+
+    run ft status
+
+    [[ $output == *"running: no"* ]]
+    [[ $output == *$'\nlast result: '*'"status":"refused"'* ]]
+    [[ $output != *"current step"* ]]
+}
+
 @test "usage errors exit with 2" {
     run ft deploy
     [ "$status" -eq 2 ]
