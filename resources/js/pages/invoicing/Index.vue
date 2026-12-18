@@ -27,7 +27,10 @@ import PageContainer from '@/components/PageContainer.vue';
 import ActionLink from '@/components/ActionLink.vue';
 import ActionLinkBar from '@/components/ActionLinkBar.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
+import InvoiceCurrencyFields from '@/components/invoicing/InvoiceCurrencyFields.vue';
 import InvoiceDeliveryDialog from '@/components/invoicing/InvoiceDeliveryDialog.vue';
+import { isoDate, manualSourceName } from '@/lib/foreignCurrency';
+import type { ForeignCurrency } from '@/lib/foreignCurrency';
 
 type InvoiceLine = {
     id: number;
@@ -76,6 +79,10 @@ type Invoice = {
     payment_method: string | null;
     language_code: string | null;
     currency: string;
+    exchange_rate: string | null;
+    exchange_rate_source: string | null;
+    exchange_rate_date: string | null;
+    tax_total_tax_currency_formatted: string | null;
     net_total_formatted: string;
     vat_total_formatted: string;
     gross_total_formatted: string;
@@ -101,6 +108,8 @@ const props = defineProps<{
     billingoSettingsUrl: string | null;
     navIncomingSettingsUrl: string | null;
     receiptDataSettingsUrl: string | null;
+    foreignCurrency: ForeignCurrency | null;
+    exchangeRateSettingsUrl: string | null;
 }>();
 
 const { t, formatQuantity } = useI18n();
@@ -154,6 +163,10 @@ const createForm = useForm({
     due_date: '',
     payment_method: 'transfer',
     language_code: 'hu',
+    currency_code: props.currency,
+    exchange_rate: '',
+    exchange_rate_source: '',
+    exchange_rate_date: '',
     note: '',
     lines: [
         {
@@ -182,6 +195,10 @@ const editForm = useForm({
     due_date: '',
     payment_method: 'transfer',
     language_code: 'hu',
+    currency_code: props.currency,
+    exchange_rate: '',
+    exchange_rate_source: '',
+    exchange_rate_date: '',
     note: '',
     lines: [
         {
@@ -258,6 +275,10 @@ const submitCreate = (): void => {
                 'due_date',
                 'payment_method',
                 'language_code',
+                'currency_code',
+                'exchange_rate',
+                'exchange_rate_source',
+                'exchange_rate_date',
                 'note',
             );
             modificationOriginalId.value = null;
@@ -274,6 +295,30 @@ const submitCreate = (): void => {
         },
     });
 };
+
+const applyCurrency = (
+    form: typeof createForm | typeof editForm,
+    invoice: Invoice,
+): void => {
+    const manual =
+        props.foreignCurrency?.basis === 'manual' &&
+        invoice.currency !== props.currency;
+
+    form.currency_code = invoice.currency;
+    form.exchange_rate = manual ? (invoice.exchange_rate ?? '') : '';
+    form.exchange_rate_source = manual
+        ? manualSourceName(invoice.exchange_rate_source)
+        : '';
+    form.exchange_rate_date = manual ? isoDate(invoice.exchange_rate_date) : '';
+};
+
+const rateSource = (invoice: Invoice): string =>
+    invoice.exchange_rate_source === 'mnb' ||
+    invoice.exchange_rate_source === 'ecb'
+        ? t(
+              `invoicing::invoicing.currency.basis.${invoice.exchange_rate_source}`,
+          )
+        : manualSourceName(invoice.exchange_rate_source);
 
 const startEdit = (invoice: Invoice): void => {
     if (invoice.status !== 'draft' || invoice.invoice_type === 'storno') {
@@ -296,6 +341,7 @@ const startEdit = (invoice: Invoice): void => {
     editForm.due_date = invoice.due_date ?? '';
     editForm.payment_method = invoice.payment_method ?? 'transfer';
     editForm.language_code = invoice.language_code ?? 'hu';
+    applyCurrency(editForm, invoice);
     editForm.note = invoice.note ?? '';
     editForm.lines = invoice.lines.map((line) => ({
         description: line.description,
@@ -362,6 +408,7 @@ const startModification = (invoice: Invoice): void => {
     createForm.due_date = invoice.due_date ?? '';
     createForm.payment_method = invoice.payment_method ?? 'transfer';
     createForm.language_code = invoice.language_code ?? 'hu';
+    applyCurrency(createForm, invoice);
     createForm.note = '';
     createForm.lines = invoice.lines.map((line) => ({
         description: line.description,
@@ -472,6 +519,13 @@ const reconcileInvoice = (invoice: Invoice): void => {
                 :href="receiptDataSettingsUrl"
             >
                 {{ t('receipt-data::receipt.nav') }}
+            </ActionLink>
+            <ActionLink
+                v-if="exchangeRateSettingsUrl"
+                :href="exchangeRateSettingsUrl"
+                data-test="exchange-rate-settings-link"
+            >
+                {{ t('invoicing::invoicing.currency.nav') }}
             </ActionLink>
         </ActionLinkBar>
 
@@ -657,6 +711,19 @@ const reconcileInvoice = (invoice: Invoice): void => {
                 </NativeSelect>
                 <InputError :message="createForm.errors.language_code" />
             </div>
+
+            <InvoiceCurrencyFields
+                v-if="foreignCurrency"
+                id-prefix="invoice"
+                v-model:currency="createForm.currency_code"
+                v-model:rate="createForm.exchange_rate"
+                v-model:source="createForm.exchange_rate_source"
+                v-model:rate-date="createForm.exchange_rate_date"
+                :base-currency="currency"
+                :foreign-currency="foreignCurrency"
+                :settings-url="exchangeRateSettingsUrl"
+                :errors="createForm.errors"
+            />
 
             <div class="grid gap-3 sm:col-span-3">
                 <div class="flex items-center justify-between">
@@ -985,6 +1052,19 @@ const reconcileInvoice = (invoice: Invoice): void => {
                 <InputError :message="editForm.errors.language_code" />
             </div>
 
+            <InvoiceCurrencyFields
+                v-if="foreignCurrency"
+                id-prefix="edit-invoice"
+                v-model:currency="editForm.currency_code"
+                v-model:rate="editForm.exchange_rate"
+                v-model:source="editForm.exchange_rate_source"
+                v-model:rate-date="editForm.exchange_rate_date"
+                :base-currency="currency"
+                :foreign-currency="foreignCurrency"
+                :settings-url="exchangeRateSettingsUrl"
+                :errors="editForm.errors"
+            />
+
             <div class="grid gap-3 sm:col-span-3">
                 <div class="flex items-center justify-between">
                     <h3 class="text-sm font-medium">
@@ -1266,6 +1346,42 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                 {{ invoice.net_total_formatted }} ·
                                 {{ t('invoicing::invoicing.totals.vat') }}:
                                 {{ invoice.vat_total_formatted }}
+                            </div>
+                            <div
+                                v-if="invoice.exchange_rate"
+                                class="text-xs text-muted-foreground"
+                                data-test="invoice-exchange-rate"
+                            >
+                                {{
+                                    t('invoicing::invoicing.currency.applied', {
+                                        currency: invoice.currency,
+                                        rate: invoice.exchange_rate,
+                                        date: invoice.exchange_rate_date ?? '',
+                                    })
+                                }}
+                                ·
+                                {{
+                                    t(
+                                        'invoicing::invoicing.currency.source_value',
+                                        {
+                                            source: rateSource(invoice),
+                                        },
+                                    )
+                                }}
+                            </div>
+                            <div
+                                v-if="invoice.tax_total_tax_currency_formatted"
+                                class="text-xs text-muted-foreground"
+                                data-test="invoice-vat-tax-currency"
+                            >
+                                {{
+                                    t(
+                                        'invoicing::invoicing.currency.vat_in_tax_currency',
+                                        {
+                                            amount: invoice.tax_total_tax_currency_formatted,
+                                        },
+                                    )
+                                }}
                             </div>
                         </TableCell>
                         <TableCell>

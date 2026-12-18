@@ -13,25 +13,34 @@ use FountainTrade\InvoicingHu\ExchangeRates\HungarianExchangeRateResolver;
 use FountainTrade\InvoicingHu\Http\Requests\DeclareExchangeRateRequest;
 use FountainTrade\InvoicingHu\Models\ExchangeRateSetting;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 final readonly class ExchangeRateController
 {
     public function __construct(private ExchangeRateSettings $settings) {}
 
-    public function show(Request $request): JsonResponse
+    public function show(Request $request): InertiaResponse|JsonResponse
     {
         $actor = $this->actor($request);
 
         try {
-            return response()->json($this->payload($this->settings->current($actor)));
+            $payload = $this->payload($this->settings->current($actor));
         } catch (ExchangeRateRefused $refused) {
             $this->fail($refused);
         }
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json($payload);
+        }
+
+        return Inertia::render('invoicing/hu/ExchangeRate', $payload);
     }
 
-    public function declare(DeclareExchangeRateRequest $request): JsonResponse
+    public function declare(DeclareExchangeRateRequest $request): RedirectResponse|JsonResponse
     {
         $actor = $this->actor($request);
         $notifiedOn = $request->validated('notified_on');
@@ -48,10 +57,16 @@ final readonly class ExchangeRateController
             $this->fail($refused);
         }
 
-        return response()->json($this->payload($setting));
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json($this->payload($setting));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => (string) __('invoicing-hu::exchange-rate.declared')]);
+
+        return back();
     }
 
-    public function revoke(Request $request): JsonResponse
+    public function revoke(Request $request): RedirectResponse|JsonResponse
     {
         $actor = $this->actor($request);
 
@@ -61,7 +76,13 @@ final readonly class ExchangeRateController
             $this->fail($refused);
         }
 
-        return response()->json($this->payload(null));
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json($this->payload(null));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => (string) __('invoicing-hu::exchange-rate.revoked')]);
+
+        return back();
     }
 
     /**
@@ -96,7 +117,11 @@ final readonly class ExchangeRateController
         };
 
         throw ValidationException::withMessages([
-            $field => __('invoicing-hu::exchange-rate.errors.'.$refused->reason),
+            $field => match ($refused->reason) {
+                ExchangeRateRefused::NOTIFICATION_REQUIRED => __('invoicing-hu::exchange-rate.errors.notification_required'),
+                ExchangeRateRefused::NOT_DECLARED => __('invoicing-hu::exchange-rate.errors.not_declared'),
+                default => __('invoicing-hu::exchange-rate.errors.basis_locked'),
+            },
         ]);
     }
 }

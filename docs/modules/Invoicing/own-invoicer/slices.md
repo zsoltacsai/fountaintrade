@@ -35,7 +35,7 @@
 | OI13 | NAV-beküldés módosítóra és sztornóra (hamis NAV-val; beolvadt, PR #335; az M7 mérés az OI11-re vár) | InvoicingHu | u.a. | OI5, OI10 | M |
 | OI14 | Architekt: Core levél-szerződés kézbesítési állapottal, Resend-webhook (elkészült, a PR a jelzésre nyílik; valódi Resend-fiókkal nincs kipróbálva) | Core, `app/` | – | – | M |
 | OI15 | Számla e-mail-kézbesítése: küldés, napló, állapot, újraküldés (a háttér elkészült, a PR a jelzésre nyílik; a felület külön) | Invoicing | `invoicing.delivery-email` | OI0a, OI14; TD26, TD27, TD28, TD33 (mind döntve, 2026-12-17) | L |
-| OI16 | Külföldi pénznem, árfolyam és forintos ÁFA (elkészült 2026-12-17, hamis NAV-val és az M14 méréssel; a könyvelői megerősítés az éles előtt nyitott; a bérlői felület külön) | Invoicing, InvoicingOwn, InvoicingHu | `invoicing-hu.foreign-currency` | OI10; SZ10, TD18 (blokkoló) | L |
+| OI16 | Külföldi pénznem, árfolyam és forintos ÁFA (elkészült 2026-12-17, hamis NAV-val és az M14 méréssel; a könyvelői megerősítés az éles előtt nyitott; a bérlői felület elkészült 2026-12-18-án) | Invoicing, InvoicingOwn, InvoicingHu | `invoicing-hu.foreign-currency` | OI10; SZ10, TD18 (blokkoló) | L |
 | OI17 | `invoicing-us` országprofil (elkészült 2026-12-17, a flag mögött; a TD23 megerősítése az éles előtt nyitott) | InvoicingUs, Invoicing, InvoicingOwn | `invoicing-us.profile` | OI4; TD4, TD23 (blokkoló) | M |
 | OI17b | `invoicing-uk` országprofil | InvoicingUk | `invoicing-uk.profile` | OI17; TD4 (döntve: HU, US, UK, EU), TD46 (éles előtt) | M |
 | OI18 | Határidő-figyelő, értesítések, kiállítás-tiltás (elkészült 2026-12-18; az éles előtt a TD13 jogi megítélése nyitott) | InvoicingOwn, InvoicingHu, Invoicing | a meglévők | OI10; TD13 | M |
@@ -172,7 +172,7 @@
 
 - **Cél:** külföldi pénznemű magyar számla a 172. § szerinti forintos ÁFÁval (design 6.5).
 - **Érintett:** árfolyamforrás az SZ10 szerint; a bérlő árfolyamszabály-beállítása (MNB vagy EKB a bejelentés nyilatkozatával és dátumával, vagy kézi megadás forrásmegnevezéssel); a bizonylat `exchange_rate`, `exchange_rate_source`, `exchange_rate_date`, `tax_total_tax_currency` mezőinek töltése; forintos ÁFA kulcsonként; a magyar sablon árfolyam-blokkja; az XML `currencyCode`, `exchangeRate` és forintos összegei; az M14 mérés; flag `invoicing-hu.foreign-currency`.
-- **Nem része:** külföldi vevő, közösségi és export ügylet (a hatókör bővítése külön szelet); a bérlői Vue-felület (a nyilatkozat és az árfolyam mezői JSON végpontokon vannak); a privát számlázó-API külföldi pénzneme.
+- **Nem része:** külföldi vevő, közösségi és export ügylet (a hatókör bővítése külön szelet); a privát számlázó-API külföldi pénzneme.
 - **Elkészült (2026-12-17):** a magban az `ExchangeRateResolver` szerződés és a `TaxCurrencyConverter` (Invoicing 2.9.0), az `invoicing-hu` modulban az árfolyam-betöltő, a bérlői nyilatkozat, a profil szabályai és az XML (InvoicingHu 2.7.0), az `invoicing-own` modulban a payload, a PDF és az adatszolgáltatás újraépítése (InvoicingOwn 2.7.0); részletek a design 6.5 pontjában és a modulok `details.md` fájljaiban.
 - **Elfogadás:** (1) a bérlő nyilatkozata nélkül az MNB- és az EKB-árfolyam nem választható; (2) hiányzó árfolyamnál a kiállítás elutasítva (nincs csendes alapérték); (3) az árfolyam, a forrása és a napja a bizonylaton, a PDF-en és az XML-ben egyezik; (4) a módosító és a sztornó az eredeti árfolyamát használja; (5) a forintos ÁFA kerekítésének aranyfájl-esetei a TD18 szerinti szabállyal; (6) az M14 mérés eredménye a dokumentumban, vagy okkal jelezve, hogy nem volt elvégezhető.
 
@@ -265,3 +265,8 @@
 
 - Kész (Invoicing 2.14.0): a számlalistán az „E-mail” művelet és a `InvoiceDeliveryDialog` (küldés, előzmény, újraküldés, állapotok); részletek: [`docs/modules/Invoicing/details.md`](../details.md) „Számla küldése e-mailben: felület”. A háttér az OI15-ben készült el, itt csak a felület és az `available()` kapcsoló jött.
 - Nincs kipróbálva: valódi Resend; böngésző.
+
+### OI16 felület (2026-12-18)
+
+- Kész (Invoicing 2.15.0, InvoicingHu 2.12.0): az „Árfolyam-nyilatkozat” oldal, a pénznem- és árfolyam-mezők a számlaűrlapon, az árfolyam és a forintos ÁFA a listán; részletek: [`docs/modules/Invoicing/details.md`](../details.md) „Pénznem és árfolyam a számlaűrlapon” és [`docs/modules/InvoicingHu/details.md`](../../InvoicingHu/details.md) „Árfolyam-nyilatkozat: felület”.
+- Nincs kipróbálva: böngésző; az árfolyamok tényleges betöltése; a könyvelői megerősítés (TD18).

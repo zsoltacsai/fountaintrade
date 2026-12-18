@@ -1,0 +1,1 @@
+- 2.12.0: az „Árfolyam-nyilatkozat” Inertia oldal (`invoicing/hu/ExchangeRate`) a `/app/invoicing/hu/exchange-rate` címen (a JSON-válasz változatlan, az Inertia-kérés átirányítást és üzenetet kap); a hiányzó `invoicing-hu::exchange-rate.*` fordítások (hu, en; eddig a hibaüzenetek kulcsként jelentek meg); `HungarianExchangeRateResolver::availability()` (OI16 felület).

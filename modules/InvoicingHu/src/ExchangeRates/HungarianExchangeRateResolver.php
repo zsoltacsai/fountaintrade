@@ -12,6 +12,7 @@ use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Invoicing\Contracts\Country\DocumentExchangeRate;
 use FountainTrade\Invoicing\Contracts\Country\ExchangeRateResolver;
 use FountainTrade\Invoicing\Contracts\Country\ExchangeRateUnavailable;
+use FountainTrade\Invoicing\Contracts\Country\ForeignCurrencyAvailability;
 use FountainTrade\Invoicing\Contracts\Country\ManualExchangeRate;
 use Illuminate\Support\Facades\DB;
 
@@ -36,6 +37,23 @@ final readonly class HungarianExchangeRateResolver implements ExchangeRateResolv
     {
         return in_array($currencyCode, self::currencies(), true)
             && $this->features->active(ExchangeRateSettings::FLAG, new FeatureContext($tenantId));
+    }
+
+    public function availability(int $tenantId): ?ForeignCurrencyAvailability
+    {
+        $currencies = self::currencies();
+
+        if ($currencies === [] || ! $this->features->active(ExchangeRateSettings::FLAG, new FeatureContext($tenantId))) {
+            return null;
+        }
+
+        $basis = DB::table('invoicinghu_exchange_rate_settings')->where('tenant_id', $tenantId)->value('basis');
+
+        return new ForeignCurrencyAvailability(
+            self::TAX_CURRENCY,
+            $currencies,
+            is_string($basis) ? ExchangeRateBasis::tryFrom($basis)?->value : null,
+        );
     }
 
     /**

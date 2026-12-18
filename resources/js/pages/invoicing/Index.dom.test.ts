@@ -58,6 +58,10 @@ function invoice(id: number, overrides: Record<string, unknown> = {}) {
         payment_method: 'transfer',
         language_code: 'hu',
         currency: 'HUF',
+        exchange_rate: null,
+        exchange_rate_source: null,
+        exchange_rate_date: null,
+        tax_total_tax_currency_formatted: null,
         net_total_formatted: '100',
         vat_total_formatted: '27',
         gross_total_formatted: '127',
@@ -90,6 +94,8 @@ function props(overrides: Record<string, unknown> = {}) {
         billingoSettingsUrl: null,
         navIncomingSettingsUrl: null,
         receiptDataSettingsUrl: null,
+        foreignCurrency: null,
+        exchangeRateSettingsUrl: null,
         ...overrides,
     };
 }
@@ -182,5 +188,74 @@ describe('invoice list e-mail action', () => {
 
         expect(all('delivery-read-only')).toHaveLength(1);
         expect(all('delivery-form')).toHaveLength(0);
+    });
+});
+
+const foreign = (basis: string | null) => ({
+    tax_currency: 'HUF',
+    currencies: ['EUR', 'USD'],
+    basis,
+});
+
+describe('invoice currency and exchange rate', () => {
+    it('offers no currency fields while foreign currency is not available', async () => {
+        await mountPage();
+
+        expect(all('currency-fields')).toHaveLength(0);
+        expect(all('exchange-rate-settings-link')).toHaveLength(0);
+        expect(all('invoice-exchange-rate')).toHaveLength(0);
+    });
+
+    it('offers the currency select in the create form and links to the declaration', async () => {
+        await mountPage({
+            foreignCurrency: foreign('mnb'),
+            exchangeRateSettingsUrl: '/app/invoicing/hu/exchange-rate',
+        });
+
+        expect(all('currency-fields')).toHaveLength(1);
+        expect(all('currency-official')).toHaveLength(0);
+        const options = Array.from(
+            document.querySelectorAll('#invoice-currency option'),
+        ).map((option) => option.textContent?.trim());
+        expect(options).toEqual(['HUF', 'EUR', 'USD']);
+        expect(all('exchange-rate-settings-link')).toHaveLength(1);
+    });
+
+    it('shows the applied exchange rate and the VAT in forints on a foreign-currency invoice', async () => {
+        await mountPage({
+            invoices: [
+                invoice(7, {
+                    currency: 'EUR',
+                    exchange_rate: '368.130000',
+                    exchange_rate_source: 'mnb',
+                    exchange_rate_date: '2026-12-14',
+                    tax_total_tax_currency_formatted: '9 940 Ft',
+                }),
+            ],
+        });
+
+        const rate = all('invoice-exchange-rate')[0].textContent ?? '';
+        expect(rate).toContain('"rate":"368.130000"');
+        expect(rate).toContain('currency.basis.mnb');
+        expect(all('invoice-vat-tax-currency')[0].textContent).toContain(
+            '9 940 Ft',
+        );
+    });
+
+    it('names a manual source without its technical prefix', async () => {
+        await mountPage({
+            invoices: [
+                invoice(8, {
+                    currency: 'EUR',
+                    exchange_rate: '370.000000',
+                    exchange_rate_source: 'manual:Bank árfolyam',
+                    exchange_rate_date: '2026-12-14',
+                }),
+            ],
+        });
+
+        const rate = all('invoice-exchange-rate')[0].textContent ?? '';
+        expect(rate).toContain('Bank árfolyam');
+        expect(rate).not.toContain('manual:');
     });
 });

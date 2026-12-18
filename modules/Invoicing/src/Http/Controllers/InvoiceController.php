@@ -14,6 +14,8 @@ use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
+use FountainTrade\Invoicing\Contracts\Country\ExchangeRateResolver;
+use FountainTrade\Invoicing\Contracts\Country\ForeignCurrencyAvailability;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportingState;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportingStatus;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportingStatusDirectory;
@@ -164,9 +166,18 @@ final readonly class InvoiceController
 
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
         $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
+        $foreignCurrency = $this->foreignCurrency($tenantId);
 
         return Inertia::render('invoicing/Index', [
             ...$payload,
+            'foreignCurrency' => $foreignCurrency === null ? null : [
+                'tax_currency' => $foreignCurrency->taxCurrency,
+                'currencies' => $foreignCurrency->currencies,
+                'basis' => $foreignCurrency->basis,
+            ],
+            'exchangeRateSettingsUrl' => $foreignCurrency !== null && Route::has('invoicing.hu.exchange-rate.show') && Gate::allows('invoicing.own.manage')
+                ? route('invoicing.hu.exchange-rate.show')
+                : null,
             'canManage' => Gate::allows('invoicing.invoices.manage'),
             'canIssue' => Gate::allows('invoicing.invoices.issue'),
             'canSend' => Gate::allows('invoicing.invoices.send'),
@@ -181,6 +192,15 @@ final readonly class InvoiceController
                 ? route('receipt-data.settings')
                 : null,
         ]);
+    }
+
+    private function foreignCurrency(int $tenantId): ?ForeignCurrencyAvailability
+    {
+        if ($tenantId <= 0 || ! app()->bound(ExchangeRateResolver::class)) {
+            return null;
+        }
+
+        return app(ExchangeRateResolver::class)->availability($tenantId);
     }
 
     /**
@@ -657,6 +677,7 @@ final readonly class InvoiceController
             'exchange_rate_source' => $invoice->exchangeRateSource,
             'exchange_rate_date' => $invoice->exchangeRateDate?->toDateString(),
             'tax_total_tax_currency' => $invoice->taxTotalTaxCurrency,
+            'tax_total_tax_currency_formatted' => $invoice->taxTotalTaxCurrency === null ? null : Money::ofMinor($invoice->taxTotalTaxCurrency, $this->taxCurrencyCode())->format($locale),
             'note' => $invoice->note,
             'created_at' => $invoice->createdAt->toIso8601String(),
             'lines' => array_map(static fn (InvoiceLineData $line): array => [
@@ -686,6 +707,11 @@ final readonly class InvoiceController
         return $key === null
             ? __('invoicing::invoicing.uncertain_reasons.unknown', ['code' => $code])
             : __($key);
+    }
+
+    private function taxCurrencyCode(): string
+    {
+        return app()->bound(ExchangeRateResolver::class) ? app(ExchangeRateResolver::class)->taxCurrency() : $this->currencyCode();
     }
 
     private function currencyCode(): string
