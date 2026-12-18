@@ -42,6 +42,7 @@ final class NavOutageLogTest extends TestCase
         $this->assertCount(1, $outages);
         $this->assertSame('2027-01-11 08:00:00', $outages[0]->startedAt->format('Y-m-d H:i:s'));
         $this->assertSame('2027-01-11 09:30:00', $outages[0]->endedAt?->format('Y-m-d H:i:s'));
+        $this->assertSame($tenantId, $outages[0]->tenantId);
     }
 
     public function test_a_platform_maintenance_outage_applies_to_every_tenant(): void
@@ -56,6 +57,7 @@ final class NavOutageLogTest extends TestCase
         $this->assertNull(DB::table('invoicinghu_nav_outages')->value('tenant_id'));
         $this->assertCount(1, $breaker->outagesSince(NavEnvironment::Test, $otherTenantId, CarbonImmutable::parse('2027-01-11 00:00:00')));
         $this->assertTrue($breaker->outagesSince(NavEnvironment::Test, $otherTenantId, CarbonImmutable::parse('2027-01-11 00:00:00'))[0]->ongoing());
+        $this->assertNull($breaker->outagesSince(NavEnvironment::Test, $otherTenantId, CarbonImmutable::parse('2027-01-11 00:00:00'))[0]->tenantId);
     }
 
     public function test_an_outage_of_another_tenant_or_environment_is_not_reported(): void

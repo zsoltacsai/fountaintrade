@@ -13,7 +13,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $tenant_id
  * @property int $report_id
  * @property string $level
- * @property CarbonImmutable $notified_at
+ * @property CarbonImmutable $clock_started_at
+ * @property list<int>|null $delivered_to
+ * @property CarbonImmutable|null $completed_at
  */
 final class OwnDeadlineAlert extends Model
 {
@@ -25,6 +27,10 @@ final class OwnDeadlineAlert extends Model
 
     protected function casts(): array
     {
-        return ['notified_at' => 'immutable_datetime'];
+        return [
+            'clock_started_at' => 'immutable_datetime',
+            'delivered_to' => 'array',
+            'completed_at' => 'immutable_datetime',
+        ];
     }
 }

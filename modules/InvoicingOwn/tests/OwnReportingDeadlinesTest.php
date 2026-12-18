@@ -8,19 +8,27 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
+use FountainTrade\Core\Contracts\Notifications\NotificationCenter;
+use FountainTrade\Core\Contracts\Tenancy\TenantOwners;
 use FountainTrade\Invoicing\Contracts\Country\AuthorityOutage;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportingState;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
+use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\InvoicingOwn\Console\CheckReportingDeadlines;
 use FountainTrade\InvoicingOwn\Deadlines\IssuanceBlock;
 use FountainTrade\InvoicingOwn\Models\OwnDocument;
 use FountainTrade\InvoicingOwn\Models\OwnInvoicingSetting;
+use FountainTrade\InvoicingOwn\Providers\OwnIssuanceGate;
 use FountainTrade\InvoicingOwn\Tests\Concerns\ReportsToTaxAuthority;
+use FountainTrade\InvoicingOwn\Tests\Fakes\ScriptedTaxAuthorityReporter;
 use FountainTrade\InvoicingOwn\Tests\Fakes\StubCountryProfile;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\PendingCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -357,10 +365,203 @@ final class OwnReportingDeadlinesTest extends TestCase
         });
 
         $this->check(0);
-        $this->assertSame(0, DB::table('invoicing_own_deadline_alerts')->count());
+        $this->assertNull(DB::table('invoicing_own_deadline_alerts')->where('level', 'stuck')->value('completed_at'));
+        $this->assertSame(1, $this->notices($owner, 'stuck'));
         $this->check(1);
         $this->check(0);
         $this->assertSame(1, $this->notices($owner, 'stuck'));
+        $this->assertNotNull(DB::table('invoicing_own_deadline_alerts')->where('level', 'stuck')->value('completed_at'));
+    }
+
+    public function test_a_failed_delivery_to_one_recipient_is_retried_for_that_recipient_only(): void
+    {
+        [$tenantId, , $owner] = $this->reportingTenant();
+        $second = User::factory()->create();
+        $this->issueInvoice($tenantId, 'dl-recipients');
+        $this->app->instance(TenantOwners::class, new class([$owner, $second]) implements TenantOwners
+        {
+            /**
+             * @param  list<User>  $owners
+             */
+            public function __construct(private readonly array $owners) {}
+
+            public function of(int $tenantId): array
+            {
+                return $this->owners;
+            }
+        });
+        $this->app->extend(NotificationCenter::class, static fn (NotificationCenter $center): NotificationCenter => new class($center, $second->id) implements NotificationCenter
+        {
+            private bool $failed = false;
+
+            public function __construct(private readonly NotificationCenter $inner, private readonly int $failFor) {}
+
+            public function send(User $recipient, Notification $notification, ?int $tenantId = null): void
+            {
+                if (! $this->failed && $recipient->id === $this->failFor) {
+                    $this->failed = true;
+
+                    throw new RuntimeException('mail transport down');
+                }
+
+                $this->inner->send($recipient, $notification, $tenantId);
+            }
+
+            public function notificationModel(): string
+            {
+                return $this->inner->notificationModel();
+            }
+        });
+
+        $this->at(5);
+        $this->check(0);
+        $this->assertSame(1, $this->notices($owner, 'stuck'));
+        $this->assertSame(0, $this->notices($second, 'stuck'));
+
+        $this->check(1);
+        $this->check(0);
+
+        $this->assertSame(1, $this->notices($owner, 'stuck'));
+        $this->assertSame(1, $this->notices($second, 'stuck'));
+    }
+
+    public function test_a_corrected_deadline_alerts_again_while_an_unchanged_one_does_not(): void
+    {
+        [$tenantId, $reporter, $owner] = $this->reportingTenant();
+        $this->issueInvoice($tenantId, 'dl-corrected');
+
+        $this->at(5);
+        $this->check(1);
+        $this->check(0);
+
+        $reporter->outages = [new AuthorityOutage($this->base->addHour(), $this->base->addHours(2))];
+        $this->at(6);
+        $this->check(1);
+        $this->check(0);
+        $this->assertSame(2, $this->notices($owner, 'stuck'));
+
+        $reporter->outages = [new AuthorityOutage($this->base->addHour(), $this->base->addHours(4))];
+        $this->at(9);
+        $this->check(1);
+        $this->check(0);
+        $this->assertSame(3, $this->notices($owner, 'stuck'));
+        $this->assertSame(3, DB::table('invoicing_own_deadline_alerts')->where('level', 'stuck')->count());
+    }
+
+    public function test_an_open_outage_suspends_the_report_even_when_another_outage_has_already_ended(): void
+    {
+        [$tenantId, $reporter] = $this->reportingTenant();
+        $this->issueInvoice($tenantId, 'dl-mixed');
+        $reporter->outages = [
+            new AuthorityOutage($this->base->addHour(), $this->base->addHours(2)),
+            new AuthorityOutage($this->base->addHours(26), null),
+        ];
+
+        $this->at(30);
+        $this->check(0);
+        $this->assertFalse($this->blocked($tenantId));
+
+        $reporter->outages = [
+            new AuthorityOutage($this->base->addHour(), $this->base->addHours(2)),
+            new AuthorityOutage($this->base->addHours(26), $this->base->addHours(28)),
+        ];
+        $this->check(0);
+        $this->assertFalse($this->blocked($tenantId));
+
+        $this->at(32);
+        $this->check(1);
+
+        $this->at(52);
+        $this->check(1);
+        $this->assertTrue($this->blocked($tenantId));
+    }
+
+    public function test_an_outage_of_another_tenant_never_suspends_this_tenants_report(): void
+    {
+        [$tenantId, $reporter] = $this->reportingTenant();
+        $this->issueInvoice($tenantId, 'dl-foreign-outage');
+        $reporter->outages = [new AuthorityOutage($this->base->addHour(), null, $tenantId + 1000)];
+
+        $this->at(25);
+        $this->check(1);
+
+        $this->assertTrue($this->blocked($tenantId));
+    }
+
+    public function test_a_platform_wide_outage_suspends_every_tenant(): void
+    {
+        [$tenantId, $reporter] = $this->reportingTenant();
+        $this->issueInvoice($tenantId, 'dl-platform-outage');
+        $reporter->outages = [new AuthorityOutage($this->base->addHour(), null, null)];
+
+        $this->at(25);
+        $this->check(0);
+
+        $this->assertFalse($this->blocked($tenantId));
+    }
+
+    public function test_an_alert_cannot_point_at_the_report_of_another_tenant(): void
+    {
+        [$tenantA, $reporter] = $this->reportingTenant();
+        $this->issueInvoice($tenantA, 'dl-fk-a');
+        [$tenantB] = $this->readyTenant('FT', [new StubCountryProfile('HU', $reporter)]);
+        $reportId = (int) DB::table('invoicing_own_tax_reports')->where('tenant_id', $tenantA)->value('id');
+
+        $this->expectException(QueryException::class);
+
+        DB::table('invoicing_own_deadline_alerts')->insert([
+            'tenant_id' => $tenantB,
+            'report_id' => $reportId,
+            'level' => 'stuck',
+            'clock_started_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    public function test_a_blocked_tenant_can_still_issue_a_modification(): void
+    {
+        [$tenantId] = $this->reportingTenant();
+        $original = $this->issueInvoice($tenantId, 'dl-mod-original');
+        $this->at(25);
+        $this->check(1);
+        $this->assertTrue($this->blocked($tenantId));
+
+        $this->assertTrue($this->ownProvider()->supportsOperation(InvoiceOperation::Modification));
+        $this->assertSame(1, OwnDocument::query()->count());
+        $this->assertSame(InvoiceStatus::Issued, $original->status);
+    }
+
+    public function test_an_operation_key_of_another_tenant_never_bypasses_the_entitlement_or_the_block(): void
+    {
+        [$tenantA] = $this->reportingTenant();
+        $this->issueInvoice($tenantA, 'shared-key');
+        [$tenantB] = $this->readyTenant('FT', [new StubCountryProfile('HU', new ScriptedTaxAuthorityReporter)]);
+        $credentials = new InvoiceProviderCredentials('own', []);
+        $entitlements = $this->app->make(Entitlements::class);
+        $entitlements->disableModuleForTenant($tenantB, OwnIssuanceGate::MODULE);
+        $entitlements->forget($tenantB);
+        $invoice = $this->invoiceData(id: $this->insertInvoiceRow($tenantB, 'shared-key'), tenantId: $tenantB);
+
+        try {
+            $this->ownProvider()->issue($invoice, $credentials, 'shared-key');
+            $this->fail('Another tenant\'s document must not short-circuit the entitlement check.');
+        } catch (InvoiceProviderRejected $rejection) {
+            $this->assertSame('package_not_entitled', $rejection->reason);
+        }
+
+        $entitlements->enableModuleForTenant($tenantB, OwnIssuanceGate::MODULE);
+        $entitlements->forget($tenantB);
+        DB::table('invoicing_own_settings')->where('tenant_id', $tenantB)->update(['issuance_blocked_at' => now(), 'issuance_block_reason' => 'reporting_overdue']);
+
+        try {
+            $this->ownProvider()->issue($invoice, $credentials, 'shared-key');
+            $this->fail('Another tenant\'s document must not short-circuit the block.');
+        } catch (InvoiceProviderRejected $rejection) {
+            $this->assertSame('issuance_blocked', $rejection->reason);
+        }
+
+        $this->assertSame(1, OwnDocument::query()->withoutGlobalScopes()->where('operation_key', 'shared-key')->count());
     }
 
     private function at(int $hours): void

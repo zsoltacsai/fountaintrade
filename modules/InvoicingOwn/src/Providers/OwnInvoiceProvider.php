@@ -93,7 +93,7 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
             throw InvoiceProviderRejected::because('invalid_invoice_state');
         }
 
-        $existing = OwnDocument::query()->where('operation_key', $operationKey)->first();
+        $existing = OwnDocument::query()->where('tenant_id', $invoice->tenantId)->where('operation_key', $operationKey)->first();
 
         if ($existing === null) {
             $this->assertEntitled($invoice);
@@ -214,7 +214,7 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
             throw InvoiceProviderRejected::because('invalid_invoice_state');
         }
 
-        $existing = OwnDocument::query()->where('operation_key', $operationKey)->first();
+        $existing = OwnDocument::query()->where('tenant_id', $invoice->tenantId)->where('operation_key', $operationKey)->first();
 
         if ($existing === null) {
             $this->assertEntitled($invoice);

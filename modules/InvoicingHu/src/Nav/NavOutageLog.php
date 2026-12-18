@@ -51,7 +51,7 @@ final readonly class NavOutageLog
                 $query->whereNull('ended_at')->orWhere('ended_at', '>=', $since);
             })
             ->orderBy('started_at')
-            ->get(['id', 'scope_key', 'started_at', 'ended_at']);
+            ->get(['id', 'tenant_id', 'scope_key', 'started_at', 'ended_at']);
 
         $outages = [];
 
@@ -63,7 +63,7 @@ final readonly class NavOutageLog
                 $endedAt = $now;
             }
 
-            $outages[] = new AuthorityOutage(CarbonImmutable::parse($row->started_at), $endedAt);
+            $outages[] = new AuthorityOutage(CarbonImmutable::parse($row->started_at), $endedAt, $row->tenant_id === null ? null : (int) $row->tenant_id);
         }
 
         return $outages;

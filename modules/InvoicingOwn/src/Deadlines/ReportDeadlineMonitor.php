@@ -72,7 +72,7 @@ final readonly class ReportDeadlineMonitor
 
             $level = $this->levelFor($hours, $thresholds);
 
-            if ($level !== null && $this->raise($tenantId, $report, $level, $hours)) {
+            if ($level !== null && $this->raise($tenantId, $report, $level, $start, $hours)) {
                 $raised[] = ['report_id' => $report->id, 'level' => $level->value];
             }
         }
@@ -82,7 +82,7 @@ final readonly class ReportDeadlineMonitor
         foreach ($this->unresolvedRejections($tenantId, $now, $thresholds) as $report) {
             $days = $this->workingDaysSince($report->updated_at, $now);
 
-            if ($this->raise($tenantId, $report, DeadlineLevel::Manual, $days)) {
+            if ($this->raise($tenantId, $report, DeadlineLevel::Manual, $report->updated_at, $days)) {
                 $raised[] = ['report_id' => $report->id, 'level' => DeadlineLevel::Manual->value];
             }
         }
@@ -110,7 +110,11 @@ final readonly class ReportDeadlineMonitor
 
         foreach ($earliest as $country => $since) {
             $reporter = $this->profiles->find($country)?->reporter();
-            $outages[$country] = $reporter instanceof ReportsAuthorityOutages ? $reporter->outagesSince($tenantId, $since) : [];
+            $reported = $reporter instanceof ReportsAuthorityOutages ? $reporter->outagesSince($tenantId, $since) : [];
+            $outages[$country] = array_values(array_filter(
+                $reported,
+                static fn (AuthorityOutage $outage): bool => $outage->tenantId === null || $outage->tenantId === $tenantId,
+            ));
         }
 
         return $outages;
@@ -127,8 +131,10 @@ final readonly class ReportDeadlineMonitor
             if ($outage->endedAt === null) {
                 return null;
             }
+        }
 
-            if ($outage->endedAt->greaterThan($start)) {
+        foreach ($outages as $outage) {
+            if ($outage->endedAt !== null && $outage->endedAt->greaterThan($start)) {
                 $start = $outage->endedAt;
             }
         }
@@ -167,57 +173,25 @@ final readonly class ReportDeadlineMonitor
         return (int) abs($from->diffInWeekdays($now));
     }
 
-    private function raise(int $tenantId, OwnTaxReport $report, DeadlineLevel $level, int $amount): bool
+    private function raise(int $tenantId, OwnTaxReport $report, DeadlineLevel $level, CarbonImmutable $startedAt, int $amount): bool
     {
-        $this->claimPreceding($tenantId, $report, $level);
+        foreach ($this->precedingLevels($level) as $preceding) {
+            $this->alertFor($tenantId, $report, $preceding, $startedAt, true);
+        }
 
-        if (! $this->claim($tenantId, $report, $level)) {
+        $alert = $this->alertFor($tenantId, $report, $level, $startedAt, false);
+
+        if ($alert->completed_at !== null) {
             return false;
         }
 
-        if (! $this->notify($tenantId, $report, $level, $amount)) {
-            OwnDeadlineAlert::query()->where('report_id', $report->id)->where('level', $level->value)->delete();
-
-            return false;
-        }
-
-        return true;
-    }
-
-    private function claimPreceding(int $tenantId, OwnTaxReport $report, DeadlineLevel $level): void
-    {
-        $lower = match ($level) {
-            DeadlineLevel::Urgent => [DeadlineLevel::Stuck, DeadlineLevel::Blocking],
-            DeadlineLevel::Blocking => [DeadlineLevel::Stuck],
-            default => [],
-        };
-
-        foreach ($lower as $preceding) {
-            $this->claim($tenantId, $report, $preceding);
-        }
-    }
-
-    private function claim(int $tenantId, OwnTaxReport $report, DeadlineLevel $level): bool
-    {
-        try {
-            OwnDeadlineAlert::query()->create([
-                'tenant_id' => $tenantId,
-                'report_id' => $report->id,
-                'level' => $level->value,
-                'notified_at' => now(),
-            ]);
-        } catch (UniqueConstraintViolationException) {
-            return false;
-        }
-
-        return true;
-    }
-
-    private function notify(int $tenantId, OwnTaxReport $report, DeadlineLevel $level, int $amount): bool
-    {
         $number = (string) OwnDocument::query()->where('tenant_id', $tenantId)->whereKey($report->document_id)->value('document_number');
 
         Log::warning('invoicing-own.deadline.'.$level->value, ['tenant_id' => $tenantId, 'report_id' => $report->id, 'status' => $report->status->value]);
+
+        if (! $this->deliver($tenantId, $alert, $level, $number, $amount)) {
+            return false;
+        }
 
         try {
             $this->audit->record(new AuditEntry(
@@ -228,17 +202,82 @@ final readonly class ReportDeadlineMonitor
                 context: ['document_number' => $number, 'status' => $report->status->value, 'amount' => $amount],
                 occurredAt: now()->toImmutable(),
             ));
-
-            foreach ($this->owners->of($tenantId) as $owner) {
-                $this->notifications->send($owner, $this->notification($owner, $tenantId, $level, $number, $amount), $tenantId);
-            }
         } catch (Throwable $exception) {
-            Log::error('invoicing-own.deadline.notice_failed', ['tenant_id' => $tenantId, 'report_id' => $report->id, 'error' => $exception::class]);
+            Log::error('invoicing-own.deadline.audit_failed', ['tenant_id' => $tenantId, 'report_id' => $report->id, 'error' => $exception::class]);
 
             return false;
         }
 
+        $alert->forceFill(['completed_at' => now()])->save();
+
         return true;
+    }
+
+    /**
+     * @return list<DeadlineLevel>
+     */
+    private function precedingLevels(DeadlineLevel $level): array
+    {
+        return match ($level) {
+            DeadlineLevel::Urgent => [DeadlineLevel::Stuck, DeadlineLevel::Blocking],
+            DeadlineLevel::Blocking => [DeadlineLevel::Stuck],
+            default => [],
+        };
+    }
+
+    private function alertFor(int $tenantId, OwnTaxReport $report, DeadlineLevel $level, CarbonImmutable $startedAt, bool $completed): OwnDeadlineAlert
+    {
+        $key = ['report_id' => $report->id, 'level' => $level->value, 'clock_started_at' => $startedAt];
+        $existing = OwnDeadlineAlert::query()->where('tenant_id', $tenantId)->where($key)->first();
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        try {
+            return OwnDeadlineAlert::query()->create([
+                ...$key,
+                'tenant_id' => $tenantId,
+                'delivered_to' => [],
+                'completed_at' => $completed ? now() : null,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return OwnDeadlineAlert::query()->where('tenant_id', $tenantId)->where($key)->firstOrFail();
+        }
+    }
+
+    private function deliver(int $tenantId, OwnDeadlineAlert $alert, DeadlineLevel $level, string $number, int $amount): bool
+    {
+        $delivered = $alert->delivered_to ?? [];
+        $complete = true;
+
+        try {
+            $owners = $this->owners->of($tenantId);
+        } catch (Throwable $exception) {
+            Log::error('invoicing-own.deadline.recipients_failed', ['tenant_id' => $tenantId, 'alert_id' => $alert->id, 'error' => $exception::class]);
+
+            return false;
+        }
+
+        foreach ($owners as $owner) {
+            if (in_array($owner->id, $delivered, true)) {
+                continue;
+            }
+
+            try {
+                $this->notifications->send($owner, $this->notification($owner, $tenantId, $level, $number, $amount), $tenantId);
+            } catch (Throwable $exception) {
+                $complete = false;
+                Log::error('invoicing-own.deadline.notice_failed', ['tenant_id' => $tenantId, 'alert_id' => $alert->id, 'recipient_id' => $owner->id, 'error' => $exception::class]);
+
+                continue;
+            }
+
+            $delivered[] = $owner->id;
+            $alert->forceFill(['delivered_to' => $delivered])->save();
+        }
+
+        return $complete;
     }
 
     private function notification(User $owner, int $tenantId, DeadlineLevel $level, string $number, int $amount): ReportingDeadlineNotification
