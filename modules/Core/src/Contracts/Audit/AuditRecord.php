@@ -23,5 +23,6 @@ final readonly class AuditRecord
         public ?string $ip,
         public ?string $userAgent,
         public CarbonImmutable $occurredAt,
+        public AuditOrigin $origin = AuditOrigin::Ui,
     ) {}
 }

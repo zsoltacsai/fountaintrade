@@ -13,5 +13,6 @@ final readonly class AuditFilter
         public ?int $actorId = null,
         public ?CarbonImmutable $from = null,
         public ?CarbonImmutable $until = null,
+        public ?AuditOrigin $origin = null,
     ) {}
 }
