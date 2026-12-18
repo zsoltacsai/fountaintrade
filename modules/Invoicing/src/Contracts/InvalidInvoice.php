@@ -63,6 +63,11 @@ final class InvalidInvoice extends RuntimeException
         return new self('provider_unavailable');
     }
 
+    public static function issuanceBlocked(): self
+    {
+        return new self('issuance_blocked');
+    }
+
     public static function foreignCurrencyUnavailable(): self
     {
         return new self('foreign_currency_unavailable');

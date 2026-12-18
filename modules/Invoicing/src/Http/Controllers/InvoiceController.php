@@ -748,6 +748,7 @@ final readonly class InvoiceController
             'correction_in_progress' => __('invoicing::invoicing.errors.correction_in_progress'),
             'missing_seller_profile' => __('invoicing::invoicing.errors.missing_seller_profile'),
             'provider_unavailable' => __('invoicing::invoicing.errors.provider_unavailable'),
+            'issuance_blocked' => __('invoicing::invoicing.errors.issuance_blocked'),
             'foreign_currency_unavailable' => __('invoicing::invoicing.errors.foreign_currency_unavailable'),
             'exchange_rate_unavailable' => __('invoicing::invoicing.errors.exchange_rate_unavailable', ['cause' => $this->exchangeRateCause($reference)]),
             'legacy_provider_retired' => __('invoicing::invoicing.errors.legacy_provider_retired'),

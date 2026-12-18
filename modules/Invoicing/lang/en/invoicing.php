@@ -133,6 +133,7 @@ return [
         'pdf_already_stored' => 'A PDF is already stored for this invoice.',
         'missing_seller_profile' => 'A complete seller billing profile is required to issue an invoice.',
         'provider_unavailable' => 'No invoice provider is configured for this workspace.',
+        'issuance_blocked' => 'New invoices cannot be issued right now: earlier invoices have not reached the tax authority for more than 24 hours because of a problem on our or your side. Credit notes and corrections can still be issued. Fix the reported problem; issuing resumes by itself once the reports are delivered.',
         'foreign_currency_unavailable' => 'An invoice cannot be issued in the requested currency: the foreign currency is not enabled or not supported.',
         'exchange_rate_unavailable' => 'The exchange rate for the invoice cannot be determined: :cause',
         'exchange_rate_causes' => [

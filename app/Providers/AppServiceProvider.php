@@ -28,6 +28,7 @@ use App\Preflight\Sections\BillingSection;
 use App\Preflight\Sections\ChannelsSection;
 use App\Preflight\Sections\InfrastructureSection;
 use App\Preflight\Sections\IntegrationSection;
+use App\Preflight\Sections\InvoicingOwnSection;
 use App\Preflight\Sections\LegalSection;
 use App\Preflight\Sections\MailSection;
 use App\Preflight\Sections\ReferenceDataSection;
@@ -137,6 +138,7 @@ class AppServiceProvider extends ServiceProvider
             $app->make(IntegrationSection::class),
             $app->make(ReferenceDataSection::class),
             $app->make(ChannelsSection::class),
+            $app->make(InvoicingOwnSection::class),
         ]));
 
         if ($this->app->environment('loadtest') && class_exists(LoadTestServiceProvider::class)) {

@@ -38,7 +38,7 @@
 | OI16 | Külföldi pénznem, árfolyam és forintos ÁFA (elkészült 2026-12-17, hamis NAV-val és az M14 méréssel; a könyvelői megerősítés az éles előtt nyitott; a bérlői felület külön) | Invoicing, InvoicingOwn, InvoicingHu | `invoicing-hu.foreign-currency` | OI10; SZ10, TD18 (blokkoló) | L |
 | OI17 | `invoicing-us` országprofil (elkészült 2026-12-17, a flag mögött; a TD23 megerősítése az éles előtt nyitott) | InvoicingUs, Invoicing, InvoicingOwn | `invoicing-us.profile` | OI4; TD4, TD23 (blokkoló) | M |
 | OI17b | `invoicing-uk` országprofil | InvoicingUk | `invoicing-uk.profile` | OI17; TD4 (döntve: HU, US, UK, EU), TD46 (éles előtt) | M |
-| OI18 | Határidő-figyelő, értesítések, kiállítás-tiltás | InvoicingOwn, InvoicingHu | a meglévők | OI10; TD13 | M |
+| OI18 | Határidő-figyelő, értesítések, kiállítás-tiltás (elkészült 2026-12-18; az éles előtt a TD13 jogi megítélése nyitott) | InvoicingOwn, InvoicingHu, Invoicing | a meglévők | OI10; TD13 | M |
 | OI19 | Megfigyelhetőség, preflight, platform admin nézet, runbook, go-live pontok | több | – | OI18; TD17 | M |
 | OI20 | Egyidejűségi és terheléses mérés, kötegelés, az éles próba előkészítése | több | – | OI19 | M |
 | OI21a | Bejövő számlák: NAV-lekérdezés (`queryInvoiceDigest`, `queryInvoiceData`), bérlőnkénti másolat, szinkron | InvoicingHu | `invoicing-hu.incoming-invoices` | OI7, OI10; TD47 (döntve, 2026-12-17); az éles bekapcsolás előtt OI11 | M |
@@ -193,7 +193,8 @@
 ### OI18 – Határidő-figyelő, értesítések, kiállítás-tiltás
 
 - **Cél:** a beküldés elakadása ne maradjon észrevétlen, és a jogszabályi határidők előtt a bérlő tudja, mit kell tennie (design 7.8).
-- **Érintett:** ütemezett `ft:invoicing-hu:deadlines` (a `ReceiptDeadlineMonitor` mintájára, ismétlés nélküli riasztásokkal); értesítések (felület és e-mail a Tulajdonosnak és a Vezetőnek); a 24, 40 órás és a 3 munkanapos küszöb; kiállítás-tiltás a TD13 szerint (`issuance_blocked_at`, a preflight része), sztornó és módosító kivételével; feloldás a sorok rendeződésekor; a küszöbök konfigurációja fail-closed ellenőrzéssel.
+- **Megvalósítás (2026-12-18):** a figyelő az országfüggetlen InvoicingOwn modulban él (`ft:invoicing-own:check-deadlines`, 5 percenként), mert a sor és a kiállítás is ott van; a NAV-kimaradást a `ReportsAuthorityOutages` szerződésen át a Hu modul tartós kimaradás-naplójából (`invoicinghu_nav_outages`) kéri. A küszöbök: 4 óra (értesítés), 24 óra (tiltás és értesítés), 40 óra (sürgős értesítés), `rejected` javítatlanul 3 munkanap (kézi adatszolgáltatás). A 15 perces felületi figyelmeztetés nem része (a tiltás és az értesítések a bérlői felületen a beérkező értesítések között látszanak).
+- **Érintett (eredeti terv):** ütemezett `ft:invoicing-hu:deadlines` (a `ReceiptDeadlineMonitor` mintájára, ismétlés nélküli riasztásokkal); értesítések (felület és e-mail a Tulajdonosnak és a Vezetőnek); a 24, 40 órás és a 3 munkanapos küszöb; kiállítás-tiltás a TD13 szerint (`issuance_blocked_at`, a preflight része), sztornó és módosító kivételével; feloldás a sorok rendeződésekor; a küszöbök konfigurációja fail-closed ellenőrzéssel.
 - **Nem része:** a NAV felé tett bejelentés (az a bérlő dolga a NAV felületén; a rendszer csak figyelmeztet és útmutatót ad).
 - **Elfogadás:** (1) minden küszöbre időutaztatott teszt; ugyanarra a sorra egy küszöb egyszer riaszt; (2) NAV-oldali kimaradás alatt nincs tiltás, és a határidő a kimaradás végétől számít; (3) a tiltás alatt a normál számla 422, a sztornó és a módosító kiállítható; (4) a feloldás automatikus és auditált; (5) érvénytelen küszöbérték esetén a parancs hibával áll meg és az `ft:preflight` FAIL-t ad; (6) az értesítés nem tartalmaz vevőadatot.
 

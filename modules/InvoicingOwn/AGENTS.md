@@ -20,6 +20,8 @@ A saját számlázó (`own` provider) bérlői bekapcsolása és az `OwnInvoiceP
 
 ## Szerződés-igények
 
+- Nyitott (OI18): a Core `TenantOwners` csak a Tulajdonosokat adja; a TD13 szerinti „Tulajdonos és Vezető” címzettekhez egy szerepkör szerinti címzett-lista kell (Architekt). Addig az értesítés a Tulajdonosoknak megy.
+- Teljesítve (OI18): `Invoicing\Contracts\Country\ReportsAuthorityOutages` és `AuthorityOutage` (a kimaradás-napló szerződése), `InvalidInvoice::issuanceBlocked()`; `InvoicingOwn\Contracts\IssuanceDeadlineHealth` az `ft:preflight`-hoz.
 - Teljesítve (OI9): `TaxReportingStatusDirectory::forInvoices` (kompatibilis bővítés, a listához egy lekérdezéssel).
 - Javaslat az OI10-hez (nem sürgős): a `TaxAuthorityReporter::submit()` megkülönböztethesse a biztosan el nem küldött kérést (pl. `NotSent` kivétel), hogy ne kelljen `unknown` és `recover()`.
 

@@ -38,6 +38,12 @@ return [
         'name' => 'Vendolum Számlázó',
         'identifier' => 'vendolum-own-invoicer',
     ],
+    'deadlines' => [
+        'stuck_hours' => 4,
+        'block_hours' => 24,
+        'urgent_hours' => 40,
+        'rejected_working_days' => 3,
+    ],
     'documentation_version' => '1.0.2',
     'exports' => [
         'disk' => 's3',

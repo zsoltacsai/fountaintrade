@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property list<string>|null $message_codes
  * @property string|null $external_reference
  * @property int|null $depends_on_report_id
+ * @property CarbonImmutable $updated_at
  */
 final class OwnTaxReport extends Model
 {

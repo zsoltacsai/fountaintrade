@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Tests\Fakes;
 
+use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
@@ -16,6 +17,8 @@ use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderDerivedReconciliation, InvoiceProviderPreflight
 {
     public static bool $ready = true;
+
+    public static bool $issuanceBlocked = false;
 
     public static ?InvoiceData $preflightInvoice = null;
 
@@ -91,6 +94,10 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderDeriv
     ): bool {
         self::$preflightInvoice = $invoice;
         self::$preflightOperation = $operation;
+
+        if (self::$issuanceBlocked && $operation === InvoiceOperation::Issue) {
+            throw InvalidInvoice::issuanceBlocked();
+        }
 
         return self::$ready;
     }
