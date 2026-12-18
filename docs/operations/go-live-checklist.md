@@ -72,6 +72,8 @@ Alapból KI (`INVOICING_BILLINGO_ISSUANCE_ENABLED=false`): a Billingo nem válas
 
 ## 6c. Saját számlázó és NAV: éles-indulási pontok (OI19)
 
+Az éles NAV bekapcsolásának lépései, kapui és visszalépése: [`nav-production-plan.md`](nav-production-plan.md) (csak leírás, OI20).
+
 A saját számlázó kiállítása alapból KI (`INVOICING_OWN_ISSUANCE_ENABLED=false`), az **éles NAV-adatszolgáltatás pedig nincs bekapcsolva és nincs is megvalósítva ennek a szeletnek a hatókörében** (TD31: bérlőnként a Tulajdonos írásos jóváhagyása kell, a terv: `docs/operations/` OI20). Az alábbi pontok a bekapcsolás előtti ellenőrzések; a teendők leírása: [`own-invoicer-runbook.md`](own-invoicer-runbook.md).
 
 - [ ] A `ft:preflight --strict` új sorai (`invoicing-nav-production-consistency`, `invoicing-nav-limits`, `invoicing-nav-payload-disk`, `invoicing-delivery-webhook`, `invoicing-own-pdf-alert`) `OK`, vagy minden `WARN` mögött dátumozott döntés áll.

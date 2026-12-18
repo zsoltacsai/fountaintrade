@@ -147,3 +147,8 @@ Valódi NAV **tesztkörnyezet** (`api-test.onlineszamla.nav.gov.hu`), a Tulajdon
 - **`Nav\NavAuthorityHealth`** (az `AuthorityHealth` szerződés NAV-megvalósítása): a nyitott kimaradások (`NavOutageLog::open`, `NavOutageBreaker::openOutages`: a platform- és a bérlői hatókör) és a műveletenkénti hívásszám és hibaarány; a megszakító nyitottságát a nyitott kimaradás vagy a nyitott gyorsítótár-kulcs adja.
 - **Eltérés a tervtől:** nincs „NAV-végpont hibás” preflight, mert a NAV-gazdák fixek (`NavEndpoint`), nem konfigurálhatók; a hibás konfiguráció a termelési kapcsoló és a szoftverazonosító ellenőrzésén fogható meg (`invoicing-nav-production-consistency`).
 - **Nincs kipróbálva:** valódi NAV-kimaradás a számlálókon és a kimaradás-listán.
+
+## NAV-sor terheléses mérése és a köteg időkorlátja (OI20, kód nem változott)
+
+- A `modules/InvoicingHu/tests/Load/NavQueueLoadTest.php` (`load` csoport, `FT_LOAD=1`) a `NavInvoiceReporter` átereszképességét méri a hamis NAV ellen (korlát nélkül, a 10 kérés/s korláttal, egy dolgozóval a mért késleltetésekkel), és egy 100 számlás `manageInvoice` kérést a kliens szintjén. Eredmények és a kötegelés elhalasztásának indoka: [`docs/operations/own-invoicer-load-test.md`](../../operations/own-invoicer-load-test.md).
+- A `NavRequestTimeoutTest` két köteg-méretű esettel (≈ 2,3 MiB és ≈ 10 MiB) és egy ráhagyás-teszttel bővült: a `NavClient::timeoutFor` 5 MiB-ig a mért 11,5 s / 5 000 000 bájt válaszidő 1,75-szörösét megtartja.

@@ -219,3 +219,8 @@ A javaslat indoklása:
 - **Futtatókönyv:** [`../../operations/own-invoicer-runbook.md`](../../operations/own-invoicer-runbook.md).
 - **Nyitott pont:** a felfüggesztett sorok kézi felszabadítására nincs parancs; ma csak a NAV-kulcsok módosítása szabadít fel (`ReleaseHaltedTaxReports`). A `*_attempts_exhausted` felfüggesztés érvényes kulcsokkal kipróbálatlan.
 - **Nincs kipróbálva:** valódi NAV-hibák az időmérésben, nagy bérlőszám (a lista 200 sorra vágott), a mérőszámok VPS-en.
+
+## Egyidejűségi és terheléses mérés (OI20, 2.10.1)
+
+- A `modules/InvoicingOwn/tests/Load/` alatti, `load` csoportú tesztek (`FT_LOAD=1`) külön folyamatokban, külön adatbázis-kapcsolatokkal állítanak ki számlákat a valódi `IssueOwnDocument`-tel; a `Support/load_issue.php` a munkavégző (a profil regisztrációjához `INVOICING_HU_PROFILE_ENABLED=true` kell). Eredmények, parancsok: [`docs/operations/own-invoicer-load-test.md`](../../operations/own-invoicer-load-test.md).
+- Javítás: az `OwnDocumentPdf::complete()` már nem zárolja a (még nem létező) fájlsort; a bizonylatsor zárja egy bizonylatra sorosít, az egyedi index védi a duplikációt. A zárolt olvasás rés-zárat vett, és két egyidejű befejezés ugyanazon bérlőnél holtpontra futott.
