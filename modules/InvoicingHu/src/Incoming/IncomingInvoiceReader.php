@@ -46,6 +46,7 @@ final readonly class IncomingInvoiceReader
         return new IncomingInvoiceData(
             $number,
             $currency,
+            $this->supplierAddress($document),
             $this->date($this->child($detail, 'invoiceDeliveryDate')),
             $this->date($this->child($detail, 'paymentDate')),
             $this->limited($this->child($detail, 'paymentMethod'), 32),
@@ -57,6 +58,27 @@ final readonly class IncomingInvoiceReader
             $lines,
             $summaries,
         );
+    }
+
+    private function supplierAddress(SimpleXMLElement $document): ?string
+    {
+        $address = $this->node($document, '//*[local-name()="supplierInfo"]/*[local-name()="supplierAddress"]');
+
+        if ($address === null) {
+            return null;
+        }
+
+        $country = $this->deep($address, 'countryCode');
+        $place = trim(($this->deep($address, 'postalCode') ?? '').' '.($this->deep($address, 'city') ?? ''));
+        $street = trim(implode(' ', array_filter([
+            $this->deep($address, 'streetName'),
+            $this->deep($address, 'publicPlaceCategory'),
+            $this->deep($address, 'number'),
+            $this->deep($address, 'additionalAddressDetail'),
+        ], static fn (?string $part): bool => $part !== null && $part !== '')));
+        $parts = array_filter([$country !== null && $country !== 'HU' ? $country : null, $place, $street], static fn (?string $part): bool => $part !== null && $part !== '');
+
+        return $this->limited(implode(', ', $parts), 512);
     }
 
     private function parse(string $xml): SimpleXMLElement

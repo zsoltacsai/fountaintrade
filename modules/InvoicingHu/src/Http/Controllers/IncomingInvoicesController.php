@@ -6,6 +6,8 @@ namespace FountainTrade\InvoicingHu\Http\Controllers;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Money\Currency;
+use FountainTrade\Core\Contracts\Money\UnknownCurrency;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\InvoicingHu\Http\Requests\ListIncomingInvoicesRequest;
 use FountainTrade\InvoicingHu\Http\Requests\SyncIncomingInvoicesRequest;
@@ -18,6 +20,8 @@ use FountainTrade\InvoicingHu\Models\IncomingInvoice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 final readonly class IncomingInvoicesController
 {
@@ -27,9 +31,9 @@ final readonly class IncomingInvoicesController
         private TenantContext $tenants,
     ) {}
 
-    public function index(ListIncomingInvoicesRequest $request): JsonResponse
+    public function index(ListIncomingInvoicesRequest $request): JsonResponse|InertiaResponse
     {
-        $this->authorize($request, IncomingInvoiceGate::VIEW);
+        $actor = $this->authorize($request, IncomingInvoiceGate::VIEW);
         $filters = $request->validated();
         $query = IncomingInvoice::query()->where('tenant_id', $this->tenantId())->orderByDesc('issue_date')->orderByDesc('id');
 
@@ -56,13 +60,31 @@ final readonly class IncomingInvoicesController
 
         $page = $query->paginate((int) ($filters['per_page'] ?? 25));
 
-        return response()->json([
+        $payload = [
             'data' => array_map($this->summary(...), $page->items()),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
+        ];
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json($payload);
+        }
+
+        return Inertia::render('invoicing/hu/incoming/Index', [
+            'invoices' => $payload,
+            'filters' => [
+                'q' => is_string($filters['q'] ?? null) ? $filters['q'] : '',
+                'issued_from' => is_string($filters['issued_from'] ?? null) ? $filters['issued_from'] : '',
+                'issued_to' => is_string($filters['issued_to'] ?? null) ? $filters['issued_to'] : '',
+                'category' => is_string($filters['category'] ?? null) ? $filters['category'] : '',
+            ],
+            'status' => $this->sync->status(),
+            'setup_issue' => $this->setupIssue(),
+            'can_sync' => $this->gate->blocker($this->tenantId(), $actor, IncomingInvoiceGate::SYNC) === null,
+            'keys_url' => route('invoicing.hu.nav-keys.show', absolute: false),
         ]);
     }
 
-    public function show(Request $request, int $incomingInvoice): JsonResponse
+    public function show(Request $request, int $incomingInvoice): JsonResponse|InertiaResponse
     {
         $this->authorize($request, IncomingInvoiceGate::VIEW);
         $tenantId = $this->tenantId();
@@ -75,13 +97,15 @@ final readonly class IncomingInvoicesController
             ->find($incomingInvoice);
         abort_if($invoice === null, 404);
 
-        return response()->json(['data' => [
+        $detail = [
             ...$this->summary($invoice),
+            'supplier_address' => $invoice->supplier_address,
             'customer_tax_number' => $invoice->customer_tax_number,
             'customer_name' => $invoice->customer_name,
             'delivery_date' => $invoice->delivery_date?->toDateString(),
             'payment_method' => $invoice->payment_method,
             'modification_index' => $invoice->modification_index,
+            'nav_operation' => $invoice->nav_operation,
             'nav_transaction_id' => $invoice->nav_transaction_id,
             'nav_inserted_at' => $invoice->nav_inserted_at?->toIso8601String(),
             'fetched_at' => $invoice->fetched_at->toIso8601String(),
@@ -105,7 +129,16 @@ final readonly class IncomingInvoicesController
                 'vat_minor' => $summary->vat_minor,
                 'gross_minor' => $summary->gross_minor,
             ])->values()->all(),
-        ]]);
+        ];
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json(['data' => $detail]);
+        }
+
+        return Inertia::render('invoicing/hu/incoming/Show', [
+            'invoice' => $detail,
+            'index_url' => route('invoicing.hu.incoming.index', absolute: false),
+        ]);
     }
 
     public function status(Request $request): JsonResponse
@@ -138,6 +171,26 @@ final readonly class IncomingInvoicesController
         SyncIncomingInvoices::dispatch($tenantId, IncomingInvoiceSync::BY_USER, is_string($from) ? $from : null, is_string($to) ? $to : null);
 
         return response()->json(['queued' => true], 202);
+    }
+
+    private function setupIssue(): ?string
+    {
+        try {
+            $this->sync->assertReady($this->tenantId());
+        } catch (IncomingSyncRefused $refused) {
+            return in_array($refused->reason, [IncomingSyncRefused::CREDENTIALS_MISSING, IncomingSyncRefused::ENVIRONMENT_UNAVAILABLE], true) ? $refused->reason : null;
+        }
+
+        return null;
+    }
+
+    private function fractionDigits(string $currencyCode): int
+    {
+        try {
+            return Currency::of($currencyCode)->fractionDigits;
+        } catch (UnknownCurrency) {
+            return 2;
+        }
     }
 
     private function authorize(Request $request, string $permission): User
@@ -187,6 +240,7 @@ final readonly class IncomingInvoicesController
             'issue_date' => $invoice->issue_date->toDateString(),
             'payment_date' => $invoice->payment_date?->toDateString(),
             'currency_code' => $invoice->currency_code,
+            'fraction_digits' => $this->fractionDigits($invoice->currency_code),
             'category' => $invoice->invoice_category,
             'original_invoice_number' => $invoice->original_invoice_number,
             'net_huf_minor' => $invoice->net_huf_minor,

@@ -74,6 +74,7 @@ final class IncomingInvoiceSyncTest extends TestCase
         $this->assertSame(282, $invoice->vat_minor);
         $this->assertSame(1522, $invoice->gross_minor);
         $this->assertSame(1240, $invoice->net_huf_minor);
+        $this->assertSame('1051 Budapest, Fő utca 12', $invoice->supplier_address);
         $this->assertNotNull($invoice->details_fetched_at);
         $this->assertSame(2, IncomingInvoiceLine::query()->count());
         $this->assertSame(2, IncomingVatSummary::query()->count());

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import ActionLink from '@/components/ActionLink.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import PageContainer from '@/components/PageContainer.vue';
@@ -8,6 +9,7 @@ import PageSection from '@/components/PageSection.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useFeatures } from '@/composables/useFeatures';
 import { useI18n } from '@/composables/useI18n';
 
 type EnvironmentState = {
@@ -25,6 +27,8 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const { isActive } = useFeatures();
+const incomingEnabled = isActive('invoicing-hu.incoming-invoices');
 const environment = ref<'test' | 'production'>('test');
 const state = computed(() => props.environments[environment.value]);
 const form = useForm({
@@ -76,6 +80,19 @@ const discardPending = (): void => {
             :title="t('invoicing-hu::nav-keys.page.title')"
             :description="t('invoicing-hu::nav-keys.page.description')"
         />
+
+        <PageSection
+            v-if="incomingEnabled"
+            class="grid gap-2 text-sm"
+            data-test="nav-keys-incoming-note"
+        >
+            <p>{{ t('invoicing-hu::incoming.nav_keys_note') }}</p>
+            <div>
+                <ActionLink href="/app/invoicing/hu/incoming-invoices">
+                    {{ t('invoicing-hu::incoming.page.title') }}
+                </ActionLink>
+            </div>
+        </PageSection>
 
         <PageSection class="grid gap-3">
             <Label>{{ t('invoicing-hu::nav-keys.page.environment') }}</Label>

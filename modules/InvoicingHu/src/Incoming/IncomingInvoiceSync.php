@@ -380,6 +380,7 @@ final readonly class IncomingInvoiceSync
         DB::transaction(function () use ($row, $parsed, $path, $xml): void {
             $row->forceFill([
                 'currency_code' => $parsed->currencyCode,
+                'supplier_address' => $parsed->supplierAddress ?? $row->supplier_address,
                 'delivery_date' => $parsed->deliveryDate ?? $row->delivery_date,
                 'payment_date' => $parsed->paymentDate ?? $row->payment_date,
                 'payment_method' => $parsed->paymentMethod ?? $row->payment_method,
