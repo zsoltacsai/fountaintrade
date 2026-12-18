@@ -52,6 +52,18 @@ Ezeket ügynök nem dönti el. A „Javaslat” felülírható alapértelmezés,
 | TD25 | Az MCP-belépő csomagbesorolása: az AI kiegészítő része, a Prémium csomag `api` moduljáé, vagy külön tétel? | AI kiegészítő / Prémium `api` / mindkettő kell hozzá | **Üzleti döntés.** Műszaki megjegyzés: az MCP-belépőnek nincs modellköltsége a platform oldalán, tehát az AI kiegészítő költségkerete nem ezt fedezi; funkciójában az API-hozzáféréshez áll közel. | C20 |
 | TD26 **ELFOGADVA** (2026-12-12, a javaslat szerint) | A csatornák tokenjei (a csatlakozó-bővítmény és az MCP-belépő) saját megvalósítással készüljenek-e, vagy a Laravel Sanctum kerüljön be új függőségként (a párosítási szál ezt javasolta; a privát számlázó-API terve elvetette)? | saját, hash-elt token (a privát API és a POS mintája) / Sanctum | **Saját token, a privát API formájának elvén.** A projektben két helyen már ez működik, a Sanctum keretrendszer-szintű táblát és útvonalat hozna, a bérlő- és hatókör-kötés úgyis egyedi kód. Ha a tokenkezelés a harmadik modulban is megjelenik, a közös kód Core-ba emelése az Architekt döntése (SZ9). | C23 (és C15) |
 
+## C) Allegro éles-bekapcsolási kapuk (M1)
+
+Az Allegro-csatlakozó (`channels-allegro`) a hivatalos dokumentáció és az Allegro REST API feltételei ([Regulamin REST API](https://developer.allegro.pl/rules)) alapján készült, valódi hívás nélkül. **Éles bekapcsolás (bármely bérlőn, bármely flaggel) addig tilos, amíg az alábbi kapuk nincsenek lezárva.** A forrás-hivatkozások a [`details.md`](../ChannelsAllegro/details.md) „Források” pontjában vannak.
+
+| # | Kérdés | Lehetőségek | Javaslat és indoklás | Mikor kell |
+|---|---|---|---|---|
+| TD49 | Az Allegro-alkalmazás regisztrálása és jóváhagyása: ki regisztrálja, nyilvános (más eladóknak szóló) vagy saját célú alkalmazásként; az alkalmazásnév (a `User-Agent` ezzel egyezik) | saját cég nevében, nyilvános alkalmazás / saját célú (csak a Tulajdonos fiókja) | **A Tulajdonos teendője, titok a chatben tilos.** Az önregisztráció 2026-12-21-től nyílik, a nyilvános alkalmazás ellenőrzése az Allegro szerint 14 munkanap; a kulcsot legalább 90 naponta használni kell (3.4 f–g), harmadik félnek nem adható (3.9–3.11). A Client ID és titok az `ALLEGRO_CLIENT_ID`, `ALLEGRO_CLIENT_SECRET` környezeti változóban, az alkalmazásnév az `ALLEGRO_USER_AGENT`-ben. Sandboxhoz külön kulcs (`ALLEGRO_ENVIRONMENT=sandbox`). | az első éles hívás előtt |
+| TD50 | Scope-ok és partnerprogram: az ajánlat- és rendelés-scope-okat az Allegro korlátozhatja (3.3), egyes funkciókhoz partnerprogram vagy legalább 100 felhasználó kellhet (3.2) | elfogadjuk a feltételeket / az Allegróval külön megállapodás | **Jogi és üzleti döntés.** A csatlakozó szükséglete: `allegro:api:sale:offers:read`, `allegro:api:sale:offers:write`, `allegro:api:orders:read`, a `GET /me`-hez a profil-olvasás. Az élesítés előtt az Allegro visszaigazolása kell, hogy ezek egy nyilvános alkalmazásnak megadhatók. | az éles bekapcsolás előtt |
+| TD51 | Nem fejlesztő felhasználók (bérlők) bejelentkezésére épülő szoftver: az Allegro előzetes beleegyezése kellhet (4.2); az adatvédelmi melléklet (Załącznik nr 5) szerepviszonyai | beleegyezés kérése / az Allegro írásos igazolása, hogy nem kell | **Jogi döntés (D5).** A melléklet szövegét ebben a munkamenetben nem olvastam; a vevőadat kezelése (az Allegro-rendelés vevője) a TD15-tel együtt dől el. | az éles bekapcsolás előtt |
+| TD52 | Ajánlatadat: tilos az ajánlatot versenytárs-szolgáltatásban megjeleníteni vagy scrape-elni (4.1 c, e) | a jelenlegi kör marad (csak a saját ajánlat azonosítója, neve, készlete és ára az összerendeléshez) / szűkebb | **Jogi jóváhagyás kell** a kör elfogadásához. A csatlakozó semmit nem importál a Catalogba, nem tárol ajánlatot az összerendelésen túl, és nem hoz létre ajánlatot. | az éles bekapcsolás előtt |
+| TD53 | Nulla készlet az Allegróban: a mennyiség-parancs `FIXED` értéke csak 0-nál nagyobb lehet | a tétel hibasorba kerül (a jelenlegi viselkedés, `zero_stock_unsupported`) / az ajánlat lezárása és későbbi újraaktiválása / az ajánlat felfüggesztése | **Üzleti és díj-döntés.** A hibasoros megoldás biztonságos, de a kifogyott termék az Allegróban eladható marad; a lezárás és az újraaktiválás díjjal és az ajánlat elvesztésével járhat. | az éles bekapcsolás előtt |
+| TD54 | ÁFA-kulcs az Allegro-rendelésekhez: a rendelés csak bruttó összeget ad, ÁFA-kulcsot nem | az összerendelt termék ÁFA-kulcsa a Catalogból / bérlői alapértelmezés / kézi megadás a jóváhagyáskor | **Üzleti döntés.** A csatlakozó ma `unknown_vat_rate` figyelmeztetést ad minden Allegro-rendelésre, ezért jóváhagyni egyet sem lehet; a számlapiszkozat (C13) ugyanezen áll. A `channels.orders` éles bekapcsolása a TD15-tel együtt tiltott marad. | a rendelések élesítése előtt |
 ## Összefoglaló: mi blokkol mit
 
 | Döntés | Mit blokkol |
@@ -63,6 +75,9 @@ Ezeket ügynök nem dönti el. A „Javaslat” felülírható alapértelmezés,
 | TD18, TD25 | az AI-szeletek indulását és az MCP-belépő besorolását (C20) |
 | TD19, TD23 | az MCP-belépőt (C23) |
 | TD20, TD24 | a valódi modellszolgáltatót (C28); a hamis szolgáltatós fejlesztés (C25–C27) nélkülük mehet |
+| TD49–TD52 | az Allegro-csatlakozó bármilyen éles bekapcsolását (a fejlesztés és a hamis-válaszos teszt nélkülük mehet) |
+| TD53 | az Allegro készlet-küldés élesítését |
+| TD54, TD15 | az Allegro-rendelések élesítését (`channels.orders`) |
 
 **Még döntésre vár (2026-12-12):** TD2, TD3, TD15, TD20, TD22–TD25; a többi elfogadva (lásd a sorok jelölését). A TD5 elfogadva, a korlátkulcs megvalósítása a C3 szelet feladata.
 

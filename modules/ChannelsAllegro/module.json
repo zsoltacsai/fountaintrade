@@ -1,0 +1,17 @@
+{
+    "name": "channels-allegro",
+    "version": "2.1.0",
+    "description": "Allegro connector engine for the Channels module: OAuth2 token refresh, offer listing, stock and price commands and order reading.",
+    "requires": {
+        "core": "^2.0",
+        "channels": "^2.0"
+    },
+    "provides": [
+        "channel-connector"
+    ],
+    "permissions": [],
+    "plans": [],
+    "providers": [
+        "FountainTrade\\ChannelsAllegro\\Providers\\ChannelsAllegroServiceProvider"
+    ]
+}
