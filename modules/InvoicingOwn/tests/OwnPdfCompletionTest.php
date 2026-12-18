@@ -201,6 +201,29 @@ final class OwnPdfCompletionTest extends TestCase
         $this->assertSame(1, OwnDocumentFile::query()->count());
     }
 
+    public function test_the_completion_locks_the_document_row_but_never_the_not_yet_existing_file_row(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $this->useRenderer(new SpyPdfRenderer(failing: true));
+        $invoiceId = $this->insertInvoiceRow($tenantId, 'pdf-key-lock');
+        $this->provider()->issue($this->invoiceData(id: $invoiceId, tenantId: $tenantId), $this->credentials(), 'pdf-key-lock');
+        $document = OwnDocument::query()->sole();
+        $this->useRenderer(new SpyPdfRenderer);
+
+        DB::enableQueryLog();
+        $completion = $this->app->make(OwnDocumentPdf::class)->complete($document->id);
+        $queries = array_map(static fn (array $entry): string => strtolower((string) $entry['query']), DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $this->assertSame(PdfCompletion::Stored, $completion);
+        $locking = array_values(array_filter($queries, static fn (string $sql): bool => str_contains($sql, 'for update')));
+        $this->assertNotSame([], $locking);
+
+        foreach ($locking as $sql) {
+            $this->assertStringNotContainsString('invoicing_own_document_files', $sql);
+        }
+    }
+
     public function test_the_completion_command_finishes_old_pending_documents_and_skips_fresh_ones(): void
     {
         [$tenantId] = $this->readyTenant();
