@@ -44,6 +44,7 @@ final class UncertainInvoiceResolutionTest extends TestCase
         FakeInvoiceProvider::$issueResult = null;
         FakeInvoiceProvider::$whileIssuing = null;
         FakeInvoiceProvider::$issueFailure = null;
+        FakeInvoiceProvider::$reconcileResult = null;
         config(['invoicing.providers.fake' => FakeInvoiceProvider::class]);
     }
 
@@ -89,6 +90,24 @@ final class UncertainInvoiceResolutionTest extends TestCase
         $this->assertSame($tenantId, (int) $entry->tenant_id);
         $this->assertSame((string) $invoice->id, (string) $entry->subject_id);
         $this->assertStringContainsString('ops@example.com', (string) $entry->context);
+    }
+
+    public function test_the_operator_command_does_not_revert_an_invoice_the_provider_already_issued(): void
+    {
+        [$tenantId, , $invoice] = $this->uncertainInvoice('provider_items_mismatch');
+        FakeInvoiceProvider::$reconcileResult = new InvoiceProviderResult(InvoiceStatus::Issued, 'P-9', 'FT-2026-9', issuedAt: CarbonImmutable::parse('2026-12-02 10:00:00'), invoiceDate: CarbonImmutable::parse('2026-12-02'));
+
+        try {
+            $this->command('ft:invoicing:resolve-uncertain', ['invoice' => $invoice->id, '--operator' => 'ops@example.com', '--reason' => 'No document, I think', '--revert-to-draft' => true])
+                ->assertFailed();
+        } finally {
+            FakeInvoiceProvider::$reconcileResult = null;
+        }
+
+        $stored = Invoice::withoutTenantScope()->findOrFail($invoice->id);
+        $this->assertSame(InvoiceStatus::Issued, $stored->status);
+        $this->assertSame('FT-2026-9', $stored->invoice_number);
+        $this->assertSame(0, DB::table('core_audit_logs')->where('tenant_id', $tenantId)->where('action', 'invoicing.invoice.uncertain_reverted')->count());
     }
 
     public function test_the_operator_command_can_confirm_a_document_checked_by_hand(): void

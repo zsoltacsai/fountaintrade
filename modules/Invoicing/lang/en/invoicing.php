@@ -180,5 +180,7 @@ return [
             'retry_later' => 'Will be retried later',
             'halted' => 'Halted, action required',
         ],
+        'retry' => 'Resubmit report',
+        'retry_confirm' => 'Resubmit the report of invoice :number to the tax authority?',
     ],
 ];

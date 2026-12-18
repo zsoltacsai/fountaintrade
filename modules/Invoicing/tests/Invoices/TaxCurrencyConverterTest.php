@@ -35,6 +35,35 @@ final class TaxCurrencyConverterTest extends TestCase
         $this->assertSame($expected, (new TaxCurrencyConverter('EUR', 'HUF', $rate))->convert($minor));
     }
 
+    public function test_a_negated_document_gets_the_mirror_image_of_the_original_allocation(): void
+    {
+        $converter = new TaxCurrencyConverter('EUR', 'HUF', '366.200000');
+        $original = [
+            $this->line(1, 5, 1, 6, 2700),
+            $this->line(2, 5, 1, 6, 2700),
+            $this->line(3, 5, 1, 6, 2700),
+            $this->line(4, 7, 3, 10, 2700),
+        ];
+        $negated = array_map(
+            fn (InvoiceLineData $line): InvoiceLineData => $this->line($line->id, -$line->netTotal, -$line->vatTotal, -$line->grossTotal, 2700),
+            $original,
+        );
+
+        $positive = $converter->allocate($original);
+        $negative = $converter->allocate($negated);
+
+        $this->assertSame(
+            array_map(static fn ($amounts): int => -$amounts->net, $positive->lines),
+            array_map(static fn ($amounts): int => $amounts->net, $negative->lines),
+        );
+        $this->assertSame(
+            array_map(static fn ($amounts): int => -$amounts->vat, $positive->lines),
+            array_map(static fn ($amounts): int => $amounts->vat, $negative->lines),
+        );
+        $this->assertSame(-$positive->total->net, $negative->total->net);
+        $this->assertSame(-$positive->total->vat, $negative->total->vat);
+    }
+
     public function test_the_vat_is_converted_per_rate_and_summed_not_converted_from_the_total(): void
     {
         $converter = new TaxCurrencyConverter('EUR', 'HUF', '366.200000');

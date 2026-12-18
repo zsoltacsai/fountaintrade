@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
@@ -21,6 +22,8 @@ final readonly class ResolveUncertainInvoice
         private ManagesTenantContext $context,
         private RecordInvoiceProviderResult $results,
         private AuditLog $audit,
+        private ReconcileInvoiceProviderOperation $reconciliation,
+        private TenantTimezone $timezones,
     ) {}
 
     public function revertToDraft(int $invoiceId, string $operator, string $reason): Invoice
@@ -28,13 +31,36 @@ final readonly class ResolveUncertainInvoice
         $tenantId = $this->tenantOf($invoiceId);
 
         return $this->context->runAs($tenantId, function () use ($invoiceId, $operator, $reason, $tenantId): Invoice {
+            $current = Invoice::query()->findOrFail($invoiceId);
+            $this->assertUncertain($current);
+
+            $reconciled = $current;
+
+            if ($current->provider_code !== null) {
+                try {
+                    $reconciled = $this->reconciliation->reconcile($current);
+                } catch (InvalidInvoice $unreachable) {
+                    if ($unreachable->reason !== 'provider_unavailable') {
+                        throw $unreachable;
+                    }
+                }
+            }
+
+            if ($reconciled->status === InvoiceStatus::Issued) {
+                throw InvalidInvoice::alreadyIssued();
+            }
+
+            if ($reconciled->status === InvoiceStatus::Draft) {
+                return $reconciled->load('lines');
+            }
+
             return DB::transaction(function () use ($invoiceId, $operator, $reason, $tenantId): Invoice {
                 $invoice = Invoice::query()->with('lines')->lockForUpdate()->findOrFail($invoiceId);
                 $this->assertUncertain($invoice);
 
                 $previous = ['provider_invoice_id' => $invoice->provider_invoice_id, 'message_code' => $invoice->provider_message_code];
                 $derived = $invoice->original_invoice_id !== null;
-                $today = Carbon::now('Europe/Budapest')->toDateString();
+                $today = Carbon::now($this->timezones->forTenant($tenantId))->toDateString();
                 $staleDate = $invoice->invoice_date !== null && $invoice->invoice_date->toDateString() < $today;
 
                 $invoice->forceFill([
