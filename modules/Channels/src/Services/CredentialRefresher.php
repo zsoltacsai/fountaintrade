@@ -54,7 +54,7 @@ final readonly class CredentialRefresher
 
             $fresh = $connector->refreshCredentials($locked->access($this->urls->target($locked->base_url)));
 
-            if ($fresh === [] || array_filter($fresh, static fn (mixed $value): bool => ! is_string($value) || $value === '') !== []) {
+            if ($fresh === [] || array_filter($fresh, static fn (string $value): bool => $value === '') !== []) {
                 throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
             }
 

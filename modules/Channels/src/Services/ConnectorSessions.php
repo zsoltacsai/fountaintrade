@@ -30,7 +30,7 @@ final readonly class ConnectorSessions
         }
 
         if ($this->refresher->refreshIfDue($connection->id)) {
-            $connection = Connection::query()->find($connectionId) ?? throw InvalidChannelOperation::because('connection_not_found');
+            $connection->refresh();
         }
 
         return new ConnectorSession($this->registry->get($connection->connector), $connection->access($this->urls->target($connection->base_url)));
