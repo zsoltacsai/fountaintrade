@@ -6,6 +6,7 @@ namespace FountainTrade\InvoicingOwn\Models;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
@@ -44,6 +45,24 @@ final class OwnDocument extends Model
     protected $table = 'invoicing_own_documents';
 
     protected $guarded = [];
+
+    /** @return Attribute<int, int> */
+    protected function netTotal(): Attribute
+    {
+        return WideMoneyAttribute::for('net_minor', 'net_total');
+    }
+
+    /** @return Attribute<int, int> */
+    protected function taxTotal(): Attribute
+    {
+        return WideMoneyAttribute::for('tax_minor', 'tax_total');
+    }
+
+    /** @return Attribute<int, int> */
+    protected function grossTotal(): Attribute
+    {
+        return WideMoneyAttribute::for('gross_minor', 'gross_total');
+    }
 
     protected static function booted(): void
     {

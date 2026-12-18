@@ -27,6 +27,7 @@ use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
 use FountainTrade\InvoicingOwn\Tests\Fakes\SpyPdfRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -49,6 +50,8 @@ final class OwnReviewFixesTest extends TestCase
         $this->assertSame(700000000000, (int) $document->net_total);
         $this->assertSame(189000000000, (int) $document->tax_total);
         $this->assertSame(889000000000, (int) $document->gross_total);
+        $this->assertSame(889000000000, (int) DB::table('invoicing_own_documents')->value('gross_minor'));
+        $this->assertNull(DB::table('invoicing_own_documents')->value('gross_total'));
     }
 
     public function test_a_second_document_cannot_be_written_for_the_same_invoice(): void
