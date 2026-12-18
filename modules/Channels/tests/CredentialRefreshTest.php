@@ -9,6 +9,7 @@ use FountainTrade\Channels\Contracts\ConnectionStatus;
 use FountainTrade\Channels\Contracts\ConnectorFailure;
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
+use FountainTrade\Channels\Contracts\RefreshesCredentials;
 use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Services\ConnectorSessions;
 use FountainTrade\Channels\Services\CredentialRefresher;
@@ -37,6 +38,12 @@ final class CredentialRefreshTest extends TestCase
         [$this->tenantId] = $this->tenantWithMember();
         $this->actAsTenant($this->tenantId);
         $this->connectionId = $this->tokenConnection(CarbonImmutable::now()->subMinute())->id;
+    }
+
+    protected function tearDown(): void
+    {
+        $this->travelBack();
+        parent::tearDown();
     }
 
     private function tokenConnection(CarbonImmutable $expiresAt, string $name = 'Token shop'): Connection
@@ -211,6 +218,55 @@ final class CredentialRefreshTest extends TestCase
         }
 
         $this->assertSame(0, $this->connector->calls('refreshCredentials'));
+    }
+
+    public function test_inside_an_outer_transaction_every_read_of_the_connection_locks_first_and_nothing_refreshes_twice(): void
+    {
+        $statements = [];
+        DB::listen(static function ($query) use (&$statements): void {
+            if (str_starts_with(strtolower($query->sql), 'select') && str_contains($query->sql, 'channels_connections')) {
+                $statements[] = strtolower($query->sql);
+            }
+        });
+
+        DB::transaction(function (): void {
+            $refresher = $this->app->make(CredentialRefresher::class);
+
+            $this->assertTrue($refresher->refreshIfDue($this->connectionId));
+            $this->assertFalse($refresher->refreshIfDue($this->connectionId));
+        });
+
+        $this->assertSame(1, $this->connector->calls('refreshCredentials'));
+        $this->assertNotSame([], $statements);
+
+        foreach ($statements as $sql) {
+            $this->assertStringContainsString('for update', $sql);
+        }
+    }
+
+    public function test_a_timed_out_provider_call_is_a_connector_failure_and_stores_nothing(): void
+    {
+        $this->connector->onRefresh = static fn (): array => throw ConnectorFailure::of(ConnectorFailureReason::Timeout);
+
+        $failure = $this->failureOf(fn () => $this->app->make(CredentialRefresher::class)->refreshIfDue($this->connectionId));
+
+        $this->assertSame(ConnectorFailureReason::Timeout, $failure->reason);
+        $this->assertSame('access-old', $this->stored($this->connectionId)->credentials['access_token'] ?? null);
+    }
+
+    public function test_a_refresh_that_overruns_its_budget_is_logged_without_losing_the_new_tokens(): void
+    {
+        $log = Log::spy();
+        $this->connector->onRefresh = function (): array {
+            $this->travel(RefreshesCredentials::TIMEOUT_SECONDS + 5)->seconds();
+
+            return $this->tokens('slow', CarbonImmutable::now()->addHours(12));
+        };
+
+        $this->app->make(CredentialRefresher::class)->refreshIfDue($this->connectionId);
+
+        $log->shouldHaveReceived('warning')->with('channels.credentials.refresh_slow', ['connection_id' => $this->connectionId])->once();
+        $this->assertSame('access-slow', $this->stored($this->connectionId)->credentials['access_token'] ?? null);
     }
 
     public function test_the_log_names_the_connection_but_never_a_token(): void

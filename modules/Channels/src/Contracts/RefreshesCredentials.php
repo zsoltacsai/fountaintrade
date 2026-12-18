@@ -8,6 +8,10 @@ use Carbon\CarbonImmutable;
 
 interface RefreshesCredentials
 {
+    public const int CONNECT_TIMEOUT_SECONDS = 3;
+
+    public const int TIMEOUT_SECONDS = 10;
+
     public function credentialsExpireAt(ConnectionAccess $access): ?CarbonImmutable;
 
     /**
