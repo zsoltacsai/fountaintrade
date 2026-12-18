@@ -163,6 +163,37 @@ final class PairingLinkTest extends TestCase
         $this->assertSame(ConnectionStatus::Paired, Connection::query()->withoutGlobalScopes()->findOrFail($this->connectionId)->status);
     }
 
+    public function test_the_link_cannot_be_issued_for_the_connection_of_another_tenant(): void
+    {
+        [$otherTenantId, $otherOwner] = $this->tenantWithMember();
+        $this->actAsTenant($otherTenantId);
+        $this->actingAs($otherOwner);
+        $otherConnection = $this->connectionIn(ConnectionStatus::Pending, 'Other shop');
+
+        $this->actAsTenant($this->tenantId);
+        $this->actingAs($this->addMember($this->tenantId, SystemRole::Owner));
+
+        try {
+            $this->links()->issue($otherConnection->id);
+            $this->fail('A link was issued for a foreign connection.');
+        } catch (InvalidChannelOperation $exception) {
+            $this->assertSame('connection_not_found', $exception->reason);
+        }
+
+        $this->assertSame(0, DB::table('channels_pairings')->count());
+    }
+
+    public function test_a_code_whose_row_belongs_to_another_tenant_than_its_connection_is_refused(): void
+    {
+        $token = $this->issue();
+        [$otherTenantId] = $this->tenantWithMember();
+        DB::table('channels_pairings')->update(['tenant_id' => $otherTenantId]);
+
+        $this->assertFalse($this->links()->redeem($token, $this->callbackBody($token)));
+        $this->assertNull(Connection::query()->withoutGlobalScopes()->findOrFail($this->connectionId)->credentials);
+        $this->assertNull(DB::table('channels_pairings')->value('consumed_at'));
+    }
+
     public function test_the_flag_the_entitlement_and_the_permission_are_enforced(): void
     {
         $token = $this->issue();

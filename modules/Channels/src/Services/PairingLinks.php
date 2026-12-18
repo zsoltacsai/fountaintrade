@@ -12,6 +12,7 @@ use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Contracts\OutboundTargets;
 use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use SensitiveParameter;
@@ -31,6 +32,7 @@ final readonly class PairingLinks
         private ConnectorRegistry $registry,
         private OutboundTargets $urls,
         private ManagesTenantContext $tenants,
+        private TenantContext $tenantContext,
         private Connections $connections,
     ) {}
 
@@ -38,7 +40,7 @@ final readonly class PairingLinks
     {
         $this->gate->authorize(Connections::FLAG, Connections::MANAGE);
 
-        $connection = Connection::query()->find($connectionId) ?? throw InvalidChannelOperation::because('connection_not_found');
+        $connection = $this->load($this->tenantContext->currentTenantId(), $connectionId) ?? throw InvalidChannelOperation::because('connection_not_found');
         $connector = $this->registry->get($connection->connector);
 
         if (! $connector instanceof AuthorizeLinkConnector) {
@@ -60,7 +62,7 @@ final readonly class PairingLinks
         $expiresAt = CarbonImmutable::now()->addMinutes(self::LIFETIME_MINUTES);
 
         DB::transaction(function () use ($connection, $token, $expiresAt): void {
-            Connection::query()->lockForUpdate()->find($connection->id);
+            Connection::query()->where('tenant_id', $connection->tenant_id)->lockForUpdate()->find($connection->id);
 
             DB::table('channels_pairings')
                 ->where('tenant_id', $connection->tenant_id)
@@ -104,13 +106,13 @@ final readonly class PairingLinks
             return false;
         }
 
-        return (bool) $this->tenants->runAs((int) $pairing->tenant_id, fn (): bool => $this->consume((int) $pairing->id, (int) $pairing->connection_id, $payload));
+        return (bool) $this->tenants->runAs((int) $pairing->tenant_id, fn (): bool => $this->consume((int) $pairing->id, (int) $pairing->tenant_id, (int) $pairing->connection_id, $payload));
     }
 
     /**
      * @param  array<array-key, mixed>  $payload
      */
-    private function consume(int $pairingId, int $connectionId, array $payload): bool
+    private function consume(int $pairingId, int $tenantId, int $connectionId, array $payload): bool
     {
         try {
             $this->gate->assert(Connections::FLAG);
@@ -118,7 +120,7 @@ final readonly class PairingLinks
             return false;
         }
 
-        $connection = Connection::query()->find($connectionId);
+        $connection = $this->load($tenantId, $connectionId);
 
         if ($connection === null) {
             return false;
@@ -162,6 +164,11 @@ final readonly class PairingLinks
         } catch (InvalidChannelOperation) {
             return false;
         }
+    }
+
+    private function load(int $tenantId, int $connectionId): ?Connection
+    {
+        return Connection::query()->where('tenant_id', $tenantId)->whereKey($connectionId)->first();
     }
 
     private static function hash(#[SensitiveParameter] string $token): string
