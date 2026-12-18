@@ -12,6 +12,7 @@ use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Contracts\OutboundTargets;
 use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
+use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +41,7 @@ final readonly class PairingLinks
     {
         $this->gate->authorize(Connections::FLAG, Connections::MANAGE);
 
-        $connection = $this->load($this->tenantContext->currentTenantId(), $connectionId) ?? throw InvalidChannelOperation::because('connection_not_found');
+        $connection = $this->load($this->currentTenantId(), $connectionId) ?? throw InvalidChannelOperation::because('connection_not_found');
         $connector = $this->registry->get($connection->connector);
 
         if (! $connector instanceof AuthorizeLinkConnector) {
@@ -106,13 +107,13 @@ final readonly class PairingLinks
             return false;
         }
 
-        return (bool) $this->tenants->runAs((int) $pairing->tenant_id, fn (): bool => $this->consume((int) $pairing->id, (int) $pairing->tenant_id, (int) $pairing->connection_id, $payload));
+        return (bool) $this->tenants->runAs((int) $pairing->tenant_id, fn (): bool => $this->consume((int) $pairing->id, (string) $pairing->tenant_id, (int) $pairing->connection_id, $payload));
     }
 
     /**
      * @param  array<array-key, mixed>  $payload
      */
-    private function consume(int $pairingId, int $tenantId, int $connectionId, array $payload): bool
+    private function consume(int $pairingId, string $tenantId, int $connectionId, array $payload): bool
     {
         try {
             $this->gate->assert(Connections::FLAG);
@@ -166,7 +167,18 @@ final readonly class PairingLinks
         }
     }
 
-    private function load(int $tenantId, int $connectionId): ?Connection
+    private function currentTenantId(): string
+    {
+        $tenantId = $this->tenantContext->currentTenantId();
+
+        if ($tenantId === null || $tenantId === '') {
+            throw MissingTenantContext::forModel(Connection::class);
+        }
+
+        return $tenantId;
+    }
+
+    private function load(string $tenantId, int $connectionId): ?Connection
     {
         return Connection::query()->where('tenant_id', $tenantId)->whereKey($connectionId)->first();
     }
