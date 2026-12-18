@@ -99,6 +99,10 @@ return [
             'nav-credentials' => [
                 'manage' => 'Manage the tax authority technical user credentials',
             ],
+            'incoming-invoices' => [
+                'view' => 'View the invoices issued to the tenant that were fetched from the tax authority',
+                'sync' => 'Start the fetching of the incoming invoices from the tax authority',
+            ],
         ],
         'purchasing' => [
             'view' => 'View suppliers and goods receipts',

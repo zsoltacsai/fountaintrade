@@ -103,6 +103,8 @@ A modul elérése három feltételhez kötött: a `cash-management.sessions` fea
 | `invoicing.tax-reporting.view` | ✓ | ✓ | – | ✓ | az adóhatósági beküldés állapota, a hatósági üzenetek és az ellenőrzési export (a felület a saját számlázóval jön) |
 | `invoicing.own.manage` | ✓ | – | – | – | a saját számlázó aktiválása, számlatömb és arculat (a felület az OI1–OI5 szeletekkel jön; megerősített jelszóval) |
 | `invoicing.nav-credentials.manage` | ✓ | – | – | – | a NAV technikai felhasználó kulcsainak mentése, igazolása, cseréje és visszavonása (OI7; megerősített jelszóval és kétfaktoros belépéssel); az `invoicing.own.manage` ehhez nem elég |
+| `invoicing.incoming-invoices.view` | ✓ | ✓ | – | ✓ | a NAV-ból letöltött, a bérlőnek kiállított (bejövő) számlák listája, részletei és a szinkron állapota (OI21a; az `invoicing-hu.incoming-invoices` flag mögött) |
+| `invoicing.incoming-invoices.sync` | ✓ | ✓ | – | – | a bejövő számlák letöltésének kézi indítása (OI21a; az ütemezett szinkron jogosultságtól független, bérlői flaghez és csomaghoz kötött) |
 
 A `invoicing.invoices.issue` és `.send` jogot a `2026_12_26_110000_grant_invoice_issue_and_send_to_custom_roles` adatmigráció minden egyedi szerepkörnek megadja, amelyik ma `invoicing.invoices.manage` jogot tart, így aki a szétválasztás előtt kiállíthatott, utána is kiállíthat; a rendszerszerepkörök (Tulajdonos, Vezető) a modul `module.json` fájlja szerint kapják.
 

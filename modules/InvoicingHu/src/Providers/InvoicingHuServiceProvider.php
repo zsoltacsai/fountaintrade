@@ -12,12 +12,15 @@ use FountainTrade\InvoicingHu\Console\ImportExchangeRatesCommand;
 use FountainTrade\InvoicingHu\Console\MeasureNavCommand;
 use FountainTrade\InvoicingHu\Console\NavStatusCommand;
 use FountainTrade\InvoicingHu\Console\ProbeNavCommand;
+use FountainTrade\InvoicingHu\Console\PruneIncomingInvoicesCommand;
+use FountainTrade\InvoicingHu\Console\SyncIncomingInvoicesCommand;
 use FountainTrade\InvoicingHu\ExchangeRates\ExchangeRateImporter;
 use FountainTrade\InvoicingHu\ExchangeRates\ExchangeRateSettings;
 use FountainTrade\InvoicingHu\ExchangeRates\ForeignCurrencyRules;
 use FountainTrade\InvoicingHu\ExchangeRates\HungarianExchangeRateResolver;
 use FountainTrade\InvoicingHu\Keys\NavKeyManager;
 use FountainTrade\InvoicingHu\Lifecycle\ExchangeRateSettingPurger;
+use FountainTrade\InvoicingHu\Lifecycle\IncomingInvoicePurger;
 use FountainTrade\InvoicingHu\Lifecycle\NavPendingCredentialPurger;
 use FountainTrade\InvoicingHu\Nav\NavClient;
 use FountainTrade\InvoicingHu\Nav\NavSoftware;
@@ -53,7 +56,7 @@ final class InvoicingHuServiceProvider extends ServiceProvider
         $this->app->scoped(NavClient::class);
         $this->app->scoped(NavInvoiceReporter::class);
         $this->app->scoped(NavKeyManager::class);
-        $this->app->tag([NavPendingCredentialPurger::class, ExchangeRateSettingPurger::class], TenantDataPurger::TAG);
+        $this->app->tag([NavPendingCredentialPurger::class, ExchangeRateSettingPurger::class, IncomingInvoicePurger::class], TenantDataPurger::TAG);
 
         if (config('invoicing-hu.profile_enabled') === true) {
             $this->app->tag([self::PROFILE_BINDING], InvoiceCountryProfile::TAG);
@@ -67,14 +70,22 @@ final class InvoicingHuServiceProvider extends ServiceProvider
             Limit::perMinute(30)->by('ip:'.$request->ip()),
         ]);
 
+        RateLimiter::for('invoicing-hu-incoming-sync', static fn (Request $request): array => [
+            Limit::perMinute(3)->by('user:'.($request->user()?->getAuthIdentifier() ?? 'guest').'|'.$request->ip()),
+            Limit::perHour(12)->by('ip:'.$request->ip()),
+        ]);
+
         if ($this->app->runningInConsole()) {
-            $this->commands([ProbeNavCommand::class, MeasureNavCommand::class, NavStatusCommand::class, ImportExchangeRatesCommand::class]);
+            $this->commands([ProbeNavCommand::class, MeasureNavCommand::class, NavStatusCommand::class, ImportExchangeRatesCommand::class, SyncIncomingInvoicesCommand::class, PruneIncomingInvoicesCommand::class]);
         }
 
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             if (config('invoicing-hu.exchange_rates.import_enabled') === true) {
                 $schedule->command('ft:invoicing-hu:import-rates')->dailyAt('17:30')->timezone('Europe/Budapest')->withoutOverlapping()->onOneServer();
             }
+
+            $schedule->command(SyncIncomingInvoicesCommand::NAME)->dailyAt('03:30')->timezone('Europe/Budapest')->withoutOverlapping()->onOneServer();
+            $schedule->command(PruneIncomingInvoicesCommand::NAME)->dailyAt('04:30')->timezone('Europe/Budapest')->withoutOverlapping()->onOneServer();
         });
 
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');

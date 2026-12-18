@@ -99,6 +99,10 @@ return [
             'nav-credentials' => [
                 'manage' => 'Az adóhatósági műszaki felhasználó kulcsainak kezelése',
             ],
+            'incoming-invoices' => [
+                'view' => 'Az adóhatóságtól letöltött, a bérlőnek kiállított számlák megtekintése',
+                'sync' => 'A bejövő számlák letöltésének indítása az adóhatóságtól',
+            ],
         ],
         'purchasing' => [
             'view' => 'Beszállítók és áruátvételek megtekintése',
