@@ -1,0 +1,2 @@
+- Új `Contracts\ProductImageSource` (`temporaryUrl`, `open`), `ProductImageSize`, `ProductImageUrl`, `ProductImageFile`: a termékkép kiadása a csatornának méret szerint, rövid életű, aláírt, az S3 kulcsot nem felfedő címen vagy bájtfolyamként (Channels SZ8). Új, aláírt `GET /catalog/channel-images/{bérlő}/{termék}/{verzió}/{méret}` végpont; a lejárat a `catalog.images.channel_url_seconds` beállítással állítható.
+- Új `Contracts\ProductCategoryPaths` (`forProduct`, `forProducts`): a termék kategória-útvonala, tömegesen állandó lekérdezésszámmal.

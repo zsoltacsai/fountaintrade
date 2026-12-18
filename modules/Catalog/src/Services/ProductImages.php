@@ -109,6 +109,19 @@ final readonly class ProductImages
         return is_resource($stream) ? $stream : null;
     }
 
+    public function exists(Product $product, string $size): bool
+    {
+        if ($product->image_version === null || ! array_key_exists($size, self::sizes())) {
+            return false;
+        }
+
+        try {
+            return $this->disk()->exists(self::path($product->tenant_id, $product->id, $product->image_version, $size));
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     /**
      * @return array<string, int>
      */

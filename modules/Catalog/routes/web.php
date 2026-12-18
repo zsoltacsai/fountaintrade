@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use FountainTrade\Catalog\Http\Controllers\ChannelProductImageController;
 use FountainTrade\Catalog\Http\Controllers\ProductBarcodeController;
 use FountainTrade\Catalog\Http\Controllers\ProductBrandController;
 use FountainTrade\Catalog\Http\Controllers\ProductCategoryController;
@@ -11,6 +12,14 @@ use FountainTrade\Catalog\Http\Controllers\ProductLabelController;
 use FountainTrade\Catalog\Http\Controllers\ProductPriceHistoryController;
 use FountainTrade\Catalog\Http\Controllers\ProductVariantController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('catalog/channel-images/{tenant}/{product}/{version}/{size}', ChannelProductImageController::class)
+    ->middleware(['signed', 'throttle:300,1'])
+    ->whereNumber('tenant')
+    ->whereNumber('product')
+    ->where('version', '[a-f0-9]+')
+    ->where('size', 'thumb|medium|original')
+    ->name('catalog.channel-images.show');
 
 Route::middleware(['web', 'auth', 'verified', 'tenant', 'entitlement:catalog'])
     ->prefix('app/catalog')

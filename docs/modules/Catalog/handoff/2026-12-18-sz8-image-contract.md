@@ -1,0 +1,3 @@
+### 2026-12-18, Claude (Architekt-szelet), Catalog: képkiadó és kategória-útvonal szerződés (Channels SZ8)
+- Készült: `Contracts\ProductImageSource`, `ProductImageSize`, `ProductImageUrl`, `ProductImageFile`, `Contracts\ProductCategoryPaths`, aláírt `catalog.channel-images.show` végpont, `catalog.images.channel_url_seconds`; részletek: Termékkép G5 és Nyilvános szerződések a `details.md`-ben, a rendszerszintű bejegyzés: [`2026-12-18-catalog-sz8.md`](../../../handoff/entries/2026-12-18-catalog-sz8.md).
+- Kipróbálva: helyben semmi; a tesztek (`ProductImageSourceTest`, `ProductCategoryPathsTest`) a CI-ban futnak.
