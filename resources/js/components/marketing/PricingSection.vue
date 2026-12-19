@@ -17,7 +17,6 @@ import {
     focusRing,
     sectionIds,
 } from '@/components/marketing/marketing';
-import { Badge } from '@/components/ui/badge';
 import { useI18n } from '@/composables/useI18n';
 import { cn } from '@/lib/utils';
 import { register } from '@/routes';
@@ -64,12 +63,6 @@ const limitLabels = [
                     title="welcome.pricing.title"
                     subtitle="welcome.pricing.subtitle"
                 />
-                <Badge
-                    variant="warning"
-                    class="self-start px-3 py-1 text-sm lg:self-auto"
-                >
-                    {{ t('welcome.pricing.preliminary') }}
-                </Badge>
             </div>
 
             <div class="mt-10 flex flex-wrap items-center gap-3">

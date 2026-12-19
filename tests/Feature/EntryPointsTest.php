@@ -40,7 +40,7 @@ final class EntryPointsTest extends TestCase
 
     public function test_the_marketing_copy_avoids_claims_that_have_no_basis(): void
     {
-        $unfounded = '/Billingo|Számlázz|Stripe|GDPR|törzsvásárl|loyalty|kupon|ajándékutalv|coupon|gift|backup|mentés|visszaállít|14 nap|14-day/iu';
+        $unfounded = '/Billingo|Számlázz|Stripe|GDPR|törzsvásárl|loyalty|kupon|ajándékutalv|coupon|gift|backup|mentés|visszaállít|14 nap|14-day|próbaidő|30 nap|trial/iu';
 
         foreach (['hu', 'en'] as $locale) {
             $messages = json_decode((string) file_get_contents(lang_path($locale.'.json')), true, 512, JSON_THROW_ON_ERROR);
