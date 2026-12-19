@@ -22,8 +22,18 @@ type EnvironmentState = {
     last_attempt_at: string | null;
 };
 
+type ProductionApproval = {
+    platform_enabled: boolean;
+    approved: boolean;
+    approved_at: string | null;
+    legal_name: string;
+    tax_number: string | null;
+    open_work: number;
+};
+
 const props = defineProps<{
     environments: Record<'test' | 'production', EnvironmentState>;
+    production_approval: ProductionApproval;
 }>();
 
 const { t } = useI18n();
@@ -40,8 +50,25 @@ const form = useForm({
     current_password: '',
 });
 const confirmation = useForm({ current_password: '' });
+const approvalForm = useForm({ confirmation: '', current_password: '' });
+const approvalRevoke = useForm({ current_password: '' });
+const approvalBase = '/app/invoicing/hu/nav-keys/production-approval';
 const formatTime = (value: string): string => new Date(value).toLocaleString();
 const base = (): string => `/app/invoicing/hu/nav-keys/${environment.value}`;
+
+const approveProduction = (): void => {
+    approvalForm.post(approvalBase, {
+        preserveScroll: true,
+        onFinish: () => approvalForm.reset(),
+    });
+};
+
+const revokeApproval = (): void => {
+    approvalRevoke.post(`${approvalBase}/revoke`, {
+        preserveScroll: true,
+        onFinish: () => approvalRevoke.reset(),
+    });
+};
 
 const submit = (): void => {
     form.post(base(), {
@@ -134,6 +161,126 @@ const discardPending = (): void => {
             <p v-else-if="state.configured" class="text-sm">
                 {{ t('invoicing-hu::nav-keys.page.never_verified') }}
             </p>
+        </PageSection>
+
+        <PageSection class="grid gap-3" data-test="nav-production-approval">
+            <h2 class="text-base font-medium">
+                {{ t('invoicing-hu::nav-keys.approval.title') }}
+            </h2>
+            <p class="text-sm text-muted-foreground">
+                {{ t('invoicing-hu::nav-keys.approval.description') }}
+            </p>
+            <p
+                v-if="!props.production_approval.platform_enabled"
+                class="text-sm"
+            >
+                {{ t('invoicing-hu::nav-keys.approval.platform_disabled') }}
+            </p>
+            <template v-if="props.production_approval.approved">
+                <p v-if="props.production_approval.approved_at" class="text-sm">
+                    {{
+                        t('invoicing-hu::nav-keys.approval.approved_at', {
+                            time: formatTime(
+                                props.production_approval.approved_at,
+                            ),
+                        })
+                    }}
+                </p>
+                <p
+                    v-if="props.production_approval.open_work > 0"
+                    class="text-sm"
+                >
+                    {{
+                        t('invoicing-hu::nav-keys.approval.open_work', {
+                            count: props.production_approval.open_work,
+                        })
+                    }}
+                </p>
+                <p class="text-sm text-muted-foreground">
+                    {{
+                        t('invoicing-hu::nav-keys.approval.revoke_description')
+                    }}
+                </p>
+                <div class="grid gap-2">
+                    <Label for="nav-approval-revoke-password">{{
+                        t('invoicing-hu::nav-keys.page.current_password')
+                    }}</Label>
+                    <Input
+                        id="nav-approval-revoke-password"
+                        v-model="approvalRevoke.current_password"
+                        type="password"
+                        autocomplete="current-password"
+                    />
+                    <InputError
+                        :message="approvalRevoke.errors.current_password"
+                    />
+                    <InputError
+                        :message="
+                            (approvalRevoke.errors as Record<string, string>)
+                                .login
+                        "
+                    />
+                </div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="approvalRevoke.processing"
+                    @click="revokeApproval"
+                >
+                    {{ t('invoicing-hu::nav-keys.approval.revoke') }}
+                </Button>
+            </template>
+            <form
+                v-else-if="props.production_approval.platform_enabled"
+                class="grid gap-3"
+                @submit.prevent="approveProduction"
+            >
+                <p class="text-sm">
+                    {{ t('invoicing-hu::nav-keys.approval.not_approved') }}
+                </p>
+                <p class="text-sm text-muted-foreground">
+                    {{
+                        t('invoicing-hu::nav-keys.approval.confirmation_hint', {
+                            name: props.production_approval.legal_name,
+                            tax: props.production_approval.tax_number ?? '-',
+                        })
+                    }}
+                </p>
+                <div class="grid gap-2">
+                    <Label for="nav-approval-confirmation">{{
+                        t('invoicing-hu::nav-keys.approval.confirmation')
+                    }}</Label>
+                    <Input
+                        id="nav-approval-confirmation"
+                        v-model="approvalForm.confirmation"
+                        autocomplete="off"
+                    />
+                    <InputError :message="approvalForm.errors.confirmation" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="nav-approval-password">{{
+                        t('invoicing-hu::nav-keys.page.current_password')
+                    }}</Label>
+                    <Input
+                        id="nav-approval-password"
+                        v-model="approvalForm.current_password"
+                        type="password"
+                        autocomplete="current-password"
+                    />
+                    <InputError
+                        :message="approvalForm.errors.current_password"
+                    />
+                    <InputError
+                        :message="
+                            (approvalForm.errors as Record<string, string>)
+                                .login
+                        "
+                    />
+                </div>
+                <Button type="submit" :disabled="approvalForm.processing">
+                    {{ t('invoicing-hu::nav-keys.approval.submit') }}
+                </Button>
+            </form>
         </PageSection>
 
         <PageSection v-if="state.configured" class="grid gap-3">

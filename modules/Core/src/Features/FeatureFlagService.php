@@ -31,6 +31,7 @@ final class FeatureFlagService implements FeatureFlags, ManagesFeatureFlags
         private readonly ConnectionInterface $database,
         private readonly Dispatcher $events,
         private readonly LoggerInterface $logger,
+        private readonly ?FeatureChangeGuards $guards = null,
     ) {}
 
     public function active(string $flag, ?FeatureContext $context = null): bool
@@ -63,6 +64,10 @@ final class FeatureFlagService implements FeatureFlags, ManagesFeatureFlags
         $previous = $this->database->transaction(function () use ($flag, $scope, $enabled, $origin): ?bool {
             $previous = $this->values->find($flag, $scope, lock: true);
 
+            if (! $enabled && $previous === true) {
+                $this->guards?->assertMayDisable($flag, $scope);
+            }
+
             if ($previous !== $enabled) {
                 $this->values->store($flag, $scope, $enabled, $origin->actor, $origin->source);
             }
@@ -84,6 +89,10 @@ final class FeatureFlagService implements FeatureFlags, ManagesFeatureFlags
         $previous = $this->database->transaction(function () use ($flag, $scope): ?bool {
             $previous = $this->values->find($flag, $scope, lock: true);
 
+            if ($previous === true) {
+                $this->guards?->assertMayDisable($flag, $scope);
+            }
+
             if ($previous !== null) {
                 $this->values->delete($flag, $scope);
             }
@@ -104,6 +113,13 @@ final class FeatureFlagService implements FeatureFlags, ManagesFeatureFlags
     {
         $rows = $this->database->transaction(function () use ($flags): array {
             $rows = $this->values->rowsForFlags($flags);
+
+            foreach ($rows as $row) {
+                if ($row['enabled'] === true) {
+                    $this->guards?->assertMayDisable($row['flag'], $row['scope']);
+                }
+            }
+
             $this->values->deleteFlags($flags);
 
             return $rows;

@@ -22,6 +22,10 @@ final class NavKeyRefused extends RuntimeException
 
     public const string SOFTWARE_NOT_READY = 'software_not_ready';
 
+    public const string CONFIRMATION_MISMATCH = 'confirmation_mismatch';
+
+    public const string PRODUCTION_WORK_OPEN = 'production_work_open';
+
     private function __construct(public readonly string $reason)
     {
         parent::__construct('NAV key management refused: '.$reason);

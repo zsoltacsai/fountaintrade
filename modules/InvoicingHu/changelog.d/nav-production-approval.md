@@ -1,0 +1,1 @@
+- Bérlőnkénti éles használati jóváhagyás (`invoicinghu_nav_production_approvals`): jóváhagyás nélkül az éles NAV-környezet nem választható és a beküldés a teszthosztra megy; az `invoicing-hu.nav-production` flag nem kapcsolható ki éles nyitott tranzakció mellett.

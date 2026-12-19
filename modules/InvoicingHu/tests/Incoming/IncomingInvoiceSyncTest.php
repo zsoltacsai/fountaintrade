@@ -345,6 +345,7 @@ final class IncomingInvoiceSyncTest extends TestCase
 
         config(['invoicing.nav.software.id' => NavSoftwareIdentifier::PLACEHOLDER, 'invoicing-hu.nav.production_enabled' => true]);
         $this->enableFeature('invoicing-hu.nav-production', FeatureScope::tenant($tenantId));
+        DB::table('invoicinghu_nav_production_approvals')->insert(['tenant_id' => $tenantId, 'approved_at' => now(), 'confirmed_with' => 'tax_number', 'created_at' => now(), 'updated_at' => now()]);
 
         $this->assertRefused(IncomingSyncRefused::ENVIRONMENT_UNAVAILABLE, fn () => $this->app->make(IncomingInvoiceSync::class)->sync($tenantId, IncomingInvoiceSync::BY_COMMAND));
         Http::assertNothingSent();

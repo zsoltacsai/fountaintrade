@@ -1,0 +1,1 @@
+- Új `Country\OpenTaxReports` szerződés: a bérlő nem lezárt adatszolgáltatási sorainak száma.

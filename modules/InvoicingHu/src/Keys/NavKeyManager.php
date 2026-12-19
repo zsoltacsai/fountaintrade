@@ -50,6 +50,7 @@ final readonly class NavKeyManager
         private NavTechnicalUserSettingsDirectory $directory,
         private NavClient $client,
         private NavSoftware $software,
+        private NavProductionApprovals $approvals,
         private AuditLog $audit,
     ) {}
 
@@ -60,7 +61,7 @@ final readonly class NavKeyManager
      */
     public function status(User $actor): array
     {
-        $this->assertMayManage($actor);
+        $tenantId = $this->assertMayManage($actor);
 
         $statuses = [];
 
@@ -71,7 +72,7 @@ final readonly class NavKeyManager
             $configured = $this->directory->credentials($environment)?->configured() === true;
 
             $statuses[$environment->value] = new NavKeyStatus(
-                available: $this->environmentAvailable($environment),
+                available: $this->environmentAvailable($environment, $tenantId),
                 configured: $configured,
                 changedAt: $rotation?->changedAt,
                 verifiedAt: $configured ? $rotation?->verifiedAt : null,
@@ -282,7 +283,7 @@ final readonly class NavKeyManager
     {
         $tenantId = $this->assertMayManage($actor);
 
-        if (! $this->environmentAvailable($environment)) {
+        if (! $this->environmentAvailable($environment, $tenantId)) {
             throw NavKeyRefused::because(NavKeyRefused::UNAVAILABLE);
         }
 
@@ -309,9 +310,10 @@ final readonly class NavKeyManager
         }
     }
 
-    private function environmentAvailable(NavEnvironment $environment): bool
+    private function environmentAvailable(NavEnvironment $environment, int $tenantId): bool
     {
-        return $environment === NavEnvironment::Test || config('invoicing-hu.nav.production_enabled') === true;
+        return $environment === NavEnvironment::Test
+            || (config('invoicing-hu.nav.production_enabled') === true && $this->approvals->isApproved($tenantId));
     }
 
     /**

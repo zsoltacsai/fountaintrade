@@ -43,6 +43,7 @@ use FountainTrade\Core\Contracts\Countries\CountryRepository;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
 use FountainTrade\Core\Contracts\Entitlements\QuotaGate;
+use FountainTrade\Core\Contracts\Features\FeatureChangeGuard;
 use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Features\ManagesFeatureFlags;
@@ -111,6 +112,7 @@ use FountainTrade\Core\Events\TwoFactorLockedOut;
 use FountainTrade\Core\Events\TwoFactorRecoveryCodeUsed;
 use FountainTrade\Core\Events\TwoFactorReset;
 use FountainTrade\Core\Features\FeatureCatalog;
+use FountainTrade\Core\Features\FeatureChangeGuards;
 use FountainTrade\Core\Features\FeatureFlagService;
 use FountainTrade\Core\Features\FeatureValueRepository;
 use FountainTrade\Core\Http\Middleware\EnsureEntitled;
@@ -238,6 +240,7 @@ final class CoreServiceProvider extends ServiceProvider
             );
         });
 
+        $this->app->singleton(FeatureChangeGuards::class, fn (): FeatureChangeGuards => new FeatureChangeGuards(fn (): iterable => $this->app->tagged(FeatureChangeGuard::TAG)));
         $this->app->scoped(FeatureFlagService::class);
         $this->app->alias(FeatureFlagService::class, FeatureFlags::class);
         $this->app->alias(FeatureFlagService::class, ManagesFeatureFlags::class);
