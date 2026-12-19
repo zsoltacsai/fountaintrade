@@ -100,6 +100,8 @@ const createForm = useForm({
     image_template: '',
     only_in_stock: false,
     scope: 'all',
+    format: 'google_merchant',
+    default_brand: '',
 });
 
 const submit = () =>
@@ -363,6 +365,36 @@ const destroy = (profile: FeedProfile) => {
                 />
                 <p class="text-xs text-muted-foreground">
                     {{ t('channels-feeds::feeds.create.image_hint') }}
+                </p>
+            </div>
+            <div class="grid gap-2">
+                <Label for="feed-format">{{
+                    t('channels-feeds::feeds.create.format')
+                }}</Label>
+                <select
+                    id="feed-format"
+                    v-model="createForm.format"
+                    class="h-9 rounded-md border bg-transparent px-3 text-sm"
+                >
+                    <option value="google_merchant">
+                        {{ t('channels-feeds::feeds.format.google_merchant') }}
+                    </option>
+                    <option value="meta_csv">
+                        {{ t('channels-feeds::feeds.format.meta_csv') }}
+                    </option>
+                </select>
+            </div>
+            <div v-if="createForm.format === 'meta_csv'" class="grid gap-2">
+                <Label for="feed-brand">{{
+                    t('channels-feeds::feeds.create.default_brand')
+                }}</Label>
+                <Input
+                    id="feed-brand"
+                    v-model="createForm.default_brand"
+                    maxlength="100"
+                />
+                <p class="text-xs text-muted-foreground">
+                    {{ t('channels-feeds::feeds.create.default_brand_hint') }}
                 </p>
             </div>
             <div class="grid gap-2">

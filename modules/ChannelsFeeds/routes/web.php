@@ -8,8 +8,14 @@ use FountainTrade\ChannelsFeeds\Http\FeedSelectionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('feeds/channels/{token}.xml', FeedController::class)
+    ->defaults('extension', 'xml')
     ->middleware('throttle:channels-feeds')
     ->name('channels.feeds.show');
+
+Route::get('feeds/channels/{token}.csv', FeedController::class)
+    ->defaults('extension', 'csv')
+    ->middleware('throttle:channels-feeds')
+    ->name('channels.feeds.show_csv');
 
 Route::middleware(['web', 'feature:channels.feeds', 'auth', 'verified', 'tenant', 'entitlement:channels'])
     ->prefix('app/channels/feeds')

@@ -4,24 +4,15 @@ declare(strict_types=1);
 
 namespace FountainTrade\ChannelsFeeds\Services;
 
-use Carbon\CarbonImmutable;
-use FountainTrade\Catalog\Contracts\CatalogUnavailable;
-use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\ChannelsFeeds\Models\FeedProfile;
 use XMLWriter;
 
 final readonly class GoogleMerchantWriter
 {
-    public const int PAGE = 500;
-
-    public const int MAX_PAGES = 200;
-
     public const string NAMESPACE = 'http://base.google.com/ns/1.0';
 
     public function __construct(
-        private ProductCatalog $catalog,
-        private FeedStockLookup $stock,
-        private FeedItemFactory $items,
+        private FeedItemStream $stream,
     ) {}
 
     public function write(FeedProfile $profile): void
@@ -40,38 +31,12 @@ final readonly class GoogleMerchantWriter
         $xml->writeElement('language', $profile->locale);
         echo $xml->flush(true);
 
-        $rule = FeedSelectionRule::for($profile);
-        $since = CarbonImmutable::createFromTimestamp(0);
-        $afterId = null;
-
-        try {
-            for ($page = 0; $page < self::MAX_PAGES; $page++) {
-                $products = $this->catalog->changedSince($since, $afterId, self::PAGE);
-                $levels = $this->stock->inStock($products);
-
-                foreach ($products as $product) {
-                    if (! $rule->allows($product)) {
-                        continue;
-                    }
-
-                    $item = $this->items->make($profile, $product, $levels[$product->id] ?? false);
-
-                    if ($item !== null) {
-                        $this->writeItem($xml, $item);
-                    }
-                }
-
+        foreach ($this->stream->items($profile) as $item) {
+            if ($item === null) {
                 echo $xml->flush(true);
-                $last = end($products);
-
-                if (count($products) < self::PAGE || $last === false || $last->updatedAt === null) {
-                    break;
-                }
-
-                $since = $last->updatedAt;
-                $afterId = $last->id;
+            } else {
+                $this->writeItem($xml, $item);
             }
-        } catch (CatalogUnavailable) {
         }
 
         $xml->endElement();

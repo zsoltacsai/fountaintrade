@@ -10,6 +10,7 @@ return [
     'limit' => 'You can have up to :limit feeds.',
     'format' => [
         'google_merchant' => 'Google Merchant (RSS 2.0)',
+        'meta_csv' => 'Meta catalog (CSV)',
     ],
     'columns' => [
         'name' => 'Name',
@@ -33,6 +34,9 @@ return [
         'image_template' => 'Product image address',
         'image_hint' => 'Must start with https://. Use {sku} to point to a different image per product.',
         'only_in_stock' => 'Only products in stock',
+        'format' => 'Feed format',
+        'default_brand' => 'Default brand',
+        'default_brand_hint' => 'Meta needs a brand or a barcode for every product. The brand is written to every row; leave it empty only if all your products have a barcode.',
         'scope' => 'Which products go into the feed',
         'submit' => 'Create feed',
     ],
@@ -87,6 +91,7 @@ return [
             'wrong_currency' => 'The price currency differs from the feed currency',
             'bad_price' => 'The price is zero or negative',
             'out_of_stock' => 'Out of stock (this feed only lists products in stock)',
+            'meta_needs_brand_or_gtin' => 'No brand and no barcode: Meta needs one of them (set a default brand on the feed or add a barcode)',
             'no_name' => 'The product name is missing',
         ],
         'warning_labels' => [
@@ -137,6 +142,8 @@ return [
         'invalid_template' => 'The addresses must start with https://, must not contain spaces, and the product page address must contain {sku}.',
         'name_taken' => 'A feed with this name already exists.',
         'profile_limit_reached' => 'The feed limit is reached; delete one first.',
+        'invalid_format' => 'Choose Google Merchant or Meta catalog.',
+        'invalid_brand' => 'Give a brand of at most 100 characters.',
         'invalid_scope' => 'Choose whether all products or only selected products go into the feed.',
         'invalid_category' => 'One of the chosen categories does not exist.',
         'invalid_selection' => 'Select between 1 and 500 products.',

@@ -11,7 +11,7 @@ A `channels-feeds` modul a bérlő katalógusából kimenő termékfeedet állí
 ## Profil és URL
 
 - Egy profil (`channels_feed_profiles`, bérlőnként legfeljebb 10): név, formátum, nyelv (`hu`/`en`: a csatorna címkéi), pénznem (csak ilyen pénznemű ár kerül be), termék-hivatkozás sablon (`https://…{sku}…`, kötelező a `{sku}`), kép-hivatkozás sablon, „csak raktáron lévők", engedélyezett-e.
-- URL: `GET /feeds/channels/{token}.xml`, a token 24 véletlen bájt (48 hex). **Csak a hash tárolódik**; az URL egyszer látható (létrehozás, forgatás). Forgatáskor a régi URL azonnal 404.
+- URL: `GET /feeds/channels/{token}.xml` (Meta CSV profilnál `.csv`, lásd lent), a token 24 véletlen bájt (48 hex). **Csak a hash tárolódik**; az URL egyszer látható (létrehozás, forgatás). Forgatáskor a régi URL azonnal 404.
 - Minden hiba azonos 404 JSON: ismeretlen vagy hibás alakú token, letiltott profil, kikapcsolt flag, a `channels` modul nélküli bérlő. Sebességkorlát: IP-nként 120/perc, tokenenként 30/perc.
 - A kiszolgálás a profil bérlőjének környezetében fut; az idegen bérlő termékei nem kerülhetnek a feedbe (negatív teszt).
 
@@ -46,3 +46,11 @@ Nem aktív vagy archivált; üres vagy 50 karakternél hosszabb SKU; nincs brutt
 - A terméklista soronként mutatja az okokat és a figyelmeztetést (hu/en, javítási tanáccsal). A `?problems=1` szűrő csak a kijelölt, de kizárt vagy figyelmeztetéses termékeket listázza (kurzoros lapozással, kérésenként legfeljebb 2000 termék átnézésével).
 - A számláló pontos (`in_feed`, `left_out`, `problems`, `warnings`), ha az aktív termékek száma legfeljebb 20 000; efölött a korábbi becslés marad, és a `problems` / `warnings` `null` (a felület nem mutatja).
 - A képhiány nincs termékenként ellenőrizve: a képcím a profil sablonjából jön (`{sku}`), tehát minden termék kap képcímet; hogy a kép létezik-e, nem ismert.
+
+## Meta katalógus (CSV) formátum (F4)
+
+- A profilnak `format`-ja van: `google_merchant` (alapértelmezett, `.xml`) vagy `meta_csv` (`.csv`). A cím a formátumnak megfelelő kiterjesztéssel jön létre és forgatáskor is megmarad; a cím csak a saját kiterjesztésével érvényes (a másikkal 404). Útvonalak: `GET /feeds/channels/{token}.xml` (`channels.feeds.show`) és `GET /feeds/channels/{token}.csv` (`channels.feeds.show_csv`), azonos sebességkorlát.
+- A `MetaCsvWriter` UTF-8 (BOM-mal), CRLF sorvégű, minden mezőt idézőjelezett CSV-t streamel: `id, title, description, availability` (`in stock` / `out of stock`), `condition` (`new`), `price` (`összeg PÉNZNEM`), `link`, `image_link`, `brand`, `gtin`. A kijelölési szabály, a lapozás és a készlet ugyanaz, mint az XML-nél (`FeedItemStream`).
+- Márka: a profil `default_brand` mezője (legfeljebb 100 karakter) minden sorba bekerül; a Catalog szerződés nem ad márkanevet. Ha nincs alapértelmezett márka, a GTIN nélküli termék a `meta_needs_brand_or_gtin` kizáró okkal kimarad (a hibalista ezt magyarázza).
+- Forrás: a Meta nyilvános katalógus-referenciája (kötelező: id, title, description, availability, condition, price, link, image_link, és márka vagy GTIN/MPN). A feed Metánál való elfogadása nincs kipróbálva; a termékkategória (`google_product_category`) nincs a feedben, bizonyos kategóriákhoz a Meta kéri.
+- Az Árgép formátum a hivatalos specifikáció hiányában nem épült (várakozó tétel).

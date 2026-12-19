@@ -14,6 +14,15 @@ final readonly class FeedProfiles
 {
     public const string FORMAT_GOOGLE_MERCHANT = 'google_merchant';
 
+    public const string FORMAT_META_CSV = 'meta_csv';
+
+    public const array EXTENSIONS = [
+        self::FORMAT_GOOGLE_MERCHANT => 'xml',
+        self::FORMAT_META_CSV => 'csv',
+    ];
+
+    public const int BRAND_LIMIT = 100;
+
     public const int LIMIT = 10;
 
     public const int NAME_LIMIT = 120;
@@ -46,6 +55,7 @@ final readonly class FeedProfiles
                 $profile->only_in_stock,
                 $profile->enabled,
                 $profile->scope,
+                $profile->default_brand,
                 $profile->token_rotated_at,
             ))
             ->all());
@@ -54,13 +64,23 @@ final readonly class FeedProfiles
     /**
      * @throws InvalidFeedOperation
      */
-    public function create(string $name, string $locale, string $currencyCode, string $linkTemplate, string $imageTemplate, bool $onlyInStock = false, string $scope = FeedProfile::SCOPE_ALL): FeedProfileCreated
+    public function create(string $name, string $locale, string $currencyCode, string $linkTemplate, string $imageTemplate, bool $onlyInStock = false, string $scope = FeedProfile::SCOPE_ALL, string $format = self::FORMAT_GOOGLE_MERCHANT, ?string $defaultBrand = null): FeedProfileCreated
     {
         $tenantId = $this->gate->authorize(FeedGate::MANAGE);
 
         $name = trim($name);
         $currencyCode = strtoupper(trim($currencyCode));
         $this->validate($name, $locale, $currencyCode, $linkTemplate, $imageTemplate);
+
+        if (! array_key_exists($format, self::EXTENSIONS)) {
+            throw InvalidFeedOperation::because('invalid_format');
+        }
+
+        $brand = $defaultBrand === null ? null : FeedText::clean($defaultBrand, self::BRAND_LIMIT);
+
+        if ($defaultBrand !== null && trim($defaultBrand) !== '' && ($brand === '' || mb_strlen(trim($defaultBrand)) > self::BRAND_LIMIT)) {
+            throw InvalidFeedOperation::because('invalid_brand');
+        }
 
         if (! in_array($scope, [FeedProfile::SCOPE_ALL, FeedProfile::SCOPE_SELECTED], true)) {
             throw InvalidFeedOperation::because('invalid_scope');
@@ -79,11 +99,12 @@ final readonly class FeedProfiles
         $profile = FeedProfile::query()->create([
             'tenant_id' => $tenantId,
             'name' => $name,
-            'format' => self::FORMAT_GOOGLE_MERCHANT,
+            'format' => $format,
             'locale' => $locale,
             'currency_code' => $currencyCode,
             'link_template' => $linkTemplate,
             'image_template' => $imageTemplate,
+            'default_brand' => $brand === '' ? null : $brand,
             'only_in_stock' => $onlyInStock,
             'scope' => $scope,
             'enabled' => true,
@@ -93,7 +114,7 @@ final readonly class FeedProfiles
 
         $this->record('created', $profile);
 
-        return new FeedProfileCreated($profile->id, $this->urlFor($token));
+        return new FeedProfileCreated($profile->id, $this->urlFor($token, $format));
     }
 
     /**
@@ -108,7 +129,7 @@ final readonly class FeedProfiles
         $profile->forceFill(['token_hash' => hash('sha256', $token), 'token_rotated_at' => now()])->save();
         $this->record('rotated', $profile);
 
-        return new FeedProfileCreated($profile->id, $this->urlFor($token));
+        return new FeedProfileCreated($profile->id, $this->urlFor($token, $profile->format));
     }
 
     /**
@@ -152,9 +173,9 @@ final readonly class FeedProfiles
         return bin2hex(random_bytes(self::TOKEN_BYTES));
     }
 
-    private function urlFor(string $token): string
+    private function urlFor(string $token, string $format): string
     {
-        return route('channels.feeds.show', ['token' => $token]);
+        return route($format === self::FORMAT_META_CSV ? 'channels.feeds.show_csv' : 'channels.feeds.show', ['token' => $token]);
     }
 
     private function validate(string $name, string $locale, string $currencyCode, string $linkTemplate, string $imageTemplate): void
