@@ -73,6 +73,7 @@ final class FeatureChangeGuardTest extends TestCase
         $this->assertTrue($this->flags()->set('core.alpha', FeatureScope::tenant('1'), true, $this->origin));
         $this->assertTrue($this->flags()->set('core.beta', FeatureScope::tenant('1'), false, $this->origin));
         $this->assertFalse($this->flags()->set('core.beta', FeatureScope::tenant('1'), false, $this->origin));
+        $this->assertTrue($this->flags()->forget('core.beta', FeatureScope::tenant('1'), $this->origin));
         $this->assertFalse($this->flags()->forget('core.beta', FeatureScope::tenant('1'), $this->origin));
         $this->assertSame(0, $this->flags()->purge(['core.beta'], $this->origin));
     }
