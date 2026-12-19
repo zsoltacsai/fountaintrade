@@ -23,7 +23,7 @@ final class AiModuleTest extends TestCase
 
         $this->assertSame($this->manifestFile('module.json')['version'], $module->version);
         $this->assertSame([AiServiceProvider::class], $module->providers);
-        $this->assertSame(['core', 'catalog', 'inventory', 'pos'], array_keys($module->requires));
+        $this->assertSame(['core', 'catalog', 'customers', 'inventory', 'pos'], array_keys($module->requires));
         $this->assertSame(realpath(dirname(__DIR__)), realpath($module->path));
     }
 
@@ -56,7 +56,7 @@ final class AiModuleTest extends TestCase
 
         $this->assertSame($registry, $this->app->make(ToolRegistry::class));
         $this->assertCount(count(BuiltInTools::all()), $registry->names());
-        $this->assertSame(['get_product', 'get_stock_levels', 'list_low_stock', 'sales_summary', 'search_products'], $registry->names());
+        $this->assertSame(['get_product', 'get_stock_levels', 'list_low_stock', 'sales_summary', 'search_customers', 'search_products'], $registry->names());
         $this->assertInstanceOf(ToolRunner::class, $this->app->make(ToolRunner::class));
     }
 
