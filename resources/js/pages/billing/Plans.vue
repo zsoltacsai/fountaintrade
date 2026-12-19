@@ -22,6 +22,10 @@ type CatalogItem = {
     yearly: MoneyValue;
 };
 
+type CatalogAddon = CatalogItem & {
+    eligible_plans: string[] | null;
+};
+
 type QuoteLine = {
     type: string;
     slug: string;
@@ -40,6 +44,7 @@ const props = defineProps<{
     can_change: boolean;
     currency: string | null;
     plans: CatalogItem[];
+    addons?: CatalogAddon[];
 }>();
 
 const { t, locale, formatCurrency } = useI18n();
@@ -48,6 +53,17 @@ const cycle = ref<Cycle>('monthly');
 const plan = ref<string>(props.plans[0]?.slug ?? '');
 const quote = ref<Quote | null>(null);
 const failed = ref(false);
+const selectedAddons = ref<string[]>([]);
+
+const availableAddons = computed(() =>
+    props.can_change
+        ? []
+        : (props.addons ?? []).filter(
+              (addon) =>
+                  addon.eligible_plans === null ||
+                  addon.eligible_plans.includes(plan.value),
+          ),
+);
 
 const http = useHttp<{ plan: string; addons: string[]; cycle: Cycle }, Quote>({
     plan: plan.value,
@@ -89,7 +105,7 @@ function subscribe(): void {
     checkoutForm
         .transform(() => ({
             plan: plan.value,
-            addons: [],
+            addons: selectedAddons.value,
             cycle: cycle.value,
         }))
         .post(checkoutStore.url());
@@ -97,15 +113,15 @@ function subscribe(): void {
 
 const requestId = ref(0);
 
-function name(item: CatalogItem): string {
+function name(item: CatalogItem | CatalogAddon): string {
     return locale.value === 'hu' ? item.name_hu : item.name_en;
 }
 
-function description(item: CatalogItem): string {
+function description(item: CatalogItem | CatalogAddon): string {
     return locale.value === 'hu' ? item.description_hu : item.description_en;
 }
 
-function price(item: CatalogItem): string {
+function price(item: CatalogItem | CatalogAddon): string {
     return formatCurrency(
         cycle.value === 'monthly' ? item.monthly : item.yearly,
     );
@@ -124,7 +140,7 @@ async function refresh(): Promise<void> {
 
     const current = ++requestId.value;
     http.plan = plan.value;
-    http.addons = [];
+    http.addons = selectedAddons.value;
     http.cycle = cycle.value;
 
     try {
@@ -142,7 +158,13 @@ async function refresh(): Promise<void> {
     }
 }
 
-watch([plan, cycle], refresh, { immediate: true });
+watch(plan, () => {
+    selectedAddons.value = selectedAddons.value.filter((slug) =>
+        availableAddons.value.some((addon) => addon.slug === slug),
+    );
+});
+
+watch([plan, cycle, selectedAddons], refresh, { immediate: true });
 </script>
 
 <template>
@@ -213,6 +235,34 @@ watch([plan, cycle], refresh, { immediate: true });
                     </span>
                     <span v-if="plan === item.slug" class="text-xs">
                         {{ t('billing::prices.plans.selected') }}
+                    </span>
+                </label>
+            </fieldset>
+
+            <fieldset
+                v-if="availableAddons.length > 0"
+                class="flex flex-col gap-2"
+            >
+                <legend class="text-sm font-medium">
+                    {{ t('billing::prices.plans.addons') }}
+                </legend>
+                <label
+                    v-for="addon in availableAddons"
+                    :key="addon.slug"
+                    class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm has-[:checked]:border-foreground has-[:focus-visible]:ring-2"
+                >
+                    <input
+                        v-model="selectedAddons"
+                        type="checkbox"
+                        :value="addon.slug"
+                        class="mt-1"
+                    />
+                    <span class="flex flex-col gap-0.5">
+                        <span class="font-medium">{{ name(addon) }}</span>
+                        <span class="text-muted-foreground">
+                            {{ description(addon) }}
+                        </span>
+                        <span>{{ price(addon) }} {{ suffix }}</span>
                     </span>
                 </label>
             </fieldset>

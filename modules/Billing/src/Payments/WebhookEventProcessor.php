@@ -92,7 +92,7 @@ final readonly class WebhookEventProcessor
 
         $status = match (true) {
             in_array($result, ['not_linked', 'session_mismatch'], true) => WebhookEvent::IGNORED,
-            in_array($result, ['plan_mismatch', 'amount_mismatch', DuplicateSubscriptionAlerts::CODE], true) => WebhookEvent::FAILED,
+            in_array($result, ['plan_mismatch', 'addons_mismatch', 'amount_mismatch', DuplicateSubscriptionAlerts::CODE], true) => WebhookEvent::FAILED,
             default => WebhookEvent::PROCESSED,
         };
 
@@ -158,7 +158,7 @@ final readonly class WebhookEventProcessor
         $subscription = $result === 'session_mismatch' ? null : $this->billedSubscription($provider, $state);
 
         if ($subscription instanceof Subscription) {
-            $this->invoices->recordPaid($subscription, $provider, $state, in_array($result, ['plan_mismatch', 'amount_mismatch'], true) ? $result : null);
+            $this->invoices->recordPaid($subscription, $provider, $state, in_array($result, ['plan_mismatch', 'addons_mismatch', 'amount_mismatch'], true) ? $result : null);
 
             return;
         }
@@ -257,7 +257,7 @@ final readonly class WebhookEventProcessor
         }
 
         if (! $isPaidActive) {
-            $this->activate($tenantId, $subscription, $state->planSlug, $source);
+            $this->activate($tenantId, $subscription, $state->planSlug, $source, $session instanceof CheckoutSession ? $this->normalizedAddons($session->addons ?? []) : []);
         }
 
         $subscription = Subscription::withoutTenantScope()->where('tenant_id', $tenantId)->firstOrFail();
@@ -272,6 +272,10 @@ final readonly class WebhookEventProcessor
     {
         if ($state->planSlug !== $session->plan_slug) {
             return 'plan_mismatch';
+        }
+
+        if ($state->addons !== $this->normalizedAddons($session->addons ?? [])) {
+            return 'addons_mismatch';
         }
 
         if ($state->amountMinor !== $session->amount_minor
@@ -300,6 +304,8 @@ final readonly class WebhookEventProcessor
                 'event_id' => $event->provider_event_id,
                 'expected_plan' => $session->plan_slug,
                 'provider_plan' => $state->planSlug,
+                'expected_addons' => implode(',', $this->normalizedAddons($session->addons ?? [])),
+                'provider_addons' => implode(',', $state->addons),
                 'expected_amount_minor' => $session->amount_minor,
                 'provider_amount_minor' => $state->amountMinor,
                 'expected_currency' => $session->currency,
@@ -310,7 +316,22 @@ final readonly class WebhookEventProcessor
         ));
     }
 
-    private function activate(int $tenantId, ?Subscription $subscription, string $planSlug, string $source): void
+    /**
+     * @param  list<string>  $addons
+     * @return list<string>
+     */
+    private function normalizedAddons(array $addons): array
+    {
+        $normalized = array_values(array_unique(array_filter($addons, is_string(...))));
+        sort($normalized);
+
+        return $normalized;
+    }
+
+    /**
+     * @param  list<string>  $addons
+     */
+    private function activate(int $tenantId, ?Subscription $subscription, string $planSlug, string $source, array $addons): void
     {
         if ($subscription instanceof Subscription
             && $subscription->billing_mode === BillingMode::Paid
@@ -321,7 +342,7 @@ final readonly class WebhookEventProcessor
         }
 
         try {
-            $this->manager->activatePaid($tenantId, $planSlug, $source);
+            $this->manager->activatePaid($tenantId, $planSlug, $source, $addons);
         } catch (InvalidSubscriptionTransition $exception) {
             $current = Subscription::withoutTenantScope()->where('tenant_id', $tenantId)->first();
 

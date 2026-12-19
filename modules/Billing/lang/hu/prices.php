@@ -18,6 +18,7 @@ return [
         'unavailable_description' => 'Jelenleg nincs aktív árlista. Próbáld meg később.',
         'unavailable_quote' => 'Ehhez a kiválasztáshoz nem számítható végösszeg.',
         'pick' => 'Csomag kiválasztása',
+        'addons' => 'Kiegészítők (a végösszeg része, a csomaggal együtt számlázva)',
         'selected' => 'Kiválasztva',
         'no_checkout' => 'A csomagváltás és a fizetés még nem érhető el; ez az oldal csak a végösszeget mutatja.',
     ],

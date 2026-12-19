@@ -50,6 +50,12 @@ final class StripePaymentProvider implements PaymentProvider
     public function createCheckout(CheckoutIntent $intent): CheckoutRedirect
     {
         $currency = strtolower($intent->currency);
+        $addons = $intent->addons;
+        $subscriptionMetadata = ['client_reference' => $intent->clientReference, 'plan' => $intent->planSlug];
+
+        if ($addons !== []) {
+            $subscriptionMetadata['addons'] = implode(',', $addons);
+        }
 
         $payload = [
             'mode' => 'subscription',
@@ -62,11 +68,11 @@ final class StripePaymentProvider implements PaymentProvider
                     'currency' => $currency,
                     'unit_amount' => ProviderMoney::stripeAmount($intent->amountMinor, $intent->currency),
                     'recurring' => ['interval' => $intent->cycle === BillingCycle::Yearly ? 'year' : 'month'],
-                    'product_data' => ['name' => 'Vendolum '.$intent->planSlug],
+                    'product_data' => ['name' => 'Vendolum '.$intent->planSlug.($addons === [] ? '' : ' + '.implode(', ', $addons))],
                 ],
             ]],
             'metadata' => ['client_reference' => $intent->clientReference, 'plan' => $intent->planSlug],
-            'subscription_data' => ['metadata' => ['client_reference' => $intent->clientReference, 'plan' => $intent->planSlug]],
+            'subscription_data' => ['metadata' => $subscriptionMetadata],
         ];
 
         $body = $this->send('post', '/v1/checkout/sessions', $payload, $intent->operationKey);
@@ -351,7 +357,26 @@ final class StripePaymentProvider implements PaymentProvider
                 default => null,
             },
             is_string($customer) && $customer !== '' ? $customer : null,
+            $this->addonsFrom($metadata['addons'] ?? null),
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function addonsFrom(mixed $value): array
+    {
+        if (! is_string($value) || $value === '') {
+            return [];
+        }
+
+        $slugs = array_values(array_unique(array_filter(
+            explode(',', $value),
+            static fn (string $slug): bool => preg_match('/^[a-z0-9-]{1,64}$/', $slug) === 1,
+        )));
+        sort($slugs);
+
+        return $slugs;
     }
 
     /**

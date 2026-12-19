@@ -15,6 +15,8 @@ use FountainTrade\Billing\Guarantee\TenantPriceQuoter;
 use FountainTrade\Billing\Models\CheckoutSession;
 use FountainTrade\Billing\Models\PlatformSetting;
 use FountainTrade\Billing\Subscriptions\PlatformBillingQueries;
+use FountainTrade\Core\Contracts\Features\FeatureContext;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -27,6 +29,8 @@ use Throwable;
 
 final readonly class CheckoutStarter
 {
+    public const string ADDONS_FLAG = 'billing.addon-checkout';
+
     public function __construct(
         private CheckoutGate $gate,
         private PublicPriceCatalog $catalog,
@@ -37,6 +41,7 @@ final readonly class CheckoutStarter
         private DatabaseManager $database,
         private Dispatcher $events,
         private LoggerInterface $logger,
+        private FeatureFlags $features,
     ) {}
 
     /**
@@ -54,7 +59,10 @@ final readonly class CheckoutStarter
         string $successUrl,
         string $cancelUrl,
     ): string {
-        if ($addons !== []) {
+        $addons = array_values(array_unique($addons));
+        sort($addons);
+
+        if ($addons !== [] && ! $this->features->active(self::ADDONS_FLAG, FeatureContext::platform())) {
             throw CheckoutNotAllowed::because('addons_unavailable');
         }
 

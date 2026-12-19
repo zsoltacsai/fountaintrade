@@ -8,6 +8,9 @@ use Carbon\CarbonImmutable;
 
 final readonly class SubscriptionData
 {
+    /**
+     * @param  list<string>  $addons
+     */
     public function __construct(
         public string $publicId,
         public int $tenantId,
@@ -19,5 +22,6 @@ final readonly class SubscriptionData
         public ?CarbonImmutable $trialEndsAt = null,
         public ?CarbonImmutable $graceEndsAt = null,
         public ?CarbonImmutable $readOnlySince = null,
+        public array $addons = [],
     ) {}
 }

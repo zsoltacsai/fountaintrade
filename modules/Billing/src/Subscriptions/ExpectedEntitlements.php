@@ -16,7 +16,7 @@ final class ExpectedEntitlements
         }
 
         return match ($subscription->status) {
-            SubscriptionStatus::Active, SubscriptionStatus::Trialing, SubscriptionStatus::PastDue => EntitlementState::of($subscription->planSlug, []),
+            SubscriptionStatus::Active, SubscriptionStatus::Trialing, SubscriptionStatus::PastDue => EntitlementState::of($subscription->planSlug, $subscription->addons),
             SubscriptionStatus::Suspended, SubscriptionStatus::Canceled => null,
         };
     }

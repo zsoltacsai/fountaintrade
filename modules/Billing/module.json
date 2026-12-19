@@ -53,6 +53,10 @@
         "billing.referrals": {
             "description": "Referral links, attribution and qualification of referred workspaces. Rewards are recorded as pending; they need the owner's and legal sign-off before they are applied.",
             "since": "2.0.0"
+        },
+        "billing.addon-checkout": {
+            "description": "Purchase add-ons together with the plan at checkout. The add-ons are charged in the one subscription price and enabled on activation.",
+            "since": "2.0.0"
         }
     },
     "providers": [
