@@ -62,7 +62,7 @@ final readonly class CompanyDetailsStep implements OnboardingStep
         return null;
     }
 
-    public function settingsRoute(): ?string
+    public function settingsRoute(): string
     {
         return 'core.tenant-settings.show';
     }

@@ -67,7 +67,7 @@ final readonly class RegionStep implements OnboardingStep
         return null;
     }
 
-    public function settingsRoute(): ?string
+    public function settingsRoute(): string
     {
         return 'core.default-country.show';
     }
@@ -81,7 +81,7 @@ final readonly class RegionStep implements OnboardingStep
     {
         $tenantId = $this->tenantContext->currentTenantId();
         $tenant = $tenantId === null ? null : Tenant::query()->find($tenantId);
-        $configured = ($tenant?->settings ?? [])[TenantDefaultCountry::SETTING] ?? null;
+        $configured = $tenant === null ? null : ($tenant->settings[TenantDefaultCountry::SETTING] ?? null);
 
         return [
             'company_country' => $tenant?->country_code,

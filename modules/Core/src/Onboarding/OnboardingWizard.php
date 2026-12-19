@@ -180,7 +180,7 @@ final readonly class OnboardingWizard
             'key' => $step->key(),
             'title' => $step->title(),
             'description' => $step->description(),
-            'status' => ($state?->status ?? OnboardingStatus::Pending)->value,
+            'status' => ($state->status ?? OnboardingStatus::Pending)->value,
             'can_apply' => Gate::allows($step->permission()),
             'settings_url' => $route !== null && Route::has($route) ? route($route) : null,
             'current' => $step->current(),
