@@ -164,6 +164,11 @@ A `StripePaymentProvider` (`billing.payment_provider=stripe`) a `PaymentProvider
 - **Tulajdonosi előfeltételek (nem kód):** az ÁSZF árváltoztatási záradéka, a Resend feladó-domain DNS (SPF/DKIM/DMARC) és az éles Resend-kulcs ([`docs/operations/email.md`](../../operations/email.md)).
 - **Kipróbálva:** csak Fake adapterrel és mockolt HTTP-vel (`PriceChangeTest`, `StripePaymentProviderTest`, CI). Valódi Stripe-fiókon nem (S4): az `proration_behavior=none` csere a megvalósításban a következő számlán az új összeget adja-e.
 
+## Értesítések nyelve (2026-12-19)
+
+- A `NoticeSender` minden Tulajdonosnak a saját nyelvén küld: `User::preferredLocale()`, ennek hiányában a munkaterület nyelve (`LocaleResolver::forTenant`: a `settings.locale`, majd az ország alapnyelve); ha egyik sincs, a kérés nyelve marad. A kérés nyelve nem változik a küldés után.
+- A `BillingNotice` a behelyettesítendő értékeket nyelvfüggően is fogadja: a `Closure(string $locale): string` értéket a küldéskor érvényes (a címzetthez állított) nyelvvel hívja. Az árváltozás-értesítő így a csomag nevét és a pénzösszegeket is a címzett nyelvén adja (`PriceChangeNotifier`); a többi értesítő szövege eddig is a kulcsokból, a címzett nyelvén készül.
+
 ## B11 (2026-12-13): árgarancia és ajánlói program (előkészítés, flag mögött)
 
 - **Mi van benne:** három új tábla (expand, a meglévők változatlanok): `billing_price_locks` (bérlői, egy bérlőre egy sor: `price_version`, `currency`, `locked_until`, `source` = `early_customer` / `admin`, feloldás ideje és oka), `billing_referral_links` (bérlőnként egy kisbetűs, 12 karakteres kód), `billing_referrals` (egy ajánlott bérlőhöz egy sor: `attributed` → `qualified` / `review` / `rejected`, jutalom-állapot `none` / `pending`). `PriceLockManager` (zár kiadása és feloldása, érvényesség), `TenantPriceQuoter` (a bérlőnek szóló ajánlat a zárolt árverzióból, ha a zár él és a deviza egyezik; különben az aktív verzióból), `ReferralProgram` (link, hozzárendelés, minősítés). Az ajánlat-számítást a Csomagok oldal kártyái és `quote` végpontja, a Checkout-indítás és a csomagváltás (`SubscriptionChanges`) is a `TenantPriceQuoter`-en át végzi. A zár (D22) **csak a fizetett csomag árára** vonatkozik: a zárolt árverzióból csak a zár csomagjának sora jön, a kiegészítők és minden más csomag az aktuális árjegyzékből.
@@ -320,7 +325,7 @@ Mindkét migráció új tábla (expand), nincs contract-lépés; a számviteli m
 
 - B7+: valódi fizetési szolgáltató (a választás tulajdonosi döntés: Stripe/SimplePay/Barion), Checkout (a `PaymentProvider` bővítése: ügyfél, ár, Checkout, portál; a `none` bérlő előfizetés-sora), platform számla, csomag-/ciklusváltás, százalékos/fix kupon, ajánlói program.
 - A POS offline szinkron 72 órás kivétele csak olvasható módban (SZ1 része): a POS offline szinkron végpontjával együtt.
-- Címzett-nyelv: az értesítések a Tulajdonos saját nyelvén (ma a küldéskor érvényes nyelven készülnek, a többi Billing-értesítéssel és az S2 árváltozás-értesítéssel együtt); az automatikus drift-javítás (`ReconcileEntitlements`, a `billing.enforcement` mögött).
+- Az értesítések a Tulajdonos saját nyelvén (a címzett-nyelv megoldva: lásd az „Értesítések nyelve” szakaszt); az automatikus drift-javítás (`ReconcileEntitlements`, a `billing.enforcement` mögött).
 - A Vue-oldalak és a billing-hivatkozások (oldalsáv, sáv, admin irányítópult) a Wayfinder által generált útvonal-függvényeket használják (`@/routes/billing`, `@/routes/admin/billing[/coupons|/prices|/settings]`); keménykódolt `/app/billing…` vagy `/admin/billing…` URL nincs. A névvel ellátott útvonal átnevezése így a `vue-tsc`-n elbukik.
 - Az admin csomag-hozzárendelés (`TenantController::updatePlan`) a Billing szerződésére cserélése az Architekt dolga (a közvetlen Core-hívás drift-jelzést ad).
 - A `ft-billing` skill a B7-ben kapja a hivatalos Stripe-skill hivatkozását.
