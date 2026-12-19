@@ -24,14 +24,26 @@ final readonly class NavReceiptEndpoint
 
     public static function productionAllowed(): bool
     {
-        return config('receipt-data.production_enabled') === true
+        return self::verificationAllowed()
             && app(FeatureFlags::class)->active(self::PRODUCTION_FEATURE);
     }
 
-    public static function url(string $path, NavEnvironment $environment = NavEnvironment::Sandbox): string
+    public static function verificationAllowed(): bool
     {
-        if ($environment === NavEnvironment::Production && ! self::productionAllowed()) {
-            throw new NavEndpointNotAllowed('The NAV eNyugta production endpoint is disabled.');
+        return config('receipt-data.production_enabled') === true
+            && app(ReceiptProductionApprovalLookup::class)->approvedForCurrentTenant();
+    }
+
+    public static function url(string $path, NavEnvironment $environment = NavEnvironment::Sandbox, bool $verification = false): string
+    {
+        if ($environment === NavEnvironment::Production) {
+            $allowed = $verification
+                ? $path === 'auth/token' && self::verificationAllowed()
+                : self::productionAllowed();
+
+            if (! $allowed) {
+                throw new NavEndpointNotAllowed('The NAV eNyugta production endpoint is disabled.');
+            }
         }
 
         [$configKey, $expectedHost] = $environment === NavEnvironment::Production

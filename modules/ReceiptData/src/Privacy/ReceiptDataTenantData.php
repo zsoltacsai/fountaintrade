@@ -14,6 +14,7 @@ final readonly class ReceiptDataTenantData implements TenantDataEraser
 
     public const array ERASED_TABLES = [
         'receipt_data_production_credentials',
+        'receipt_data_production_approvals',
         'receipt_data_nav_vat_category_mappings',
         'receipt_data_deadline_alerts',
     ];

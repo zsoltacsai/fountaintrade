@@ -19,7 +19,7 @@ final readonly class NavReceiptAuthToken
         return $this->authenticate($credentials) !== null;
     }
 
-    public function authenticate(NavTechnicalUserCredentials $credentials, NavEnvironment $environment = NavEnvironment::Sandbox): ?NavReceiptAccessToken
+    public function authenticate(NavTechnicalUserCredentials $credentials, NavEnvironment $environment = NavEnvironment::Sandbox, bool $verification = false): ?NavReceiptAccessToken
     {
         $taxpayerId = NavTaxpayerId::fromCredentials($credentials);
 
@@ -34,7 +34,7 @@ final readonly class NavReceiptAuthToken
                 ->withoutRedirecting()
                 ->withBody($this->requestXml($credentials, $taxpayerId, $requestId, $timestamp), 'application/xml')
                 ->timeout(15)
-                ->post(NavReceiptEndpoint::url('auth/token', $environment));
+                ->post(NavReceiptEndpoint::url('auth/token', $environment, $verification));
 
             if (! $response->successful()) {
                 return null;

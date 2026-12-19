@@ -1,0 +1,1 @@
+- Éles hitelesítők böngészős felülete (csak a Tulajdonosnak, mentés NAV-ellenőrzés után), bérlőnkénti éles jóváhagyás (`receipt_data_production_approvals`), a `receipt-data.enyugta-production` flag és a jóváhagyás védelme éles nyitott beküldés mellett; az éles végpont a jóváhagyást is kéri.

@@ -45,7 +45,7 @@ final readonly class ReceiptDataCredentials
     /**
      * @param  array<string, string>  $values
      */
-    public function saveProduction(#[SensitiveParameter] array $values): NavTechnicalUserCredentials
+    public function saveProduction(#[SensitiveParameter] array $values, ?int $actorId = null, ?string $ip = null, ?string $userAgent = null, bool $verified = false): NavTechnicalUserCredentials
     {
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? throw MissingTenantContext::forModel(ReceiptProductionCredential::class));
         $filtered = [];
@@ -62,21 +62,24 @@ final readonly class ReceiptDataCredentials
 
         $setting = ReceiptProductionCredential::query()->firstOrNew();
         $created = ! $setting->exists;
-        $setting->forceFill(['credentials' => $filtered])->save();
+        $setting->forceFill(['credentials' => $filtered, 'verified_at' => $verified ? now() : null, 'saved_by' => $actorId])->save();
 
         $this->audit->record(new AuditEntry(
             action: 'receipt_data.production_credentials.saved',
             tenantId: $tenantId,
             subjectType: 'receipt_data_production_credentials',
             subjectId: $setting->id,
-            context: ['created' => $created, 'fields' => NavTechnicalUserCredentials::FIELDS],
+            context: ['created' => $created, 'fields' => NavTechnicalUserCredentials::FIELDS, 'verified' => $verified],
+            actorId: $actorId,
+            ip: $ip,
+            userAgent: $userAgent,
             occurredAt: CarbonImmutable::now(),
         ));
 
         return new NavTechnicalUserCredentials($filtered);
     }
 
-    public function revokeProduction(): bool
+    public function revokeProduction(?int $actorId = null, ?string $ip = null, ?string $userAgent = null): bool
     {
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? throw MissingTenantContext::forModel(ReceiptProductionCredential::class));
         $setting = ReceiptProductionCredential::query()->first();
@@ -93,6 +96,9 @@ final readonly class ReceiptDataCredentials
             subjectType: 'receipt_data_production_credentials',
             subjectId: $setting->id,
             context: ['fields' => NavTechnicalUserCredentials::FIELDS],
+            actorId: $actorId,
+            ip: $ip,
+            userAgent: $userAgent,
             occurredAt: CarbonImmutable::now(),
         ));
 

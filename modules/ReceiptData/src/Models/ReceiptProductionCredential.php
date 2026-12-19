@@ -14,6 +14,8 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $tenant_id
  * @property array<string, string> $credentials
+ * @property Carbon|null $verified_at
+ * @property int|null $saved_by
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
@@ -27,6 +29,6 @@ final class ReceiptProductionCredential extends Model
 
     protected function casts(): array
     {
-        return ['credentials' => 'encrypted:array'];
+        return ['credentials' => 'encrypted:array', 'verified_at' => 'datetime'];
     }
 }

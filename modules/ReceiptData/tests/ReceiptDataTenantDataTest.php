@@ -22,7 +22,7 @@ final class ReceiptDataTenantDataTest extends TestCase
     use InteractsWithTenants;
     use RefreshDatabase;
 
-    public function test_tenant_erasure_deletes_the_production_credentials_mappings_and_alerts_and_keeps_the_submissions(): void
+    public function test_tenant_erasure_deletes_the_production_credentials_approval_mappings_and_alerts_and_keeps_the_submissions(): void
     {
         [$tenantId, $owner] = $this->tenantWithMember();
         [$otherTenantId] = $this->tenantWithMember();
@@ -39,7 +39,7 @@ final class ReceiptDataTenantDataTest extends TestCase
         $this->assertDatabaseHas('receipt_data_submissions', ['tenant_id' => $tenantId, 'requested_by' => null]);
         $this->assertSame(1, $outcome->retained);
         $this->assertSame(1, $outcome->anonymized);
-        $this->assertSame(3, $outcome->deleted);
+        $this->assertSame(4, $outcome->deleted);
         $this->assertSame(ReceiptDataTenantData::RETENTION_BASIS, $outcome->retentionBasis);
     }
 
@@ -70,7 +70,7 @@ final class ReceiptDataTenantDataTest extends TestCase
 
         $removed = $this->app->make(TenantDataPurge::class)->purge($tenantId);
 
-        $this->assertSame(4, $removed['receipt-data']);
+        $this->assertSame(5, $removed['receipt-data']);
 
         foreach ([...ReceiptDataTenantData::ERASED_TABLES, ...ReceiptDataTenantData::RETAINED_TABLES] as $table) {
             $this->assertDatabaseMissing($table, ['tenant_id' => $tenantId]);
@@ -150,6 +150,14 @@ final class ReceiptDataTenantDataTest extends TestCase
             'nav_category_name' => '27%',
             'nav_valid_from' => '2021-01-01',
             'valid_from' => '2021-01-01',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('receipt_data_production_approvals')->insert([
+            'tenant_id' => $tenantId,
+            'approved_by' => $requestedBy,
+            'approved_at' => now(),
+            'confirmed_with' => 'tax_number',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
