@@ -110,8 +110,25 @@ final readonly class ProductPublisher
     public function request(int $connectionId, array $productIds): PublishRequestResult
     {
         $this->gate->authorize(self::FLAG, ProductLinks::MANAGE);
-        $connection = $this->connection($connectionId);
 
+        return $this->enqueue($this->connection($connectionId), $productIds);
+    }
+
+    /**
+     * @param  list<int>  $productIds
+     */
+    public function requestAutomatic(int $connectionId, array $productIds): PublishRequestResult
+    {
+        $this->gate->assert(self::FLAG);
+
+        return $this->enqueue($this->connection($connectionId), $productIds);
+    }
+
+    /**
+     * @param  list<int>  $productIds
+     */
+    private function enqueue(Connection $connection, array $productIds): PublishRequestResult
+    {
         if (! in_array($connection->status, [ConnectionStatus::Active, ConnectionStatus::Paused, ConnectionStatus::Degraded], true)) {
             throw InvalidChannelOperation::because('invalid_transition');
         }

@@ -12,6 +12,7 @@ use FountainTrade\Channels\Http\Controllers\PairingCallbackController;
 use FountainTrade\Channels\Http\Controllers\PairingLinkController;
 use FountainTrade\Channels\Http\Controllers\ProductLinkController;
 use FountainTrade\Channels\Http\Controllers\PublishController;
+use FountainTrade\Channels\Http\Controllers\PublishRulesController;
 use FountainTrade\Channels\Http\Controllers\SyncMonitorController;
 use FountainTrade\Channels\Http\Controllers\WizardController;
 use Illuminate\Support\Facades\Route;
@@ -89,6 +90,14 @@ Route::middleware(['web', 'feature:channels.connections', 'auth', 'verified', 't
             Route::delete('links/{link}', [ProductLinkController::class, 'destroy'])->whereNumber('link')->name('links.destroy');
             Route::get('publish/products', [PublishController::class, 'candidates'])->middleware('feature:channels.product-publish')->name('publish.candidates');
             Route::post('publish', [PublishController::class, 'store'])->middleware('feature:channels.product-publish')->name('publish.store');
+            Route::middleware('feature:channels.product-publish')->prefix('publish')->name('publish.')->group(function (): void {
+                Route::get('rules', [PublishRulesController::class, 'show'])->name('show');
+                Route::post('selection', [PublishRulesController::class, 'apply'])->name('selection');
+                Route::post('selection/filter', [PublishRulesController::class, 'applyToFilter'])->name('selection.filter');
+                Route::post('scope', [PublishRulesController::class, 'scope'])->name('scope');
+                Route::post('auto', [PublishRulesController::class, 'auto'])->name('auto');
+                Route::post('start', [PublishRulesController::class, 'start'])->name('start');
+            });
             Route::get('outbound', [OutboundController::class, 'show'])->middleware('feature:channels.stock-sync')->name('outbound.show');
             Route::put('outbound', [OutboundController::class, 'update'])->middleware('feature:channels.stock-sync')->name('outbound.update');
             Route::post('outbound/live', [OutboundController::class, 'live'])->middleware(['feature:channels.stock-sync', 'password.confirm'])->name('outbound.live');

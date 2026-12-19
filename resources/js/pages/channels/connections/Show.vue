@@ -5,6 +5,7 @@ import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useFeatures } from '@/composables/useFeatures';
 import { useI18n } from '@/composables/useI18n';
 import PageContainer from '@/components/PageContainer.vue';
 
@@ -36,6 +37,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const { isActive } = useFeatures();
 
 const base = computed(() => `/app/channels/connections/${props.connection.id}`);
 const status = computed(() => props.connection.status);
@@ -312,6 +314,13 @@ const act = (action: string) => router.post(`${base.value}/${action}`);
                 data-test="open-outbound"
             >
                 {{ t('channels::channels.outbound.title') }}
+            </Link>
+            <Link
+                v-if="isActive('channels.product-publish')"
+                :href="`${base}/publish/rules`"
+                data-test="open-publish"
+            >
+                {{ t('channels::channels.publish.open') }}
             </Link>
             <Link
                 :href="`${base}/sync`"
