@@ -1,0 +1,1 @@
+- A nyitott beküldési sor csak a nem végleges állapotokat számolja (pending, submitting, awaiting_result, unknown, retry_later, halted); a végleges rejected nem blokkol.

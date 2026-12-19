@@ -14,7 +14,14 @@ final readonly class EloquentOpenTaxReports implements OpenTaxReports
     {
         return DB::table('invoicing_own_tax_reports')
             ->where('tenant_id', $tenantId)
-            ->whereNotIn('status', [TaxReportingState::Accepted->value, TaxReportingState::AcceptedWithWarnings->value])
+            ->whereIn('status', array_map(static fn (TaxReportingState $state): string => $state->value, [
+                TaxReportingState::Pending,
+                TaxReportingState::Submitting,
+                TaxReportingState::AwaitingResult,
+                TaxReportingState::Unknown,
+                TaxReportingState::RetryLater,
+                TaxReportingState::Halted,
+            ]))
             ->count();
     }
 }
