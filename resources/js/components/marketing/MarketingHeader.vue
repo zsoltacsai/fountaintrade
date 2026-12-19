@@ -8,6 +8,7 @@ import {
     button,
     focusRing,
     navAnchors,
+    sectionHref,
     sectionIds,
 } from '@/components/marketing/marketing';
 import ThemeToggle from '@/components/ThemeToggle.vue';
@@ -65,7 +66,7 @@ const isSignedIn = computed(() => Boolean(page.props.auth?.user));
                 <a
                     v-for="anchor in navAnchors"
                     :key="anchor.id"
-                    :href="`#${anchor.id}`"
+                    :href="sectionHref(anchor.id)"
                     :class="
                         cn(
                             'rounded-full px-4 py-2 text-sm font-medium text-brand-ink-muted hover:bg-brand-surface hover:text-brand-ink',
@@ -148,7 +149,7 @@ const isSignedIn = computed(() => Boolean(page.props.auth?.user));
                                 as-child
                             >
                                 <a
-                                    :href="`#${anchor.id}`"
+                                    :href="sectionHref(anchor.id)"
                                     :class="
                                         cn(
                                             'rounded-xl px-3 py-3 text-base font-medium hover:bg-brand-surface',

@@ -6,6 +6,7 @@ import {
     contactHref,
     focusRing,
     navAnchors,
+    sectionHref,
     sectionIds,
     siteDomain,
 } from '@/components/marketing/marketing';
@@ -46,7 +47,7 @@ const linkClass = cn(
                 </h2>
                 <ul class="mt-4 space-y-3">
                     <li v-for="anchor in navAnchors" :key="anchor.id">
-                        <a :href="`#${anchor.id}`" :class="linkClass">
+                        <a :href="sectionHref(anchor.id)" :class="linkClass">
                             {{ t(anchor.label) }}
                         </a>
                     </li>
@@ -59,7 +60,10 @@ const linkClass = cn(
                 </h2>
                 <ul class="mt-4 space-y-3">
                     <li>
-                        <a :href="`#${sectionIds.contact}`" :class="linkClass">
+                        <a
+                            :href="sectionHref(sectionIds.contact)"
+                            :class="linkClass"
+                        >
                             {{ t('welcome.nav.contact') }}
                         </a>
                     </li>

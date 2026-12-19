@@ -43,13 +43,13 @@ A lapokat 2026-12-19-én töltöttem le egyszerű HTTP-lekéréssel (a böngész
 
 ## 3. Döntések (rövid ADR-ek)
 
-1. **Állapot-őszinteség.** A funkciók két csoportra oszlanak: „Ma használhatod” és „Hamarosan érkezik” (szaggatott keret, „Hamarosan” jelvény). A számlázás (NAV-adatszolgáltatás, Számlázz.hu/Billingo), a webshop-összekötés, az offline kassza és az AI-asszisztens csak az utóbbiban szerepel, „alapból kikapcsolt / bekapcsolás előtt külön ellenőrizzük” szöveggel. Az `EntryPointsTest` őrzi: az „élesnek hangzó” kifejezések (NAV, Billingo, Számlázz, WooCommerce, AI, GDPR, törzsvásárlói …) a nyilvános szövegekben csak a „hamarosan” kulcsokban fordulhatnak elő.
+1. **Állapot-őszinteség.** A funkciók két csoportra oszlanak: „Ma használhatod” és „Hamarosan érkezik” (szaggatott keret, „Hamarosan” jelvény). A számlázás (saját számlázó, NAV-adatszolgáltatás; a Számlázz.hu és a Billingo a saját számlázó élesítésével rejtett, ezért nem szerepel), a webshop-összekötés, az offline kassza és az AI-asszisztens csak az utóbbiban szerepel, „alapból kikapcsolt / bekapcsolás előtt külön ellenőrizzük” szöveggel. Az `EntryPointsTest` őrzi: az „élesnek hangzó” kifejezések (NAV, Billingo, Számlázz, WooCommerce, AI, GDPR, törzsvásárlói …) a nyilvános szövegekben csak a „hamarosan” kulcsokban fordulhatnak elő.
 2. **Hero.** „Kassza és készlet egy helyen.” (a számlázás kikerült a címből, mert még nem él). Alcím: a valódi képességek. A jegyzet kimondja a korai hozzáférést. Elsődleges CTA: „Fiók létrehozása” (regisztráció), másodlagos: „Bemutató kérése”.
 3. **Árak = D29, előzetes jelöléssel.** Kezdő 5 990, Üzlet 12 990, Prémium 24 990 Ft nettó/hó; éves = 10 hó („2 hónap ingyen”); EUR a TD47 szerint (16,90 / 34,90 / 67,90 €); Vállalati: ajánlatkérés. Az `Előzetes árak` jelvény és a megjegyzés kimondja, hogy a fizetés még nem érhető el. A kiegészítők (AI, Marketplace, gyártás) kikerültek. Az adat egy helyen van (`plans.ts`) és tesztelt (`plans.test.ts`).
 4. **Bizalom bizonyíték nélküli vélemények helyett:** ellenőrizhető tények (elkülönített munkaterületek, 2FA és passkey, szerepkörök, hu/en) és a jogi dokumentumok „tervezet” állapotának nyílt jelzése. Mentésről és GDPR-megfelelésről nem állítunk semmit.
 5. **Navigáció:** mobil menü a meglévő `Sheet` komponenssel (fókuszcsapda, Esc), 5 szakasz-hivatkozás, téma- és nyelvváltó mindig látszik; GYIK a meglévő `Collapsible` komponenssel (billentyűzetről kezelhető, `aria-expanded`).
 6. **Vizuális nyelv:** változatlan tokenek (Cobalt akcent, Mint csak jel/háttér), 12 px alatti szöveg nincs, az előnézet „Példaadatok” felirattal; a „Hogyan működik” sáv a kártya-szín háttérrel tagolja az oldalt; nincs animáció, nincs külső erőforrás.
-7. **Bérlős regisztráció (architekt-szemlélet):** a lépések a valós bevezetést tükrözik (munkaterület és megerősített e-mail, kötelező tulajdonosi 2FA, törzsadat-import próbafuttatással, egy próbanap, utána átállás). A regisztráció után a bérlőnek ma nincs csomagja és a bevezetés kézi (`docs/pilot/onboarding.md`); ezért a hero „korai hozzáférés” jegyzetet kap.
+7. **Bérlős regisztráció (architekt-szemlélet):** a lépések a valós bevezetést tükrözik (munkaterület és megerősített e-mail, kötelező tulajdonosi 2FA, törzsadat-import próbafuttatással, egy próbanap, utána átállás). A regisztrációs űrlap csomagot választat, és a választott csomagot fizetés nélkül rendeli a bérlőhöz (`TenantRegistrationService`); a modulok bérlői flagjeit (import, vonalkódos kassza, meghívás, audit napló) az üzemeltető kapcsolja be (`docs/pilot/onboarding.md` 5. lépés). Ezért a hero „korai hozzáférés” jegyzetet kap, a funkció-lista pedig jelzi, hogy egyes képességeket a bevezetéskor kapcsolunk be. A beszerzés és a több felhasználó az Üzlet csomagtól jár (az árazási megjegyzés mondja).
 
 ## 4. Állítás-nyilvántartás (mit állít a nyilvános szöveg, és mi igazolja)
 
@@ -89,13 +89,13 @@ A képek az Inertia nélküli előnézeti keretből készültek (a süti-sáv a 
 | # | Kérdés | Alapértelmezés most |
 |---|---|---|
 | O1 | Szlogen és hero cím jóváhagyása („Kassza és készlet egy helyen.”, a „Clarity in commerce.” marad a láblécben). A számlázás visszakerül a címbe, ha él. | a mostani |
-| O2 | Nyitott-e a nyilvános regisztráció? Az önállóan regisztrált bérlőnek ma nincs csomagja, a bevezetés kézi. Ha nem nyitott, a fő CTA „Bemutató kérése” legyen. | „Fiók létrehozása” + korai hozzáférés jegyzet |
+| O2 | Nyitott-e a nyilvános regisztráció? A regisztráció ma fizetés nélkül ad csomagot, miközben az oldal előzetes árakat mutat. Ha nem nyitott, a fő CTA „Bemutató kérése” legyen. | „Fiók létrehozása” + korai hozzáférés jegyzet |
 | O3 | A D29 árak nyilvános megjelenítése és a 30 napos próba hirdetése (D5, jogi jóváhagyás); EUR-ár megjelenítése angolul. | „Előzetes árak” jelvénnyel |
 | O4 | Jogi: impresszum / szolgáltatói adatok (a `config/legal.php` helyőrzői kitöltetlenek, ezért nincs impresszum-hivatkozás), ÁSZF/adatkezelés „tervezet” jelzés. | nincs hivatkozás |
 | O5 | Mit állíthatunk adattárolásról (régió), mentésről és adatvédelemről a jogi átnézés után? | nem állítunk |
 | O6 | Valódi bizonyíték: pilot-ügyfél engedélyével idézet/logó, mért adatok. | nincs |
 | O7 | Hardver-kompatibilitási lista (vonalkód-olvasó, nyomtató) és az „offline kassza” dátuma. | nincs említve |
-| O8 | Hreflang/canonical és Open Graph kép: szerveroldali (Blade) munkát és képet igényel. | csak OG cím/leírás |
+| O8 | Hreflang/canonical, Open Graph kép és a közösségi megosztási előnézet: az Inertia `Head` kliensoldalon ír (nincs SSR), ezért az OG címkék a robotokhoz csak szerveroldali (Blade) szelet után jutnak el. | kliensoldali OG címkék, hatástalanok a megosztásnál |
 
 ## 8. Következő szeletek
 

@@ -93,6 +93,9 @@ const soon = [
             <h3 class="mt-12 text-lg font-semibold">
                 {{ t('welcome.features.now_title') }}
             </h3>
+            <p class="mt-2 max-w-2xl text-brand-ink-muted">
+                {{ t('welcome.features.now_note') }}
+            </p>
             <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <li
                     v-for="feature in available"
