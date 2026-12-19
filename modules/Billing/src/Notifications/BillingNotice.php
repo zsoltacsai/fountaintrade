@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Billing\Notifications;
 
+use Closure;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -30,7 +31,7 @@ final class BillingNotice extends Notification
     private const array MAIL_KINDS = ['price_change'];
 
     /**
-     * @param  array<string, string>  $replace
+     * @param  array<string, string|Closure(string): string>  $replace
      */
     public function __construct(
         private readonly string $kind,
@@ -50,8 +51,8 @@ final class BillingNotice extends Notification
         [$title, $body] = self::KEYS[$this->kind];
 
         return (new MailMessage)
-            ->subject(__($title, $this->replace))
-            ->line(__($body, $this->replace))
+            ->subject(__($title, $this->replacements()))
+            ->line(__($body, $this->replacements()))
             ->action(__('billing::notifications.mail.action'), url('/app/billing'));
     }
 
@@ -63,10 +64,20 @@ final class BillingNotice extends Notification
         [$title, $body] = self::KEYS[$this->kind];
 
         return [
-            'title' => __($title, $this->replace),
-            'body' => __($body, $this->replace),
+            'title' => __($title, $this->replacements()),
+            'body' => __($body, $this->replacements()),
             'kind' => $this->kind,
             'url' => '/app/billing',
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function replacements(): array
+    {
+        $locale = app()->getLocale();
+
+        return array_map(static fn (string|Closure $value): string => $value instanceof Closure ? $value($locale) : $value, $this->replace);
     }
 }
