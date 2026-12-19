@@ -2,6 +2,7 @@
 import { createApp, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { OnboardingOverview, OnboardingStep } from '@/types';
 
 const routerPost = vi.fn();
 const routerDelete = vi.fn();
@@ -55,7 +56,7 @@ afterEach(() => {
     formPost.mockReset();
 });
 
-const company = {
+const company: OnboardingStep = {
     key: 'company',
     title: 'Company',
     description: 'Company description',
@@ -66,7 +67,7 @@ const company = {
     options: { payment_methods: ['transfer', 'cash'] },
 };
 
-const region = {
+const region: OnboardingStep = {
     key: 'region',
     title: 'Region',
     description: 'Region description',
@@ -80,9 +81,7 @@ const region = {
     },
 };
 
-async function mountPage(
-    overview: Record<string, unknown>,
-): Promise<HTMLElement> {
+async function mountPage(overview: OnboardingOverview): Promise<HTMLElement> {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
