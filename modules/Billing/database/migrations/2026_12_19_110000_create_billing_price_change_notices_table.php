@@ -35,9 +35,9 @@ return new class extends Migration
             $table->timestamp('applied_at')->nullable();
             $table->timestamps();
 
-            $table->unique(['subscription_id', 'price_version']);
-            $table->index(['status', 'effective_at']);
-            $table->index('tenant_id');
+            $table->unique(['subscription_id', 'price_version'], 'billing_pcn_subscription_version_unique');
+            $table->index(['status', 'effective_at'], 'billing_pcn_status_effective_index');
+            $table->index('tenant_id', 'billing_pcn_tenant_index');
         });
     }
 
