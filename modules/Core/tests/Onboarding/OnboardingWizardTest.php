@@ -271,6 +271,30 @@ final class OnboardingWizardTest extends TestCase
         $this->actingAs($owner)->getJson(route('core.onboarding.index'))->assertJsonPath('total', 2);
     }
 
+    public function test_a_handled_step_stays_listed_after_it_stops_being_relevant(): void
+    {
+        $fake = new FakeOnboardingStep(key: 'fake');
+        $this->app->instance(FakeOnboardingStep::class, $fake);
+        $this->app->tag([FakeOnboardingStep::class], OnboardingStep::TAG);
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        $this->actingAs($owner)->postJson(route('core.onboarding.apply', ['step' => 'fake']), ['note' => 'x'])->assertOk();
+        $fake->relevant = false;
+
+        $this->actingAs($owner)->getJson(route('core.onboarding.index'))
+            ->assertOk()
+            ->assertJsonPath('total', 3)
+            ->assertJsonPath('done', 1)
+            ->assertJsonPath('steps.0.key', 'fake')
+            ->assertJsonPath('steps.0.status', 'completed');
+        $this->actingAs($owner)->postJson(route('core.onboarding.skip', ['step' => 'region']))->assertOk();
+        $this->actingAs($owner)->get(route('dashboard'))->assertRedirect();
+        $this->actingAs($owner)->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('onboarding.total', 3)
+            ->where('onboarding.remaining', 1),
+        );
+    }
+
     public function test_a_browser_visit_renders_the_setup_page_with_the_overview(): void
     {
         $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);

@@ -1,0 +1,1 @@
+- Beállítás-varázsló lépés (`core.onboarding` mögött): az első telephely felvétele (`Onboarding\FirstLocationStep`); a telephely-létrehozás közös `Services\LocationCreator` szolgáltatásba került (a `LocationController::store` viselkedése változatlan).

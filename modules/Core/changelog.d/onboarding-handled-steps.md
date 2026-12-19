@@ -1,0 +1,1 @@
+- Beállítás-varázsló: az elvégzett vagy kihagyott lépés akkor is látszik, ha közben már nem releváns (a haladás és az összesítés nem csökken).

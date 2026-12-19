@@ -16,7 +16,7 @@ final class FakeOnboardingStep implements OnboardingStep
         private readonly string $key = 'fake',
         private readonly ?string $feature = null,
         private readonly string $permission = 'core.settings.manage',
-        private readonly bool $relevant = true,
+        public bool $relevant = true,
     ) {}
 
     public function key(): string

@@ -51,7 +51,7 @@ final readonly class OnboardingWizard implements OnboardingProgress
         $this->authorize(self::VIEW_PERMISSION);
 
         $states = $this->states();
-        $steps = array_map(fn (OnboardingStep $step): array => $this->present($step, $states[$step->key()] ?? null), $this->available());
+        $steps = array_map(fn (OnboardingStep $step): array => $this->present($step, $states[$step->key()] ?? null), $this->available($states));
         $done = count(array_filter($steps, static fn (array $step): bool => $step['status'] !== OnboardingStatus::Pending->value));
 
         return [
@@ -74,7 +74,7 @@ final readonly class OnboardingWizard implements OnboardingProgress
             return null;
         }
 
-        $steps = $this->available();
+        $steps = $this->available($states);
         $remaining = count(array_filter($steps, static fn (OnboardingStep $step): bool => ! isset($states[$step->key()])));
 
         if ($remaining === 0) {
@@ -166,14 +166,15 @@ final readonly class OnboardingWizard implements OnboardingProgress
     }
 
     /**
+     * @param  array<string, OnboardingStepState>  $states
      * @return list<OnboardingStep>
      */
-    private function available(): array
+    private function available(array $states): array
     {
         $steps = [];
 
         foreach ($this->container->tagged(OnboardingStep::TAG) as $step) {
-            if (! $step instanceof OnboardingStep || ! $this->offered($step)) {
+            if (! $step instanceof OnboardingStep || ! $this->offered($step, isset($states[$step->key()]))) {
                 continue;
             }
 
@@ -185,19 +186,19 @@ final readonly class OnboardingWizard implements OnboardingProgress
         return array_values($steps);
     }
 
-    private function offered(OnboardingStep $step): bool
+    private function offered(OnboardingStep $step, bool $handled): bool
     {
         $feature = $step->feature();
         $module = $step->module();
 
         return ($feature === null || $this->features->active($feature))
             && ($module === null || $this->entitlements->hasModule($module))
-            && $step->isRelevant();
+            && ($handled || $step->isRelevant());
     }
 
     private function step(string $key): OnboardingStep
     {
-        foreach ($this->available() as $step) {
+        foreach ($this->available($this->states()) as $step) {
             if ($step->key() === $key) {
                 return $step;
             }
