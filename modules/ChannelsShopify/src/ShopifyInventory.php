@@ -93,13 +93,13 @@ final readonly class ShopifyInventory
             $position = array_search($collection, $field, true);
             $index = $position === false ? null : ($field[$position + 1] ?? null);
 
-            if (is_string($index) && ctype_digit($index) && isset($codes[(int) $index])) {
+            if (is_string($index) && ctype_digit($index) && array_key_exists((int) $index, $codes)) {
                 $codes[(int) $index] ??= $code;
 
                 continue;
             }
 
-            if (is_int($index) && isset($codes[$index])) {
+            if (is_int($index) && array_key_exists($index, $codes)) {
                 $codes[$index] ??= $code;
 
                 continue;
