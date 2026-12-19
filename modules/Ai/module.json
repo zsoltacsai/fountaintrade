@@ -1,6 +1,6 @@
 {
     "name": "ai",
-    "version": "2.3.0",
+    "version": "2.4.0",
     "description": "AI channel: a governed tool layer over the module contracts (tool registry and runner) and human-approved action proposals; the MCP entry and the assistant follow in later slices.",
     "requires": {
         "core": "^2.0",
@@ -47,6 +47,10 @@
         "ai.actions": {
             "description": "Action proposals: the AI proposes a write, the user approves it on the approval page.",
             "since": "2.3.0"
+        },
+        "ai.live-model": {
+            "description": "Allow the live model adapters (hosted API or a local OpenAI-compatible endpoint); the fake provider never needs it.",
+            "since": "2.4.0"
         }
     },
     "providers": [

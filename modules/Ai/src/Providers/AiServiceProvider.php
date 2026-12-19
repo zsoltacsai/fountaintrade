@@ -6,6 +6,7 @@ namespace FountainTrade\Ai\Providers;
 
 use FountainTrade\Ai\Console\ExpireProposalsCommand;
 use FountainTrade\Ai\Console\PruneToolCallsCommand;
+use FountainTrade\Ai\Llm\ProviderRegistry;
 use FountainTrade\Ai\Privacy\AiRetentionRules;
 use FountainTrade\Ai\Services\AiDataPurger;
 use FountainTrade\Ai\Tools\ActiveCall;
@@ -33,6 +34,7 @@ final class AiServiceProvider extends ServiceProvider
             return $registry;
         });
 
+        $this->app->singleton(ProviderRegistry::class);
         $this->app->scoped(ActiveCall::class);
         $this->app->scoped(ToolRunner::class);
         $this->app->tag([AiDataPurger::class], TenantDataPurger::TAG);

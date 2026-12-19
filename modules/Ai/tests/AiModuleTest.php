@@ -36,11 +36,12 @@ final class AiModuleTest extends TestCase
         $this->assertSame($manifest['version'], $composer['version']);
     }
 
-    public function test_the_flags_are_the_tool_layer_and_the_proposals_and_both_are_off_by_default(): void
+    public function test_the_flags_are_the_tool_layer_the_proposals_and_the_live_model_and_all_are_off_by_default(): void
     {
-        $this->assertSame(['ai.tools', 'ai.actions'], array_keys($this->manifestFile('module.json')['features']));
+        $this->assertSame(['ai.tools', 'ai.actions', 'ai.live-model'], array_keys($this->manifestFile('module.json')['features']));
         $this->assertFalse($this->app->make(FeatureFlags::class)->active('ai.tools'));
         $this->assertFalse($this->app->make(FeatureFlags::class)->active('ai.actions'));
+        $this->assertFalse($this->app->make(FeatureFlags::class)->active('ai.live-model'));
     }
 
     public function test_the_permissions_are_the_planned_ones(): void
