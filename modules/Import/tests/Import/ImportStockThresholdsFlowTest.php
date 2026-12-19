@@ -151,7 +151,8 @@ final class ImportStockThresholdsFlowTest extends TestCase
         $this->disableFeature('import.customers');
         $this->enableFeature('import.stock');
 
-        $labels = collect($this->actingAs($this->user)->getJson(route('import.index'))->assertOk()->json('targets'))->pluck('label', 'key')->all();
+        $targets = $this->actingAs($this->user)->getJson(route('import.index'))->assertOk()->json('targets');
+        $labels = array_combine(array_column($targets, 'key'), array_column($targets, 'label'));
         $this->assertSame(['stock' => 'Induló készlet', 'stock_thresholds' => 'Minimum készlet'], $labels);
 
         $this->disableFeature('import.stock-thresholds');
