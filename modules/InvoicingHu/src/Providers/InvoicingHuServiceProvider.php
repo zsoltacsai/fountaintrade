@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingHu\Providers;
 
+use FountainTrade\Core\Contracts\Features\FeatureChangeGuard;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use FountainTrade\Invoicing\Contracts\Country\AuthorityHealth;
@@ -20,9 +21,13 @@ use FountainTrade\InvoicingHu\ExchangeRates\ExchangeRateSettings;
 use FountainTrade\InvoicingHu\ExchangeRates\ForeignCurrencyRules;
 use FountainTrade\InvoicingHu\ExchangeRates\HungarianExchangeRateResolver;
 use FountainTrade\InvoicingHu\Keys\NavKeyManager;
+use FountainTrade\InvoicingHu\Keys\NavProductionApprovals;
+use FountainTrade\InvoicingHu\Keys\NavProductionFlagGuard;
+use FountainTrade\InvoicingHu\Keys\NavProductionWork;
 use FountainTrade\InvoicingHu\Lifecycle\ExchangeRateSettingPurger;
 use FountainTrade\InvoicingHu\Lifecycle\IncomingInvoicePurger;
 use FountainTrade\InvoicingHu\Lifecycle\NavPendingCredentialPurger;
+use FountainTrade\InvoicingHu\Lifecycle\NavProductionApprovalPurger;
 use FountainTrade\InvoicingHu\Nav\NavAuthorityHealth;
 use FountainTrade\InvoicingHu\Nav\NavClient;
 use FountainTrade\InvoicingHu\Nav\NavSoftware;
@@ -59,7 +64,10 @@ final class InvoicingHuServiceProvider extends ServiceProvider
         $this->app->bind(AuthorityHealth::class, NavAuthorityHealth::class);
         $this->app->scoped(NavInvoiceReporter::class);
         $this->app->scoped(NavKeyManager::class);
-        $this->app->tag([NavPendingCredentialPurger::class, ExchangeRateSettingPurger::class, IncomingInvoicePurger::class], TenantDataPurger::TAG);
+        $this->app->scoped(NavProductionApprovals::class);
+        $this->app->bind(NavProductionWork::class);
+        $this->app->tag([NavProductionFlagGuard::class], FeatureChangeGuard::TAG);
+        $this->app->tag([NavPendingCredentialPurger::class, NavProductionApprovalPurger::class, ExchangeRateSettingPurger::class, IncomingInvoicePurger::class], TenantDataPurger::TAG);
 
         if (config('invoicing-hu.profile_enabled') === true) {
             $this->app->tag([self::PROFILE_BINDING], InvoiceCountryProfile::TAG);

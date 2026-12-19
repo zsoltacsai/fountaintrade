@@ -13,6 +13,8 @@ use FountainTrade\InvoicingHu\Keys\NavKeyAttempt;
 use FountainTrade\InvoicingHu\Keys\NavKeyManager;
 use FountainTrade\InvoicingHu\Keys\NavKeyRefused;
 use FountainTrade\InvoicingHu\Keys\NavKeyStatus;
+use FountainTrade\InvoicingHu\Keys\NavProductionApprovals;
+use FountainTrade\InvoicingHu\Keys\NavProductionApprovalStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +24,7 @@ use Inertia\Response as InertiaResponse;
 
 final readonly class NavKeysController
 {
-    public function __construct(private NavKeyManager $keys) {}
+    public function __construct(private NavKeyManager $keys, private NavProductionApprovals $approvals) {}
 
     public function show(Request $request): InertiaResponse|JsonResponse
     {
@@ -178,17 +180,34 @@ final readonly class NavKeysController
     }
 
     /**
-     * @return array{environments: array<string, array<string, mixed>>}
+     * @return array{platform_enabled: bool, approved: bool, approved_at: ?string, legal_name: string, tax_number: ?string, open_work: int}
+     */
+    public static function approvalPayload(NavProductionApprovalStatus $status): array
+    {
+        return [
+            'platform_enabled' => $status->platformEnabled,
+            'approved' => $status->approved,
+            'approved_at' => $status->approvedAt?->toIso8601String(),
+            'legal_name' => $status->legalName,
+            'tax_number' => $status->taxNumber,
+            'open_work' => $status->openWork,
+        ];
+    }
+
+    /**
+     * @return array{environments: array<string, array<string, mixed>>, production_approval: array<string, mixed>}
      */
     private function payload(User $actor): array
     {
         try {
             $statuses = $this->keys->status($actor);
+            $approval = $this->approvals->status($actor);
         } catch (NavKeyRefused) {
             abort(403);
         }
 
         return [
+            'production_approval' => self::approvalPayload($approval),
             'environments' => array_map(static fn (NavKeyStatus $status): array => [
                 'available' => $status->available,
                 'configured' => $status->configured,

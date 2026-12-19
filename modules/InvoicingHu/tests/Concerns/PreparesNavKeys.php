@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Features\FeatureScope;
 use FountainTrade\InvoicingHu\Keys\NavKeyManager;
+use FountainTrade\InvoicingHu\Keys\NavProductionApprovals;
 use FountainTrade\InvoicingHu\Tests\Fakes\FakeNavOnlineInvoice;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -110,9 +111,18 @@ trait PreparesNavKeys
         ])->save();
     }
 
+    protected function approveProduction(int $tenantId, ?int $userId = null): void
+    {
+        DB::table('invoicinghu_nav_production_approvals')->updateOrInsert(
+            ['tenant_id' => $tenantId],
+            ['approved_by' => $userId, 'approved_at' => now(), 'confirmed_with' => 'tax_number', 'revoked_by' => null, 'revoked_at' => null, 'created_at' => now(), 'updated_at' => now()],
+        );
+    }
+
     protected function manager(): NavKeyManager
     {
         $this->app->forgetInstance(NavKeyManager::class);
+        $this->app->forgetInstance(NavProductionApprovals::class);
 
         return $this->app->make(NavKeyManager::class);
     }

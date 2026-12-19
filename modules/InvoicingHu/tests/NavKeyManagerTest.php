@@ -148,7 +148,8 @@ final class NavKeyManagerTest extends TestCase
     public function test_production_credentials_are_verified_against_the_production_host_when_the_switch_is_on(): void
     {
         config(['invoicing-hu.nav.production_enabled' => true, 'invoicing.nav.software.id' => 'VENDOLUM-INV-00001']);
-        [, $owner] = $this->navTenant();
+        [$tenantId, $owner] = $this->navTenant();
+        $this->approveProduction($tenantId, $owner->id);
         $fake = $this->fakeNav();
 
         $attempt = $this->manager()->submit($owner, NavEnvironment::Production, $this->navValues(), 'password', null, null);
@@ -323,7 +324,8 @@ final class NavKeyManagerTest extends TestCase
     public function test_revoking_one_environment_leaves_the_other_and_other_tenants_alone(): void
     {
         config(['invoicing-hu.nav.production_enabled' => true, 'invoicing.nav.software.id' => 'VENDOLUM-INV-00001']);
-        [, $owner] = $this->navTenant();
+        [$tenantA, $owner] = $this->navTenant();
+        $this->approveProduction($tenantA, $owner->id);
         $this->fakeNav();
         $this->manager()->submit($owner, NavEnvironment::Test, $this->navValues(), 'password', null, null);
         $this->manager()->submit($owner, NavEnvironment::Production, $this->navValues(), 'password', null, null);
@@ -382,7 +384,8 @@ final class NavKeyManagerTest extends TestCase
     public function test_the_placeholder_software_identifier_is_refused_for_production_but_accepted_for_the_test_environment(): void
     {
         config(['invoicing-hu.nav.production_enabled' => true, 'invoicing.nav.software.id' => NavSoftwareIdentifier::PLACEHOLDER]);
-        [, $owner] = $this->navTenant();
+        [$tenantId, $owner] = $this->navTenant();
+        $this->approveProduction($tenantId, $owner->id);
         $fake = $this->fakeNav();
 
         $this->assertRefused(NavKeyRefused::SOFTWARE_NOT_READY, fn () => $this->manager()->submit($owner, NavEnvironment::Production, $this->navValues(), 'password', null, null));

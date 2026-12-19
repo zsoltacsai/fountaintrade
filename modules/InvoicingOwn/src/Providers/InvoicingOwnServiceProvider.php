@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingOwn\Providers;
 
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
+use FountainTrade\Invoicing\Contracts\Country\OpenTaxReports;
 use FountainTrade\Invoicing\Contracts\Country\TaxReportingStatusDirectory;
 use FountainTrade\Invoicing\Events\NavTechnicalUserCredentialsChanged;
 use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
@@ -30,6 +31,7 @@ use FountainTrade\InvoicingOwn\Pdf\PdfRenderer;
 use FountainTrade\InvoicingOwn\Quota\EloquentIssuedDocumentCounter;
 use FountainTrade\InvoicingOwn\Quota\IssuedDocumentCounter;
 use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuota;
+use FountainTrade\InvoicingOwn\Reporting\EloquentOpenTaxReports;
 use FountainTrade\InvoicingOwn\Reporting\EloquentTaxReportingStatusDirectory;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
@@ -55,6 +57,7 @@ final class InvoicingOwnServiceProvider extends ServiceProvider
         $this->app->bind(IssuedDocumentCounter::class, EloquentIssuedDocumentCounter::class);
         $this->app->bind(PdfRenderer::class, DompdfRenderer::class);
         $this->app->bind(TaxReportingStatusDirectory::class, EloquentTaxReportingStatusDirectory::class);
+        $this->app->bind(OpenTaxReports::class, EloquentOpenTaxReports::class);
         $this->app->tag([OwnInvoicingDataPurger::class], TenantDataPurger::TAG);
     }
 
