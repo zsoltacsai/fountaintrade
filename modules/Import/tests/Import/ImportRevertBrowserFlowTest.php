@@ -68,7 +68,7 @@ final class ImportRevertBrowserFlowTest extends TestCase
                 ->where('revert.available', true)
                 ->where('revert.pending', 3));
 
-        $this->actingAs($this->user)->withHeaders(['X-Inertia' => 'true'])->post(route('import.runs.revert', ['run' => $run->id]))
+        $this->actingAs($this->user)->post(route('import.runs.revert', ['run' => $run->id]))
             ->assertRedirect(route('import.runs.show', ['run' => $run->id]));
 
         $this->assertSame(0, $this->customerCount());
@@ -82,7 +82,7 @@ final class ImportRevertBrowserFlowTest extends TestCase
                 ->where('revert.reverted', 3)
                 ->where('revert.skipped', 0));
 
-        $this->actingAs($this->user)->withHeaders(['X-Inertia' => 'true'])->post(route('import.runs.revert', ['run' => $run->id]))->assertSessionHasErrors('import');
+        $this->actingAs($this->user)->post(route('import.runs.revert', ['run' => $run->id]))->assertSessionHasErrors('import');
     }
 
     public function test_a_partial_revert_lists_the_skipped_rows_on_the_page_and_in_the_report(): void
