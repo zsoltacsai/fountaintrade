@@ -16,6 +16,7 @@ use FountainTrade\Inventory\Contracts\InvalidStockMovement;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
 use FountainTrade\Inventory\Contracts\StockLedger;
+use FountainTrade\Inventory\Contracts\StockLevelData;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
@@ -54,7 +55,7 @@ final readonly class StockAdjustment implements ProposalAction
     {
         $locationId = $payload['location_id'] ?? null;
         $productId = $payload['product_id'] ?? null;
-        $quantity = $payload['quantity'] ?? null;
+        $change = $this->change($payload['quantity'] ?? null);
         $invalid = [];
 
         $location = is_int($locationId) ? $this->locations->find($locationId) : null;
@@ -69,46 +70,39 @@ final readonly class StockAdjustment implements ProposalAction
             $invalid[] = 'product_id';
         }
 
-        if (! is_string($quantity) || preg_match(self::QUANTITY_PATTERN, $quantity) !== 1 || bccomp($quantity, '0', 3) === 0) {
+        if ($change === null) {
             $invalid[] = 'quantity';
         }
 
-        if ($invalid === [] && is_int($locationId) && is_int($productId) && is_string($quantity)) {
-            $quantity = bcadd($quantity, '0', 3);
-            $current = $this->ledger->level($locationId, $productId)?->quantity ?? '0.000';
-
-            if (bccomp(bcadd($current, $quantity, 3), '0', 3) < 0) {
-                $invalid[] = 'quantity';
-            }
+        if ($invalid === [] && is_int($locationId) && is_int($productId) && $change !== null && bccomp(bcadd($this->currentQuantity($locationId, $productId), $change, 3), '0', 3) < 0) {
+            $invalid[] = 'quantity';
         }
 
-        if ($invalid !== [] || ! is_int($locationId) || ! is_int($productId) || ! is_string($quantity)) {
+        if ($invalid !== [] || ! is_int($locationId) || ! is_int($productId) || $change === null) {
             throw new InvalidProposal($invalid === [] ? ['quantity'] : $invalid);
         }
 
-        return ['location_id' => $locationId, 'product_id' => $productId, 'quantity' => $quantity];
+        return ['location_id' => $locationId, 'product_id' => $productId, 'quantity' => $change];
     }
 
     public function preview(array $payload): array
     {
         $locationId = is_int($payload['location_id'] ?? null) ? $payload['location_id'] : 0;
         $productId = is_int($payload['product_id'] ?? null) ? $payload['product_id'] : 0;
-        $delta = is_string($payload['quantity'] ?? null) ? $payload['quantity'] : '0.000';
-        $location = $this->locations->find($locationId);
-        $product = $this->products->find($productId);
-        $current = $this->ledger->level($locationId, $productId)?->quantity ?? '0.000';
+        $delta = $this->change($payload['quantity'] ?? null) ?? '0.000';
+        $current = bcadd($this->currentQuantity($locationId, $productId), '0', 3);
 
         return [
-            'product_name' => $product?->name,
-            'product_sku' => $product?->sku,
-            'location_name' => $location?->name,
-            'current_quantity' => bcadd($current, '0', 3),
-            'change' => bcadd($delta, '0', 3),
-            'resulting_quantity' => bcadd(bcadd($current, $delta, 3), '0', 3),
+            'product_name' => $this->products->find($productId)?->name,
+            'product_sku' => $this->products->find($productId)?->sku,
+            'location_name' => $this->locations->find($locationId)?->name,
+            'current_quantity' => $current,
+            'change' => $delta,
+            'resulting_quantity' => bcadd($current, $delta, 3),
         ];
     }
 
-    public function execute(ActionProposal $proposal, array $payload, User $approver): ?int
+    public function execute(ActionProposal $proposal, array $payload, User $approver): int
     {
         try {
             $current = $this->normalise($payload);
@@ -139,5 +133,30 @@ final readonly class StockAdjustment implements ProposalAction
         } catch (InvalidStockMovement) {
             throw new ProposalCannotRun('movement_invalid');
         }
+    }
+
+    /**
+     * @return numeric-string|null
+     */
+    private function change(mixed $quantity): ?string
+    {
+        if (! is_string($quantity) || ! is_numeric($quantity) || preg_match(self::QUANTITY_PATTERN, $quantity) !== 1) {
+            return null;
+        }
+
+        $normalised = bcadd($quantity, '0', 3);
+
+        return bccomp($normalised, '0', 3) === 0 ? null : $normalised;
+    }
+
+    /**
+     * @return numeric-string
+     */
+    private function currentQuantity(int $locationId, int $productId): string
+    {
+        $level = $this->ledger->level($locationId, $productId);
+        $quantity = $level instanceof StockLevelData ? $level->quantity : '0.000';
+
+        return is_numeric($quantity) ? $quantity : '0.000';
     }
 }

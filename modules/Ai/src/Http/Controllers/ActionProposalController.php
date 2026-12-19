@@ -22,6 +22,24 @@ final readonly class ActionProposalController
 {
     private const int RECENT_LIMIT = 20;
 
+    /**
+     * @var array<string, string>
+     */
+    private const array MESSAGES = [
+        'not_found' => 'ai::ai.actions.errors.not_found',
+        'not_pending' => 'ai::ai.actions.errors.not_pending',
+        'expired' => 'ai::ai.actions.errors.expired',
+        'feature_disabled' => 'ai::ai.actions.errors.feature_disabled',
+        'module_not_entitled' => 'ai::ai.actions.errors.module_not_entitled',
+        'permission_denied' => 'ai::ai.actions.errors.permission_denied',
+        'stock_insufficient' => 'ai::ai.actions.errors.stock_insufficient',
+        'location_inactive' => 'ai::ai.actions.errors.location_inactive',
+        'product_missing' => 'ai::ai.actions.errors.product_missing',
+        'movement_invalid' => 'ai::ai.actions.errors.movement_invalid',
+        'state_changed' => 'ai::ai.actions.errors.state_changed',
+        'unknown_action' => 'ai::ai.actions.errors.unknown_action',
+    ];
+
     public function __construct(private ProposalService $proposals, private TenantContext $tenant) {}
 
     public function index(Request $request): InertiaResponse
@@ -95,11 +113,8 @@ final readonly class ActionProposalController
 
     private function failure(ProposalRefused $exception): ValidationException
     {
-        $key = 'ai::ai.actions.errors.'.$exception->reason;
-        $message = __($key);
-
         return ValidationException::withMessages([
-            'proposal' => $message === $key ? __('ai::ai.actions.errors.failed') : $message,
+            'proposal' => __(self::MESSAGES[$exception->reason] ?? 'ai::ai.actions.errors.failed'),
         ]);
     }
 
