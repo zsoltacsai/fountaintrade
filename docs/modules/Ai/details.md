@@ -2,7 +2,7 @@
 
 A terv: [`docs/modules/Channels/design.md`](../Channels/design.md) 10. pont; a szeletek: [`slices.md`](../Channels/slices.md) C21–C28; a tulajdonosi döntések: [`owner-decisions.md`](../Channels/owner-decisions.md). Az `ai` modul az AI-csatorna közös **eszköz-rétege**: ezen át éri el egy nyelvi modellre épülő asszisztens (később az MCP-belépő és a beépített asszisztens) a bérlő adatait.
 
-## Jelenlegi állapot (C21–C24)
+## Jelenlegi állapot (C21–C24, K3, K2)
 
 - Elkészült (C21): a modulváz, a `ToolRegistry`, a `ToolRunner`, a megbízó (`Principal`), a kimenetszűrés és az öt első olvasó eszköz. Elkészült (C22): az `ai_tool_calls` hívásnapló, a háromszintű korlátozó (felhasználó, token, bérlő), a `read_personal` hatókör a `search_customers` eszközzel és a `PersonalDataAccessLog` bekötése, a `ft:ai:prune-calls` takarító, az `AiDataPurger` és a megőrzési szabály; valamint a C21 QA-ból jött keményítések. Elkészült (C24): a műveletjavaslat és jóváhagyás (`ai_action_proposals`, `ai.actions` flag, `/app/ai/actions`) és az első író eszköz, a `propose_stock_adjustment` (lásd lent). **Nincs** benne MCP-belépő, modellhívás és asszisztens-felület (C23, C25–C28).
 - Minden funkció az `ai.tools` flag mögött van, alapból KI; a javaslatok és a jóváhagyó oldal az `ai.actions` mögött is (alapból KI). A futtatót a későbbi felületek (MCP-belépő, asszisztens-motor) hívják, ma tesztekből fut; a jóváhagyó oldal az egyetlen felület.
@@ -48,6 +48,7 @@ Zárt objektum (`additionalProperties: false`), `snake_case` mezőnevekkel; a me
 | `list_low_stock` | `read` | `inventory.stock.view` | `inventory` | `Inventory\Contracts\LowStockMonitor::mostUrgent` | 50 |
 | `sales_summary` | `read` | `reports.view` | `reports` | `Pos\Contracts\SaleReportSource::dailyTotals` | 400 |
 | `search_customers` | `read_personal` | `customers.view` | `customers` | `Customers\Contracts\CustomerDirectory::search` | 25 |
+| `stock_findings` | `read` | `inventory.stock.view` | `inventory` | `Inventory\Contracts\LocationDirectory::all`, `StockLedger::levelsAt`, `::history`, `LowStockMonitor::mostUrgent` (a `StockAnalyzer`-en át) | 50 |
 | `propose_stock_adjustment` | `write` | `ai.actions.approve` és `inventory.stock.manage` | `inventory` | `Inventory\Contracts\StockLedger::level`, `::record` (csak jóváhagyáskor) | 1 |
 
 - Pénz a legkisebb egységben, egész számként (`*_minor`) és pénznem-kóddal; lebegőpontos pénz nincs. A mennyiség tizedes karakterlánc, ahogy az Inventory adja.
@@ -80,6 +81,27 @@ Az AI írást **csak javasolhat**; a változtatás az ember jóváhagyásával, 
 - **Audit (SZ11):** a Core auditjába `ai.proposal.created`, `executed`, `rejected`, `expired`, `failed` bejegyzések kerülnek `ai` eredettel, a művelet felhasználójával (létrehozáskor a javaslattevő, döntéskor a jóváhagyó) és a javaslat azonosítójával; paramétert nem tartalmaznak. A készletmozgás Inventory-auditja (`inventory.stock.changed`) a szokásos módon külön készül.
 - **Új akció felvétele:** `ProposalAction` megvalósítás a `Proposals\Actions` alatt (típus, jogosultság, modul, `normalise`, `preview`, `execute`), a `ProposalActions::all()` listába, és egy `proposers()` eszköz a `BuiltInTools`-ban; előnézeti mezők a hu/en nyelvi fájlba (`ai::ai.actions.fields.*`).
 - **Felület:** `/app/ai/actions` (`ai.actions.index`; `feature:ai.actions`, `auth`, `verified`, `tenant`, `entitlement:ai`, `ai.actions.approve`), `POST …/{id}/approve` és `…/reject` (percenként 30). Vue oldal: `resources/js/pages/ai/Actions.vue`; menü: „AI-javaslatok” (flag és jogosultság alapján).
+
+## Készlet-elemző (K2) és magyarázó (K3 második fele)
+
+A készlet-first kör (owner-döntés, 2026-12-19): **csak készletadat, személyes adat nem kerül a modell elé**. A megállapításokat **determinisztikus szabályok** adják, a modell csak magyaráz; semmi nem ír automatikusan.
+
+- **`Stock\StockAnalyzer`** (bérlő-kontextusban, a hívó adja): az aktív telephelyek szintjeit (`LocationDirectory::all`, `StockLedger::levelsAt`) és a termék-telephely párok mozgás-előzményét (`StockLedger::history`, legfeljebb `history_limit` mozgás) olvassa, a sürgős alacsony készleteket a `LowStockMonitor::mostUrgent`-ből. Minden szám BCMath-sztring (3 tizedes), float nincs. Szabályok (küszöbök: `config/ai.php` `stock.*`, env `AI_STOCK_*`, alapértékek az alábbiak):
+  - `negative_stock` (kritikus): a szint negatív.
+  - `went_negative` (figyelmeztetés): a szint ma nem negatív, de az ablakban egy mozgás negatívba vitte (`resultedNegative`).
+  - `jumping_stock` (figyelmeztetés): az ablakban (`window_days`, 30) egy mozgás mérete legalább `jump_factor` (10) × a mozgások mediánja, legalább `jump_min_movements` (5) mozgásnál.
+  - `soon_out_of_stock`: a fedezet (készlet / napi átlagos kiáramlás) legfeljebb `soon_out_days` (7) nap; `critical_out_days` (3) alatt kritikus. Kiáramlás: `issue`, `channel_sale`, `production_consumption`; az átvezetés és a korrekció nem.
+  - `fast_depletion` (figyelmeztetés): az utolsó `recent_days` (7) napi kiáramlás napi üteme legalább `depletion_factor` (2) × a korábbi napoké, és a friss ütemmel a fedezet legfeljebb `window_days`.
+  - `reorder_suggestion`: a minimumszint alatti (vagy azon lévő) tételekre; javasolt mennyiség = hiány + napi átlagos kiáramlás × `reorder_days` (14). Nulla készletnél kritikus.
+  - `dead_stock` (info): pozitív készlet, és `dead_stock_days` (90) napja nincs rá egyetlen mozgás sem.
+- **A küszöbök induló, forrás nélküli üzemeltetési értékek** (a valós bérlői adaton mérés után finomítandók); az érvénytelen érték a megengedett sávra vagy az alapértékre esik vissza.
+- **Korlátok:** legfeljebb `max_pairs` (100) termék-telephely pár kap előzmény-vizsgálatot (előbb a negatívak, majd váltva a legkisebb és a legnagyobb pozitív készletek), legfeljebb `max_findings` (200) megállapítás marad, a súlyosság szerint rendezve; a vágást a `truncated` jelzi. Ha egy pár előzménye a `history_limit`-nél nem ér vissza az ablak elejéig, a napi átlag a ténylegesen látott napokra számolódik.
+- **Ismert korlát:** a `LowStockMonitor` csak a küszöbbel rendelkező tételeket adja, a többi tétel fedezete a mozgás-előzményből jön (pár-szintű lekérdezés, korlátozva). Az Inventory-nak nincs ablakos, termékenkénti mozgás-összesítő olvasója; ennek igénye a modul `AGENTS.md` „Szerződés-igények” pontjában van.
+- **`stock_findings` eszköz:** a megállapítások sorai (típus, súlyosság, telephely, termék, számok), opcionális `kinds` szűrővel; a közös futtatón át (flag, csomag, jog, korlátozó, naplózás).
+- **`Stock\StockAdvisor`** (szolgáltatás-belépő, `advise(bérlő, felhasználó, nyelv, profil)`): sorrend: `ai.tools` és `ai.stock-advice` flag, `ai` és `inventory` csomag, `ai.assistant.use` és `inventory.stock.view` jog (hívásonként a Core-tól, gyorsítótár törölve), majd bérlő-kontextusban az elemzés. A modell elé a legsúlyosabb legfeljebb 30 megállapítás kerül **csak azonosítókkal és számokkal** (nincs terméknév, ügyfél, ár; nincs eszköz a modellnek), JSON-válasz kéréssel; a rendszerprompt a bemenetet adatnak minősíti. A válasz kulcs → szöveg lista: csak az elküldött kulcsok fogadhatók el, kulcsonként az első, a szöveg vezérlőkarakter-mentes és legfeljebb 400 karakter; más formátum, vagy nem `stop` lezárás esetén `invalid_response`. **A modell hibája nem viszi el a megállapításokat**: a `StockAdvice` ilyenkor magyarázat nélkül, `unavailableReason`-nel adja vissza őket (`timeout`, `invalid_response`, `unavailable_live_model_disabled`, `unavailable_fake_in_production`, ...). A modell szövege megjelenítésre való, **nem megy műveletbe**; megjelenítéskor kezelendő nem megbízhatóként (escape-elt szöveg).
+- **Audit:** `ai.stock_advice.generated` (`ai` eredet; darabszámok, profil, token-számok; a szöveg nem).
+- **Flag:** `ai.stock-advice` (alapból KI; az `ai.tools` is kell hozzá). Élő modell csak az `ai.live-model` platformflaggel és az owner költségkeret-jóváhagyásával; a `fake` profil a fejlesztésben és a tesztben fut, élesben nem érhető el.
+- **Ami nincs kipróbálva:** valódi modell, a megjelenítő oldal (K4), költségkeret-foglalás (K5), nagy adatmennyiség alatti futásidő.
 
 ## Modell-réteg (K3 alap)
 
@@ -170,6 +192,7 @@ Az AI-funkciók a modellt egy **adapter-szerződés** mögött érik el, hogy a 
 | `ai.tools` | az eszköz-réteg kapuja; minden későbbi AI-felület előfeltétele | alapból KI; először egy bérlőn (`ft:flag:enable ai.tools --tenant=<id> --reason=…`); a platformszintű kikapcsolás vészkapcsoló. Nincs belépési pontja a felületnek, ezért a bekapcsolás ma nem hoz látható változást |
 | `ai.actions` | a műveletjavaslatok és a jóváhagyó oldal (C24); az `ai.tools` is kell hozzá | alapból KI; először egy bérlőn (`ft:flag:enable ai.actions --tenant=<id> --reason=…`); az útvonal a platformszintű flaget is kéri, ezért a bérlői bekapcsolás előtt platformszinten be kell kapcsolni. Valódi asszisztens-felület még nincs: a javaslatot ma csak az eszköz-réteg hívása hozza létre |
 
+| `ai.stock-advice` | a készlet-magyarázó (`StockAdvisor`): a determinisztikus megállapításokhoz a modell szöveges magyarázatot ad, megjelenítésre; az `ai.tools` is kell hozzá | alapból KI; először egy bérlőn (`ft:flag:enable ai.stock-advice --tenant=<id> --reason=…`); a hívó felület (K4) még nincs, ezért a bekapcsolás ma nem hoz látható változást |
 | `ai.live-model` | az élő modell-adapterek (hosted API, helyi `openai_compatible` formátumú végpont); a hamis szolgáltató nem kéri | alapból KI, **platformszintű** flag; csak az owner költségkeret-jóváhagyása és a kulcs beállítása után (lásd „Modell-réteg”) |
 
 A tervezett további flagek (`ai.mcp-server`, `ai.assistant`) a saját szeletükkel kerülnek a `module.json`-ba.

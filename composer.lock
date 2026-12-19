@@ -1200,11 +1200,11 @@
         },
         {
             "name": "fountaintrade/module-ai",
-            "version": "2.4.0",
+            "version": "2.5.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Ai",
-                "reference": "2c3b72667a7ede81e5e1fdd4b9ed16f4cf537d26"
+                "reference": "c3c2f2017156486cc1145d81480d705025a2a1a8"
             },
             "require": {
                 "php": "^8.5"

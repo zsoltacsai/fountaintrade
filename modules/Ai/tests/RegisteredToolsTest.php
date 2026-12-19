@@ -74,6 +74,10 @@ final class RegisteredToolsTest extends TestCase
                 $this->app->make(ManagesTenantContext::class)->runAs($tenantId, fn () => $this->app->make(LowStockMonitor::class)->setThreshold($locationId, $productId, '10.000'));
 
                 return ['input' => [], 'marker' => '2.'.$variant.'01'];
+            case 'stock_findings':
+                $this->stock($tenantId, $this->product($tenantId, $sku), '-4.'.$variant.'01');
+
+                return ['input' => [], 'marker' => '-4.'.$variant.'01'];
             case 'sales_summary':
                 $gross = 910000 + $variant;
                 $this->sale($tenantId, '2026-12-10 11:00:00', $gross);
