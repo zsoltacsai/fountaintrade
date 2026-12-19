@@ -13,6 +13,7 @@ final readonly class FeedServer
         private ManagesTenantContext $tenants,
         private FeedGate $gate,
         private GoogleMerchantWriter $writer,
+        private MetaCsvWriter $metaCsv,
     ) {}
 
     public function open(string $token): ?FeedProfile
@@ -38,7 +39,11 @@ final readonly class FeedServer
     {
         $this->tenants->runAs($profile->tenant_id, function () use ($profile): void {
             if ($this->gate->open()) {
-                $this->writer->write($profile);
+                if ($profile->format === FeedProfiles::FORMAT_META_CSV) {
+                    $this->metaCsv->write($profile);
+                } else {
+                    $this->writer->write($profile);
+                }
             }
         });
     }

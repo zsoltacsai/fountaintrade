@@ -10,6 +10,7 @@ return [
     'limit' => 'Legfeljebb :limit feeded lehet.',
     'format' => [
         'google_merchant' => 'Google Merchant (RSS 2.0)',
+        'meta_csv' => 'Meta katalógus (CSV)',
     ],
     'columns' => [
         'name' => 'Név',
@@ -33,6 +34,9 @@ return [
         'image_template' => 'Termékkép címe',
         'image_hint' => 'https://-sel kell kezdődnie. A {sku} jelölővel termékenként más képre mutathatsz.',
         'only_in_stock' => 'Csak raktáron lévő termékek',
+        'format' => 'Feed formátuma',
+        'default_brand' => 'Alapértelmezett márka',
+        'default_brand_hint' => 'A Meta minden termékhez márkát vagy vonalkódot kér. A márka minden sorba bekerül; csak akkor hagyd üresen, ha minden termékednek van vonalkódja.',
         'scope' => 'Mely termékek kerüljenek a feedbe',
         'submit' => 'Feed létrehozása',
     ],
@@ -87,6 +91,7 @@ return [
             'wrong_currency' => 'Az ár pénzneme nem egyezik a feed pénznemével',
             'bad_price' => 'Az ár nulla vagy negatív',
             'out_of_stock' => 'Nincs készleten (ez a feed csak a készleten lévő termékeket tartalmazza)',
+            'meta_needs_brand_or_gtin' => 'Nincs márka és nincs vonalkód: a Meta valamelyiket kéri (adj meg alapértelmezett márkát a feednél, vagy vigyél fel vonalkódot)',
             'no_name' => 'Hiányzik a termék neve',
         ],
         'warning_labels' => [
@@ -137,6 +142,8 @@ return [
         'invalid_template' => 'A címeknek https://-sel kell kezdődniük, nem tartalmazhatnak szóközt, és a terméklap címének tartalmaznia kell a {sku} jelölőt.',
         'name_taken' => 'Már van ilyen nevű feed.',
         'profile_limit_reached' => 'Elérted a feedek számának korlátját; előbb törölj egyet.',
+        'invalid_format' => 'Válassz Google Merchant vagy Meta katalógus formátumot.',
+        'invalid_brand' => 'Legfeljebb 100 karakteres márkát adj meg.',
         'invalid_scope' => 'Válaszd ki, hogy minden termék vagy csak a kijelöltek kerüljenek a feedbe.',
         'invalid_category' => 'A kiválasztott kategóriák egyike nem létezik.',
         'invalid_selection' => 'Jelölj ki 1 és 500 közötti számú terméket.',

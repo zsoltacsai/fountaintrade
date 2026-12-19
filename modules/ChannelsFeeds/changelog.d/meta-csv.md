@@ -1,0 +1,1 @@
+- Meta katalógus (CSV) feed-formátum: profil-formátum választó (`google_merchant` / `meta_csv`), `MetaCsvWriter`, `.csv` feed-cím, profil-szintű alapértelmezett márka (`default_brand`), új kizáró ok: `meta_needs_brand_or_gtin`; a lapozó/szűrő logika közös (`FeedItemStream`).

@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $currency_code
  * @property string $link_template
  * @property string $image_template
+ * @property string|null $default_brand
  * @property bool $only_in_stock
  * @property bool $enabled
  * @property string $scope

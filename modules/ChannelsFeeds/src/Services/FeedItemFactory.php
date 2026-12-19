@@ -38,6 +38,10 @@ final readonly class FeedItemFactory
             $blockers[] = $problem;
         }
 
+        if ($profile->format === FeedProfiles::FORMAT_META_CSV && trim((string) $profile->default_brand) === '' && $this->gtin($product) === null) {
+            $blockers[] = 'meta_needs_brand_or_gtin';
+        }
+
         if ($profile->only_in_stock && ! $inStock) {
             $blockers[] = 'out_of_stock';
         }

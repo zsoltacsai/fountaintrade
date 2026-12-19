@@ -74,6 +74,9 @@ const reasonLabels = computed<Record<string, string>>(() => ({
     wrong_currency: t('channels-feeds::feeds.products.reasons.wrong_currency'),
     bad_price: t('channels-feeds::feeds.products.reasons.bad_price'),
     out_of_stock: t('channels-feeds::feeds.products.reasons.out_of_stock'),
+    meta_needs_brand_or_gtin: t(
+        'channels-feeds::feeds.products.reasons.meta_needs_brand_or_gtin',
+    ),
     no_name: t('channels-feeds::feeds.products.reasons.no_name'),
     no_gtin: t('channels-feeds::feeds.products.warning_labels.no_gtin'),
 }));

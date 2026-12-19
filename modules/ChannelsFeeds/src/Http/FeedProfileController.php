@@ -56,6 +56,8 @@ final readonly class FeedProfileController
             $request->string('image_template')->toString(),
             $request->boolean('only_in_stock'),
             $request->has('scope') ? $request->string('scope')->toString() : 'all',
+            $request->has('format') ? $request->string('format')->toString() : FeedProfiles::FORMAT_GOOGLE_MERCHANT,
+            $request->filled('default_brand') ? $request->string('default_brand')->toString() : null,
         );
 
         return $this->revealed($request, $created, 'created', 201);
@@ -124,6 +126,7 @@ final readonly class FeedProfileController
             'only_in_stock' => $profile->onlyInStock,
             'enabled' => $profile->enabled,
             'scope' => $profile->scope,
+            'default_brand' => $profile->defaultBrand,
             'token_rotated_at' => $profile->tokenRotatedAt instanceof CarbonImmutable ? $profile->tokenRotatedAt->toIso8601String() : null,
         ];
     }
