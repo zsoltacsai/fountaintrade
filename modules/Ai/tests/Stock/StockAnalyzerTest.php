@@ -152,7 +152,7 @@ final class StockAnalyzerTest extends TestCase
 
         $this->assertSame(100, $this->find($analysis, FindingKind::DeadStock, 1)?->metrics['days_since_last_movement']);
         $this->assertNull($this->find($analysis, FindingKind::DeadStock, 2));
-        $this->assertArrayNotHasKey('days_since_last_movement', $this->find($analysis, FindingKind::DeadStock, 3)?->metrics ?? ['days_since_last_movement' => 0]);
+        $this->assertArrayNotHasKey('days_since_last_movement', $this->find($analysis, FindingKind::DeadStock, 3)->metrics ?? ['days_since_last_movement' => 0]);
         $this->assertNotNull($this->find($analysis, FindingKind::DeadStock, 3));
     }
 

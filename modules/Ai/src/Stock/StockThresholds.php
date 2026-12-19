@@ -55,6 +55,6 @@ final readonly class StockThresholds
         $value = $config->get('ai.stock.'.$key, $default);
         $text = is_int($value) || is_string($value) ? (string) $value : $default;
 
-        return preg_match('/^\d{1,3}(\.\d{1,2})?$/', $text) === 1 && bccomp($text, '1', 2) >= 0 ? $text : $default;
+        return preg_match('/^\d{1,3}(\.\d{1,2})?$/', $text) === 1 && Decimal::compare($text, '1', 2) >= 0 ? $text : $default;
     }
 }

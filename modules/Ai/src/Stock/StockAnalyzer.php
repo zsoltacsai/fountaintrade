@@ -77,7 +77,7 @@ final readonly class StockAnalyzer
             }
 
             foreach ($this->ledger->levelsAt($location->id) as $level) {
-                if (bccomp($level->quantity, '0', self::SCALE) !== 0) {
+                if (Decimal::compare($level->quantity, '0', self::SCALE) !== 0) {
                     $levels[] = $level;
                 }
             }
@@ -96,15 +96,15 @@ final readonly class StockAnalyzer
         $positive = [];
 
         foreach ($levels as $level) {
-            if (bccomp($level->quantity, '0', self::SCALE) < 0) {
+            if (Decimal::compare($level->quantity, '0', self::SCALE) < 0) {
                 $negative[] = $level;
             } else {
                 $positive[] = $level;
             }
         }
 
-        usort($negative, fn (StockLevelData $a, StockLevelData $b): int => bccomp($a->quantity, $b->quantity, self::SCALE) ?: $a->productId <=> $b->productId);
-        usort($positive, fn (StockLevelData $a, StockLevelData $b): int => bccomp($a->quantity, $b->quantity, self::SCALE) ?: $a->productId <=> $b->productId);
+        usort($negative, fn (StockLevelData $a, StockLevelData $b): int => Decimal::compare($a->quantity, $b->quantity, self::SCALE) ?: $a->productId <=> $b->productId);
+        usort($positive, fn (StockLevelData $a, StockLevelData $b): int => Decimal::compare($a->quantity, $b->quantity, self::SCALE) ?: $a->productId <=> $b->productId);
 
         $picked = array_slice($negative, 0, $this->thresholds->maxPairs);
         $low = 0;
@@ -128,19 +128,25 @@ final readonly class StockAnalyzer
         $findings = [];
         $current = $level->quantity;
 
-        if (bccomp($current, '0', self::SCALE) < 0) {
+        if (Decimal::compare($current, '0', self::SCALE) < 0) {
             $findings[] = $this->finding(FindingKind::NegativeStock, FindingSeverity::Critical, $level, ['quantity' => $this->quantity($current)]);
         }
 
         $windowStart = $now->subDays($this->thresholds->windowDays);
         $oldest = $history === [] ? null : $history[array_key_last($history)];
-        $partial = $oldest instanceof StockMovementData && count($history) >= $this->thresholds->historyLimit && $oldest->occurredAt->greaterThan($windowStart);
-        $effectiveStart = $partial && $oldest instanceof StockMovementData ? $oldest->occurredAt : $windowStart;
+        $partial = false;
+        $effectiveStart = $windowStart;
+
+        if ($oldest instanceof StockMovementData && count($history) >= $this->thresholds->historyLimit && $oldest->occurredAt->greaterThan($windowStart)) {
+            $partial = true;
+            $effectiveStart = $oldest->occurredAt;
+        }
+
         $days = $partial ? max(1, (int) ceil($effectiveStart->diffInSeconds($now, true) / 86400)) : $this->thresholds->windowDays;
 
         $window = array_values(array_filter($history, static fn (StockMovementData $movement): bool => $movement->occurredAt->greaterThanOrEqualTo($effectiveStart)));
 
-        if (bccomp($current, '0', self::SCALE) >= 0) {
+        if (Decimal::compare($current, '0', self::SCALE) >= 0) {
             $negative = array_values(array_filter($window, static fn (StockMovementData $movement): bool => $movement->resultedNegative));
 
             if ($negative !== []) {
@@ -154,7 +160,7 @@ final readonly class StockAnalyzer
             $findings[] = $this->finding(FindingKind::JumpingStock, FindingSeverity::Warning, $level, $jump);
         }
 
-        if (bccomp($current, '0', self::SCALE) > 0) {
+        if (Decimal::compare($current, '0', self::SCALE) > 0) {
             array_push($findings, ...$this->depletion($level, $window, $days, $now));
 
             $dead = $this->dead($level, $history, $now);
@@ -175,23 +181,23 @@ final readonly class StockAnalyzer
     {
         $total = $this->outflow($window, null);
 
-        if (bccomp($total, '0', self::SCALE) <= 0) {
+        if (Decimal::compare($total, '0', self::SCALE) <= 0) {
             return [];
         }
 
         $findings = [];
-        $daily = bcdiv($total, (string) $days, self::SCALE);
+        $daily = Decimal::divide($total, (string) $days, self::SCALE);
 
-        if (bccomp($daily, '0', self::SCALE) <= 0) {
+        if (Decimal::compare($daily, '0', self::SCALE) <= 0) {
             return [];
         }
 
-        $cover = bcdiv($level->quantity, $daily, 1);
+        $cover = Decimal::divide($level->quantity, $daily, 1);
 
-        if (bccomp($cover, (string) $this->thresholds->soonOutDays, 1) <= 0) {
+        if (Decimal::compare($cover, (string) $this->thresholds->soonOutDays, 1) <= 0) {
             $findings[] = $this->finding(
                 FindingKind::SoonOutOfStock,
-                bccomp($cover, (string) $this->thresholds->criticalOutDays, 1) <= 0 ? FindingSeverity::Critical : FindingSeverity::Warning,
+                Decimal::compare($cover, (string) $this->thresholds->criticalOutDays, 1) <= 0 ? FindingSeverity::Critical : FindingSeverity::Warning,
                 $level,
                 ['quantity' => $this->quantity($level->quantity), 'average_daily_outflow' => $daily, 'days_of_cover' => $cover],
             );
@@ -203,14 +209,14 @@ final readonly class StockAnalyzer
 
         $recentStart = $now->subDays($this->thresholds->recentDays);
         $recent = $this->outflow($window, $recentStart);
-        $earlier = bcsub($total, $recent, self::SCALE);
-        $recentRate = bcdiv($recent, (string) $this->thresholds->recentDays, self::SCALE);
-        $earlierRate = bcdiv($earlier, (string) ($days - $this->thresholds->recentDays), self::SCALE);
+        $earlier = Decimal::subtract($total, $recent, self::SCALE);
+        $recentRate = Decimal::divide($recent, (string) $this->thresholds->recentDays, self::SCALE);
+        $earlierRate = Decimal::divide($earlier, (string) ($days - $this->thresholds->recentDays), self::SCALE);
 
         if (
-            bccomp($earlierRate, '0', self::SCALE) > 0
-            && bccomp($recentRate, bcmul($earlierRate, $this->thresholds->depletionFactor, self::SCALE), self::SCALE) >= 0
-            && bccomp(bcdiv($level->quantity, $recentRate, 1), (string) $this->thresholds->windowDays, 1) <= 0
+            Decimal::compare($earlierRate, '0', self::SCALE) > 0
+            && Decimal::compare($recentRate, Decimal::multiply($earlierRate, $this->thresholds->depletionFactor, self::SCALE), self::SCALE) >= 0
+            && Decimal::compare(Decimal::divide($level->quantity, $recentRate, 1), (string) $this->thresholds->windowDays, 1) <= 0
         ) {
             $findings[] = $this->finding(
                 FindingKind::FastDepletion,
@@ -220,7 +226,7 @@ final readonly class StockAnalyzer
                     'quantity' => $this->quantity($level->quantity),
                     'recent_daily_outflow' => $recentRate,
                     'earlier_daily_outflow' => $earlierRate,
-                    'days_of_cover' => bcdiv($level->quantity, $recentRate, 1),
+                    'days_of_cover' => Decimal::divide($level->quantity, $recentRate, 1),
                 ],
             );
         }
@@ -236,7 +242,7 @@ final readonly class StockAnalyzer
         $total = '0';
 
         foreach ($window as $movement) {
-            if (! $this->consumes($movement->reason) || bccomp($movement->quantity, '0', self::SCALE) >= 0) {
+            if (! $this->consumes($movement->reason) || Decimal::compare($movement->quantity, '0', self::SCALE) >= 0) {
                 continue;
             }
 
@@ -244,7 +250,7 @@ final readonly class StockAnalyzer
                 continue;
             }
 
-            $total = bcadd($total, $this->absolute($movement->quantity), self::SCALE);
+            $total = Decimal::add($total, $this->absolute($movement->quantity), self::SCALE);
         }
 
         return $total;
@@ -266,25 +272,25 @@ final readonly class StockAnalyzer
         }
 
         $sizes = array_map(fn (StockMovementData $movement): string => $this->absolute($movement->quantity), $window);
-        usort($sizes, fn (string $a, string $b): int => bccomp($a, $b, self::SCALE));
+        usort($sizes, fn (string $a, string $b): int => Decimal::compare($a, $b, self::SCALE));
         $count = count($sizes);
         $typical = $count % 2 === 1
             ? $sizes[intdiv($count, 2)]
-            : bcdiv(bcadd($sizes[intdiv($count, 2) - 1], $sizes[intdiv($count, 2)], self::SCALE), '2', self::SCALE);
+            : Decimal::divide(Decimal::add($sizes[intdiv($count, 2) - 1], $sizes[intdiv($count, 2)], self::SCALE), '2', self::SCALE);
 
-        if (bccomp($typical, '0', self::SCALE) <= 0) {
+        if (Decimal::compare($typical, '0', self::SCALE) <= 0) {
             return null;
         }
 
         $largest = null;
 
         foreach ($window as $movement) {
-            if ($largest === null || bccomp($this->absolute($movement->quantity), $this->absolute($largest->quantity), self::SCALE) > 0) {
+            if ($largest === null || Decimal::compare($this->absolute($movement->quantity), $this->absolute($largest->quantity), self::SCALE) > 0) {
                 $largest = $movement;
             }
         }
 
-        if (! $largest instanceof StockMovementData || bccomp($this->absolute($largest->quantity), bcmul($typical, $this->thresholds->jumpFactor, self::SCALE), self::SCALE) < 0) {
+        if (! $largest instanceof StockMovementData || Decimal::compare($this->absolute($largest->quantity), Decimal::multiply($typical, $this->thresholds->jumpFactor, self::SCALE), self::SCALE) < 0) {
             return null;
         }
 
@@ -319,9 +325,9 @@ final readonly class StockAnalyzer
 
     private function reorder(LowStockItem $item): ?StockFinding
     {
-        $suggested = bcadd($item->shortage, bcmul($item->averageDailyOutflow ?? '0', (string) $this->thresholds->reorderDays, self::SCALE), self::SCALE);
+        $suggested = Decimal::add($item->shortage, Decimal::multiply($item->averageDailyOutflow ?? '0', (string) $this->thresholds->reorderDays, self::SCALE), self::SCALE);
 
-        if (bccomp($suggested, '0', self::SCALE) <= 0) {
+        if (Decimal::compare($suggested, '0', self::SCALE) <= 0) {
             return null;
         }
 
@@ -338,7 +344,7 @@ final readonly class StockAnalyzer
 
         return new StockFinding(
             FindingKind::ReorderSuggestion,
-            bccomp($item->quantity, '0', self::SCALE) <= 0 ? FindingSeverity::Critical : FindingSeverity::Warning,
+            Decimal::compare($item->quantity, '0', self::SCALE) <= 0 ? FindingSeverity::Critical : FindingSeverity::Warning,
             $item->locationId,
             $item->productId,
             $metrics,
@@ -371,6 +377,6 @@ final readonly class StockAnalyzer
 
     private function quantity(string $quantity): string
     {
-        return bcadd($quantity, '0', self::SCALE);
+        return Decimal::add($quantity, '0', self::SCALE);
     }
 }
