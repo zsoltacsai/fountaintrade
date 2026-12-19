@@ -1,0 +1,14 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'limits' => [
+        'user_per_minute' => 60,
+        'key_per_minute' => 60,
+        'tenant_per_minute' => 120,
+    ],
+    'calls' => [
+        'retention_days' => 180,
+    ],
+];

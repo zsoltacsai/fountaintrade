@@ -8,6 +8,9 @@ use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Auth\AuthManager;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -21,6 +24,8 @@ final readonly class ToolRunner
 
     public const string FLAG = 'ai.tools';
 
+    private const int DEFAULT_STRING_CAP = 500;
+
     public function __construct(
         private ToolRegistry $registry,
         private Container $container,
@@ -29,6 +34,9 @@ final readonly class ToolRunner
         private Entitlements $entitlements,
         private TenantPermissions $permissions,
         private AuthManager $auth,
+        private ToolLimiter $limiter,
+        private ToolCallRecorder $calls,
+        private PersonalDataAccessLog $accessLog,
     ) {}
 
     /**
@@ -36,17 +44,34 @@ final readonly class ToolRunner
      */
     public function run(Principal $principal, string $toolName, array $input): ToolResult
     {
+        return $this->tenants->runAs(
+            $principal->tenantId,
+            fn (): ToolResult => $this->logged($principal, $toolName, $input),
+        );
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $input
+     */
+    private function logged(Principal $principal, string $toolName, array $input): ToolResult
+    {
+        $started = hrtime(true);
         $class = $this->registry->classOf($toolName);
         $definition = $this->registry->definition($toolName);
 
-        if ($class === null || $definition === null) {
-            return ToolResult::invalid('unknown_tool');
+        $result = $class === null || $definition === null
+            ? ToolResult::invalid('unknown_tool')
+            : $this->guarded($principal, $definition, $class, $input);
+
+        try {
+            $this->calls->record($principal, $definition, $input, $result, intdiv((int) (hrtime(true) - $started), 1_000_000));
+        } catch (Throwable $exception) {
+            Log::warning('ai.call_log_failed', ['tool' => $definition->name ?? ToolCallRecorder::UNKNOWN_TOOL, 'exception' => $exception::class]);
+
+            return ToolResult::error('call_log_failed');
         }
 
-        return $this->tenants->runAs(
-            $principal->tenantId,
-            fn (): ToolResult => $this->guarded($principal, $definition, $class, $input),
-        );
+        return $result;
     }
 
     /**
@@ -59,6 +84,12 @@ final readonly class ToolRunner
 
         if ($denial !== null) {
             return ToolResult::denied($denial);
+        }
+
+        $retryAfter = $this->limiter->retryAfter($principal);
+
+        if ($retryAfter !== null) {
+            return ToolResult::limited('rate_limited', $retryAfter);
         }
 
         $violations = InputSchema::violations($definition->inputSchema, $input);
@@ -76,7 +107,7 @@ final readonly class ToolRunner
         }
 
         try {
-            return $this->finalise($definition, $this->container->make($class)->execute($arguments));
+            $result = $this->finalise($definition, $this->container->make($class)->execute($arguments));
         } catch (InvalidToolInput $exception) {
             return ToolResult::invalid('invalid_input', $exception->fields);
         } catch (Throwable $exception) {
@@ -84,6 +115,38 @@ final readonly class ToolRunner
 
             return ToolResult::error('tool_failed');
         }
+
+        return $this->accessLogged($principal, $definition, $input, $result);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $input
+     */
+    private function accessLogged(Principal $principal, ToolDefinition $definition, array $input, ToolResult $result): ToolResult
+    {
+        if ($definition->personalSubject === null || $result->rows === []) {
+            return $result;
+        }
+
+        try {
+            $this->accessLog->record(new PersonalDataAccess(
+                kind: PersonalDataAccessKind::Listed,
+                subjectType: $definition->personalSubject,
+                subjectId: null,
+                count: count($result->rows),
+                purpose: 'ai_tool:'.$definition->name,
+                fields: $definition->outputFields,
+                filtered: $input !== [],
+                tenantId: $principal->tenantId,
+                actorId: $principal->userId,
+            ));
+        } catch (Throwable $exception) {
+            Log::warning('ai.access_log_failed', ['tool' => $definition->name, 'exception' => $exception::class]);
+
+            return ToolResult::error('access_log_failed');
+        }
+
+        return $result;
     }
 
     private function denial(Principal $principal, ToolDefinition $definition): ?string
@@ -166,10 +229,15 @@ final readonly class ToolRunner
 
             $value = $fields[$name];
 
-            if (isset($definition->textFields[$name]) && is_string($value)) {
-                $value = mb_substr((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $value), 0, $definition->textFields[$name]);
+            if (is_string($value)) {
+                $isText = isset($definition->textFields[$name]);
+                $value = mb_substr(
+                    (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $value),
+                    0,
+                    $definition->textFields[$name] ?? self::DEFAULT_STRING_CAP,
+                );
 
-                if (! in_array($name, $untrusted, true)) {
+                if ($isText && ! in_array($name, $untrusted, true)) {
                     $untrusted[] = $name;
                 }
             }

@@ -25,6 +25,7 @@ final class PersonalProbeTool implements Tool
             category: DataCategory::Customers,
             outputFields: ['id'],
             maxRows: 1,
+            personalSubject: 'probe_subject',
         );
     }
 

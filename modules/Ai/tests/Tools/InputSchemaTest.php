@@ -86,7 +86,41 @@ final class InputSchemaTest extends TestCase
         yield 'unbounded array' => [[...$closed, 'properties' => ['l' => ['type' => 'array', 'items' => ['type' => 'boolean']]]]];
         yield 'nested array' => [[...$closed, 'properties' => ['l' => ['type' => 'array', 'maxItems' => 2, 'items' => ['type' => 'array']]]]];
         yield 'limit above the row cap' => [[...$closed, 'properties' => ['limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 26]]]];
+        yield 'user property' => [[...$closed, 'properties' => ['user_id' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 9]]]];
+        yield 'bare user property' => [[...$closed, 'properties' => ['user' => ['type' => 'string', 'maxLength' => 9]]]];
+        yield 'compact user property' => [[...$closed, 'properties' => ['userid' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 9]]]];
+        yield 'owner property' => [[...$closed, 'properties' => ['owner' => ['type' => 'string', 'maxLength' => 9]]]];
+        yield 'actor property' => [[...$closed, 'properties' => ['actor_id' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 9]]]];
+        yield 'principal property' => [[...$closed, 'properties' => ['principal' => ['type' => 'string', 'maxLength' => 9]]]];
+        yield 'user inside a longer name' => [[...$closed, 'properties' => ['created_by_user' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 9]]]];
+        yield 'zero string length' => [[...$closed, 'properties' => ['q' => ['type' => 'string', 'maxLength' => 0]]]];
+        yield 'negative string length' => [[...$closed, 'properties' => ['q' => ['type' => 'string', 'maxLength' => -5]]]];
+        yield 'string length above the ceiling' => [[...$closed, 'properties' => ['q' => ['type' => 'string', 'maxLength' => InputSchema::MAX_STRING_LENGTH + 1]]]];
+        yield 'zero array items' => [[...$closed, 'properties' => ['l' => ['type' => 'array', 'maxItems' => 0, 'items' => ['type' => 'boolean']]]]];
+        yield 'negative array items' => [[...$closed, 'properties' => ['l' => ['type' => 'array', 'maxItems' => -1, 'items' => ['type' => 'boolean']]]]];
+        yield 'array items above the ceiling' => [[...$closed, 'properties' => ['l' => ['type' => 'array', 'maxItems' => InputSchema::MAX_ARRAY_ITEMS + 1, 'items' => ['type' => 'boolean']]]]];
+        yield 'item string without a bound' => [[...$closed, 'properties' => ['l' => ['type' => 'array', 'maxItems' => 3, 'items' => ['type' => 'string']]]]];
+        yield 'required as a string' => [[...$closed, 'properties' => ['q' => ['type' => 'boolean']], 'required' => 'q']];
+        yield 'required as a map' => [[...$closed, 'properties' => ['q' => ['type' => 'boolean']], 'required' => ['first' => 'q']]];
+        yield 'duplicate required' => [[...$closed, 'properties' => ['q' => ['type' => 'boolean']], 'required' => ['q', 'q']]];
+        yield 'numeric required' => [[...$closed, 'properties' => ['q' => ['type' => 'boolean']], 'required' => [1]]];
         yield 'undeclared required' => [[...$closed, 'properties' => [], 'required' => ['ghost']]];
+    }
+
+    public function test_the_ceilings_themselves_and_innocent_names_are_accepted(): void
+    {
+        InputSchema::assertWellFormed([
+            'type' => 'object',
+            'properties' => [
+                'factor' => ['type' => 'string', 'maxLength' => InputSchema::MAX_STRING_LENGTH],
+                'ownership_note' => ['type' => 'boolean'],
+                'ids' => ['type' => 'array', 'maxItems' => InputSchema::MAX_ARRAY_ITEMS, 'items' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 9]],
+            ],
+            'required' => ['factor', 'ids'],
+            'additionalProperties' => false,
+        ], 25);
+
+        $this->addToAssertionCount(1);
     }
 
     /**

@@ -28,6 +28,7 @@ final readonly class ToolDefinition
         public array $outputFields,
         public int $maxRows,
         public array $textFields = [],
+        public ?string $personalSubject = null,
     ) {
         if (preg_match('/^[a-z][a-z0-9_]{2,47}$/', $name) !== 1) {
             throw InvalidToolDefinition::because('A tool name must be snake_case.');
@@ -49,6 +50,10 @@ final readonly class ToolDefinition
             if (! in_array($field, $outputFields, true) || $limit < 1) {
                 throw InvalidToolDefinition::because('A text field must be an allowlisted output field with a length cap.');
             }
+        }
+
+        if (($risk === ToolRisk::ReadPersonal) !== ($personalSubject !== null) || ($personalSubject !== null && preg_match('/^[a-z][a-z0-9_]{2,47}$/', $personalSubject) !== 1)) {
+            throw InvalidToolDefinition::because('A read_personal tool, and only such a tool, names the subject type of the personal data it returns.');
         }
 
         InputSchema::assertWellFormed($inputSchema, $maxRows);
