@@ -15,6 +15,8 @@ use FountainTrade\Channels\Contracts\OutboundProduct;
 use FountainTrade\Channels\Contracts\OutboundStock;
 use FountainTrade\Channels\Contracts\OutboundTarget;
 use FountainTrade\Channels\Contracts\PriceBasis;
+use FountainTrade\Channels\Contracts\PushItemResult;
+use FountainTrade\Channels\Contracts\PushResult;
 use FountainTrade\Channels\Contracts\PushStatus;
 use FountainTrade\ChannelsAllegro\AllegroConnector;
 use FountainTrade\ChannelsAllegro\Http\AllegroClient;
@@ -68,6 +70,11 @@ final class AllegroConnectorTest extends TestCase
             array_map(static fn (array $pair): Request => $pair[0], $this->http->recorded()->all()),
             static fn (Request $request): bool => str_contains($request->url(), $needle),
         ));
+    }
+
+    private function item(PushResult $result, string $key): PushItemResult
+    {
+        return $result->resultFor($key) ?? $this->fail('No result for '.$key);
     }
 
     private function failureOf(callable $call): ConnectorFailure
@@ -213,13 +220,13 @@ final class AllegroConnectorTest extends TestCase
 
         $result = $connector->pushStock($this->access(), [new OutboundStock('1', '7'), new OutboundStock('2', '7'), new OutboundStock('3', '7'), new OutboundStock('4', '0'), new OutboundStock('5', 'x')]);
 
-        $this->assertSame(PushStatus::Ok, $result->resultFor('1')?->status);
-        $this->assertSame('OFFER_ENDED', $result->resultFor('2')?->errorCode);
-        $this->assertSame(PushStatus::Rejected, $result->resultFor('2')?->status);
-        $this->assertSame('command_pending', $result->resultFor('3')?->errorCode);
-        $this->assertSame(PushStatus::Retryable, $result->resultFor('3')?->status);
-        $this->assertSame('zero_stock_unsupported', $result->resultFor('4')?->errorCode);
-        $this->assertSame('invalid_quantity', $result->resultFor('5')?->errorCode);
+        $this->assertSame(PushStatus::Ok, $this->item($result, '1')->status);
+        $this->assertSame('OFFER_ENDED', $this->item($result, '2')->errorCode);
+        $this->assertSame(PushStatus::Rejected, $this->item($result, '2')->status);
+        $this->assertSame('command_pending', $this->item($result, '3')->errorCode);
+        $this->assertSame(PushStatus::Retryable, $this->item($result, '3')->status);
+        $this->assertSame('zero_stock_unsupported', $this->item($result, '4')->errorCode);
+        $this->assertSame('invalid_quantity', $this->item($result, '5')->errorCode);
 
         $puts = array_values(array_filter($this->sent('offer-quantity-change-commands'), static fn (Request $request): bool => $request->method() === 'PUT'));
         $this->assertCount(1, $puts);
@@ -238,19 +245,19 @@ final class AllegroConnectorTest extends TestCase
 
         $puts = array_filter($this->sent('offer-quantity-change-commands'), static fn (Request $request): bool => $request->method() === 'PUT');
         $this->assertCount(2, $puts);
-        $this->assertSame('task_missing', $result->resultFor('1')?->errorCode);
+        $this->assertSame('task_missing', $this->item($result, '1')->errorCode);
     }
 
     public function test_a_rejected_or_conflicting_command_is_reported_per_offer(): void
     {
         $rejected = $this->connector(['api.allegro.pl/sale/*' => $this->http->response(['errors' => []], 422)]);
         $result = $rejected->pushStock($this->access(), [new OutboundStock('1', '3')]);
-        $this->assertSame(PushStatus::Rejected, $result->resultFor('1')?->status);
-        $this->assertSame('command_rejected', $result->resultFor('1')?->errorCode);
+        $this->assertSame(PushStatus::Rejected, $this->item($result, '1')->status);
+        $this->assertSame('command_rejected', $this->item($result, '1')->errorCode);
 
         $this->http = new Factory;
         $conflict = $this->connector(['api.allegro.pl/sale/*' => $this->http->response([], 409)]);
-        $this->assertSame(PushStatus::Retryable, $conflict->pushStock($this->access(), [new OutboundStock('1', '3')])->resultFor('1')?->status);
+        $this->assertSame(PushStatus::Retryable, $this->item($conflict->pushStock($this->access(), [new OutboundStock('1', '3')]), '1')->status);
     }
 
     public function test_a_throttled_command_surfaces_the_failure_for_the_engine_to_back_off(): void
@@ -277,10 +284,10 @@ final class AllegroConnectorTest extends TestCase
             new OutboundPrice('4', 0, 'PLN', PriceBasis::Gross),
         ]);
 
-        $this->assertSame(PushStatus::Ok, $result->resultFor('1')?->status);
-        $this->assertSame(PushStatus::Ok, $result->resultFor('2')?->status);
-        $this->assertSame('invalid_price', $result->resultFor('3')?->errorCode);
-        $this->assertSame('invalid_price', $result->resultFor('4')?->errorCode);
+        $this->assertSame(PushStatus::Ok, $this->item($result, '1')->status);
+        $this->assertSame(PushStatus::Ok, $this->item($result, '2')->status);
+        $this->assertSame('invalid_price', $this->item($result, '3')->errorCode);
+        $this->assertSame('invalid_price', $this->item($result, '4')->errorCode);
         $puts = array_values(array_filter($this->sent('offer-price-change-commands'), static fn (Request $request): bool => $request->method() === 'PUT'));
         $this->assertCount(1, $puts);
         $this->assertSame(['type' => 'FIXED_PRICE', 'price' => ['amount' => '12.34', 'currency' => 'PLN']], $puts[0]->data()['modification']);
@@ -289,9 +296,9 @@ final class AllegroConnectorTest extends TestCase
     public function test_publishing_and_webhooks_are_not_offered(): void
     {
         $connector = $this->connector([]);
-        $product = new OutboundProduct('key-1', null, 'SKU', 'Name', null, 100, 'PLN', null, null, null, null);
+        $product = new OutboundProduct('key-1', null, 'SKU', 'Name', null, 100, 'PLN', null);
 
-        $this->assertSame(PushStatus::Rejected, $connector->upsertProducts($this->access(), [$product])->resultFor('key-1')?->status);
+        $this->assertSame(PushStatus::Rejected, $this->item($connector->upsertProducts($this->access(), [$product]), 'key-1')->status);
         $this->assertSame([], $connector->registerWebhooks($this->access(), 'https://app.example.com/hook', 'secret'));
         $this->assertSame([], $connector->listWebhooks($this->access()));
         $this->assertNull($connector->verifyWebhook('{}', [], ['secret']));

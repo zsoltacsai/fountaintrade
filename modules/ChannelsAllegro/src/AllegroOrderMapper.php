@@ -175,7 +175,7 @@ final readonly class AllegroOrderMapper
         }
 
         try {
-            return BigDecimal::of($amount)->multipliedBy(BigDecimal::of(10)->power($digits))->toScale(0, RoundingMode::HalfUp)->toInt();
+            return BigDecimal::of($amount)->multipliedBy(BigDecimal::of(10)->power(max(0, $digits)))->toScale(0, RoundingMode::HalfUp)->toInt();
         } catch (MathException) {
             throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
         }

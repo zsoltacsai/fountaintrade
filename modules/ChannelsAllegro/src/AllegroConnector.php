@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace FountainTrade\ChannelsAllegro;
 
 use Brick\Math\BigDecimal;
-use Brick\Math\Exception\MathException;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use FountainTrade\Channels\Contracts\ChannelConnector;
@@ -15,9 +14,7 @@ use FountainTrade\Channels\Contracts\ConnectorFailure;
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\FieldGroup;
 use FountainTrade\Channels\Contracts\InboundNotice;
-use FountainTrade\Channels\Contracts\OutboundPrice;
 use FountainTrade\Channels\Contracts\OutboundProduct;
-use FountainTrade\Channels\Contracts\OutboundStock;
 use FountainTrade\Channels\Contracts\PriceBasis;
 use FountainTrade\Channels\Contracts\PushItemResult;
 use FountainTrade\Channels\Contracts\PushResult;
@@ -82,7 +79,7 @@ final readonly class AllegroConnector implements ChannelConnector, RefreshesCred
         );
     }
 
-    public function credentialsExpireAt(ConnectionAccess $access): ?CarbonImmutable
+    public function credentialsExpireAt(ConnectionAccess $access): CarbonImmutable
     {
         $value = in_array('access_expires_at', $access->credentialNames(), true) ? $access->credential('access_expires_at') : '';
 
@@ -160,10 +157,6 @@ final readonly class AllegroConnector implements ChannelConnector, RefreshesCred
         $groups = [];
 
         foreach ($items as $item) {
-            if (! $item instanceof OutboundStock) {
-                continue;
-            }
-
             if (preg_match('/^\d+$/', $item->quantity) !== 1) {
                 $results[] = PushItemResult::rejected($item->externalId, 'invalid_quantity');
             } elseif ((int) $item->quantity === 0) {
@@ -187,10 +180,6 @@ final readonly class AllegroConnector implements ChannelConnector, RefreshesCred
         $groups = [];
 
         foreach ($items as $item) {
-            if (! $item instanceof OutboundPrice) {
-                continue;
-            }
-
             if ($item->basis === PriceBasis::Net || $item->amountMinor < 1) {
                 $results[] = PushItemResult::rejected($item->externalId, 'invalid_price');
 
@@ -221,10 +210,10 @@ final readonly class AllegroConnector implements ChannelConnector, RefreshesCred
 
     public function upsertProducts(ConnectionAccess $access, array $items): PushResult
     {
-        return new PushResult(array_values(array_map(
-            static fn (mixed $item): PushItemResult => PushItemResult::rejected($item instanceof OutboundProduct ? $item->publishKey : 'unknown', 'product_publish_unsupported'),
+        return new PushResult(array_map(
+            static fn (OutboundProduct $item): PushItemResult => PushItemResult::rejected($item->publishKey, 'product_publish_unsupported'),
             $items,
-        )));
+        ));
     }
 
     public function registerWebhooks(ConnectionAccess $access, string $callbackUrl, #[SensitiveParameter] string $secret): array
@@ -380,7 +369,7 @@ final readonly class AllegroConnector implements ChannelConnector, RefreshesCred
             $digits = Currency::of($currency)->fractionDigits;
 
             return (string) BigDecimal::of($minor)->dividedBy(BigDecimal::of(10)->power($digits), $digits, RoundingMode::HalfUp);
-        } catch (MathException|Throwable) {
+        } catch (Throwable) {
             return null;
         }
     }
@@ -423,7 +412,7 @@ final readonly class AllegroConnector implements ChannelConnector, RefreshesCred
 
         try {
             return BigDecimal::of($amount)->multipliedBy(BigDecimal::of(10)->power(Currency::of($currency)->fractionDigits))->toScale(0, RoundingMode::HalfUp)->toInt();
-        } catch (MathException|Throwable) {
+        } catch (Throwable) {
             return null;
         }
     }
