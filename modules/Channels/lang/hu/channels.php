@@ -113,6 +113,7 @@ return [
         'api_secret' => 'API-titok',
         'consumer_key' => 'Consumer key',
         'consumer_secret' => 'Consumer secret',
+        'access_token' => 'Admin API hozzáférési token',
     ],
     'links' => [
         'title' => 'Összerendelések',

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c7da3b1fdd62717f8a861b4371c453c5",
+    "content-hash": "34f5309bf71ba45d23c679600b7e6aac",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1381,6 +1381,34 @@
                 "proprietary"
             ],
             "description": "FountainTrade outbound product feeds for the Channels module family.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-channels-shopify",
+            "version": "2.1.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/ChannelsShopify",
+                "reference": "e7c142ed621589b9c7fc63c6238434e06e027f40"
+            },
+            "require": {
+                "fountaintrade/module-channels": "^2.0",
+                "fountaintrade/module-core": "^2.0",
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\ChannelsShopify\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade Shopify connector engine for the Channels module.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

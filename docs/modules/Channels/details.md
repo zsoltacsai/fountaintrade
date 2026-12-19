@@ -54,6 +54,7 @@ Kapcsolatonként a `channels_connections.settings` mezőben: forrás-telephelyek
 | `channels.product-publish` | termék közzététele a boltban | C12 |
 | `channels.order-documents` | vevő-összekötés és számlapiszkozat (megvalósítva, C13) | C13 |
 | `channels.plugin-pairing` | saját csatlakozó-bővítmény párosítása | C15 |
+| `channels.shopify` | a Shopify csatlakozó (`channels-shopify`): kapcsolat létrehozása és minden munkamenet ehhez a flaghez is kötött (`Contracts\RequiresFeature`) | F11 |
 | `channels.feeds` | a `channels-feeds` kimenő termékfeedje (titkos URL-en kiszolgálva, profilkezelés) | Feed |
 | `channels.allegro` | az Allegro csatlakozó (`channels-allegro`): kapcsolat létrehozása és minden munkamenet ehhez a flaghez is kötött (`Contracts\RequiresFeature`; a platform vészkapcsolója) | M1 |
 | `ai.tools` | eszköz-réteg | C21 |

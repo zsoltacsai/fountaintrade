@@ -113,6 +113,7 @@ return [
         'api_secret' => 'API secret',
         'consumer_key' => 'Consumer key',
         'consumer_secret' => 'Consumer secret',
+        'access_token' => 'Admin API access token',
     ],
     'links' => [
         'title' => 'Product links',

@@ -42,6 +42,7 @@ final class ChannelsModuleTest extends TestCase
             'channels.order-documents',
             'channels.plugin-pairing',
             'channels.allegro',
+            'channels.shopify',
             'channels.feeds',
         ], array_keys($this->manifestFile('module.json')['features']));
     }
@@ -52,7 +53,7 @@ final class ChannelsModuleTest extends TestCase
 
         $this->assertInstanceOf(InMemoryConnectorRegistry::class, $registry);
         $this->assertSame($registry, $this->app->make(ConnectorRegistry::class));
-        $this->assertSame(['allegro', 'woocommerce'], $registry->keys());
+        $this->assertSame(['allegro', 'shopify', 'woocommerce'], $registry->keys());
     }
 
     /**

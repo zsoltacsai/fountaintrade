@@ -99,6 +99,10 @@
             "description": "The Allegro marketplace connector.",
             "since": "2.1.0"
         },
+        "channels.shopify": {
+            "description": "The Shopify store connector.",
+            "since": "2.2.0"
+        },
         "channels.feeds": {
             "description": "Outbound product feeds for price comparison sites and shopping channels.",
             "since": "2.2.0"
