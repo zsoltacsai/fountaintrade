@@ -96,6 +96,7 @@ return [
         'tenant_invitation_accepted' => 'Meghívó elfogadva',
         'tenant_invitation_revoked' => 'Meghívó visszavonva',
         'tenant_settings_updated' => 'Munkaterület-beállítások módosítva',
+        'pos_settings_reviewed' => 'Beállítás áttekintve, változás nélkül',
         'onboarding_step_completed' => 'Beállítási lépés kész',
         'onboarding_step_skipped' => 'Beállítási lépés kihagyva',
         'onboarding_dismissed' => 'Beállítás-varázsló bezárva',

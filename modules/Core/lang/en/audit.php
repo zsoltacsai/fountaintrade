@@ -96,6 +96,7 @@ return [
         'tenant_invitation_accepted' => 'Invitation accepted',
         'tenant_invitation_revoked' => 'Invitation revoked',
         'tenant_settings_updated' => 'Workspace settings changed',
+        'pos_settings_reviewed' => 'Setting reviewed, no change',
         'onboarding_step_completed' => 'Setup step completed',
         'onboarding_step_skipped' => 'Setup step skipped',
         'onboarding_dismissed' => 'Setup wizard closed',

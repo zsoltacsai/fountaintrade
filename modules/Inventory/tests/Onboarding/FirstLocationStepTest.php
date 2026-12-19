@@ -68,6 +68,43 @@ final class FirstLocationStepTest extends TestCase
         $this->assertSame('completed', $step['status']);
     }
 
+    public function test_a_completed_step_applied_again_creates_no_further_location(): void
+    {
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($owner)
+            ->postJson(route('core.onboarding.apply', ['step' => 'location']), ['code' => 'MAIN', 'name' => 'Shop'])
+            ->assertOk();
+
+        $this->actingAs($owner)
+            ->postJson(route('core.onboarding.apply', ['step' => 'location']), ['code' => 'SECOND', 'name' => 'Another shop'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('code');
+
+        $this->assertSame(1, DB::table('inventory_locations')->where('tenant_id', $tenantId)->count());
+        $this->assertDatabaseMissing('inventory_locations', ['code' => 'SECOND']);
+
+        $step = $this->step($owner, 'location');
+
+        $this->assertNotNull($step);
+        $this->assertSame('completed', $step['status']);
+    }
+
+    public function test_an_existing_location_blocks_the_step_even_if_it_was_never_applied(): void
+    {
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+        $this->createLocation($tenantId);
+
+        $this->actingAs($owner)
+            ->postJson(route('core.onboarding.apply', ['step' => 'location']), ['code' => 'SECOND', 'name' => 'Another shop'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('code');
+
+        $this->assertSame(1, DB::table('inventory_locations')->where('tenant_id', $tenantId)->count());
+    }
+
     public function test_a_missing_name_is_rejected_and_creates_no_location(): void
     {
         [$tenantId, $owner] = $this->tenantWithMember();

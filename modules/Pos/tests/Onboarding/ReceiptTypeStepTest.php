@@ -64,6 +64,39 @@ final class ReceiptTypeStepTest extends TestCase
         $this->assertFalse($this->app->make(PosSettings::class)->enabled(PosSettings::USE_RECEIPT_NAME));
     }
 
+    public function test_confirming_the_current_choice_changes_nothing_and_leaves_a_reviewed_audit_entry(): void
+    {
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($owner)
+            ->postJson(route('core.onboarding.apply', ['step' => 'receipt']), ['document_kind' => 'slip'])
+            ->assertOk()
+            ->assertJsonPath('step.status', 'completed');
+
+        $this->assertSame(0, DB::table('pos_settings')->count());
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'pos.settings.updated')->count());
+        $audit = DB::table('core_audit_logs')->where('action', 'pos.settings.reviewed')->where('tenant_id', $tenantId)->first();
+        $this->assertNotNull($audit);
+        $this->assertSame(
+            [PosSettings::USE_RECEIPT_NAME => false],
+            json_decode((string) $audit->context, true, 64, JSON_THROW_ON_ERROR)['unchanged'],
+        );
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'onboarding.step.completed')->where('tenant_id', $tenantId)->count());
+    }
+
+    public function test_a_real_change_leaves_no_reviewed_audit_entry(): void
+    {
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($owner)
+            ->postJson(route('core.onboarding.apply', ['step' => 'receipt']), ['document_kind' => 'receipt'])
+            ->assertOk();
+
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'pos.settings.reviewed')->count());
+    }
+
     public function test_an_unknown_document_kind_is_rejected_and_changes_nothing(): void
     {
         [$tenantId, $owner] = $this->tenantWithMember();
