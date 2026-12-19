@@ -21,6 +21,14 @@ final readonly class FeedProfileController
 {
     public const string FLASH_KEY = 'feed_url';
 
+    private const array OUTCOMES = [
+        'created' => 'channels-feeds::feeds.outcome.created',
+        'rotated' => 'channels-feeds::feeds.outcome.rotated',
+        'enabled' => 'channels-feeds::feeds.outcome.enabled',
+        'disabled' => 'channels-feeds::feeds.outcome.disabled',
+        'deleted' => 'channels-feeds::feeds.outcome.deleted',
+    ];
+
     public function __construct(private FeedProfiles $profiles) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -85,7 +93,7 @@ final readonly class FeedProfileController
         }
 
         Inertia::flash(self::FLASH_KEY, $created->url);
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('channels-feeds::feeds.outcome.'.$outcome)]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(self::OUTCOMES[$outcome])]);
 
         return redirect()->route('channels.feeds.index');
     }
@@ -96,7 +104,7 @@ final readonly class FeedProfileController
             return response()->json(['status' => $outcome])->header('Cache-Control', 'no-store');
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('channels-feeds::feeds.outcome.'.$outcome)]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(self::OUTCOMES[$outcome])]);
 
         return redirect()->route('channels.feeds.index');
     }

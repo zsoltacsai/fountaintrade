@@ -76,7 +76,7 @@ const canCreate = computed(
     () => props.can_manage && props.profiles.length < props.limit,
 );
 
-const form = useForm({
+const createForm = useForm({
     name: '',
     locale: 'hu',
     currency_code: 'HUF',
@@ -86,9 +86,9 @@ const form = useForm({
 });
 
 const submit = () =>
-    form.post('/app/channels/feeds', {
+    createForm.post('/app/channels/feeds', {
         preserveScroll: true,
-        onSuccess: () => form.reset(),
+        onSuccess: () => createForm.reset(),
     });
 
 const rotate = (profile: FeedProfile) => {
@@ -252,12 +252,15 @@ const destroy = (profile: FeedProfile) => {
                 }}</Label>
                 <Input
                     id="feed-name"
-                    v-model="form.name"
+                    v-model="createForm.name"
                     maxlength="120"
                     required
                 />
-                <p v-if="form.errors.name" class="text-sm text-destructive">
-                    {{ form.errors.name }}
+                <p
+                    v-if="createForm.errors.name"
+                    class="text-sm text-destructive"
+                >
+                    {{ createForm.errors.name }}
                 </p>
             </div>
             <div class="grid gap-2">
@@ -266,7 +269,7 @@ const destroy = (profile: FeedProfile) => {
                 }}</Label>
                 <select
                     id="feed-locale"
-                    v-model="form.locale"
+                    v-model="createForm.locale"
                     class="h-9 rounded-md border bg-transparent px-3 text-sm"
                 >
                     <option value="hu">
@@ -283,7 +286,7 @@ const destroy = (profile: FeedProfile) => {
                 }}</Label>
                 <Input
                     id="feed-currency"
-                    v-model="form.currency_code"
+                    v-model="createForm.currency_code"
                     maxlength="3"
                     required
                 />
@@ -294,9 +297,8 @@ const destroy = (profile: FeedProfile) => {
                 }}</Label>
                 <Input
                     id="feed-link"
-                    v-model="form.link_template"
+                    v-model="createForm.link_template"
                     type="url"
-                    placeholder="https://"
                     maxlength="500"
                     required
                 />
@@ -310,9 +312,8 @@ const destroy = (profile: FeedProfile) => {
                 }}</Label>
                 <Input
                     id="feed-image"
-                    v-model="form.image_template"
+                    v-model="createForm.image_template"
                     type="url"
-                    placeholder="https://"
                     maxlength="500"
                     required
                 />
@@ -321,7 +322,7 @@ const destroy = (profile: FeedProfile) => {
                 </p>
             </div>
             <label class="flex items-center gap-2 text-sm">
-                <input v-model="form.only_in_stock" type="checkbox" />
+                <input v-model="createForm.only_in_stock" type="checkbox" />
                 {{ t('channels-feeds::feeds.create.only_in_stock') }}
             </label>
             <p
@@ -332,7 +333,7 @@ const destroy = (profile: FeedProfile) => {
                 {{ feedError }}
             </p>
             <div>
-                <Button type="submit" :disabled="form.processing">
+                <Button type="submit" :disabled="createForm.processing">
                     {{ t('channels-feeds::feeds.create.submit') }}
                 </Button>
             </div>
