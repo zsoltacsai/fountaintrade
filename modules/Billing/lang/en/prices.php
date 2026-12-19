@@ -18,6 +18,7 @@ return [
         'unavailable_description' => 'There is no active price list at the moment. Please try again later.',
         'unavailable_quote' => 'No total can be calculated for this selection.',
         'pick' => 'Select plan',
+        'addons' => 'Add-ons (included in the total, billed together with the plan)',
         'selected' => 'Selected',
         'no_checkout' => 'Changing plans and paying are not available yet; this page only shows the total.',
     ],

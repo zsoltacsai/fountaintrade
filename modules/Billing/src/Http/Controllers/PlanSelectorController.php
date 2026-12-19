@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace FountainTrade\Billing\Http\Controllers;
 
+use FountainTrade\Billing\Contracts\CatalogAddon;
 use FountainTrade\Billing\Contracts\CatalogPlan;
 use FountainTrade\Billing\Contracts\PriceNotAvailable;
 use FountainTrade\Billing\Contracts\PublicPriceCatalog;
 use FountainTrade\Billing\Guarantee\TenantPriceQuoter;
 use FountainTrade\Billing\Http\Requests\QuoteRequest;
 use FountainTrade\Billing\Payments\CheckoutGate;
+use FountainTrade\Billing\Payments\CheckoutStarter;
 use FountainTrade\Billing\Prices\QuotePresenter;
 use FountainTrade\Billing\Subscriptions\SubscriptionChanges;
+use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
@@ -44,9 +47,14 @@ final readonly class PlanSelectorController
             return Inertia::render('billing/Plans', ['available' => false, 'can_checkout' => false, 'can_change' => false, 'currency' => null, 'plans' => []]);
         }
 
+        $canCheckout = $this->features->active('billing.checkout') && Gate::allows('billing.subscription.manage') && $this->checkout->reason() === null;
+
+        $addons = $canCheckout ? $this->addons($currency) : null;
+
         return Inertia::render('billing/Plans', [
+            ...($addons === null ? [] : ['addons' => $addons]),
             'available' => true,
-            'can_checkout' => $this->features->active('billing.checkout') && Gate::allows('billing.subscription.manage') && $this->checkout->reason() === null,
+            'can_checkout' => $canCheckout,
             'can_change' => $this->features->active('billing.checkout') && Gate::allows('billing.subscription.manage') && $this->changes->overview((int) $this->tenant->currentTenantId())['can_change'],
             'currency' => $currency,
             'plans' => array_map(static fn (CatalogPlan $plan): array => [
@@ -59,6 +67,33 @@ final readonly class PlanSelectorController
                 'yearly' => $plan->yearly->jsonSerialize(),
             ], $plans),
         ]);
+    }
+
+    /**
+     * @return list<array{slug: string, name_hu: string, name_en: string, description_hu: string, description_en: string, monthly: array<string, mixed>, yearly: array<string, mixed>, eligible_plans: list<string>|null}>|null
+     */
+    private function addons(string $currency): ?array
+    {
+        if (! $this->features->active(CheckoutStarter::ADDONS_FLAG, FeatureContext::platform())) {
+            return null;
+        }
+
+        try {
+            $addons = $this->catalog->addons($currency);
+        } catch (PriceNotAvailable) {
+            return null;
+        }
+
+        return array_map(static fn (CatalogAddon $addon): array => [
+            'slug' => $addon->slug,
+            'name_hu' => $addon->nameHu,
+            'name_en' => $addon->nameEn,
+            'description_hu' => $addon->descriptionHu,
+            'description_en' => $addon->descriptionEn,
+            'monthly' => $addon->monthly->jsonSerialize(),
+            'yearly' => $addon->yearly->jsonSerialize(),
+            'eligible_plans' => $addon->eligiblePlans,
+        ], $addons);
     }
 
     public function quote(QuoteRequest $request): JsonResponse

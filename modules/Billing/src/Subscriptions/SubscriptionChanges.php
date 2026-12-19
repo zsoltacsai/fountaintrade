@@ -200,8 +200,9 @@ final readonly class SubscriptionChanges
         }
 
         $currency = $this->currency($tenantId);
-        $target = $this->quoter->quote($tenantId, $planSlug, [], $currency, $cycle);
-        $current = $this->quoter->quote($tenantId, $subscription->plan_slug, [], $currency, $currentCycle);
+        $addons = array_values(array_filter($subscription->addons ?? [], is_string(...)));
+        $target = $this->quoter->quote($tenantId, $planSlug, $addons, $currency, $cycle);
+        $current = $this->quoter->quote($tenantId, $subscription->plan_slug, $addons, $currency, $currentCycle);
 
         $cycleUpgrade = $planSlug === $subscription->plan_slug && $currentCycle === BillingCycle::Monthly && $cycle === BillingCycle::Yearly;
 

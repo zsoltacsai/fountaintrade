@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property SubscriptionStatus $status
  * @property BillingMode $billing_mode
  * @property string $plan_slug
+ * @property list<string>|null $addons
  * @property Carbon|null $comped_until
  * @property Carbon|null $canceled_at
  * @property Carbon|null $trial_ends_at
@@ -33,6 +34,7 @@ use Illuminate\Support\Carbon;
     'status',
     'billing_mode',
     'plan_slug',
+    'addons',
     'comped_until',
     'canceled_at',
     'trial_ends_at',
@@ -53,6 +55,7 @@ final class Subscription extends Model
         return [
             'status' => SubscriptionStatus::class,
             'billing_mode' => BillingMode::class,
+            'addons' => 'array',
             'comped_until' => 'datetime',
             'canceled_at' => 'datetime',
             'trial_ends_at' => 'datetime',
@@ -74,6 +77,7 @@ final class Subscription extends Model
             trialEndsAt: $this->trial_ends_at === null ? null : CarbonImmutable::instance($this->trial_ends_at),
             graceEndsAt: $this->grace_ends_at === null ? null : CarbonImmutable::instance($this->grace_ends_at),
             readOnlySince: $this->read_only_since === null ? null : CarbonImmutable::instance($this->read_only_since),
+            addons: array_values(array_filter($this->addons ?? [], is_string(...))),
         );
     }
 }

@@ -101,6 +101,7 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
                 $subscription->fill([
                     'billing_mode' => BillingMode::Comped,
                     'plan_slug' => $plan->slug,
+                    'addons' => null,
                     'comped_until' => $compedUntil,
                     'canceled_at' => null,
                     'trial_ends_at' => null,
@@ -185,6 +186,7 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
                 $subscription->fill([
                     'billing_mode' => BillingMode::Trial,
                     'plan_slug' => $plan->slug,
+                    'addons' => null,
                     'comped_until' => null,
                     'canceled_at' => null,
                     'trial_ends_at' => $endsAt,
@@ -253,7 +255,10 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
         return $this->recover($tenantId, SubscriptionTransition::RecoverPayment, 'billing.payment.recovered', null, 'payment_succeeded', $source, BillingMode::Paid);
     }
 
-    public function activatePaid(int $tenantId, string $planSlug, string $source): SubscriptionData
+    /**
+     * @param  list<string>  $addons
+     */
+    public function activatePaid(int $tenantId, string $planSlug, string $source, array $addons = []): SubscriptionData
     {
         $this->assertTenantExists($tenantId);
 
@@ -266,10 +271,11 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
             null,
             'payment_confirmed',
             $source,
-            static function (Subscription $subscription) use ($plan): void {
+            static function (Subscription $subscription) use ($plan, $addons): void {
                 $subscription->fill([
                     'billing_mode' => BillingMode::Paid,
                     'plan_slug' => $plan->slug,
+                    'addons' => $addons === [] ? null : array_values(array_unique($addons)),
                     'comped_until' => null,
                     'canceled_at' => null,
                     'trial_ends_at' => null,

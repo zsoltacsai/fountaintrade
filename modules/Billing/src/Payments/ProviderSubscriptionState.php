@@ -8,6 +8,9 @@ use Carbon\CarbonImmutable;
 
 final readonly class ProviderSubscriptionState
 {
+    /**
+     * @param  list<string>  $addons
+     */
     public function __construct(
         public string $ref,
         public ProviderSubscriptionStatus $status,
@@ -20,5 +23,6 @@ final readonly class ProviderSubscriptionState
         public bool $cancelAtPeriodEnd = false,
         public ?string $cycle = null,
         public ?string $customerRef = null,
+        public array $addons = [],
     ) {}
 }
