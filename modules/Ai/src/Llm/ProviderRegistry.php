@@ -25,7 +25,6 @@ final class ProviderRegistry
     public function __construct(
         private readonly ConfigRepository $config,
         private readonly Container $container,
-        private readonly FeatureFlags $features,
         private readonly Application $application,
     ) {
         $this->drivers[OpenAiCompatibleProvider::DRIVER] = fn (ProviderProfile $profile): ModelProvider => new OpenAiCompatibleProvider(
@@ -99,7 +98,7 @@ final class ProviderRegistry
             throw new ModelProviderUnavailable(ModelProviderUnavailable::UNKNOWN_DRIVER);
         }
 
-        if (! $this->features->active(self::LIVE_FLAG)) {
+        if (! $this->container->make(FeatureFlags::class)->active(self::LIVE_FLAG)) {
             throw new ModelProviderUnavailable(ModelProviderUnavailable::LIVE_MODEL_DISABLED);
         }
 

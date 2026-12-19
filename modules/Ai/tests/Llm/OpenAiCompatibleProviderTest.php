@@ -212,25 +212,26 @@ final class OpenAiCompatibleProviderTest extends TestCase
         }
     }
 
-    public function test_a_connection_failure_is_a_timeout_or_a_network_failure(): void
+    /**
+     * @return iterable<string, array{string, ModelFailureKind}>
+     */
+    public static function connectionFailures(): iterable
     {
-        $this->app->make(Factory::class)->fake(['*' => static fn () => throw new ConnectionException('cURL error 28: Operation timed out after 30001 milliseconds with '.self::KEY)]);
+        yield 'timeout' => ['cURL error 28: Operation timed out after 30001 milliseconds with '.self::KEY, ModelFailureKind::Timeout];
+        yield 'network' => ['cURL error 7: Failed to connect', ModelFailureKind::Network];
+    }
+
+    #[DataProvider('connectionFailures')]
+    public function test_a_connection_failure_is_a_timeout_or_a_network_failure(string $message, ModelFailureKind $kind): void
+    {
+        $this->app->make(Factory::class)->fake(['*' => static fn () => throw new ConnectionException($message)]);
 
         try {
             $this->provider(['retries' => 0])->complete($this->chatRequest());
             $this->fail('The failure was not raised.');
         } catch (ModelProviderFailed $failure) {
-            $this->assertSame(ModelFailureKind::Timeout, $failure->kind);
+            $this->assertSame($kind, $failure->kind);
             $this->assertStringNotContainsString(self::KEY, $failure->getMessage());
-        }
-
-        $this->app->make(Factory::class)->fake(['*' => static fn () => throw new ConnectionException('cURL error 7: Failed to connect')]);
-
-        try {
-            $this->provider(['retries' => 0])->complete($this->chatRequest());
-            $this->fail('The failure was not raised.');
-        } catch (ModelProviderFailed $failure) {
-            $this->assertSame(ModelFailureKind::Network, $failure->kind);
         }
     }
 
