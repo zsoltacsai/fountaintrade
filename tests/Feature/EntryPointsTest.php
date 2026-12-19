@@ -25,15 +25,32 @@ final class EntryPointsTest extends TestCase
 
     public function test_the_welcome_hero_is_translated_in_both_languages(): void
     {
-        $this->assertSame('Kassza, készlet és számlázás egy helyen.', __('welcome.hero.title_lead', [], 'hu').' '.__('welcome.hero.title_highlight', [], 'hu'));
-        $this->assertSame('Checkout, stock and invoicing in one place.', __('welcome.hero.title_lead', [], 'en').' '.__('welcome.hero.title_highlight', [], 'en'));
+        $this->assertSame('Kassza és készlet egy helyen.', __('welcome.hero.title_lead', [], 'hu').' '.__('welcome.hero.title_highlight', [], 'hu'));
+        $this->assertSame('Checkout and stock in one place.', __('welcome.hero.title_lead', [], 'en').' '.__('welcome.hero.title_highlight', [], 'en'));
 
         $this->assertSame('Vendolum', __('welcome.product', [], 'hu'));
         $this->assertSame('Vendolum', __('welcome.product', [], 'en'));
 
-        foreach (['welcome.hero.subtitle', 'welcome.cta.trial', 'welcome.cta.demo'] as $key) {
+        foreach (['welcome.hero.subtitle', 'welcome.cta.account', 'welcome.cta.demo'] as $key) {
             foreach (['hu', 'en'] as $locale) {
                 $this->assertNotSame($key, __($key, [], $locale), "{$key} is missing in {$locale}");
+            }
+        }
+    }
+
+    public function test_the_marketing_copy_avoids_claims_that_have_no_basis(): void
+    {
+        $unfounded = '/Billingo|Számlázz|Stripe|GDPR|törzsvásárl|loyalty|kupon|ajándékutalv|coupon|gift|backup|mentés|visszaállít|14 nap|14-day/iu';
+
+        foreach (['hu', 'en'] as $locale) {
+            $messages = json_decode((string) file_get_contents(lang_path($locale.'.json')), true, 512, JSON_THROW_ON_ERROR);
+
+            foreach ($messages as $key => $text) {
+                if (! str_starts_with((string) $key, 'welcome.') || str_starts_with((string) $key, 'welcome.cookies.')) {
+                    continue;
+                }
+
+                $this->assertDoesNotMatchRegularExpression($unfounded, (string) $text, "{$key} ({$locale}) makes a claim without a basis");
             }
         }
     }

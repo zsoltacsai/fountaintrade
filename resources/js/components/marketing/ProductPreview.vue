@@ -117,7 +117,7 @@ const weekday = (date: Date): string =>
                     >
                         <span
                             v-if="day.amount"
-                            class="text-[10px] font-semibold tabular-nums"
+                            class="text-xs font-semibold whitespace-nowrap tabular-nums"
                         >
                             {{ formatCurrency(huf(day.amount)) }}
                         </span>
@@ -135,7 +135,7 @@ const weekday = (date: Date): string =>
                         <span
                             :class="
                                 cn(
-                                    'text-[10px]',
+                                    'text-xs',
                                     day.amount
                                         ? 'font-semibold text-brand-accent'
                                         : 'text-brand-ink-muted',
@@ -176,7 +176,7 @@ const weekday = (date: Date): string =>
                         <span
                             :class="
                                 cn(
-                                    'rounded-full px-2.5 py-1 text-[11px] font-medium',
+                                    'rounded-full px-2.5 py-1 text-xs font-medium',
                                     sale.isDone
                                         ? 'bg-brand-positive/20'
                                         : 'bg-brand-tint',
@@ -189,5 +189,8 @@ const weekday = (date: Date): string =>
                 </ul>
             </div>
         </div>
+        <figcaption class="mt-3 text-center text-xs text-brand-ink-muted">
+            {{ t('welcome.preview.example') }}
+        </figcaption>
     </figure>
 </template>

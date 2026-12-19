@@ -2,8 +2,10 @@
 import { Head } from '@inertiajs/vue3';
 import ContactSection from '@/components/marketing/ContactSection.vue';
 import CookieConsent from '@/components/marketing/CookieConsent.vue';
+import FaqSection from '@/components/marketing/FaqSection.vue';
 import FeatureSection from '@/components/marketing/FeatureSection.vue';
 import HeroSection from '@/components/marketing/HeroSection.vue';
+import HowItWorksSection from '@/components/marketing/HowItWorksSection.vue';
 import { sectionIds } from '@/components/marketing/marketing';
 import MarketingFooter from '@/components/marketing/MarketingFooter.vue';
 import MarketingHeader from '@/components/marketing/MarketingHeader.vue';
@@ -24,6 +26,22 @@ const { t } = useI18n();
                 name="description"
                 :content="t('welcome.meta.description')"
             />
+            <meta
+                head-key="og:title"
+                property="og:title"
+                :content="t('welcome.meta.title')"
+            />
+            <meta
+                head-key="og:description"
+                property="og:description"
+                :content="t('welcome.meta.description')"
+            />
+            <meta head-key="og:type" property="og:type" content="website" />
+            <meta
+                head-key="og:site_name"
+                property="og:site_name"
+                :content="t('welcome.product')"
+            />
         </Head>
         <MarketingHeader />
         <main
@@ -33,8 +51,10 @@ const { t } = useI18n();
         >
             <HeroSection />
             <FeatureSection />
+            <HowItWorksSection />
             <PricingSection />
             <TrustSection />
+            <FaqSection />
             <ContactSection />
         </main>
         <MarketingFooter />

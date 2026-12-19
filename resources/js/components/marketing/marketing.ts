@@ -1,3 +1,5 @@
+import { home } from '@/routes';
+
 export const contactEmail = 'contact@zsoltacsai.com';
 
 export const contactHref = `mailto:${contactEmail}`;
@@ -26,7 +28,19 @@ export const button = {
 export const sectionIds = {
     content: 'content',
     features: 'features',
+    how: 'how',
     pricing: 'pricing',
     trust: 'trust',
+    faq: 'faq',
     contact: 'contact',
 } as const;
+
+export const navAnchors = [
+    { id: sectionIds.features, label: 'welcome.nav.features' },
+    { id: sectionIds.how, label: 'welcome.nav.how' },
+    { id: sectionIds.pricing, label: 'welcome.nav.pricing' },
+    { id: sectionIds.trust, label: 'welcome.nav.trust' },
+    { id: sectionIds.faq, label: 'welcome.nav.faq' },
+] as const;
+
+export const sectionHref = (id: string): string => `${home().url}#${id}`;

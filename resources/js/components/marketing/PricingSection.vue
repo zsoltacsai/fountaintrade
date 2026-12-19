@@ -1,28 +1,30 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { Check, Plus } from '@lucide/vue';
+import { Check, Mail } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import SectionHeading from '@/components/marketing/SectionHeading.vue';
 import {
+    currencyForLocale,
+    marketingPlans,
+    planPrice,
+    planYearlySaving,
+} from '@/components/marketing/plans';
+import type { PlanPrices } from '@/components/marketing/plans';
+import {
     button,
     card,
+    contactHref,
     focusRing,
     sectionIds,
 } from '@/components/marketing/marketing';
+import { Badge } from '@/components/ui/badge';
 import { useI18n } from '@/composables/useI18n';
 import { cn } from '@/lib/utils';
 import { register } from '@/routes';
-import type { MoneyValue } from '@/types';
-
-type PriceList = { HUF: number; EUR: number };
 
 const { t, locale, formatCurrency, formatNumber } = useI18n();
 
-const currency = computed<keyof PriceList>(() =>
-    locale.value === 'hu' ? 'HUF' : 'EUR',
-);
-
-const paidMonthsPerYear = 11;
+const currency = computed(() => currencyForLocale(locale.value));
 
 const isYearly = ref(false);
 
@@ -34,49 +36,16 @@ const periodLabel = computed(() =>
     ),
 );
 
-const money = (prices: PriceList, months = 1): MoneyValue =>
-    currency.value === 'HUF'
-        ? { amount: prices.HUF * months, currency: 'HUF', fractionDigits: 0 }
-        : { amount: prices.EUR * months, currency: 'EUR', fractionDigits: 2 };
+const price = (monthly: PlanPrices): string =>
+    formatCurrency(planPrice(monthly, currency.value, isYearly.value));
 
-const price = (prices: PriceList): string =>
-    formatCurrency(money(prices, isYearly.value ? paidMonthsPerYear : 1));
-
-const yearlySaving = (prices: PriceList): string =>
-    formatCurrency(money(prices, 12 - paidMonthsPerYear));
-
-const plans = [
-    {
-        name: 'welcome.pricing.plans.start.name',
-        description: 'welcome.pricing.plans.start.description',
-        prices: { HUF: 3990, EUR: 1090 },
-        limits: { locations: 1, registers: 1, users: 2, products: 2000 },
-        highlighted: false,
-    },
-    {
-        name: 'welcome.pricing.plans.business.name',
-        description: 'welcome.pricing.plans.business.description',
-        prices: { HUF: 7990, EUR: 1990 },
-        limits: { locations: 3, registers: 3, users: 10, products: 20000 },
-        highlighted: true,
-    },
-    {
-        name: 'welcome.pricing.plans.premium.name',
-        description: 'welcome.pricing.plans.premium.description',
-        prices: { HUF: 14990, EUR: 3990 },
-        limits: { locations: 10, registers: 15, users: 50, products: 100000 },
-        highlighted: false,
-    },
-];
+const yearlySaving = (monthly: PlanPrices): string =>
+    formatCurrency(planYearlySaving(monthly, currency.value));
 
 const limitLabels = [
-    { key: 'locations', label: 'welcome.pricing.limits.locations' },
-    { key: 'registers', label: 'welcome.pricing.limits.registers' },
     { key: 'users', label: 'welcome.pricing.limits.users' },
-    { key: 'products', label: 'welcome.pricing.limits.products' },
+    { key: 'locations', label: 'welcome.pricing.limits.locations' },
 ] as const;
-
-const addonPrice = computed(() => price({ HUF: 1000, EUR: 300 }));
 </script>
 
 <template>
@@ -86,12 +55,22 @@ const addonPrice = computed(() => price({ HUF: 1000, EUR: 300 }));
         class="scroll-mt-4 border-t border-brand-line px-4 py-20 sm:px-6 lg:py-28"
     >
         <div class="mx-auto w-full max-w-6xl">
-            <SectionHeading
-                id="pricing-title"
-                eyebrow="welcome.nav.pricing"
-                title="welcome.pricing.title"
-                subtitle="welcome.pricing.subtitle"
-            />
+            <div
+                class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between"
+            >
+                <SectionHeading
+                    id="pricing-title"
+                    eyebrow="welcome.nav.pricing"
+                    title="welcome.pricing.title"
+                    subtitle="welcome.pricing.subtitle"
+                />
+                <Badge
+                    variant="warning"
+                    class="self-start px-3 py-1 text-sm lg:self-auto"
+                >
+                    {{ t('welcome.pricing.preliminary') }}
+                </Badge>
+            </div>
 
             <div class="mt-10 flex flex-wrap items-center gap-3">
                 <span
@@ -152,8 +131,8 @@ const addonPrice = computed(() => price({ HUF: 1000, EUR: 300 }));
 
             <ul class="mt-6 grid gap-4 md:grid-cols-3">
                 <li
-                    v-for="plan in plans"
-                    :key="plan.name"
+                    v-for="plan in marketingPlans"
+                    :key="plan.slug"
                     :class="
                         cn(
                             'flex flex-col p-6 lg:p-8',
@@ -163,7 +142,17 @@ const addonPrice = computed(() => price({ HUF: 1000, EUR: 300 }));
                         )
                     "
                 >
-                    <h3 class="text-xl font-semibold">{{ t(plan.name) }}</h3>
+                    <div class="flex items-center justify-between gap-3">
+                        <h3 class="text-xl font-semibold">
+                            {{ t(plan.name) }}
+                        </h3>
+                        <span
+                            v-if="plan.highlighted"
+                            class="rounded-full bg-brand-positive px-2.5 py-0.5 text-xs font-semibold text-brand"
+                        >
+                            {{ t('welcome.pricing.recommended') }}
+                        </span>
+                    </div>
                     <p
                         :class="
                             plan.highlighted
@@ -177,7 +166,7 @@ const addonPrice = computed(() => price({ HUF: 1000, EUR: 300 }));
                         <span
                             class="text-3xl font-bold tracking-tight tabular-nums lg:text-4xl"
                         >
-                            {{ price(plan.prices) }}
+                            {{ price(plan.monthly) }}
                         </span>
                         <span
                             :class="
@@ -195,7 +184,7 @@ const addonPrice = computed(() => price({ HUF: 1000, EUR: 300 }));
                     >
                         {{
                             t('welcome.pricing.yearly_saving', {
-                                amount: yearlySaving(plan.prices),
+                                amount: yearlySaving(plan.monthly),
                             })
                         }}
                     </p>
@@ -220,6 +209,29 @@ const addonPrice = computed(() => price({ HUF: 1000, EUR: 300 }));
                                 }}
                             </span>
                         </li>
+                        <li class="flex items-center gap-3">
+                            <span
+                                class="flex size-5 shrink-0 items-center justify-center rounded-full bg-brand-positive text-brand"
+                            >
+                                <Check class="size-3" aria-hidden="true" />
+                            </span>
+                            <span v-if="plan.limits.products !== null">
+                                {{
+                                    t('welcome.pricing.limits.products', {
+                                        count: formatNumber(
+                                            plan.limits.products,
+                                        ),
+                                    })
+                                }}
+                            </span>
+                            <span v-else>
+                                {{
+                                    t(
+                                        'welcome.pricing.limits.products_unlimited',
+                                    )
+                                }}
+                            </span>
+                        </li>
                     </ul>
                     <Link
                         :href="register()"
@@ -232,7 +244,7 @@ const addonPrice = computed(() => price({ HUF: 1000, EUR: 300 }));
                             )
                         "
                     >
-                        {{ t('welcome.cta.trial') }}
+                        {{ t('welcome.cta.account') }}
                     </Link>
                 </li>
             </ul>
@@ -240,29 +252,21 @@ const addonPrice = computed(() => price({ HUF: 1000, EUR: 300 }));
             <div
                 class="mt-4 flex flex-col gap-4 rounded-2xl bg-brand-tint p-6 sm:flex-row sm:items-center sm:justify-between lg:p-8"
             >
-                <div class="flex items-start gap-4">
-                    <span
-                        class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-accent text-brand-accent-foreground"
-                    >
-                        <Plus class="size-5" aria-hidden="true" />
-                    </span>
-                    <div>
-                        <h3 class="font-semibold">
-                            {{ t('welcome.pricing.addons.title') }}
-                        </h3>
-                        <p class="mt-1">
-                            {{ t('welcome.pricing.addons.description') }}
-                        </p>
-                    </div>
+                <div>
+                    <h3 class="font-semibold text-brand-ink">
+                        {{ t('welcome.pricing.enterprise.title') }}
+                    </h3>
+                    <p class="mt-1 text-brand-ink">
+                        {{ t('welcome.pricing.enterprise.description') }}
+                    </p>
                 </div>
-                <p
-                    class="shrink-0 rounded-full bg-brand-card px-4 py-2 font-semibold tabular-nums"
-                >
-                    +{{ addonPrice }} {{ periodLabel }}
-                </p>
+                <a :href="contactHref" :class="cn(button.outline, 'shrink-0')">
+                    <Mail aria-hidden="true" />
+                    {{ t('welcome.pricing.enterprise.cta') }}
+                </a>
             </div>
 
-            <p class="mt-6 text-sm text-brand-ink-muted">
+            <p class="mt-6 max-w-3xl text-sm text-brand-ink-muted">
                 {{ t('welcome.pricing.note') }}
             </p>
         </div>

@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import {
+    BarChart3,
     Boxes,
-    ClipboardCheck,
+    Bot,
     FileText,
-    Gift,
-    RefreshCw,
+    FileUp,
+    Package,
     ScanBarcode,
+    Store,
+    UsersRound,
 } from '@lucide/vue';
 import SectionHeading from '@/components/marketing/SectionHeading.vue';
 import { card, sectionIds } from '@/components/marketing/marketing';
@@ -14,7 +17,7 @@ import { cn } from '@/lib/utils';
 
 const { t } = useI18n();
 
-const features = [
+const available = [
     {
         icon: ScanBarcode,
         title: 'welcome.features.pos.title',
@@ -22,30 +25,49 @@ const features = [
     },
     {
         icon: Boxes,
-        title: 'welcome.features.inventory.title',
-        description: 'welcome.features.inventory.description',
+        title: 'welcome.features.stock.title',
+        description: 'welcome.features.stock.description',
     },
+    {
+        icon: Package,
+        title: 'welcome.features.catalog.title',
+        description: 'welcome.features.catalog.description',
+    },
+    {
+        icon: FileUp,
+        title: 'welcome.features.import.title',
+        description: 'welcome.features.import.description',
+    },
+    {
+        icon: BarChart3,
+        title: 'welcome.features.reports.title',
+        description: 'welcome.features.reports.description',
+    },
+    {
+        icon: UsersRound,
+        title: 'welcome.features.team.title',
+        description: 'welcome.features.team.description',
+    },
+];
+
+const more = [
     {
         icon: FileText,
         title: 'welcome.features.invoicing.title',
         description: 'welcome.features.invoicing.description',
     },
     {
-        icon: RefreshCw,
-        title: 'welcome.features.webshop.title',
-        description: 'welcome.features.webshop.description',
+        icon: Store,
+        title: 'welcome.features.channels.title',
+        description: 'welcome.features.channels.description',
     },
     {
-        icon: Gift,
-        title: 'welcome.features.loyalty.title',
-        description: 'welcome.features.loyalty.description',
-    },
-    {
-        icon: ClipboardCheck,
-        title: 'welcome.features.copilot.title',
-        description: 'welcome.features.copilot.description',
+        icon: Bot,
+        title: 'welcome.features.assistant.title',
+        description: 'welcome.features.assistant.description',
     },
 ];
+const features = [...available, ...more];
 </script>
 
 <template>
@@ -62,7 +84,10 @@ const features = [
                 subtitle="welcome.features.subtitle"
             />
 
-            <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <p class="mt-6 max-w-2xl text-brand-ink-muted">
+                {{ t('welcome.features.now_note') }}
+            </p>
+            <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <li
                     v-for="feature in features"
                     :key="feature.title"

@@ -40,7 +40,7 @@ const { t } = useI18n();
                 </p>
                 <div class="mt-8 flex flex-col gap-3 sm:flex-row">
                     <Link :href="register()" :class="button.primary">
-                        {{ t('welcome.cta.trial') }}
+                        {{ t('welcome.cta.account') }}
                         <ArrowRight aria-hidden="true" />
                     </Link>
                     <a :href="contactHref" :class="button.outline">

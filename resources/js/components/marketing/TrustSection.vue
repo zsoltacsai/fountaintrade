@@ -1,11 +1,5 @@
 <script setup lang="ts">
-import {
-    DatabaseBackup,
-    Landmark,
-    Languages,
-    ShieldCheck,
-    UsersRound,
-} from '@lucide/vue';
+import { FileText, Languages, Layers, ShieldCheck } from '@lucide/vue';
 import SectionHeading from '@/components/marketing/SectionHeading.vue';
 import { card, sectionIds } from '@/components/marketing/marketing';
 import { useI18n } from '@/composables/useI18n';
@@ -20,24 +14,19 @@ const points = [
         description: 'welcome.trust.language.description',
     },
     {
-        icon: Landmark,
-        title: 'welcome.trust.tax.title',
-        description: 'welcome.trust.tax.description',
+        icon: Layers,
+        title: 'welcome.trust.isolation.title',
+        description: 'welcome.trust.isolation.description',
     },
     {
         icon: ShieldCheck,
-        title: 'welcome.trust.privacy.title',
-        description: 'welcome.trust.privacy.description',
+        title: 'welcome.trust.access.title',
+        description: 'welcome.trust.access.description',
     },
     {
-        icon: DatabaseBackup,
-        title: 'welcome.trust.backup.title',
-        description: 'welcome.trust.backup.description',
-    },
-    {
-        icon: UsersRound,
-        title: 'welcome.trust.users.title',
-        description: 'welcome.trust.users.description',
+        icon: FileText,
+        title: 'welcome.trust.documents.title',
+        description: 'welcome.trust.documents.description',
     },
 ];
 </script>
