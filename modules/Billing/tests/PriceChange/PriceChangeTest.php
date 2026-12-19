@@ -106,8 +106,9 @@ final class PriceChangeTest extends TestCase
         return PriceChangeNotice::withoutTenantScope()->where('tenant_id', $tenantId)->first();
     }
 
-    private function makeDue(PriceChangeNotice $notice): void
+    private function makeDue(?PriceChangeNotice $notice): void
     {
+        $this->assertNotNull($notice);
         DB::table('billing_price_change_notices')->where('id', $notice->id)->update(['effective_at' => now()->addHours(6)]);
     }
 
