@@ -17,6 +17,7 @@ return [
         'inventory' => 'Inventory',
         'import' => 'Import',
         'billing' => 'Subscription',
+        'ai' => 'AI assistant',
     ],
     'labels' => [
         'core' => [
@@ -164,6 +165,23 @@ return [
             'stock' => [
                 'view' => 'View stock levels and movements',
                 'manage' => 'Record stock movements and corrections',
+            ],
+        ],
+        'ai' => [
+            'assistant' => [
+                'use' => 'Use the built-in AI assistant',
+            ],
+            'tokens' => [
+                'manage' => 'Create and revoke your own access tokens',
+            ],
+            'actions' => [
+                'approve' => 'Approve or reject actions proposed by the assistant',
+            ],
+            'usage' => [
+                'view' => 'View AI usage, cost and the tool call log',
+            ],
+            'settings' => [
+                'manage' => 'Set the enabled scopes and tools and revoke other members\' tokens',
             ],
         ],
         'billing' => [
