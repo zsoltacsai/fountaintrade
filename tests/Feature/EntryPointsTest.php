@@ -38,27 +38,19 @@ final class EntryPointsTest extends TestCase
         }
     }
 
-    public function test_the_marketing_copy_names_unfinished_capabilities_only_where_they_are_marked_as_coming_soon(): void
+    public function test_the_marketing_copy_avoids_claims_that_have_no_basis(): void
     {
-        $comingSoonKeys = [
-            'welcome.features.invoicing.description',
-            'welcome.features.channels.title',
-            'welcome.features.channels.description',
-            'welcome.features.assistant.title',
-            'welcome.features.assistant.description',
-            'welcome.faq.a4',
-        ];
-        $unfinished = '/\bNAV\b|Billingo|Számlázz|WooCommerce|Shopify|PrestaShop|Allegro|Marketplace|piactér|\bAI\b|Stripe|GDPR|Copilot|törzsvásárl|loyalty|kupon|ajándékutalv|coupon|gift|backup|mentés|visszaállít|14 nap|14-day/iu';
+        $unfounded = '/Billingo|Számlázz|Stripe|GDPR|törzsvásárl|loyalty|kupon|ajándékutalv|coupon|gift|backup|mentés|visszaállít|14 nap|14-day/iu';
 
         foreach (['hu', 'en'] as $locale) {
             $messages = json_decode((string) file_get_contents(lang_path($locale.'.json')), true, 512, JSON_THROW_ON_ERROR);
 
             foreach ($messages as $key => $text) {
-                if (! str_starts_with((string) $key, 'welcome.') || str_starts_with((string) $key, 'welcome.cookies.') || in_array($key, $comingSoonKeys, true)) {
+                if (! str_starts_with((string) $key, 'welcome.') || str_starts_with((string) $key, 'welcome.cookies.')) {
                     continue;
                 }
 
-                $this->assertDoesNotMatchRegularExpression($unfinished, (string) $text, "{$key} ({$locale}) names a capability that is not live yet");
+                $this->assertDoesNotMatchRegularExpression($unfounded, (string) $text, "{$key} ({$locale}) makes a claim without a basis");
             }
         }
     }

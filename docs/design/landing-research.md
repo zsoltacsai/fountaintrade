@@ -43,7 +43,7 @@ A lapokat 2026-12-19-én töltöttem le egyszerű HTTP-lekéréssel (a böngész
 
 ## 3. Döntések (rövid ADR-ek)
 
-1. **Állapot-őszinteség.** A funkciók két csoportra oszlanak: „Ma használhatod” és „Hamarosan érkezik” (szaggatott keret, „Hamarosan” jelvény). A számlázás (saját számlázó, NAV-adatszolgáltatás; a Számlázz.hu és a Billingo a saját számlázó élesítésével rejtett, ezért nem szerepel), a webshop-összekötés, az offline kassza és az AI-asszisztens csak az utóbbiban szerepel, „alapból kikapcsolt / bekapcsolás előtt külön ellenőrizzük” szöveggel. Az `EntryPointsTest` őrzi: az „élesnek hangzó” kifejezések (NAV, Billingo, Számlázz, WooCommerce, AI, GDPR, törzsvásárlói …) a nyilvános szövegekben csak a „hamarosan” kulcsokban fordulhatnak elő.
+1. **Állapot-őszinteség (módosítva 2026-12-19, tulajdonosi döntés).** A feature flag mögötti képességek (saját számlázó, csatlakozók, AI készletelemzés, offline kassza, nyugta/blokk) tényként, de csak a kód által igazolt tartalommal szerepelnek, nincs „hamarosan” csoport. Nincs abszolút állítás, és nincs olyan szabályozói megfelelés, integrációs lefedettség vagy eredmény, amely a repóban nincs bizonyítva: a számlázásnál nem szerepel a NAV-adatszolgáltatás, a csatlakozóknál nem szerepel a rendelés-szinkron (a WooCommerce csatlakozó ma csak ellenőriz és listáz), az AI csak javasol. A funkció-lista jelzi, hogy egyes képességeket a bevezetéskor kapcsolunk be. Az `EntryPointsTest` az alapot nélkülöző állításokat (Számlázz.hu/Billingo, GDPR, törzsvásárlói, kupon, mentés, 14 nap …) tiltja.
 2. **Hero.** „Kassza és készlet egy helyen.” (a számlázás kikerült a címből, mert még nem él). Alcím: a valódi képességek. A jegyzet kimondja a korai hozzáférést. Elsődleges CTA: „Fiók létrehozása” (regisztráció), másodlagos: „Bemutató kérése”.
 3. **Árak = D29, előzetes jelöléssel.** Kezdő 5 990, Üzlet 12 990, Prémium 24 990 Ft nettó/hó; éves = 10 hó („2 hónap ingyen”); EUR a TD47 szerint (16,90 / 34,90 / 67,90 €); Vállalati: ajánlatkérés. Az `Előzetes árak` jelvény és a megjegyzés kimondja, hogy a fizetés még nem érhető el. A kiegészítők (AI, Marketplace, gyártás) kikerültek. Az adat egy helyen van (`plans.ts`) és tesztelt (`plans.test.ts`).
 4. **Bizalom bizonyíték nélküli vélemények helyett:** ellenőrizhető tények (elkülönített munkaterületek, 2FA és passkey, szerepkörök, hu/en) és a jogi dokumentumok „tervezet” állapotának nyílt jelzése. Mentésről és GDPR-megfelelésről nem állítunk semmit.
@@ -63,7 +63,7 @@ A lapokat 2026-12-19-én töltöttem le egyszerű HTTP-lekéréssel (a böngész
 | Szerepkörök, jogosultságok, audit napló, meghívás | `modules/Core` (`core.audit-log`, `core.invitations`) | bérlői flagek |
 | Kötelező tulajdonosi 2FA, passkey | `docs/pilot/onboarding.md` 3. lépés, `ManagePasskeys.vue`, Fortify | |
 | Elkülönített munkaterületek | `ft-tenancy`, bérlő-elkülönítési tesztek | |
-| Hamarosan: számlázás, webshop-csatlakozók, offline kassza, AI | `Invoicing*`, `Channels*`, `pos.offline`, `modules/Ai` | mind alapból ki; élő bekapcsolás tulajdonosi jóváhagyás |
+| Saját számlázó (magyar profil, PDF, e-mail), csatlakozók (WooCommerce, Shopify, PrestaShop, Allegro; feed), offline kassza, nyugta/blokk, AI készletelemzés | `Invoicing*`, `Channels*`, `pos.offline`, `modules/Ai` | flag mögött, bevezetéskor kapcsolva; a kiállítás, a NAV-kapcsolat és a rendelés-szinkron élő állapota nem igazolt, ezért nem szerepel |
 | Árak, éves = 10 hó, 30 napos próba az indulástól | `docs/operations/owner-decisions.md` D29, `modules/Billing/config/billing.php` | előzetes, nem élő |
 
 ## 5. Akadálymentesség, teljesítmény, i18n
@@ -95,6 +95,7 @@ A képek az Inertia nélküli előnézeti keretből készültek (a süti-sáv a 
 | O5 | Mit állíthatunk adattárolásról (régió), mentésről és adatvédelemről a jogi átnézés után? | nem állítunk |
 | O6 | Valódi bizonyíték: pilot-ügyfél engedélyével idézet/logó, mért adatok. | nincs |
 | O7 | Hardver-kompatibilitási lista (vonalkód-olvasó, nyomtató) és az „offline kassza” dátuma. | nincs említve |
+| O9 | A számlázás NAV-adatszolgáltatásának, a csatlakozók rendelés-szinkronjának és az AI-elemzés hatókörének nyilvános állítása (mikor igazolt éles használat). | nem szerepel |
 | O8 | Hreflang/canonical, Open Graph kép és a közösségi megosztási előnézet: az Inertia `Head` kliensoldalon ír (nincs SSR), ezért az OG címkék a robotokhoz csak szerveroldali (Blade) szelet után jutnak el. | kliensoldali OG címkék, hatástalanok a megosztásnál |
 
 ## 8. Következő szeletek

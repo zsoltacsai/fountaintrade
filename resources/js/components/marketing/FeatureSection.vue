@@ -6,14 +6,12 @@ import {
     FileText,
     FileUp,
     Package,
-    RefreshCw,
     ScanBarcode,
     Store,
     UsersRound,
 } from '@lucide/vue';
 import SectionHeading from '@/components/marketing/SectionHeading.vue';
 import { card, sectionIds } from '@/components/marketing/marketing';
-import { Badge } from '@/components/ui/badge';
 import { useI18n } from '@/composables/useI18n';
 import { cn } from '@/lib/utils';
 
@@ -52,7 +50,7 @@ const available = [
     },
 ];
 
-const soon = [
+const more = [
     {
         icon: FileText,
         title: 'welcome.features.invoicing.title',
@@ -64,16 +62,12 @@ const soon = [
         description: 'welcome.features.channels.description',
     },
     {
-        icon: RefreshCw,
-        title: 'welcome.features.offline.title',
-        description: 'welcome.features.offline.description',
-    },
-    {
         icon: Bot,
         title: 'welcome.features.assistant.title',
         description: 'welcome.features.assistant.description',
     },
 ];
+const features = [...available, ...more];
 </script>
 
 <template>
@@ -90,15 +84,12 @@ const soon = [
                 subtitle="welcome.features.subtitle"
             />
 
-            <h3 class="mt-12 text-lg font-semibold">
-                {{ t('welcome.features.now_title') }}
-            </h3>
-            <p class="mt-2 max-w-2xl text-brand-ink-muted">
+            <p class="mt-6 max-w-2xl text-brand-ink-muted">
                 {{ t('welcome.features.now_note') }}
             </p>
             <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <li
-                    v-for="feature in available"
+                    v-for="feature in features"
                     :key="feature.title"
                     :class="cn(card, 'p-6 sm:p-7')"
                 >
@@ -111,49 +102,12 @@ const soon = [
                             aria-hidden="true"
                         />
                     </span>
-                    <h4 class="mt-5 text-lg font-semibold">
+                    <h3 class="mt-5 text-lg font-semibold">
                         {{ t(feature.title) }}
-                    </h4>
+                    </h3>
                     <p class="mt-2 leading-relaxed text-brand-ink-muted">
                         {{ t(feature.description) }}
                     </p>
-                </li>
-            </ul>
-
-            <h3 class="mt-14 text-lg font-semibold">
-                {{ t('welcome.features.soon_title') }}
-            </h3>
-            <p class="mt-2 max-w-2xl text-brand-ink-muted">
-                {{ t('welcome.features.soon_note') }}
-            </p>
-            <ul class="mt-4 grid gap-4 md:grid-cols-2">
-                <li
-                    v-for="feature in soon"
-                    :key="feature.title"
-                    class="flex gap-4 rounded-2xl border border-dashed border-brand-line p-6"
-                >
-                    <span
-                        class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-tint text-brand-ink"
-                    >
-                        <component
-                            :is="feature.icon"
-                            class="size-5"
-                            aria-hidden="true"
-                        />
-                    </span>
-                    <div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <h4 class="text-lg font-semibold">
-                                {{ t(feature.title) }}
-                            </h4>
-                            <Badge variant="neutral">
-                                {{ t('welcome.status.soon') }}
-                            </Badge>
-                        </div>
-                        <p class="mt-2 leading-relaxed text-brand-ink-muted">
-                            {{ t(feature.description) }}
-                        </p>
-                    </div>
                 </li>
             </ul>
         </div>
