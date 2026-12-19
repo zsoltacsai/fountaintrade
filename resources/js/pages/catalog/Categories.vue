@@ -31,7 +31,7 @@ import PageContainer from '@/components/PageContainer.vue';
 type CategoryItem = {
     id: number;
     name: string;
-    parent_id: number | null;
+    parent_category_id: number | null;
     path: string;
     depth: number;
     products_count: number;
@@ -40,7 +40,7 @@ type CategoryItem = {
 
 type ParentOption = {
     id: number;
-    parent_id: number | null;
+    parent_category_id: number | null;
     path: string;
     depth: number;
 };
@@ -55,8 +55,8 @@ const props = defineProps<{
 
 const { t } = useI18n();
 const editingId = ref<number | null>(null);
-const createForm = useForm({ name: '', parent_id: '' as number | '' });
-const editForm = useForm({ name: '', parent_id: '' as number | '' });
+const createForm = useForm({ name: '', parent_category_id: '' as number | '' });
+const editForm = useForm({ name: '', parent_category_id: '' as number | '' });
 
 const descendantIds = (id: number): number[] => {
     const found: number[] = [];
@@ -66,7 +66,10 @@ const descendantIds = (id: number): number[] => {
         const current = queue.pop() as number;
 
         for (const option of props.parentOptions) {
-            if (option.parent_id === current && !found.includes(option.id)) {
+            if (
+                option.parent_category_id === current &&
+                !found.includes(option.id)
+            ) {
                 found.push(option.id);
                 queue.push(option.id);
             }
@@ -92,9 +95,10 @@ const editParents = computed(() => {
     );
 });
 
-const payload = (form: { name: string; parent_id: number | '' }) => ({
+const payload = (form: { name: string; parent_category_id: number | '' }) => ({
     name: form.name,
-    parent_id: form.parent_id === '' ? null : Number(form.parent_id),
+    parent_category_id:
+        form.parent_category_id === '' ? null : Number(form.parent_category_id),
 });
 
 const submitCreate = (): void => {
@@ -108,7 +112,7 @@ const startEdit = (category: CategoryItem): void => {
     editingId.value = category.id;
     editForm.clearErrors();
     editForm.name = category.name;
-    editForm.parent_id = category.parent_id ?? '';
+    editForm.parent_category_id = category.parent_category_id ?? '';
 };
 
 const cancelEdit = (): void => {
@@ -185,7 +189,7 @@ const restoreCategory = (item: CategoryItem): void => {
                 }}</Label>
                 <NativeSelect
                     id="category-parent"
-                    v-model="createForm.parent_id"
+                    v-model="createForm.parent_category_id"
                 >
                     <option value="">
                         {{ t('catalog::products.categories.form.parent_none') }}
@@ -198,7 +202,7 @@ const restoreCategory = (item: CategoryItem): void => {
                         {{ option.path }}
                     </option>
                 </NativeSelect>
-                <InputError :message="createForm.errors.parent_id" />
+                <InputError :message="createForm.errors.parent_category_id" />
             </div>
             <Button type="submit" :disabled="createForm.processing">
                 <Spinner v-if="createForm.processing" />
@@ -230,7 +234,7 @@ const restoreCategory = (item: CategoryItem): void => {
                 }}</Label>
                 <NativeSelect
                     id="edit-category-parent"
-                    v-model="editForm.parent_id"
+                    v-model="editForm.parent_category_id"
                 >
                     <option value="">
                         {{ t('catalog::products.categories.form.parent_none') }}
@@ -243,7 +247,7 @@ const restoreCategory = (item: CategoryItem): void => {
                         {{ option.path }}
                     </option>
                 </NativeSelect>
-                <InputError :message="editForm.errors.parent_id" />
+                <InputError :message="editForm.errors.parent_category_id" />
             </div>
             <div class="flex gap-2">
                 <Button type="button" variant="outline" @click="cancelEdit">

@@ -39,8 +39,8 @@ final class ProductCategoryController
             ->values()
             ->all();
         $parentOptions = ProductCategory::query()
-            ->get(['id', 'name', 'parent_id'])
-            ->map(static fn (ProductCategory $category): array => ['id' => $category->id, 'parent_id' => $category->parent_id, 'path' => $tree->pathName($category->id), 'depth' => $tree->depth($category->id)])
+            ->get(['id', 'name', 'parent_category_id'])
+            ->map(static fn (ProductCategory $category): array => ['id' => $category->id, 'parent_category_id' => $category->parent_category_id, 'path' => $tree->pathName($category->id), 'depth' => $tree->depth($category->id)])
             ->sortBy(static fn (array $row): string => mb_strtolower($row['path']), SORT_NATURAL)
             ->values()
             ->all();
@@ -130,14 +130,14 @@ final class ProductCategoryController
     }
 
     /**
-     * @return array{id: int, name: string, parent_id: int|null, path: string, depth: int, products_count: int, archived: bool}
+     * @return array{id: int, name: string, parent_category_id: int|null, path: string, depth: int, products_count: int, archived: bool}
      */
     private static function serialize(ProductCategory $category, ProductCategoryTree $tree): array
     {
         return [
             'id' => $category->id,
             'name' => $category->name,
-            'parent_id' => $category->parent_id,
+            'parent_category_id' => $category->parent_category_id,
             'path' => $tree->pathName($category->id),
             'depth' => $tree->depth($category->id),
             'products_count' => $category->products_count,

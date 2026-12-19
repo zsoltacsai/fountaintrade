@@ -11,8 +11,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('catalog_categories', function (Blueprint $table): void {
-            $table->unsignedBigInteger('parent_id')->nullable()->after('name');
-            $table->index(['tenant_id', 'parent_id']);
+            $table->unsignedBigInteger('parent_category_id')->nullable()->after('name');
+            $table->index(['tenant_id', 'parent_category_id']);
         });
     }
 

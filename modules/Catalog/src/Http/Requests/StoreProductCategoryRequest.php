@@ -39,7 +39,7 @@ final class StoreProductCategoryRequest extends FormRequest
                 'max:120',
                 Rule::unique('catalog_categories', 'name')->where('tenant_id', $this->currentTenantId()),
             ],
-            'parent_id' => ProductCategoryTree::parentRules(null, $this->currentTenantId()),
+            'parent_category_id' => ProductCategoryTree::parentRules(null, $this->currentTenantId()),
         ];
     }
 

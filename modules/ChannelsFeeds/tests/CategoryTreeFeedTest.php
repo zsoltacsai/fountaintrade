@@ -40,7 +40,7 @@ final class CategoryTreeFeedTest extends TestCase
 
     private function category(string $name, ?int $parent): int
     {
-        return (int) DB::table('catalog_categories')->insertGetId(['tenant_id' => $this->tenantId, 'name' => $name, 'parent_id' => $parent, 'created_at' => now(), 'updated_at' => now()]);
+        return (int) DB::table('catalog_categories')->insertGetId(['tenant_id' => $this->tenantId, 'name' => $name, 'parent_category_id' => $parent, 'created_at' => now(), 'updated_at' => now()]);
     }
 
     private function feedContent(string $format): string

@@ -32,7 +32,7 @@ final class ProductCategoryTreeTest extends TestCase
 
     private function child(string $name, ProductCategory $parent): ProductCategory
     {
-        return ProductCategory::forTenant($this->tenantId, static fn (): ProductCategory => ProductCategory::query()->create(['name' => $name, 'parent_id' => $parent->id]));
+        return ProductCategory::forTenant($this->tenantId, static fn (): ProductCategory => ProductCategory::query()->create(['name' => $name, 'parent_category_id' => $parent->id]));
     }
 
     public function test_the_path_of_a_product_runs_from_the_root_to_its_category(): void
@@ -68,7 +68,7 @@ final class ProductCategoryTreeTest extends TestCase
         $this->createCategory($this->tenantId, 'Garden');
 
         $this->actingAs($this->manager)
-            ->post(route('catalog.categories.store'), ['name' => 'Furniture', 'parent_id' => $home->id])
+            ->post(route('catalog.categories.store'), ['name' => 'Furniture', 'parent_category_id' => $home->id])
             ->assertSessionHasNoErrors();
 
         $this->actingAs($this->manager)
@@ -79,7 +79,7 @@ final class ProductCategoryTreeTest extends TestCase
                 ->where('categories.2.name', 'Furniture')
                 ->where('categories.2.path', 'Home › Furniture')
                 ->where('categories.2.depth', 2)
-                ->where('categories.2.parent_id', $home->id));
+                ->where('categories.2.parent_category_id', $home->id));
     }
 
     public function test_a_category_cannot_be_moved_under_itself_or_its_descendant(): void
@@ -89,11 +89,11 @@ final class ProductCategoryTreeTest extends TestCase
 
         foreach ([$home->id, $furniture->id] as $target) {
             $this->actingAs($this->manager)
-                ->putJson(route('catalog.categories.update', ['category' => $home->id]), ['name' => 'Home', 'parent_id' => $target])
-                ->assertJsonValidationErrors('parent_id');
+                ->putJson(route('catalog.categories.update', ['category' => $home->id]), ['name' => 'Home', 'parent_category_id' => $target])
+                ->assertJsonValidationErrors('parent_category_id');
         }
 
-        $this->assertNull($home->refresh()->parent_id);
+        $this->assertNull($home->refresh()->parent_category_id);
     }
 
     public function test_the_nesting_depth_is_limited(): void
@@ -105,8 +105,8 @@ final class ProductCategoryTreeTest extends TestCase
         }
 
         $this->actingAs($this->manager)
-            ->postJson(route('catalog.categories.store'), ['name' => 'L5', 'parent_id' => $level->id])
-            ->assertJsonValidationErrors('parent_id');
+            ->postJson(route('catalog.categories.store'), ['name' => 'L5', 'parent_category_id' => $level->id])
+            ->assertJsonValidationErrors('parent_category_id');
     }
 
     public function test_moving_a_branch_must_keep_the_whole_subtree_within_the_limit(): void
@@ -119,14 +119,14 @@ final class ProductCategoryTreeTest extends TestCase
         $deep = $this->child('Deep', $this->child('Deeper', $other));
 
         $this->actingAs($this->manager)
-            ->putJson(route('catalog.categories.update', ['category' => $a->id]), ['name' => 'A', 'parent_id' => $deep->id])
-            ->assertJsonValidationErrors('parent_id');
+            ->putJson(route('catalog.categories.update', ['category' => $a->id]), ['name' => 'A', 'parent_category_id' => $deep->id])
+            ->assertJsonValidationErrors('parent_category_id');
 
         $this->actingAs($this->manager)
-            ->putJson(route('catalog.categories.update', ['category' => $c->id]), ['name' => 'C', 'parent_id' => null])
+            ->putJson(route('catalog.categories.update', ['category' => $c->id]), ['name' => 'C', 'parent_category_id' => null])
             ->assertOk();
 
-        $this->assertNull($c->refresh()->parent_id);
+        $this->assertNull($c->refresh()->parent_category_id);
     }
 
     public function test_an_update_without_a_parent_keeps_the_existing_parent(): void
@@ -138,7 +138,7 @@ final class ProductCategoryTreeTest extends TestCase
             ->putJson(route('catalog.categories.update', ['category' => $furniture->id]), ['name' => 'Furnishing'])
             ->assertOk();
 
-        $this->assertSame($home->id, $furniture->refresh()->parent_id);
+        $this->assertSame($home->id, $furniture->refresh()->parent_category_id);
     }
 
     public function test_a_parent_from_another_tenant_or_an_archived_one_is_rejected(): void
@@ -150,8 +150,8 @@ final class ProductCategoryTreeTest extends TestCase
 
         foreach ([$foreign->id, $archived->id, 999999] as $parent) {
             $this->actingAs($this->manager)
-                ->postJson(route('catalog.categories.store'), ['name' => 'Child '.$parent, 'parent_id' => $parent])
-                ->assertJsonValidationErrors('parent_id');
+                ->postJson(route('catalog.categories.store'), ['name' => 'Child '.$parent, 'parent_category_id' => $parent])
+                ->assertJsonValidationErrors('parent_category_id');
         }
     }
 }

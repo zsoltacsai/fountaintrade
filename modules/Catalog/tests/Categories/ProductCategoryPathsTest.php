@@ -16,7 +16,6 @@ use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 final class ProductCategoryPathsTest extends TestCase
@@ -144,16 +143,6 @@ final class ProductCategoryPathsTest extends TestCase
         $this->assertSame([$live->id], array_keys($paths));
         $this->assertSame('Tea', $paths[$live->id][0]->name);
         $this->assertNull($this->paths->forProduct($archived->id));
-    }
-
-    public function test_the_category_model_is_flat_so_every_path_has_at_most_one_level(): void
-    {
-        $this->assertFalse(Schema::hasColumn('catalog_categories', 'parent_id'));
-
-        $category = $this->createCategory($this->tenantId, 'Only level');
-        $product = $this->createProduct($this->tenantId, ['category_id' => $category->id]);
-
-        $this->assertCount(1, $this->paths->forProduct($product->id) ?? []);
     }
 
     public function test_the_contract_needs_a_tenant_context_and_the_catalog_module(): void

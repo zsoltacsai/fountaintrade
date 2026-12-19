@@ -21,8 +21,8 @@ final readonly class ProductCategoryTree
     {
         $nodes = [];
 
-        foreach (ProductCategory::query()->withTrashed()->where('tenant_id', $tenantId)->get(['id', 'name', 'parent_id']) as $category) {
-            $nodes[$category->id] = ['name' => $category->name, 'parent' => $category->parent_id];
+        foreach (ProductCategory::query()->withTrashed()->where('tenant_id', $tenantId)->get(['id', 'name', 'parent_category_id']) as $category) {
+            $nodes[$category->id] = ['name' => $category->name, 'parent' => $category->parent_category_id];
         }
 
         return new self($nodes);

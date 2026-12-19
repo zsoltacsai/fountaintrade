@@ -98,7 +98,7 @@ A `FeedChannelStatusSource` a Channels `ProductChannelStatusSource` szerződés�
 
 ## Kategória-fa a feedekben (F8d)
 
-- **Forrás:** a Catalog kategóriái fát alkotnak (`parent_id`, legfeljebb 4 szint); a `ProductCategoryPaths` a termék kategóriájának teljes útvonalát adja gyökértől a levélig. A feed csak ezt olvassa, a szerződés szignatúrája nem változott.
+- **Forrás:** a Catalog kategóriái fát alkotnak (`parent_category_id`, legfeljebb 4 szint); a `ProductCategoryPaths` a termék kategóriájának teljes útvonalát adja gyökértől a levélig. A feed csak ezt olvassa, a szerződés szignatúrája nem változott.
 - **Google:** `g:product_type` = `Gyökér > Ág > Levél` (a nevek tisztítva); kategória nélküli terméknél az elem elmarad. A `g:google_product_category` (Google saját taxonómiája) külön döntés, nincs benne.
 - **Pepita:** a `Categories` egy blokkban, gyökértől a levélig sorolja a `Category` elemeket (az éles bővítmény mintájához hasonlóan több elem); a `pepita_missing_category` kizáró változatlan: kategória nélküli vagy archivált kategóriájú termék kimarad.
 - **Meta CSV:** nem változott (nincs útvonal-oszlop).

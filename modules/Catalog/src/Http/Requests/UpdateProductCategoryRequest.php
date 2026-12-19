@@ -42,7 +42,7 @@ final class UpdateProductCategoryRequest extends FormRequest
                     ->where('tenant_id', $this->currentTenantId())
                     ->ignore($this->route('category')),
             ],
-            'parent_id' => ['sometimes', ...ProductCategoryTree::parentRules($this->categoryId(), $this->currentTenantId())],
+            'parent_category_id' => ['sometimes', ...ProductCategoryTree::parentRules($this->categoryId(), $this->currentTenantId())],
         ];
     }
 
