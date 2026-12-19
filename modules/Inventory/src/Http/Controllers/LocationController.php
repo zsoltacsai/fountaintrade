@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace FountainTrade\Inventory\Http\Controllers;
 
 use App\Models\User;
-use FountainTrade\Inventory\Events\LocationCreated;
 use FountainTrade\Inventory\Events\LocationDeleted;
 use FountainTrade\Inventory\Events\LocationUpdated;
 use FountainTrade\Inventory\Http\Requests\StoreLocationRequest;
 use FountainTrade\Inventory\Http\Requests\UpdateLocationRequest;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Models\StockMovement;
+use FountainTrade\Inventory\Services\LocationCreator;
 use FountainTrade\Inventory\Services\LocationQuota;
 use FountainTrade\Inventory\Services\LocationReferences;
 use Illuminate\Database\QueryException;
@@ -48,38 +48,14 @@ final readonly class LocationController
         ]);
     }
 
-    public function store(StoreLocationRequest $request, LocationQuota $quota): RedirectResponse|JsonResponse
+    public function store(StoreLocationRequest $request, LocationCreator $creator): RedirectResponse|JsonResponse
     {
         Gate::authorize('inventory.locations.manage');
 
         /** @var array{code: string, name: string, address_line1?: string|null, address_line2?: string|null, city?: string|null, postal_code?: string|null, active?: bool} $validated */
         $validated = $request->validated();
 
-        $create = static fn (): Location => Location::query()->create([
-            'code' => $validated['code'],
-            'name' => $validated['name'],
-            'address_line1' => $validated['address_line1'] ?? null,
-            'address_line2' => $validated['address_line2'] ?? null,
-            'city' => $validated['city'] ?? null,
-            'postal_code' => $validated['postal_code'] ?? null,
-            'active' => $validated['active'] ?? true,
-        ]);
-
-        try {
-            $location = ($validated['active'] ?? true) ? $quota->guard($create) : $quota->guardInactive($create);
-        } catch (QueryException $exception) {
-            self::assertLocationCodeIsFree($exception);
-        }
-
-        DB::connection()->afterCommit(static fn () => event(new LocationCreated(
-            tenantId: $location->tenant_id,
-            locationId: $location->id,
-            code: $location->code,
-            name: $location->name,
-            active: $location->active,
-            actorId: self::actorId($request),
-            occurredAt: now()->toImmutable(),
-        )));
+        $location = $creator->create($validated, self::actorId($request));
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['location' => self::serialize($location)], 201);

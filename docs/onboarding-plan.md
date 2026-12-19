@@ -1,6 +1,6 @@
 # Nyugta/blokk kapcsoló és első beállítás-varázsló: terv
 
-Állapot: 2026-12-19; a szeletek közül az A1, A2, B1 beolvadt, a B2 PR-ban van. Felelős: Onboarding. A terv két, egymástól függetlenül szállítható részből áll; a megvalósítás kis szeletekben, külön PR-okban megy.
+Állapot: 2026-12-19; a szeletek közül az A1, A2, B1, B2 beolvadt, a B3 PR-ban van. Felelős: Onboarding. A terv két, egymástól függetlenül szállítható részből áll; a megvalósítás kis szeletekben, külön PR-okban megy.
 
 ## 1. Mit kért a tulajdonos
 

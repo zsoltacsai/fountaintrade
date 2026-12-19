@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Providers;
 
 use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
+use FountainTrade\Core\Contracts\Onboarding\OnboardingStep;
 use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
@@ -26,6 +27,7 @@ use FountainTrade\Pos\Events\SaleCompleted;
 use FountainTrade\Pos\Events\SaleReturned;
 use FountainTrade\Pos\Import\SaleReferenceGuard;
 use FountainTrade\Pos\Listeners\RecordPosAudit;
+use FountainTrade\Pos\Onboarding\ReceiptTypeStep;
 use FountainTrade\Pos\Privacy\ExpiredSaleAnonymizer;
 use FountainTrade\Pos\Privacy\SalePersonalDataEraser;
 use FountainTrade\Pos\Privacy\SalePersonalDataSource;
@@ -58,6 +60,7 @@ final class PosServiceProvider extends ServiceProvider
         $this->app->tag([SaleTenantData::class], TenantDataEraser::ERASER_TAG);
         $this->app->tag([SaleTenantData::class], TenantPersonalDataSource::SOURCE_TAG);
         $this->app->tag([ExpiredSaleAnonymizer::class], ExpiredRecordAnonymizer::TAG);
+        $this->app->tag([ReceiptTypeStep::class], OnboardingStep::TAG);
     }
 
     public function boot(): void

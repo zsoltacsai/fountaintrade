@@ -184,6 +184,11 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - Az Import visszavonásához (I5) a `Pos\Import\SaleReferenceGuard` (`ImportRevertGuard`, `core.import.revert_guards` tag) jelzi, ha egy ügyfélre vagy termékre eladás hivatkozik; ilyen rekord a visszavonásnál nem törlődik. Részletek: Import `details.md`.
 
+## Varázsló-lépés: blokk vagy nyugta (B3, `core.onboarding`)
+
+- A `Onboarding\ReceiptTypeStep` a Core `OnboardingStep` címkéjén át kerül a beállítás-varázslóba (kulcs `receipt`, sorrend 30, modul-entitlement `pos`, jogosultság `pos.settings.manage`, beállító oldal `pos.settings.edit`). Egy választás: `slip` (blokk) vagy `receipt` (nyugta); a mai érték a `PosSettings::documentKind()`, a mentés a meglévő `pos.receipt.use_receipt_name` kulcsot írja, ugyanazzal a `pos.settings.updated` audittal (a közös `Settings\PosSettingsAudit` szolgáltatás, amelyet a `SettingsController` is használ). A lépés csak címkét állít: nem érinti a bizonylat tartalmát, a sorszámozást, és a NAV felé semmit nem kapcsol be.
+- A lépés szövege és a választék: `lang/{hu,en}/onboarding.php`. Új flag, jogosultság és migráció nincs.
+
 ## Nyilvános szerződések
 
 - `Contracts\SaleDirectory`: `find(id): ?SaleData`, `recent(limit = 20): list<SaleData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<SaleData>`; bérlőre szűrve, kontextus nélkül `MissingTenantContext`.

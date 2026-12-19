@@ -6,6 +6,7 @@ namespace FountainTrade\Inventory\Providers;
 
 use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
+use FountainTrade\Core\Contracts\Onboarding\OnboardingStep;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
@@ -27,6 +28,7 @@ use FountainTrade\Inventory\Import\StockImportTarget;
 use FountainTrade\Inventory\Import\StockReferenceGuard;
 use FountainTrade\Inventory\Import\StockThresholdImportTarget;
 use FountainTrade\Inventory\Listeners\RecordInventoryAudit;
+use FountainTrade\Inventory\Onboarding\FirstLocationStep;
 use FountainTrade\Inventory\Privacy\InventoryTenantData;
 use FountainTrade\Inventory\Services\DenyNegativeProductionStock;
 use FountainTrade\Inventory\Services\EloquentLocationDirectory;
@@ -59,6 +61,7 @@ final class InventoryServiceProvider extends ServiceProvider
         $this->app->tag([InventoryDataPurger::class], TenantDataPurger::TAG);
         $this->app->tag([StockReferenceGuard::class], ImportRevertGuard::TAG);
         $this->app->tag([InventoryTenantData::class], TenantPersonalDataSource::SOURCE_TAG);
+        $this->app->tag([FirstLocationStep::class], OnboardingStep::TAG);
     }
 
     public function boot(): void

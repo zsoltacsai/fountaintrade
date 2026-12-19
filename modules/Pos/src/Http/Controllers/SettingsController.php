@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Http\Controllers;
 
 use App\Models\User;
-use FountainTrade\Core\Contracts\Audit\AuditEntry;
-use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
-use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Pos\Http\Requests\UpdatePosSettingsRequest;
 use FountainTrade\Pos\Settings\PosSettings;
+use FountainTrade\Pos\Settings\PosSettingsAudit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,8 +21,7 @@ final readonly class SettingsController
     public function __construct(
         private PosSettings $settings,
         private FeatureFlags $features,
-        private TenantContext $tenantContext,
-        private AuditLog $audit,
+        private PosSettingsAudit $audit,
     ) {}
 
     public function edit(Request $request): InertiaResponse|JsonResponse
@@ -61,20 +58,9 @@ final readonly class SettingsController
             $this->record($changed, PosSettings::USE_RECEIPT_NAME, (bool) $validated['use_receipt_name']);
         }
 
-        $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
         $actor = $request->user();
 
-        if ($changed !== [] && $tenantId > 0) {
-            $this->audit->record(new AuditEntry(
-                action: 'pos.settings.updated',
-                tenantId: $tenantId,
-                actorId: $actor instanceof User ? $actor->id : null,
-                subjectType: 'pos_settings',
-                subjectId: $tenantId,
-                context: ['changed' => $changed],
-                occurredAt: now()->toImmutable(),
-            ));
-        }
+        $this->audit->record($changed, $actor instanceof User ? $actor->id : null);
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json($this->payload());

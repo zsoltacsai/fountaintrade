@@ -6,6 +6,7 @@ import type { OnboardingOverview, OnboardingStep } from '@/types';
 
 const routerPost = vi.fn();
 const routerDelete = vi.fn();
+const routerVisit = vi.fn();
 const formPost = vi.fn();
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -14,7 +15,7 @@ vi.mock('@inertiajs/vue3', () => ({
         props: ['href'],
         setup: (props: { href: string }) => () => h('a', { href: props.href }),
     },
-    router: { post: routerPost, delete: routerDelete },
+    router: { post: routerPost, delete: routerDelete, visit: routerVisit },
     useForm: (data: Record<string, unknown>) => {
         const form = reactive({ ...data, errors: {}, processing: false });
 
@@ -53,6 +54,7 @@ afterEach(() => {
     document.body.innerHTML = '';
     routerPost.mockReset();
     routerDelete.mockReset();
+    routerVisit.mockReset();
     formPost.mockReset();
 });
 
@@ -207,5 +209,75 @@ describe('Onboarding page', () => {
         ).click();
 
         expect(routerDelete).toHaveBeenCalledWith('/app/setup/dismiss');
+    });
+
+    it('lets the member pick the document kind in the receipt step', async () => {
+        const host = await mountPage({
+            dismissed: false,
+            total: 1,
+            done: 0,
+            steps: [
+                {
+                    key: 'receipt',
+                    title: 'Receipt',
+                    description: 'Receipt description',
+                    status: 'pending',
+                    can_apply: true,
+                    settings_url: null,
+                    current: { document_kind: 'slip' },
+                    options: { document_kinds: ['slip', 'receipt'] },
+                },
+            ],
+        });
+
+        expect(host.querySelectorAll('input[type="radio"]')).toHaveLength(2);
+        expect(
+            (
+                host.querySelector(
+                    '[data-test="onboarding-kind-slip"]',
+                ) as HTMLInputElement
+            ).checked,
+        ).toBe(true);
+    });
+
+    it('opens the settings page of the chosen invoicing mode after saving', async () => {
+        const host = await mountPage({
+            dismissed: false,
+            total: 1,
+            done: 0,
+            steps: [
+                {
+                    key: 'invoicing',
+                    title: 'Invoicing',
+                    description: 'Invoicing description',
+                    status: 'pending',
+                    can_apply: true,
+                    settings_url: null,
+                    current: { active_provider: null },
+                    options: {
+                        modes: [
+                            { value: 'none', url: null },
+                            { value: 'own', url: '/app/invoicing/own' },
+                        ],
+                    },
+                },
+            ],
+        });
+
+        const own = host.querySelector(
+            '[data-test="onboarding-mode-own"]',
+        ) as HTMLInputElement;
+        own.checked = true;
+        own.dispatchEvent(new Event('change'));
+        host.querySelector('form')?.dispatchEvent(new Event('submit'));
+
+        expect(formPost).toHaveBeenCalledWith(
+            '/app/setup/steps/invoicing',
+            expect.objectContaining({ preserveScroll: true }),
+        );
+
+        formPost.mock.calls[0][1].onSuccess();
+
+        expect(routerVisit).toHaveBeenCalledWith('/app/invoicing/own');
     });
 });

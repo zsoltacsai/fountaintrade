@@ -6,6 +6,9 @@ import { computed, ref } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import CompanyStepForm from '@/components/onboarding/CompanyStepForm.vue';
+import InvoicingModeStepForm from '@/components/onboarding/InvoicingModeStepForm.vue';
+import LocationStepForm from '@/components/onboarding/LocationStepForm.vue';
+import ReceiptStepForm from '@/components/onboarding/ReceiptStepForm.vue';
 import RegionStepForm from '@/components/onboarding/RegionStepForm.vue';
 import PageContainer from '@/components/PageContainer.vue';
 import PageSection from '@/components/PageSection.vue';
@@ -26,6 +29,9 @@ const { t } = useI18n();
 const forms: Record<string, Component> = {
     company: CompanyStepForm,
     region: RegionStepForm,
+    receipt: ReceiptStepForm,
+    invoicing: InvoicingModeStepForm,
+    location: LocationStepForm,
 };
 
 const tones: Record<OnboardingStepStatus, 'success' | 'neutral' | 'warning'> = {

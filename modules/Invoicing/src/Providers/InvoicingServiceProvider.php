@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\Providers;
 
 use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
+use FountainTrade\Core\Contracts\Onboarding\OnboardingStep;
 use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
@@ -54,6 +55,7 @@ use FountainTrade\Invoicing\Listeners\ApplyMailDeliveryStatus;
 use FountainTrade\Invoicing\Listeners\RecordInvoiceAudit;
 use FountainTrade\Invoicing\Listeners\RecordNavCredentialsAudit;
 use FountainTrade\Invoicing\Listeners\RecordProviderSelectionAudit;
+use FountainTrade\Invoicing\Onboarding\InvoicingModeStep;
 use FountainTrade\Invoicing\Privacy\ExpiredInvoiceAnonymizer;
 use FountainTrade\Invoicing\Privacy\InvoiceBuyerPersonalDataEraser;
 use FountainTrade\Invoicing\Privacy\InvoiceBuyerPersonalDataSource;
@@ -94,6 +96,7 @@ final class InvoicingServiceProvider extends ServiceProvider
         $this->app->tag([InvoiceCustomerReferenceGuard::class], ImportRevertGuard::TAG);
         $this->app->tag([InvoicingTenantData::class], TenantDataEraser::ERASER_TAG);
         $this->app->tag([InvoicingTenantData::class], TenantPersonalDataSource::SOURCE_TAG);
+        $this->app->tag([InvoicingModeStep::class], OnboardingStep::TAG);
         $this->app->tag([ExpiredInvoiceAnonymizer::class], ExpiredRecordAnonymizer::TAG);
         $this->registerDeployStep(BackfillInvoiceMoney::NAME);
     }
