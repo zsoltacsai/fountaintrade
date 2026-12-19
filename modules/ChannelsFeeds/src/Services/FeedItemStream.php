@@ -7,7 +7,6 @@ namespace FountainTrade\ChannelsFeeds\Services;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use FountainTrade\Catalog\Contracts\CatalogUnavailable;
-use FountainTrade\Catalog\Contracts\ProductBrandCatalog;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductCategoryPaths;
 use FountainTrade\Catalog\Contracts\ProductData;
@@ -24,7 +23,7 @@ final readonly class FeedItemStream
         private FeedStockLookup $stock,
         private FeedItemFactory $items,
         private ProductCategoryPaths $paths,
-        private ProductBrandCatalog $brandCatalog,
+        private FeedBrandNames $brands,
     ) {}
 
     /**
@@ -38,31 +37,11 @@ final readonly class FeedItemStream
     }
 
     /**
-     * @return array<int, string>
-     */
-    private function brandNames(): array
-    {
-        $names = [];
-
-        foreach ($this->brandCatalog->all() as $brand) {
-            $name = FeedText::clean($brand->name, FeedProfiles::BRAND_LIMIT);
-
-            if ($name !== '') {
-                $names[$brand->id] = $name;
-            }
-        }
-
-        return $names;
-    }
-
-    /**
      * @return iterable<FeedEntry|null>
      */
     public function entries(FeedProfile $profile, ?FeedStreamStats $stats = null): iterable
     {
         $rule = FeedSelectionRule::for($profile);
-        $brands = $this->brandNames();
-        $fallback = FeedText::clean((string) $profile->default_brand, FeedProfiles::BRAND_LIMIT);
         $since = CarbonImmutable::createFromTimestamp(0);
         $afterId = null;
 
@@ -80,7 +59,7 @@ final readonly class FeedItemStream
                     if ($rule->allows($product)) {
                         $total = $totals[$product->id] ?? BigDecimal::zero();
 
-                        yield new FeedEntry($product, $total->isPositive(), $total, $paths[$product->id] ?? [], ($product->brandId === null ? null : ($brands[$product->brandId] ?? null)) ?? ($fallback === '' ? null : $fallback));
+                        yield new FeedEntry($product, $total->isPositive(), $total, $paths[$product->id] ?? [], $this->brands->effective($profile, $product));
                     }
                 }
 

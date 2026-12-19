@@ -43,6 +43,7 @@ final readonly class FeedSelections
         private ProductCategoryCatalog $categories,
         private FeedItemFactory $items,
         private FeedStockLookup $stock,
+        private FeedBrandNames $brands,
     ) {}
 
     /**
@@ -163,7 +164,7 @@ final readonly class FeedSelections
                     continue;
                 }
 
-                $diagnosis = $this->items->diagnose($profile, $product, $this->available($profile, $levels, $product), $this->hasCategoryPath($product, $names));
+                $diagnosis = $this->items->diagnose($profile, $product, $this->available($profile, $levels, $product), $this->hasCategoryPath($product, $names), $this->brands->effective($profile, $product));
 
                 if ($diagnosis->blockers !== []) {
                     $problems++;
@@ -200,7 +201,7 @@ final readonly class FeedSelections
     private function row(FeedProfile $profile, FeedSelectionRule $rule, array $names, ProductData $product, array $levels): FeedProductRow
     {
         $selected = $rule->allows($product);
-        $diagnosis = $this->items->diagnose($profile, $product, $this->available($profile, $levels, $product), $this->hasCategoryPath($product, $names));
+        $diagnosis = $this->items->diagnose($profile, $product, $this->available($profile, $levels, $product), $this->hasCategoryPath($product, $names), $this->brands->effective($profile, $product));
         $reasons = $selected ? $diagnosis->blockers : ['not_selected', ...$diagnosis->blockers];
         $warnings = $selected && $diagnosis->blockers === [] ? $diagnosis->warnings : [];
 

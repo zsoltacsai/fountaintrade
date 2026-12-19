@@ -75,6 +75,22 @@ final class BrandFeedTest extends TestCase
         $this->assertStringNotContainsString('"NOTHING"', $content);
     }
 
+    public function test_an_archived_or_blank_brand_does_not_satisfy_the_meta_rule(): void
+    {
+        $archived = $this->product($this->tenantId, 'ARCHIVED', 1000);
+        $this->brandFor($this->tenantId, $archived, 'Old');
+        DB::table('catalog_brands')->where('name', 'Old')->update(['deleted_at' => now()]);
+        $blank = $this->product($this->tenantId, 'BLANK', 1000);
+        $this->brandFor($this->tenantId, $blank, ' <b></b> ');
+        $this->product($this->tenantId, 'GOOD', 1000, barcode: '5901234123457');
+
+        $content = $this->get($this->url(FeedProfiles::FORMAT_META_CSV))->assertOk()->streamedContent();
+
+        $this->assertStringContainsString('"GOOD"', $content);
+        $this->assertStringNotContainsString('"ARCHIVED"', $content);
+        $this->assertStringNotContainsString('"BLANK"', $content);
+    }
+
     public function test_the_pepita_feed_writes_the_brand_after_the_description(): void
     {
         $id = $this->product($this->tenantId, 'BRANDED', 1270, barcode: '5901234123457', description: 'Solid');

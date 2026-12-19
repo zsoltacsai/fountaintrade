@@ -61,6 +61,8 @@ final readonly class FeedProfileController
             $request->has('format') ? $request->string('format')->toString() : FeedProfiles::FORMAT_GOOGLE_MERCHANT,
             $request->filled('default_brand') ? $request->string('default_brand')->toString() : null,
             $request->filled('shipping_delay_days') ? $request->integer('shipping_delay_days') : null,
+            $request->filled('additional_image_template') ? $request->string('additional_image_template')->toString() : null,
+            $request->integer('additional_image_count'),
         );
 
         return $this->revealed($request, $created, 'created', 201);
@@ -132,6 +134,8 @@ final readonly class FeedProfileController
             'scope' => $profile->scope,
             'default_brand' => $profile->defaultBrand,
             'shipping_delay_days' => $profile->shippingDelayDays,
+            'additional_image_template' => $profile->additionalImageTemplate,
+            'additional_image_count' => $profile->additionalImageCount,
             'token_rotated_at' => $profile->tokenRotatedAt instanceof CarbonImmutable ? $profile->tokenRotatedAt->toIso8601String() : null,
         ];
     }

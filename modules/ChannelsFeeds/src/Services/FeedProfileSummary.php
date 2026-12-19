@@ -20,5 +20,7 @@ final readonly class FeedProfileSummary
         public ?string $defaultBrand,
         public ?CarbonImmutable $tokenRotatedAt,
         public ?int $shippingDelayDays = null,
+        public ?string $additionalImageTemplate = null,
+        public int $additionalImageCount = 0,
     ) {}
 }

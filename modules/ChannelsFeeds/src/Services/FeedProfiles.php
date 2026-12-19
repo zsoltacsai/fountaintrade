@@ -28,6 +28,8 @@ final readonly class FeedProfiles
 
     public const int BRAND_LIMIT = 100;
 
+    public const int MAX_ADDITIONAL_IMAGES = 9;
+
     public const int LIMIT = 10;
 
     public const int NAME_LIMIT = 120;
@@ -63,6 +65,8 @@ final readonly class FeedProfiles
                 $profile->default_brand,
                 $profile->token_rotated_at,
                 $profile->shipping_delay_days,
+                $profile->additional_image_template,
+                $profile->additional_image_count,
             ))
             ->all());
     }
@@ -70,7 +74,7 @@ final readonly class FeedProfiles
     /**
      * @throws InvalidFeedOperation
      */
-    public function create(string $name, string $locale, string $currencyCode, string $linkTemplate, string $imageTemplate, bool $onlyInStock = false, string $scope = FeedProfile::SCOPE_ALL, string $format = self::FORMAT_GOOGLE_MERCHANT, ?string $defaultBrand = null, ?int $shippingDelayDays = null): FeedProfileCreated
+    public function create(string $name, string $locale, string $currencyCode, string $linkTemplate, string $imageTemplate, bool $onlyInStock = false, string $scope = FeedProfile::SCOPE_ALL, string $format = self::FORMAT_GOOGLE_MERCHANT, ?string $defaultBrand = null, ?int $shippingDelayDays = null, ?string $additionalImageTemplate = null, int $additionalImageCount = 0): FeedProfileCreated
     {
         $tenantId = $this->gate->authorize(FeedGate::MANAGE);
 
@@ -90,6 +94,12 @@ final readonly class FeedProfiles
 
         if ($shippingDelayDays !== null && ($format !== self::FORMAT_PEPITA_XML || $shippingDelayDays < 0 || $shippingDelayDays > self::MAX_SHIPPING_DELAY_DAYS)) {
             throw InvalidFeedOperation::because('invalid_delay');
+        }
+
+        $additionalImageTemplate = $additionalImageTemplate === null || trim($additionalImageTemplate) === '' ? null : trim($additionalImageTemplate);
+
+        if ($additionalImageCount < 0 || $additionalImageCount > self::MAX_ADDITIONAL_IMAGES || ($additionalImageCount > 0) !== ($additionalImageTemplate !== null) || ($additionalImageTemplate !== null && $format === self::FORMAT_META_CSV) || ($additionalImageTemplate !== null && ! $this->validAdditionalTemplate($additionalImageTemplate))) {
+            throw InvalidFeedOperation::because('invalid_additional_images');
         }
 
         if (! in_array($scope, [FeedProfile::SCOPE_ALL, FeedProfile::SCOPE_SELECTED], true)) {
@@ -116,6 +126,8 @@ final readonly class FeedProfiles
             'image_template' => $imageTemplate,
             'default_brand' => $brand === '' ? null : $brand,
             'shipping_delay_days' => $shippingDelayDays,
+            'additional_image_template' => $additionalImageTemplate,
+            'additional_image_count' => $additionalImageCount,
             'only_in_stock' => $onlyInStock,
             'scope' => $scope,
             'enabled' => true,
@@ -192,6 +204,11 @@ final readonly class FeedProfiles
     private function stockUrlFor(string $token, string $format): ?string
     {
         return $format === self::FORMAT_PEPITA_XML ? route('channels.feeds.stock', ['token' => $token]) : null;
+    }
+
+    private function validAdditionalTemplate(string $template): bool
+    {
+        return strlen($template) <= 500 && preg_match('#^https://[^\s{}]+(?:\{(?:sku|n)\}[^\s{}]*)*$#', $template) === 1;
     }
 
     private function validate(string $name, string $locale, string $currencyCode, string $linkTemplate, string $imageTemplate): void

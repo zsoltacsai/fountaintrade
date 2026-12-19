@@ -19,7 +19,7 @@ final readonly class FeedItemFactory
 
     public const int DESCRIPTION_LIMIT = 5000;
 
-    public function diagnose(FeedProfile $profile, ProductData $product, bool $inStock, ?bool $hasCategoryPath = null): FeedDiagnosis
+    public function diagnose(FeedProfile $profile, ProductData $product, bool $inStock, ?bool $hasCategoryPath = null, ?string $brand = null): FeedDiagnosis
     {
         $blockers = [];
 
@@ -39,7 +39,7 @@ final readonly class FeedItemFactory
             $blockers[] = $problem;
         }
 
-        if ($profile->format === FeedProfiles::FORMAT_META_CSV && trim((string) $profile->default_brand) === '' && $product->brandId === null && $this->gtin($product) === null) {
+        if ($profile->format === FeedProfiles::FORMAT_META_CSV && $brand === null && $this->gtin($product) === null) {
             $blockers[] = 'meta_needs_brand_or_gtin';
         }
 
@@ -62,7 +62,7 @@ final readonly class FeedItemFactory
 
     public function make(FeedProfile $profile, ProductData $product, bool $inStock, ?string $brand = null): ?FeedItem
     {
-        if ($this->diagnose($profile, $product, $inStock)->blockers !== []) {
+        if ($this->diagnose($profile, $product, $inStock, null, $brand)->blockers !== []) {
             return null;
         }
 
@@ -86,6 +86,7 @@ final readonly class FeedItemFactory
             price: $price->majorAmount().' '.$price->currencyCode(),
             gtin: $this->gtin($product),
             brand: $brand,
+            additionalImages: $this->additionalImages($profile, $sku),
         );
     }
 
@@ -93,7 +94,7 @@ final readonly class FeedItemFactory
     {
         $product = $entry->product;
 
-        if ($this->diagnose($profile, $product, $entry->inStock, $entry->categories !== [])->blockers !== []) {
+        if ($this->diagnose($profile, $product, $entry->inStock, $entry->categories !== [], $entry->brand)->blockers !== []) {
             return null;
         }
 
@@ -121,11 +122,31 @@ final readonly class FeedItemFactory
             vatPercent: self::formatBasisPoints($product->vatRateBasisPoints),
             categories: array_map(static fn (ProductCategoryData $category): array => ['id' => $category->id, 'name' => FeedText::clean($category->name, 200)], $entry->categories),
             imageUrl: FeedText::url(str_replace('{sku}', $sku, $profile->image_template)),
+            additionalPhotos: $this->additionalImages($profile, $sku),
             productUrl: FeedText::url(str_replace('{sku}', $sku, $profile->link_template)),
             available: $entry->inStock,
             quantity: $quantity->isNegative() ? '0' : (string) $quantity,
             shippingDelayDays: $profile->shipping_delay_days,
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function additionalImages(FeedProfile $profile, string $encodedSku): array
+    {
+        $template = $profile->additional_image_template;
+        $images = [];
+
+        if ($template === null || $template === '') {
+            return $images;
+        }
+
+        for ($position = 1; $position <= $profile->additional_image_count; $position++) {
+            $images[] = FeedText::url(str_replace(['{sku}', '{n}'], [$encodedSku, (string) $position], $template));
+        }
+
+        return $images;
     }
 
     public static function pepitaId(int $productId): string
