@@ -45,7 +45,7 @@ A lapokat 2026-12-19-én töltöttem le egyszerű HTTP-lekéréssel (a böngész
 
 1. **Állapot-őszinteség (módosítva 2026-12-19, tulajdonosi döntés).** A feature flag mögötti képességek (saját számlázó, csatlakozók, AI készletelemzés, offline kassza, nyugta/blokk) tényként, de csak a kód által igazolt tartalommal szerepelnek, nincs „hamarosan” csoport. Nincs abszolút állítás, és nincs olyan szabályozói megfelelés, integrációs lefedettség vagy eredmény, amely a repóban nincs bizonyítva: a számlázásnál nem szerepel a NAV-adatszolgáltatás, a csatlakozóknál nem szerepel a rendelés-szinkron (a WooCommerce csatlakozó ma csak ellenőriz és listáz), az AI csak javasol. A funkció-lista jelzi, hogy egyes képességeket a bevezetéskor kapcsolunk be. Az `EntryPointsTest` az alapot nélkülöző állításokat (Számlázz.hu/Billingo, GDPR, törzsvásárlói, kupon, mentés, 14 nap …) tiltja.
 2. **Hero.** „Kassza és készlet egy helyen.” (a számlázás kikerült a címből, mert még nem él). Alcím: a valódi képességek. A jegyzet kimondja a korai hozzáférést. Elsődleges CTA: „Fiók létrehozása” (regisztráció), másodlagos: „Bemutató kérése”.
-3. **Árak = a végleges megállapodás (tulajdonosi döntés, 2026-12-19).** Kezdő 5 990, Üzlet 12 990, Prémium 24 990 Ft nettó/hó; éves = 10 hó („2 hónap ingyen”); EUR 16,90 / 34,90 / 67,90 €; Vállalati: ajánlatkérés. Nincs „előzetes” jelölés. Próbaidő nincs, a szövegek nem említik. A megjegyzés csak annyit mond, hogy a csomagot regisztrációkor választod, és a díj online befizetése még nincs bekötve (a regisztráció ma fizetés nélkül ad csomagot). Az adat egy helyen van (`plans.ts`) és tesztelt (`plans.test.ts`).
+3. **Árak = a végleges megállapodás (tulajdonosi döntés, 2026-12-19).** Kezdő 5 990, Üzlet 12 990, Prémium 24 990 Ft nettó/hó; éves = 10 hó („2 hónap ingyen”); EUR 16,90 / 34,90 / 67,90 €; Vállalati: ajánlatkérés. Nincs „előzetes” jelölés. Próbaidő nincs, a szövegek nem említik. A megjegyzés semleges: a csomagot regisztrációkor választod, a díjat havi vagy éves fizetéssel rendezed (tulajdonosi pontosítás: a Stripe beállítása folyamatban; konkrét fizetési módot és számlázási állítást nem írunk, amit a Billing modul nem igazol). Az adat egy helyen van (`plans.ts`) és tesztelt (`plans.test.ts`).
 4. **Bizalom bizonyíték nélküli vélemények helyett:** ellenőrizhető tények (elkülönített munkaterületek, 2FA és passkey, szerepkörök, hu/en) és a jogi dokumentumok „tervezet” állapotának nyílt jelzése. Mentésről és GDPR-megfelelésről nem állítunk semmit.
 5. **Navigáció:** mobil menü a meglévő `Sheet` komponenssel (fókuszcsapda, Esc), 5 szakasz-hivatkozás, téma- és nyelvváltó mindig látszik; GYIK a meglévő `Collapsible` komponenssel (billentyűzetről kezelhető, `aria-expanded`).
 6. **Vizuális nyelv:** változatlan tokenek (Cobalt akcent, Mint csak jel/háttér), 12 px alatti szöveg nincs, az előnézet „Példaadatok” felirattal; a „Hogyan működik” sáv a kártya-szín háttérrel tagolja az oldalt; nincs animáció, nincs külső erőforrás.
@@ -64,7 +64,7 @@ A lapokat 2026-12-19-én töltöttem le egyszerű HTTP-lekéréssel (a böngész
 | Kötelező tulajdonosi 2FA, passkey | `docs/pilot/onboarding.md` 3. lépés, `ManagePasskeys.vue`, Fortify | |
 | Elkülönített munkaterületek | `ft-tenancy`, bérlő-elkülönítési tesztek | |
 | Saját számlázó (magyar profil, NAV-adatszolgáltatás, PDF, e-mail), csatlakozók (WooCommerce, Shopify, PrestaShop, Allegro; rendelések, feed), offline kassza, nyugta/blokk, AI készletelemzés | `Invoicing*`, `Channels*`, `pos.offline`, `modules/Ai` | flag mögött, bevezetéskor kapcsolva; jelen idejű állítás tulajdonosi döntésre (2026-12-19); az éles NAV-kapcsolat és a csatlakozónkénti rendelés-szinkron lefedettsége nem igazolt, megfelelőségi állítás nincs |
-| Árak, éves = 10 hó, EUR-árak | `docs/operations/owner-decisions.md` D29, tulajdonosi döntés 2026-12-19 | végleges; próbaidő nincs; az online befizetés nincs bekötve, ezt mondja a szöveg |
+| Árak, éves = 10 hó, EUR-árak | `docs/operations/owner-decisions.md` D29, tulajdonosi döntés 2026-12-19 | végleges; próbaidő nincs; a szöveg csak csomagválasztást és havi/éves fizetést állít |
 
 ## 5. Akadálymentesség, teljesítmény, i18n
 
@@ -102,4 +102,4 @@ A képek az Inertia nélküli előnézeti keretből készültek (a süti-sáv a 
 
 1. (ez a PR) tartalom-igazítás, új szakaszok, mobil menü, téma, lábléc, árak D29 szerint, tesztek.
 2. Hreflang/canonical és strukturált adat szerveroldalon (O8), Lighthouse-mérés CI-ban.
-3. Jogi/impresszum hivatkozás (O4), amint a tartalom elkészül; az online fizetés bekötése után a megjegyzés módosítása.
+3. Jogi/impresszum hivatkozás (O4), amint a tartalom elkészül; a fizetési módok és számlázási részletek állítása csak a Billing modul igazolása után.
