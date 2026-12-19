@@ -9,7 +9,6 @@ return [
     'platform_defaults' => [
         'cash-management.sessions',
         'core.default-country',
-        'core.onboarding',
         'pos.customer-search',
     ],
 ];
