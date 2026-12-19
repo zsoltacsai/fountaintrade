@@ -324,7 +324,7 @@ final readonly class PublishSelections
         }
 
         $query->orderBy('id')->chunkById(self::BATCH, function ($links) use ($rule): void {
-            $products = $this->catalog->findMany($links->pluck('product_id')->map(static fn (mixed $id): int => (int) $id)->all());
+            $products = $this->catalog->findMany(array_values($links->pluck('product_id')->map(static fn (mixed $id): int => (int) $id)->all()));
 
             foreach ($links as $link) {
                 $product = $products[$link->product_id] ?? null;
@@ -445,7 +445,7 @@ final readonly class PublishSelections
         }
 
         if ($selected && in_array($state, ['conflict', 'broken', 'sku_missing'], true)) {
-            $reasons[] = $state === 'conflict' ? ($link?->warning ?? 'conflict') : $state;
+            $reasons[] = $state === 'conflict' ? ($link->warning ?? 'conflict') : $state;
         }
 
         return new PublishRow(
