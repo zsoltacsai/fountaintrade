@@ -64,6 +64,16 @@ Az Allegro-csatlakozó (`channels-allegro`) a hivatalos dokumentáció és az Al
 | TD52 | Ajánlatadat: tilos az ajánlatot versenytárs-szolgáltatásban megjeleníteni vagy scrape-elni (4.1 c, e) | a jelenlegi kör marad (csak a saját ajánlat azonosítója, neve, készlete és ára az összerendeléshez) / szűkebb | **Jogi jóváhagyás kell** a kör elfogadásához. A csatlakozó semmit nem importál a Catalogba, nem tárol ajánlatot az összerendelésen túl, és nem hoz létre ajánlatot. | az éles bekapcsolás előtt |
 | TD53 | Nulla készlet az Allegróban: a mennyiség-parancs `FIXED` értéke csak 0-nál nagyobb lehet | a tétel hibasorba kerül (a jelenlegi viselkedés, `zero_stock_unsupported`) / az ajánlat lezárása és későbbi újraaktiválása / az ajánlat felfüggesztése | **Üzleti és díj-döntés.** A hibasoros megoldás biztonságos, de a kifogyott termék az Allegróban eladható marad; a lezárás és az újraaktiválás díjjal és az ajánlat elvesztésével járhat. | az éles bekapcsolás előtt |
 | TD54 | ÁFA-kulcs az Allegro-rendelésekhez: a rendelés csak bruttó összeget ad, ÁFA-kulcsot nem | az összerendelt termék ÁFA-kulcsa a Catalogból / bérlői alapértelmezés / kézi megadás a jóváhagyáskor | **Üzleti döntés.** A csatlakozó ma `unknown_vat_rate` figyelmeztetést ad minden Allegro-rendelésre, ezért jóváhagyni egyet sem lehet; a számlapiszkozat (C13) ugyanezen áll. A `channels.orders` éles bekapcsolása a TD15-tel együtt tiltott marad. | a rendelések élesítése előtt |
+## D) Piactér-bővítések: várakozó tételek (2026-12-19)
+
+A következő piacterek **nem épülnek nem hivatalos forrásból**; a hivatalos leírás hiányában a szelet várakozik, a többi munkát nem blokkolja.
+
+| # | Kérdés | Lehetőségek | Javaslat és indoklás | Mikor kell |
+|---|---|---|---|---|
+| TD55 | eMAG Marketplace-csatlakozó: a hivatalos API-dokumentáció (v4.5.x, 2026.03.02-i kiadás) és az API-használati feltételek | a Tulajdonos letölti a PDF-et és a feltételeket, és a tárba teszi / más hivatalos forrás | **A Tulajdonos teendője.** A `marketplace.emag.ro` oldalai automatizált lekéréskor 403-at adnak, a végpontok, a hitelesítés (Basic auth, IP-engedélyezés), a mezőnevek és a kérésszám-korlát csak harmadik féltől ismertek, ezért nem épül. Az eMAG-fiók és az API-felhasználó is a Tulajdonos teendője (titok a chatben tilos). | az eMAG-szelet indulása előtt |
+| TD56 | Pepita-csatlakozó: API-hozzáférés és -dokumentáció | a Pepita partnertámogatásától API-token és leírás / feed-alapú út (a Pepita saját feed-specifikációjával) | **A Tulajdonos teendője.** A Pepita partnerközpontja „Custom developed API"-t és feed-kapcsolatot említ, de a token és a leírás csak kérésre jár; nyilvános API-leírás nincs. Feed-útnál a hivatalos feed-specifikáció is kell. | a Pepita-szelet indulása előtt |
+| TD57 | Árukereső saját feed-formátuma: a hivatalos specifikáció (`arukereso.hu/static/feed-requirements.html`) | a Tulajdonos elmenti és a tárba teszi / a Google Merchant feed használata az Árukeresőhöz is, ha az elfogadja | A specifikáció automatizált lekéréskor 403-at ad; a kötelező mezők (`Identifier`, `Product Number`, `delivery_time`) csak keresési részletből ismertek. Addig a `channels-feeds` Google Merchant (RSS 2.0) formátumot ad; az Árukereső-író külön szelet, ha a specifikáció megvan. | az Árukereső-író szelet előtt |
+
 ## Összefoglaló: mi blokkol mit
 
 | Döntés | Mit blokkol |
@@ -78,6 +88,9 @@ Az Allegro-csatlakozó (`channels-allegro`) a hivatalos dokumentáció és az Al
 | TD49–TD52 | az Allegro-csatlakozó bármilyen éles bekapcsolását (a fejlesztés és a hamis-válaszos teszt nélkülük mehet) |
 | TD53 | az Allegro készlet-küldés élesítését |
 | TD54, TD15 | az Allegro-rendelések élesítését (`channels.orders`) |
+| TD55 | az eMAG-csatlakozó építését |
+| TD56 | a Pepita-csatlakozó építését |
+| TD57 | az Árukereső-formátumú feed-írót (a Google Merchant feed nélküle is él) |
 
 **Még döntésre vár (2026-12-12):** TD2, TD3, TD15, TD20, TD22–TD25; a többi elfogadva (lásd a sorok jelölését). A TD5 elfogadva, a korlátkulcs megvalósítása a C3 szelet feladata.
 
