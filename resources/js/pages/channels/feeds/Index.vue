@@ -147,11 +147,7 @@ const destroy = (profile: FeedProfile) => {
             </div>
         </PageSection>
 
-        <p
-            v-if="profiles.length === 0"
-            class="text-sm"
-            data-test="feeds-empty"
-        >
+        <p v-if="profiles.length === 0" class="text-sm" data-test="feeds-empty">
             {{ t('channels-feeds::feeds.empty') }}
         </p>
 
