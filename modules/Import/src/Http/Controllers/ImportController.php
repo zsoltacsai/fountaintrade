@@ -33,6 +33,7 @@ use FountainTrade\Import\Support\ImportRunException;
 use FountainTrade\Import\Support\ImportStatus;
 use FountainTrade\Import\Support\IssueMessages;
 use FountainTrade\Import\Support\IssueSentences;
+use FountainTrade\Import\Support\TargetLabel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -463,7 +464,7 @@ final readonly class ImportController
 
     private function targetLabel(ImportTarget $target): string
     {
-        return (string) __($target->module().'::import.target');
+        return TargetLabel::of($target);
     }
 
     private function targetLabelFor(string $key): string

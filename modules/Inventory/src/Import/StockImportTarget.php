@@ -53,6 +53,7 @@ final readonly class StockImportTarget implements ImportTarget
     public function __construct(
         private ProductCatalog $products,
         private StockLedger $ledger,
+        private ImportLocations $locations,
     ) {}
 
     public function key(): string
@@ -99,7 +100,7 @@ final readonly class StockImportTarget implements ImportTarget
                     'reconcile' => 'inventory::import.options.values.reconcile',
                 ],
             ),
-            $this->locationOption(),
+            $this->locations->option(),
         ];
     }
 
@@ -259,7 +260,7 @@ final readonly class StockImportTarget implements ImportTarget
             }
         }
 
-        $locationIssue = $this->resolveLocation($rawLocation, $context, $lock, $location);
+        $locationIssue = $this->locations->resolve($rawLocation, $context, $lock, $location);
 
         if ($locationIssue !== null) {
             $issues[] = $locationIssue;
@@ -269,7 +270,7 @@ final readonly class StockImportTarget implements ImportTarget
             return StockResolution::invalid($issues, $product?->id, $location?->id, $this->keyOf($product, $location));
         }
 
-        if ($rawLocation === '' && $this->chosenLocationId($context) === null) {
+        if ($rawLocation === '' && $this->locations->chosenId($context) === null) {
             $issues[] = new ImportIssue('default_location_used', 'location', ImportSeverity::Warning);
         }
 
@@ -308,85 +309,6 @@ final readonly class StockImportTarget implements ImportTarget
     private function reconciles(ImportContext $context): bool
     {
         return $context->option('existing_stock', 'keep') === 'reconcile' && $context->option('on_existing', 'update') !== 'skip';
-    }
-
-    private function resolveLocation(string $raw, ImportContext $context, bool $lock, ?Location &$location): ?ImportIssue
-    {
-        $chosen = $this->chosenLocationId($context);
-
-        if ($raw === '' && $chosen !== null) {
-            $location = Location::query()->find($chosen);
-
-            if ($location === null) {
-                return new ImportIssue('unknown_location', 'location');
-            }
-        } elseif ($raw === '') {
-            $active = Location::query()->where('active', true)->orderBy('id')->limit(2)->get();
-
-            if ($active->count() !== 1) {
-                return new ImportIssue('location_required', 'location');
-            }
-
-            $location = $active->first();
-        } else {
-            $matches = Location::query()->where('code', $raw)->limit(2)->get();
-
-            if ($matches->isEmpty()) {
-                $matches = Location::query()->where('name', $raw)->orderBy('id')->limit(2)->get();
-            }
-
-            if ($matches->isEmpty()) {
-                return new ImportIssue('unknown_location', 'location');
-            }
-
-            if ($matches->count() > 1) {
-                return new ImportIssue('ambiguous_location', 'location');
-            }
-
-            $location = $matches->first();
-        }
-
-        if ($lock && $location !== null) {
-            $location = Location::query()->whereKey($location->id)->lockForUpdate()->first();
-
-            if ($location === null) {
-                return new ImportIssue('unknown_location', 'location');
-            }
-        }
-
-        if ($location !== null && ! $location->active) {
-            return new ImportIssue('location_inactive', 'location');
-        }
-
-        return null;
-    }
-
-    private function chosenLocationId(ImportContext $context): ?int
-    {
-        $value = $context->option('default_location', '');
-
-        return ctype_digit($value) && $value !== '0' ? (int) $value : null;
-    }
-
-    private function locationOption(): ImportOption
-    {
-        $labels = ['' => 'inventory::import.options.values.no_default_location'];
-        $values = [''];
-
-        foreach (Location::query()->where('active', true)->orderBy('name')->orderBy('id')->limit(100)->get(['id', 'name']) as $location) {
-            $values[] = (string) $location->id;
-            $labels[(string) $location->id] = $location->name;
-        }
-
-        /** @var array<string, string> $labels */
-        return new ImportOption(
-            'default_location',
-            'inventory::import.options.default_location',
-            $values,
-            '',
-            'inventory::import.options.default_location_help',
-            $labels,
-        );
     }
 
     private function keyOf(?ProductData $product, ?Location $location): ?string

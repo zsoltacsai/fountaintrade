@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 return [
     'target' => 'Opening stock',
+    'targets' => [
+        'stock' => 'Opening stock',
+        'stock_thresholds' => 'Minimum stock',
+    ],
     'fields' => [
         'sku' => 'SKU',
         'barcode' => 'Barcode',
         'location' => 'Location',
         'quantity' => 'Quantity',
+        'min_quantity' => 'Minimum stock',
     ],
     'options' => [
         'default_location' => 'Location for rows without a location',
@@ -34,6 +39,7 @@ return [
         'default_location_used' => 'The row has no location; the only active location was used.',
         'product_inactive' => 'The product is inactive.',
         'stock_already_present' => 'The product already has stock history at this location, so the row was skipped.',
+        'threshold_already_set' => 'The product already has a minimum stock at this location, so the row was skipped.',
         'stock_reconciled' => 'The existing stock was corrected to the quantity in the file.',
     ],
 ];

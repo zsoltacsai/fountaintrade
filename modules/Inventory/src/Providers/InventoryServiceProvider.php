@@ -25,6 +25,7 @@ use FountainTrade\Inventory\Events\StockThresholdChanged;
 use FountainTrade\Inventory\Events\StockTransferred;
 use FountainTrade\Inventory\Import\StockImportTarget;
 use FountainTrade\Inventory\Import\StockReferenceGuard;
+use FountainTrade\Inventory\Import\StockThresholdImportTarget;
 use FountainTrade\Inventory\Listeners\RecordInventoryAudit;
 use FountainTrade\Inventory\Privacy\InventoryTenantData;
 use FountainTrade\Inventory\Services\DenyNegativeProductionStock;
@@ -52,7 +53,8 @@ final class InventoryServiceProvider extends ServiceProvider
         $this->app->scoped(StockTransfers::class, EloquentStockTransfers::class);
         $this->app->scoped(StockTakes::class, EloquentStockTakes::class);
         $this->app->scoped(StockImportTarget::class);
-        $this->app->tag([StockImportTarget::class], ImportTarget::TAG);
+        $this->app->scoped(StockThresholdImportTarget::class);
+        $this->app->tag([StockImportTarget::class, StockThresholdImportTarget::class], ImportTarget::TAG);
         $this->app->singleton(InventoryDataPurger::class);
         $this->app->tag([InventoryDataPurger::class], TenantDataPurger::TAG);
         $this->app->tag([StockReferenceGuard::class], ImportRevertGuard::TAG);

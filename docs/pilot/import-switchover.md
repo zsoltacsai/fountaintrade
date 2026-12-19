@@ -7,7 +7,7 @@
 | Feltétel | Megjegyzés |
 |---|---|
 | a bérlőnek van csomagja, és az Import elérhető | az Import útvonalai és a menü akkor látszanak, ha legalább egy célpont flagje aktív; csomag nélkül zárt ([`onboarding.md`](onboarding.md) 4–5.) |
-| a célpont flagje bekapcsolva a bérlőn | `import.suppliers`, `import.products`, `import.stock`, `import.customers`; **a visszavonáshoz `import.undo`** is (alapból minden ki) |
+| a célpont flagje bekapcsolva a bérlőn | `import.suppliers`, `import.products`, `import.stock`, `import.customers` (és az opcionális minimum készlet: `import.stock_thresholds`); **a visszavonáshoz `import.undo`** is (alapból minden ki) |
 | a szerepkör Tulajdonos vagy Vezető | az import futtatása (`import.run`) és a visszavonás (`import.undo`): a Pénztáros és a Könyvelő nem fér hozzá. A célpont saját jogosultsága is kell (például a készlethez `inventory.stock.manage`) |
 | a fájlmentés működik | a forrásfájl az alkalmazás-fájl vödörbe kerül (`s3` lemez): `operations/app-storage-runbook.md` (a #209-es PR); a `ft:preflight` `app-files-*` ellenőrzései `OK` |
 | a régi rendszer exportja megvan | CSV vagy XLSX/XLS; az Axel Pro és a JutaSoft exporthoz **profil** van (termék- és készlet-célpont) |

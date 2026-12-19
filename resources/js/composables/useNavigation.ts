@@ -278,6 +278,7 @@ export function useNavigation(): {
                         'import.products',
                         'import.suppliers',
                         'import.stock',
+                        'import.stock_thresholds',
                     ],
                     permission: 'import.view',
                 },

@@ -9,6 +9,7 @@ use FountainTrade\Import\Models\ImportRun;
 use FountainTrade\Import\Services\MigrationOverview;
 use FountainTrade\Import\Services\MigrationReport;
 use FountainTrade\Import\Services\MigrationStep;
+use FountainTrade\Import\Support\TargetLabel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -57,10 +58,10 @@ final readonly class MigrationController
     {
         return [
             'target' => $step->target->key(),
-            'label' => (string) __($step->target->module().'::import.target'),
+            'label' => TargetLabel::of($step->target),
             'state' => $step->state->value,
             'is_next' => $step->isNext,
-            'waiting_for' => array_map(static fn ($target): string => (string) __($target->module().'::import.target'), $step->waitingFor),
+            'waiting_for' => array_map(static fn ($target): string => TargetLabel::of($target), $step->waitingFor),
             'last_run' => $step->lastRun === null ? null : $this->run($step->lastRun),
             'draft_run' => $step->draft === null ? null : ['id' => $step->draft->id, 'status' => $step->draft->status->value],
         ];
