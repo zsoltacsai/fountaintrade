@@ -42,7 +42,7 @@ final readonly class ReceiptTypeStep implements OnboardingStep
         return 'pos.settings.manage';
     }
 
-    public function module(): ?string
+    public function module(): string
     {
         return 'pos';
     }

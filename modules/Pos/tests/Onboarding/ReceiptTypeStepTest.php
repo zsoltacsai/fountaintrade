@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Tests\Onboarding;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
-use FountainTrade\Core\Tests\Concerns\InteractsWithAuditLog;
 use FountainTrade\Pos\Settings\PosSettings;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,7 +13,6 @@ use Tests\TestCase;
 
 final class ReceiptTypeStepTest extends TestCase
 {
-    use InteractsWithAuditLog;
     use InteractsWithPosTenants;
     use RefreshDatabase;
 
@@ -31,7 +29,7 @@ final class ReceiptTypeStepTest extends TestCase
         $this->actAsTenant($tenantId);
 
         $response = $this->actingAs($owner)->getJson(route('core.onboarding.index'))->assertOk();
-        $step = collect($response->json('steps'))->firstWhere('key', 'receipt');
+        $step = $this->stepOf($response->json('steps'));
 
         $this->assertNotNull($step);
         $this->assertSame('pending', $step['status']);
@@ -52,9 +50,11 @@ final class ReceiptTypeStepTest extends TestCase
             ->assertJsonPath('step.current.document_kind', 'receipt');
 
         $this->assertTrue($this->app->make(PosSettings::class)->enabled(PosSettings::USE_RECEIPT_NAME));
+        $audit = DB::table('core_audit_logs')->where('action', 'pos.settings.updated')->where('tenant_id', $tenantId)->first();
+        $this->assertNotNull($audit);
         $this->assertSame(
             [PosSettings::USE_RECEIPT_NAME => true],
-            $this->auditContext($this->auditRow('pos.settings.updated'))['changed'],
+            json_decode((string) $audit->context, true, 64, JSON_THROW_ON_ERROR)['changed'],
         );
 
         $this->actingAs($owner)
@@ -76,7 +76,7 @@ final class ReceiptTypeStepTest extends TestCase
 
         $this->actingAs($owner)->postJson(route('core.onboarding.apply', ['step' => 'receipt']), [])->assertUnprocessable();
         $this->assertSame(0, DB::table('pos_settings')->count());
-        $this->assertNoAuditRow('pos.settings.updated');
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'pos.settings.updated')->count());
     }
 
     public function test_a_member_who_cannot_manage_the_wizard_cannot_apply_the_step(): void
@@ -102,10 +102,25 @@ final class ReceiptTypeStepTest extends TestCase
         [$otherId, $otherOwner] = $this->tenantWithMember();
         $this->actAsTenant($otherId);
 
-        $step = collect($this->actingAs($otherOwner)->getJson(route('core.onboarding.index'))->assertOk()->json('steps'))->firstWhere('key', 'receipt');
+        $step = $this->stepOf($this->actingAs($otherOwner)->getJson(route('core.onboarding.index'))->assertOk()->json('steps'));
 
+        $this->assertNotNull($step);
         $this->assertSame('pending', $step['status']);
         $this->assertSame('slip', $step['current']['document_kind']);
         $this->assertFalse($this->app->make(PosSettings::class)->enabled(PosSettings::USE_RECEIPT_NAME));
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function stepOf(mixed $steps): ?array
+    {
+        foreach ((array) $steps as $step) {
+            if (is_array($step) && ($step['key'] ?? null) === 'receipt') {
+                return $step;
+            }
+        }
+
+        return null;
     }
 }

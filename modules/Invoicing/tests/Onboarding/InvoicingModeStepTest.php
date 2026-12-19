@@ -121,6 +121,12 @@ final class InvoicingModeStepTest extends TestCase
     {
         $steps = $this->actingAs($user)->getJson(route('core.onboarding.index'))->assertOk()->json('steps');
 
-        return collect($steps)->firstWhere('key', 'invoicing');
+        foreach ((array) $steps as $step) {
+            if (is_array($step) && ($step['key'] ?? null) === 'invoicing') {
+                return $step;
+            }
+        }
+
+        return null;
     }
 }

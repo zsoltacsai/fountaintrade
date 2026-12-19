@@ -53,7 +53,7 @@ final readonly class InvoicingModeStep implements OnboardingStep
         return 'invoicing.invoices.manage';
     }
 
-    public function module(): ?string
+    public function module(): string
     {
         return 'invoicing';
     }

@@ -42,7 +42,7 @@ final readonly class FirstLocationStep implements OnboardingStep
         return 'inventory.locations.manage';
     }
 
-    public function module(): ?string
+    public function module(): string
     {
         return 'inventory';
     }

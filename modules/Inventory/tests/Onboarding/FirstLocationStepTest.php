@@ -120,6 +120,12 @@ final class FirstLocationStepTest extends TestCase
     {
         $steps = $this->actingAs($user)->getJson(route('core.onboarding.index'))->assertOk()->json('steps');
 
-        return collect($steps)->firstWhere('key', $key);
+        foreach ((array) $steps as $step) {
+            if (is_array($step) && ($step['key'] ?? null) === $key) {
+                return $step;
+            }
+        }
+
+        return null;
     }
 }
