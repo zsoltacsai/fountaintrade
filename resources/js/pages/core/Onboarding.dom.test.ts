@@ -98,6 +98,7 @@ describe('Onboarding page', () => {
     it('shows the first pending step with its form and the progress', async () => {
         const host = await mountPage({
             dismissed: false,
+            can_manage: true,
             total: 2,
             done: 0,
             steps: [company, region],
@@ -123,6 +124,7 @@ describe('Onboarding page', () => {
     it('skips the active step through the skip route and starts on the next pending step', async () => {
         const host = await mountPage({
             dismissed: false,
+            can_manage: true,
             total: 2,
             done: 1,
             steps: [{ ...company, status: 'completed' }, region],
@@ -148,6 +150,7 @@ describe('Onboarding page', () => {
     it('submits the company form to the apply route', async () => {
         const host = await mountPage({
             dismissed: false,
+            can_manage: true,
             total: 2,
             done: 0,
             steps: [company, region],
@@ -164,6 +167,7 @@ describe('Onboarding page', () => {
     it('shows no form for a step the member cannot apply', async () => {
         const host = await mountPage({
             dismissed: false,
+            can_manage: true,
             total: 1,
             done: 0,
             steps: [{ ...company, can_apply: false }],
@@ -179,6 +183,7 @@ describe('Onboarding page', () => {
     it('shows the finished state when nothing is pending', async () => {
         const host = await mountPage({
             dismissed: false,
+            can_manage: true,
             total: 2,
             done: 2,
             steps: [
@@ -196,6 +201,7 @@ describe('Onboarding page', () => {
     it('reopens a closed guide', async () => {
         const host = await mountPage({
             dismissed: true,
+            can_manage: true,
             total: 2,
             done: 0,
             steps: [company, region],
@@ -214,6 +220,7 @@ describe('Onboarding page', () => {
     it('lets the member pick the document kind in the receipt step', async () => {
         const host = await mountPage({
             dismissed: false,
+            can_manage: true,
             total: 1,
             done: 0,
             steps: [
@@ -243,6 +250,7 @@ describe('Onboarding page', () => {
     it('opens the settings page of the chosen invoicing mode after saving', async () => {
         const host = await mountPage({
             dismissed: false,
+            can_manage: true,
             total: 1,
             done: 0,
             steps: [

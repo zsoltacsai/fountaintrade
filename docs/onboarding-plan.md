@@ -1,6 +1,6 @@
 # Nyugta/blokk kapcsoló és első beállítás-varázsló: terv
 
-Állapot: 2026-12-19; a szeletek közül az A1, A2, B1, B2, B3 beolvadt, a B4 PR-ban van. Felelős: Onboarding. A terv két, egymástól függetlenül szállítható részből áll; a megvalósítás kis szeletekben, külön PR-okban megy.
+Állapot: 2026-12-19; minden szelet (A1, A2, B1–B4) beolvadt; a záró átnézés javításai külön PR-ban. Felelős: Onboarding. A terv két, egymástól függetlenül szállítható részből áll; a megvalósítás kis szeletekben, külön PR-okban megy.
 
 ## 1. Mit kért a tulajdonos
 
@@ -54,7 +54,7 @@ A „nyugta” megnevezés a magyar szabályozásban adattartalmi követelményt
 ### 4.2 Szerkezet
 
 - **Core-szerződés** (`FountainTrade\Core\Contracts\Onboarding\OnboardingStep`, címke: `OnboardingStep::TAG`, mint a `RetentionRuleSource`): egy lépés kulcsa, sorrendje, címe és leírása (fordítási kulcs), a szükséges jogosultsága, flagje és csomag-funkciója, a mezői (szabály), `isRelevant()` (pl. a telephely lépés kimarad, ha már van telephely), `apply(Tenant, User, array $input)`. A modulok a saját providerükben címkézik fel a lépésüket, így a Core nem függ a modulokról. A szerződés a Core Architekt-hatáskörébe tartozik; a PR-ban jelölöm.
-- **Állapot**: `core_onboarding_steps` (bérlő-szűrt: `tenant_id`, `step`, `status` `completed|skipped`, `completed_by`, `updated_at`; egyedi `(tenant_id, step)`) és a bérlő-szintű lezárás (`dismissed_at`) ugyanebben a táblában egy `_wizard` kulcsú sorként. Bővítő migráció, üres `down()`.
+- **Állapot**: `core_onboarding_steps` (bérlő-szűrt: `tenant_id`, `step`, `status` `completed|skipped`, `actor_id`, `updated_at`; egyedi `(tenant_id, step)`) és a bérlő-szintű lezárás (`dismissed_at`) ugyanebben a táblában egy `_wizard` kulcsú sorként. Bővítő migráció, üres `down()`.
 - **Belépési pont**: `GET /app/setup` (lista, haladás), `POST /app/setup/steps/{step}` (alkalmaz), `POST /app/setup/steps/{step}/skip`, `POST /app/setup/dismiss`. A kontroller vékony; a flag (`core.onboarding`), a jogosultság és a lépés saját feltételei a **szolgáltatásban** (`OnboardingWizard`) ellenőrzöttek, a JSON és az Inertia ugyanazon az úton.
 - **Jogosultság**: nincs új jogosultság (a B1-ben döntve): az áttekintéshez `core.settings.view`, minden módosításhoz `core.settings.manage` (Tulajdonos); a lépések saját jogosultságát (pl. `pos.settings.manage`) is kérik, így aki egy lépéshez nem jogosult, azt látja de nem tudja alkalmazni.
 - **Felület**: Vue oldal a közös komponensekkel (lépéslista, haladásjelző, egy lépés egy kártya, „Kihagyom” és „Mentés és tovább”), billentyűzettel és képernyőolvasóval használható; az áttekintő (`/app`) egy kártyán mutatja a hátralévő lépéseket. A lépéseket később a Beállításokból bárki a jogosultsága szerint ugyanúgy módosíthatja, a varázsló csak egy vezetett nézet.

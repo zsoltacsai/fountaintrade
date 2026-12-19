@@ -79,12 +79,14 @@ const submit = (): void => {
                 v-slot="{ id, describedBy, invalid }"
                 :label="t('core::onboarding.page.company.contact_name')"
                 :error="form.errors.contact_name"
+                required
             >
                 <Input
                     :id="id"
                     v-model="form.contact_name"
                     maxlength="255"
                     :aria-describedby="describedBy"
+                    aria-required="true"
                     :aria-invalid="invalid"
                 />
             </FormField>
@@ -92,6 +94,7 @@ const submit = (): void => {
                 v-slot="{ id, describedBy, invalid }"
                 :label="t('core::onboarding.page.company.contact_email')"
                 :error="form.errors.contact_email"
+                required
             >
                 <Input
                     :id="id"
@@ -99,6 +102,7 @@ const submit = (): void => {
                     type="email"
                     maxlength="255"
                     :aria-describedby="describedBy"
+                    aria-required="true"
                     :aria-invalid="invalid"
                 />
             </FormField>
@@ -124,6 +128,7 @@ const submit = (): void => {
                     )
                 "
                 :error="form.errors.invoice_notification_email"
+                required
             >
                 <Input
                     :id="id"
@@ -131,6 +136,7 @@ const submit = (): void => {
                     type="email"
                     maxlength="255"
                     :aria-describedby="describedBy"
+                    aria-required="true"
                     :aria-invalid="invalid"
                 />
             </FormField>
@@ -160,6 +166,7 @@ const submit = (): void => {
                 v-slot="{ id, describedBy, invalid }"
                 :label="t('core::onboarding.page.company.payment_terms')"
                 :error="form.errors.default_payment_terms_days"
+                required
             >
                 <Input
                     :id="id"
@@ -168,6 +175,7 @@ const submit = (): void => {
                     min="0"
                     max="365"
                     :aria-describedby="describedBy"
+                    aria-required="true"
                     :aria-invalid="invalid"
                 />
             </FormField>

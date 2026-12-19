@@ -13,6 +13,7 @@ export type OnboardingStep = {
 
 export type OnboardingOverview = {
     dismissed: boolean;
+    can_manage: boolean;
     total: number;
     done: number;
     steps: OnboardingStep[];
