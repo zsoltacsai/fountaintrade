@@ -73,7 +73,7 @@ final readonly class PriceController
         try {
             $this->activator->activate($version, (int) $request->user()?->getAuthIdentifier(), (string) $request->validated('reason'));
         } catch (InvalidPriceVersion $exception) {
-            return back()->withErrors(['version' => __('billing::prices.errors.version.'.$exception->reason)]);
+            return back()->withErrors(['version' => $this->versionError($exception)]);
         }
 
         return back()->with('status', 'billing-price-version-activated');
@@ -84,7 +84,7 @@ final readonly class PriceController
         try {
             $this->activator->discard($version, (int) $request->user()?->getAuthIdentifier(), (string) $request->validated('reason'));
         } catch (InvalidPriceVersion $exception) {
-            return back()->withErrors(['version' => __('billing::prices.errors.version.'.$exception->reason)]);
+            return back()->withErrors(['version' => $this->versionError($exception)]);
         }
 
         return back()->with('status', 'billing-price-version-discarded');
@@ -120,5 +120,16 @@ final readonly class PriceController
         }
 
         return $drafts;
+    }
+
+    private function versionError(InvalidPriceVersion $exception): string
+    {
+        return match ($exception->reason) {
+            InvalidPriceVersion::DISABLED => __('billing::prices.errors.version.disabled'),
+            InvalidPriceVersion::NOT_FOUND => __('billing::prices.errors.version.not_found'),
+            InvalidPriceVersion::NOT_DRAFT => __('billing::prices.errors.version.not_draft'),
+            InvalidPriceVersion::NOT_NEWER => __('billing::prices.errors.version.not_newer'),
+            default => __('billing::prices.errors.version.incomplete'),
+        };
     }
 }
