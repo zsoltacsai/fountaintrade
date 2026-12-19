@@ -537,6 +537,28 @@ final class StripePaymentProviderTest extends TestCase
         $this->assertTrue($posted[0]->hasHeader('Idempotency-Key', 'billing:change:1:business:yearly:start'));
     }
 
+    public function test_a_repricing_without_proration_sends_no_invoice_and_no_payment_behavior(): void
+    {
+        Http::fake(['api.stripe.com/v1/subscriptions/sub_p2' => Http::response(['id' => 'sub_p2', 'items' => ['data' => [['id' => 'si_88']]]])]);
+
+        $this->stripe()->changeSubscription('sub_p2', new SubscriptionChangeIntent('starter', BillingCycle::Monthly, 'HUF', 11980, 'billing:price-change:9', false));
+
+        $posted = [];
+        Http::assertSent(function (Request $request) use (&$posted): bool {
+            if ($request->method() === 'POST') {
+                $posted[] = $request;
+            }
+
+            return true;
+        });
+        $this->assertCount(1, $posted);
+        $data = $posted[0]->data();
+        $this->assertSame('none', $data['proration_behavior']);
+        $this->assertArrayNotHasKey('payment_behavior', $data);
+        $this->assertSame(1198000, $data['items'][0]['price_data']['unit_amount']);
+        $this->assertTrue($posted[0]->hasHeader('Idempotency-Key', 'billing:price-change:9'));
+    }
+
     public function test_a_plan_change_without_a_configured_product_is_refused_before_any_request(): void
     {
         Http::fake();

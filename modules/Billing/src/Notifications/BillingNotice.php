@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Billing\Notifications;
 
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 final class BillingNotice extends Notification
@@ -23,7 +24,10 @@ final class BillingNotice extends Notification
         'suspended' => ['billing::notifications.suspended.title', 'billing::notifications.suspended.body'],
         'reactivated' => ['billing::notifications.reactivated.title', 'billing::notifications.reactivated.body'],
         'payment_recovered' => ['billing::notifications.payment_recovered.title', 'billing::notifications.payment_recovered.body'],
+        'price_change' => ['billing::notifications.price_change.title', 'billing::notifications.price_change.body'],
     ];
+
+    private const array MAIL_KINDS = ['price_change'];
 
     /**
      * @param  array<string, string>  $replace
@@ -38,7 +42,17 @@ final class BillingNotice extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return in_array($this->kind, self::MAIL_KINDS, true) ? ['database', 'mail'] : ['database'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        [$title, $body] = self::KEYS[$this->kind];
+
+        return (new MailMessage)
+            ->subject(__($title, $this->replace))
+            ->line(__($body, $this->replace))
+            ->action(__('billing::notifications.mail.action'), url('/app/billing'));
     }
 
     /**

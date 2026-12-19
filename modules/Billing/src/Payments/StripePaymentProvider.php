@@ -157,8 +157,9 @@ final class StripePaymentProvider implements PaymentProvider
                     'product' => $productId,
                 ],
             ]],
-            'proration_behavior' => 'always_invoice',
-            'payment_behavior' => 'error_if_incomplete',
+            ...$change->prorate
+                ? ['proration_behavior' => 'always_invoice', 'payment_behavior' => 'error_if_incomplete']
+                : ['proration_behavior' => 'none'],
             'metadata' => ['plan' => $change->planSlug],
         ], $change->operationKey);
     }
