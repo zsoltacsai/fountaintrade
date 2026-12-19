@@ -1,7 +1,7 @@
 {
     "name": "ai",
-    "version": "2.2.1",
-    "description": "AI channel: a governed tool layer over the module contracts (tool registry and runner); MCP entry, approvals and the assistant follow in later slices.",
+    "version": "2.3.0",
+    "description": "AI channel: a governed tool layer over the module contracts (tool registry and runner) and human-approved action proposals; the MCP entry and the assistant follow in later slices.",
     "requires": {
         "core": "^2.0",
         "catalog": "^2.0",
@@ -43,6 +43,10 @@
         "ai.tools": {
             "description": "The AI tool layer: registry and runner behind every AI surface.",
             "since": "2.1.0"
+        },
+        "ai.actions": {
+            "description": "Action proposals: the AI proposes a write, the user approves it on the approval page.",
+            "since": "2.3.0"
         }
     },
     "providers": [

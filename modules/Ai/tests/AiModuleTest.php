@@ -36,10 +36,11 @@ final class AiModuleTest extends TestCase
         $this->assertSame($manifest['version'], $composer['version']);
     }
 
-    public function test_the_only_flag_is_the_tool_layer_and_it_is_off_by_default(): void
+    public function test_the_flags_are_the_tool_layer_and_the_proposals_and_both_are_off_by_default(): void
     {
-        $this->assertSame(['ai.tools'], array_keys($this->manifestFile('module.json')['features']));
+        $this->assertSame(['ai.tools', 'ai.actions'], array_keys($this->manifestFile('module.json')['features']));
         $this->assertFalse($this->app->make(FeatureFlags::class)->active('ai.tools'));
+        $this->assertFalse($this->app->make(FeatureFlags::class)->active('ai.actions'));
     }
 
     public function test_the_permissions_are_the_planned_ones(): void
@@ -56,7 +57,7 @@ final class AiModuleTest extends TestCase
 
         $this->assertSame($registry, $this->app->make(ToolRegistry::class));
         $this->assertCount(count(BuiltInTools::all()), $registry->names());
-        $this->assertSame(['get_product', 'get_stock_levels', 'list_low_stock', 'sales_summary', 'search_customers', 'search_products'], $registry->names());
+        $this->assertSame(['get_product', 'get_stock_levels', 'list_low_stock', 'propose_stock_adjustment', 'sales_summary', 'search_customers', 'search_products'], $registry->names());
         $this->assertInstanceOf(ToolRunner::class, $this->app->make(ToolRunner::class));
     }
 

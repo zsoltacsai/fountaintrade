@@ -11,4 +11,9 @@ return [
     'calls' => [
         'retention_days' => (int) env('AI_TOOL_CALL_RETENTION_DAYS', 180),
     ],
+    'proposals' => [
+        'ttl_hours' => (int) env('AI_PROPOSAL_TTL_HOURS', 24),
+        'max_pending' => (int) env('AI_PROPOSAL_MAX_PENDING', 20),
+        'retention_days' => (int) env('AI_PROPOSAL_RETENTION_DAYS', 90),
+    ],
 ];

@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Entitlements\AddonSlug;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Entitlements\PlanSlug;
+use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Support\Facades\DB;
 
 trait InteractsWithAiTenants
@@ -63,6 +64,26 @@ trait InteractsWithAiTenants
         }
 
         return $user;
+    }
+
+    protected function actAsTenant(int $tenantId): void
+    {
+        foreach ([['HU', 'Magyarország', 'Hungary', 'HUF', 'hu', 'Europe/Budapest']] as [$code, $nameHu, $nameEn, $currency, $locale, $timezone]) {
+            DB::table('core_countries')->insertOrIgnore([
+                'code' => $code,
+                'name_hu' => $nameHu,
+                'name_en' => $nameEn,
+                'default_currency' => $currency,
+                'default_locale' => $locale,
+                'default_timezone' => $timezone,
+                'capability_level' => 'full',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $this->app->make(ManagesTenantContext::class)->set((string) $tenantId);
+        $this->withSession(['core.tenant' => ['tenant_id' => $tenantId, 'key' => 'ai-selection-'.$tenantId.'-'.bin2hex(random_bytes(8))]]);
     }
 
     protected function locationOf(int $tenantId): int

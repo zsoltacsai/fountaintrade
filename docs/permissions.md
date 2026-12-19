@@ -142,7 +142,7 @@ A ReceiptData modul (NAV eNyugta napi adatszolgáltatás) nem vezet be saját jo
 |---|---|---|---|---|---|
 | `ai.assistant.use` | ✓ | ✓ | – | – | a beépített asszisztens használata; az eszközök a saját jogosultságukat külön kérik. A terv (`design.md` 10.9) a Könyvelőnek is megadná, de a Core csak `*.view` és `*.export` jogosultságot enged a Könyvelőnek (`SystemRole::allowsPermission`): Architekt-döntés kell, mielőtt a Könyvelő megkapja |
 | `ai.tokens.manage` | ✓ | ✓ | – | – | saját MCP-token létrehozása és visszavonása (az MCP-belépő a C23 szeletben jön) |
-| `ai.actions.approve` | ✓ | ✓ | – | – | műveletjavaslat jóváhagyása és elutasítása, a művelet saját jogosultsága mellett (a C24 szeletben jön) |
+| `ai.actions.approve` | ✓ | ✓ | – | – | műveletjavaslat jóváhagyása és elutasítása, a művelet saját jogosultsága mellett (a C24 óta használatban: `/app/ai/actions`, `propose_stock_adjustment`) |
 | `ai.usage.view` | ✓ | – | – | – | az AI használatának, költségének és az eszközhívás-naplónak a megtekintése |
 | `ai.settings.manage` | ✓ | – | – | – | a bérlőn engedélyezett hatókörök és eszközök, más felhasználók tokenjeinek visszavonása |
 

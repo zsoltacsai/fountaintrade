@@ -37,6 +37,7 @@ A nyilvántartás minden személyes adatot tartalmazó adatkörhöz megmondja, m
 | `invoicing.invoices` | számviteli idő | jogi kötelezettség | törlés a határidő után | a személyes pillanatkép anonimizálása a határidő után: `ft:retention:anonymize-expired` (a platform-bérlő számláinál a kiállítástól számított `INVOICING_PLATFORM_RETENTION_YEARS`, alap 13 év után; a PDF törlése ugyanekkor: `ft:invoicing:prune-pdfs`, jogi tartás: `ft:invoicing:legal-hold`); a számla maga a munkaterülettel együtt: `ft:tenants:finalize`; a tárolt PDF-másolat a bérlő törlésének végrehajtása után `INVOICING_TENANT_EXPORT_DAYS` (90) nap múlva törlődik: `ft:invoicing:prune-tenant-pdfs` (az ablakban `ft:invoicing:export-tenant-pdfs`) |
 | `invoicing.api_calls` | 180 nap | jogos érdek | törlés | `ft:private-api:prune-calls` |
 | `ai.tool_calls` | 180 nap | jogos érdek | törlés | `ft:ai:prune-calls` |
+| `ai.action_proposals` | 90 nap a lezárás után (`ai.proposals.retention_days`); függőben legfeljebb 24 óra | jogos érdek | törlés | `ft:ai:expire-proposals` (óránként) |
 | `pos.sales`, `purchasing.receipts` | számviteli idő | jogi kötelezettség | törlés a határidő után | a személyes hivatkozások és a sorok leírásának anonimizálása a határidő után: `ft:retention:anonymize-expired`; a rekord a munkaterülettel együtt: `ft:tenants:finalize` |
 | `manufacturing.completions` | számviteli idő | jogi kötelezettség | anonimizálás | a rögzítő és a szabad szöveges ok törlése a határidő után: `ft:retention:anonymize-expired` (a modul `ExpiredCompletionAnonymizer`-e; a szabály a modul `RetentionRuleSource`-áról jön, nem a konfigurációból) |
 | `manufacturing.orders`, `manufacturing.boms` | amíg a munkaterület fennáll | szerződés | anonimizálás / törlés | a munkaterület törlésekor (`ft:tenants:purge`), kérelemre a `ManufacturingTenantData` |
@@ -55,6 +56,8 @@ Az `ai_tool_calls` (`ai.tool_calls`, 180 nap, napi `ft:ai:prune-calls`) híváso
 - az eredmény (`ok`, `denied`, `invalid`, `error`, `limited`), a géppel olvasható ok, a visszaadott sorok száma, az időtartam és az időbélyeg.
 
 A hívott személyes adat tartalma (pl. a keresett vevő neve) sem a naplóba, sem a hibaüzenetbe nem kerül; a személyes adat olvasását a Core hozzáférési naplója rögzíti (érték nélkül). A felhasználó azonosítója nem idegen kulcs, ezért a fiók törlését a napló nem akadályozza; a sorok a megőrzési idő után, illetve a bérlő törlésekor törlődnek.
+
+Az `ai_action_proposals` (`ai.action_proposals`) a javaslat **titkosított paramétereit** (raktárhely, termék, előjeles mennyiség; szabad szöveg nincs) és az állapotát tárolja: a javaslattevő és a döntő felhasználó azonosítója, az állapot (`pending`, `executed`, `rejected`, `expired`, `failed`), a lejárat, a döntés ideje, a géppel olvasható hibaok és a létrejött készletmozgás azonosítója. A lejárt függő javaslatot az `ft:ai:expire-proposals` lezárja, a lezártat a megőrzési idő után törli; a bérlő törlésekor a sorok a munkaterülettel együtt törlődnek. A tartós nyom a Core auditjában marad (`ai.proposal.*`, paraméter nélkül) és az Inventory készletmozgásában.
 
 ## Nyitott pontok
 

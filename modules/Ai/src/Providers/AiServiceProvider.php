@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace FountainTrade\Ai\Providers;
 
+use FountainTrade\Ai\Console\ExpireProposalsCommand;
 use FountainTrade\Ai\Console\PruneToolCallsCommand;
 use FountainTrade\Ai\Privacy\AiRetentionRules;
 use FountainTrade\Ai\Services\AiDataPurger;
+use FountainTrade\Ai\Tools\ActiveCall;
 use FountainTrade\Ai\Tools\BuiltInTools;
 use FountainTrade\Ai\Tools\ToolRegistry;
 use FountainTrade\Ai\Tools\ToolRunner;
@@ -31,6 +33,7 @@ final class AiServiceProvider extends ServiceProvider
             return $registry;
         });
 
+        $this->app->scoped(ActiveCall::class);
         $this->app->scoped(ToolRunner::class);
         $this->app->tag([AiDataPurger::class], TenantDataPurger::TAG);
         $this->app->tag([AiRetentionRules::class], RetentionRuleSource::TAG);
@@ -39,11 +42,14 @@ final class AiServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
+        $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
+        $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'ai');
 
-        $this->commands([PruneToolCallsCommand::class]);
+        $this->commands([PruneToolCallsCommand::class, ExpireProposalsCommand::class]);
 
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(PruneToolCallsCommand::NAME)->dailyAt('03:45')->withoutOverlapping();
+            $schedule->command(ExpireProposalsCommand::NAME)->hourly()->withoutOverlapping();
         });
     }
 }
