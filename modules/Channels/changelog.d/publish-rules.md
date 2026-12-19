@@ -1,0 +1,1 @@
+- Szabály-alapú közzététel a boltban: kapcsolatonkénti kijelölés (minden / kijelölt, kategória-szabály, kivételek; `channels_publish_selections`), terméklista-oldal állapottal és „javítandó termékek" szűrővel, „Szinkron indítása" 100-as kötegekkel és folyamatjelzővel, lekapcsolás a bolti termék érintése nélkül, kapcsolatonként bekapcsolható automatikus közzététel (alapból ki).

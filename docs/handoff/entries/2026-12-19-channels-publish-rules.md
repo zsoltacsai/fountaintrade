@@ -1,0 +1,7 @@
+### 2026-12-19, Channels, Szabály-alapú közzététel a boltban (F5)
+- Készült: `publish_scope` / `publish_category_ids` / `publish_auto` a kapcsolaton és a `channels_publish_selections` tábla (expand migráció), `PublishSelectionRule`, `PublishSelections` szolgáltatás (lista, számlálók, kijelölés, szűrésre alkalmazás, hatókör, automatika, szinkron-indítás kötegekben, összerendelések igazítása), `PublishRulesController` és útvonalak (`publish/rules`, `publish/selection`, `publish/selection/filter`, `publish/scope`, `publish/auto`, `publish/start`), `AutoPublishProduct` figyelő, `ProductPublisher::requestAutomatic`, a `channels/publish/Show.vue` oldal és link a kapcsolat oldalán, hu/en fordítás.
+- Döntések (orchestrátor): a lekapcsolás nem töröl a boltból; az automatikus közzététel alapból ki; a tömeges művelet kérésenként legfeljebb 100 termék folyamatjelzővel; a szabálymodell kettős példánya technikai adósság (közös szerződés később).
+- Tesztek: `PublishRulesTest` (alapértelmezés, kijelölés, 100-as kötegek és idempotens ismétlés, kategória-szabály, lekapcsolás és visszavétel, összekötött termék érintetlensége, javítandó szűrő, hiányzó cikkszám, automatika, flag, validáció, jogosultság és bérlő-negatív tesztek).
+- Kipróbálva helyben: PHP szintaxis, Pint, `vue-tsc`, oxfmt. A PHPUnit és a `vp check` a CI-ban fut.
+- Nincs kipróbálva: valódi WooCommerce boltra (csak hamis csatlakozó, árnyék mód a védelem); az oldal böngészőben; nagy katalógus teljesítménye.
+- Nincs benne: bolti törlés / vázlatba tétel, Allegro-specifikus lépések, közös szabály-szerződés.

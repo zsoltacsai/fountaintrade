@@ -30,6 +30,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property array{current?: string|null, previous?: string|null, previous_until?: int|null}|null $webhook_secrets
  * @property CarbonImmutable|null $credentials_recorded_at
  * @property array<string, mixed>|null $settings
+ * @property string $publish_scope
+ * @property list<int>|null $publish_category_ids
+ * @property bool $publish_auto
  * @property CarbonImmutable|null $last_verified_at
  * @property CarbonImmutable|null $last_success_at
  * @property int $failure_count
@@ -68,6 +71,8 @@ final class Connection extends Model
             'credentials' => 'encrypted:array',
             'webhook_secrets' => 'encrypted:array',
             'settings' => 'array',
+            'publish_category_ids' => 'array',
+            'publish_auto' => 'boolean',
             'credentials_recorded_at' => 'immutable_datetime',
             'last_verified_at' => 'immutable_datetime',
             'last_success_at' => 'immutable_datetime',

@@ -19,6 +19,7 @@ final readonly class ChannelsDataPurger implements TenantDataPurger
         'channels_link_candidates',
         'channels_sync_cursors',
         'channels_sync_runs',
+        'channels_publish_selections',
         'channels_product_links',
         'channels_pairings',
         'channels_connection_locations',
