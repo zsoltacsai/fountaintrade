@@ -19,6 +19,7 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -106,7 +107,10 @@ final class ProposalServiceTest extends TestCase
 
         $this->assertStringNotContainsString('quantity', $raw);
         $this->assertStringNotContainsString('-2.500', $raw);
-        $this->assertSame('-2.500', ActionProposal::query()->findOrFail($proposal->id)->payload['quantity']);
+        $decrypted = json_decode(Crypt::decryptString($raw), true);
+
+        $this->assertIsArray($decrypted);
+        $this->assertSame('-2.500', $decrypted['quantity']);
     }
 
     public function test_the_same_proposal_is_not_created_twice(): void
