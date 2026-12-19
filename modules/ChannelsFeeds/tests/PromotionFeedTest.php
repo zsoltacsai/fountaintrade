@@ -49,7 +49,7 @@ final class PromotionFeedTest extends TestCase
 
     private function feedUrl(string $format): string
     {
-        return $this->app->make(FeedProfiles::class)->create('Feed '.$format, 'hu', 'HUF', 'https://shop.example.com/p/{sku}', 'https://cdn.example.com/i/{sku}.jpg', format: $format)->url;
+        return $this->app->make(FeedProfiles::class)->create('Feed '.$format.' '.bin2hex(random_bytes(3)), 'hu', 'HUF', 'https://shop.example.com/p/{sku}', 'https://cdn.example.com/i/{sku}.jpg', format: $format)->url;
     }
 
     private function google(): SimpleXMLElement
