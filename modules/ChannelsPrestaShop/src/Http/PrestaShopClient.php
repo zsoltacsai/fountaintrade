@@ -86,7 +86,7 @@ final readonly class PrestaShopClient
             $status === 404 => ConnectorFailureReason::NotFound,
             $status === 429 => ConnectorFailureReason::RateLimited,
             $status >= 500 => ConnectorFailureReason::Unavailable,
-            $tolerateRejection && $status >= 400 && $status < 500 => null,
+            $tolerateRejection && $status >= 400 => null,
             $status < 200 || $status >= 300 => ConnectorFailureReason::InvalidResponse,
             default => null,
         };
