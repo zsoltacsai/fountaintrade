@@ -309,8 +309,8 @@ final class AllegroConnectorTest extends TestCase
         $connector = $this->connector([]);
         $future = CarbonImmutable::now()->addHours(3);
 
-        $this->assertSame($future->getTimestamp(), $connector->credentialsExpireAt($this->access(expiresAt: (string) $future->getTimestamp()))?->getTimestamp());
-        $this->assertSame(0, $connector->credentialsExpireAt($this->access())?->getTimestamp());
+        $this->assertSame($future->getTimestamp(), $connector->credentialsExpireAt($this->access(expiresAt: (string) $future->getTimestamp()))->getTimestamp());
+        $this->assertSame(0, $connector->credentialsExpireAt($this->access())->getTimestamp());
     }
 
     public function test_the_refresh_posts_the_refresh_token_with_client_authentication_and_returns_the_new_set(): void
