@@ -1,6 +1,6 @@
 # Nyugta/blokk kapcsoló és első beállítás-varázsló: terv
 
-Állapot: 2026-12-19; minden szelet (A1, A2, B1–B4) beolvadt; a záró átnézés javításai külön PR-ban. Felelős: Onboarding. A terv két, egymástól függetlenül szállítható részből áll; a megvalósítás kis szeletekben, külön PR-okban megy.
+Állapot: 2026-12-19; minden szelet (A1, A2, B1–B4) beolvadt; a záró átnézés javításai és a varázsló platformszintű bekapcsolása (tulajdonosi döntés, 2026-12-19) PR-ban. Felelős: Onboarding. A terv két, egymástól függetlenül szállítható részből áll; a megvalósítás kis szeletekben, külön PR-okban megy.
 
 ## 1. Mit kért a tulajdonos
 
@@ -13,7 +13,7 @@
 - Az alapérték **kikapcsolt = „blokk”**, vagyis a mai működés minden meglévő bérlőnél változatlan marad.
 - Modulhatár: modul csak a másik modul `Contracts` és `Events` névterét használja. A varázsló lépéseit ezért **nem a varázsló hívja a modulok belsejéből**, hanem a modulok adják át a saját lépésüket egy Core-szerződésen (3.2).
 - Bérlő-izoláció mindenhol (`BelongsToTenant`, negatív cross-tenant teszt), expand/contract migráció üres `down()`-nal, BCMath (nincs float), hu/en paritás (tegező magyar), közös UI-komponensek (`PageContainer`, `PageSection`, `Heading`, űrlapelemek), reszponzív, világos/sötét, akadálymentes.
-- Új funkció flag mögött, alapból KI. A varázsló (`core.onboarding`) is alapból KI marad; a platformszintű bekapcsolás (a `features.platform_defaults` listára vétel) tulajdonosi döntés, amit külön kérünk. A blokk/nyugta kapcsoló a POS beállítás, a flagje nem a varázslóé.
+- Új funkció flag mögött, alapból KI. Kivétel (tulajdonosi döntés, 2026-12-19): a varázsló (`core.onboarding`) platformszinten alapból BE van (a `features.platform_defaults` listán, a `core.default-country` mintájára); a tárolt érték, a kikapcsolás is, felülírja. A blokk/nyugta kapcsoló a POS beállítás, a flagje nem a varázslóé.
 
 ## 3. A rész: nyugta/blokk kapcsoló (POS)
 
@@ -59,7 +59,7 @@ A „nyugta” megnevezés a magyar szabályozásban adattartalmi követelményt
 - **Jogosultság**: nincs új jogosultság (a B1-ben döntve): az áttekintéshez `core.settings.view`, minden módosításhoz `core.settings.manage` (Tulajdonos); a lépések saját jogosultságát (pl. `pos.settings.manage`) is kérik, így aki egy lépéshez nem jogosult, azt látja de nem tudja alkalmazni.
 - **Felület**: Vue oldal a közös komponensekkel (lépéslista, haladásjelző, egy lépés egy kártya, „Kihagyom” és „Mentés és tovább”), billentyűzettel és képernyőolvasóval használható; az áttekintő (`/app`) egy kártyán mutatja a hátralévő lépéseket. A lépéseket később a Beállításokból bárki a jogosultsága szerint ugyanúgy módosíthatja, a varázsló csak egy vezetett nézet.
 - **Első belépés**: az `/app` egyszeri, megszakítható felajánlás (nem erőltetett átirányítás): a kártya látszik, és a bérlő tulajdonosa az első látogatáskor egyszer az `/app/setup` oldalra kerül (az „ajánlva” jelzés tárolt). A varázsló sosem blokkol.
-- **Bekapcsolás**: `core.onboarding` flag alapból KI a szeletek alatt; a B4 szelet **nem** kapcsolja be: a flag alapból KI marad, és a `features.platform_defaults` listára csak külön tulajdonosi döntéssel, külön változtatásban kerülhet (addig `ft:flag:enable core.onboarding` platform vagy bérlői hatókörön).
+- **Bekapcsolás**: `core.onboarding` flag a szeletek alatt alapból KI volt; tulajdonosi döntés alapján (2026-12-19) a `features.platform_defaults` listán van, tehát alapból BE minden bérlőnél. A tárolt érték (`ft:flag:disable core.onboarding --platform` vagy `--tenant=<id>`) felülírja. A varázsló sosem blokkol: minden lépés kihagyható, a bezárás és az újranyitás a Tulajdonosnak mindig elérhető.
 
 ### 4.3 Lépések (sorrend)
 
@@ -79,7 +79,8 @@ A „nyugta” megnevezés a magyar szabályozásban adattartalmi követelményt
 | 3 | B1: váz | `OnboardingStep` szerződés, állapot-tábla, szolgáltatás, útvonalak, flag, jogosultság, Core lépések (cégadat, ország/nyelv) | |
 | 4 | B2: felület | Vue varázsló, áttekintő kártya, egyszeri felajánlás (új `OnboardingProgress` Core-szerződés az `app/` rétegnek) | |
 | 5 | B3: modul-lépések | POS (bizonylat-típus), Inventory (telephely), Invoicing (mód-választás) | |
-| 6 | B4: QA-javítások és dokumentáció | a két QA-javítás (első telephely, változatlan blokk/nyugta választás audit), pilot onboarding frissítése, modul-összesítő; a platform-alapérték **nem** része | PR-jelzésre |
+| 6 | B4: QA-javítások és dokumentáció | a két QA-javítás (első telephely, változatlan blokk/nyugta választás audit), pilot onboarding frissítése, modul-összesítő | beolvadt |
+| 7 | Záró átnézés és bekapcsolás | a záró átnézés javításai (`can_manage`, kihagyás, fókusz), `core.onboarding` a `features.platform_defaults` listán (tulajdonosi döntés), Core 2.4.0 | PR-jelzésre |
 
 Egyszerre egy nyitott PR; a szeletek egymásra épülnek, ezért sorban érkeznek. Minden szelet saját `changelog.d` és átadási bejegyzést kap.
 
@@ -93,7 +94,7 @@ Egyszerre egy nyitott PR; a szeletek egymásra épülnek, ezért sorban érkezne
 
 1. **Angol megnevezés.** Angolul a „blokk” és a „nyugta” egyaránt „Receipt”; elég így, vagy a kikapcsolt változat angolul legyen pl. „Sales slip”?
 2. **Könyvelői ellenőrzés.** A „nyugta” felirathoz tartozó kötelező tartalmi elemek (és hogy a mostani bizonylat megfelel-e) a könyvelői kérdések listájára kerüljenek?
-3. **Varázsló alapértelmezése.** A varázsló alapból KI marad; kéri-e a tulajdonos a platformszintű bekapcsolását (`features.platform_defaults`), és mikor (pl. a pilot bérlőn végzett végigjátszás után)?
+3. ~~**Varázsló alapértelmezése.**~~ Lezárva (tulajdonosi döntés, 2026-12-19): a varázsló alapból BE van minden új bérlőnek a `features.platform_defaults` listán; a tárolt érték felülírja.
 4. **Első belépés.** Elég az egyszeri, kihagyható felajánlás és az áttekintő kártya, vagy kötelező „vezetett” első belépés kell?
 5. **Pénznem.** A bérlő pénznemét a varázsló csak megmutatja (utólagos váltás adatot érint); elfogadható?
 6. **Számlázó-mód.** A lépés csak módot választ és a meglévő beállító oldalra visz; kulcsot nem kér. Elég ez az első kiadásban?
