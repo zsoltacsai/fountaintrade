@@ -20,5 +20,7 @@ final readonly class FeedItem
         public ?string $gtin,
         public ?string $brand = null,
         public array $additionalImages = [],
+        public ?string $salePrice = null,
+        public ?string $saleWindow = null,
     ) {}
 }

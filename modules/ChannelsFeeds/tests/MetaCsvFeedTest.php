@@ -82,7 +82,7 @@ final class MetaCsvFeedTest extends TestCase
 
         $rows = $this->rows($url);
 
-        $this->assertSame(['id', 'title', 'description', 'availability', 'condition', 'price', 'link', 'image_link', 'brand', 'gtin'], $rows[0]);
+        $this->assertSame(['id', 'title', 'description', 'availability', 'condition', 'price', 'link', 'image_link', 'brand', 'gtin', 'sale_price', 'sale_price_effective_date'], $rows[0]);
         $this->assertCount(3, $rows);
         $byId = [];
 

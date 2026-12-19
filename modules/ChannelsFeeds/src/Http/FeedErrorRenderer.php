@@ -27,6 +27,8 @@ final readonly class FeedErrorRenderer
         'profile_limit_reached' => 'channels-feeds::feeds.errors.profile_limit_reached',
         'invalid_format' => 'channels-feeds::feeds.errors.invalid_format',
         'invalid_additional_images' => 'channels-feeds::feeds.errors.invalid_additional_images',
+        'invalid_promotion' => 'channels-feeds::feeds.errors.invalid_promotion',
+        'invalid_promotion_product' => 'channels-feeds::feeds.errors.invalid_promotion_product',
         'invalid_delay' => 'channels-feeds::feeds.errors.invalid_delay',
         'invalid_brand' => 'channels-feeds::feeds.errors.invalid_brand',
         'invalid_scope' => 'channels-feeds::feeds.errors.invalid_scope',

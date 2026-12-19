@@ -80,6 +80,7 @@ return [
         ],
         'columns' => [
             'select' => 'Kijelölés',
+            'promotion' => 'Akciós ár',
             'sku' => 'Cikkszám',
             'name' => 'Név',
             'category' => 'Kategória',
@@ -102,6 +103,16 @@ return [
             'pepita_missing_category' => 'Nincs kategória: a Pepita kötelezőnek tekinti',
             'pepita_missing_vat' => 'Hiányzik vagy érvénytelen az áfakulcs (0–100 százalék)',
             'no_name' => 'Hiányzik a termék neve',
+        ],
+        'promotion' => [
+            'edit' => 'Akciós ár',
+            'price' => 'Akciós ár (bruttó)',
+            'starts_at' => 'Kezdete (nem kötelező)',
+            'ends_at' => 'Vége (nem kötelező)',
+            'save' => 'Mentés',
+            'clear' => 'Törlés',
+            'active' => 'érvényben',
+            'inactive' => 'most nem érvényes',
         ],
         'warning_labels' => [
             'no_gtin' => 'Nincs érvényes vonalkód (GTIN): vonalkód nélküli termékként kerül a feedbe',
@@ -157,6 +168,8 @@ return [
         'profile_limit_reached' => 'Elérted a feedek számának korlátját; előbb törölj egyet.',
         'invalid_format' => 'Válassz Google Merchant vagy Meta katalógus formátumot.',
         'invalid_additional_images' => 'Adj meg együtt egy https:// címet és 1–9 közötti darabszámot (Meta feednél nem használható), vagy hagyd mindkettőt üresen.',
+        'invalid_promotion' => 'Adj meg a rendes árnál alacsonyabb, nullánál nagyobb akciós árat, és a kezdetnél későbbi végét.',
+        'invalid_promotion_product' => 'A termék nem található.',
         'invalid_delay' => '0 és 365 nap közötti szállítási időt adj meg (csak Pepita feednél).',
         'invalid_brand' => 'Legfeljebb 100 karakteres márkát adj meg.',
         'invalid_scope' => 'Válaszd ki, hogy minden termék vagy csak a kijelöltek kerüljenek a feedbe.',

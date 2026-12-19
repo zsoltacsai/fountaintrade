@@ -24,6 +24,7 @@ final readonly class FeedItemStream
         private FeedItemFactory $items,
         private ProductCategoryPaths $paths,
         private FeedBrandNames $brands,
+        private FeedPromotions $promotions,
     ) {}
 
     /**
@@ -32,7 +33,7 @@ final readonly class FeedItemStream
     public function items(FeedProfile $profile): iterable
     {
         foreach ($this->entries($profile) as $entry) {
-            yield $entry === null ? null : $this->items->make($profile, $entry->product, $entry->inStock, $entry->brand);
+            yield $entry === null ? null : $this->items->make($profile, $entry->product, $entry->inStock, $entry->brand, $entry->promotion);
         }
     }
 
@@ -49,6 +50,8 @@ final readonly class FeedItemStream
             for ($page = 0; $page < self::MAX_PAGES; $page++) {
                 $products = $this->catalog->changedSince($since, $afterId, self::PAGE);
                 $totals = $this->stock->totals($products);
+                $promotions = $this->promotions->forProducts(array_map(static fn (ProductData $product): int => $product->id, $products));
+                $now = CarbonImmutable::now();
                 $paths = $profile->format === FeedProfiles::FORMAT_PEPITA_XML ? $this->paths->forProducts(array_map(static fn (ProductData $product): int => $product->id, $products)) : [];
 
                 foreach ($products as $product) {
@@ -59,7 +62,7 @@ final readonly class FeedItemStream
                     if ($rule->allows($product)) {
                         $total = $totals[$product->id] ?? BigDecimal::zero();
 
-                        yield new FeedEntry($product, $total->isPositive(), $total, $paths[$product->id] ?? [], $this->brands->effective($profile, $product));
+                        yield new FeedEntry($product, $total->isPositive(), $total, $paths[$product->id] ?? [], $this->brands->effective($profile, $product), isset($promotions[$product->id]) && $promotions[$product->id]->isActiveAt($now) ? $promotions[$product->id] : null);
                     }
                 }
 

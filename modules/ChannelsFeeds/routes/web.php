@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use FountainTrade\ChannelsFeeds\Http\FeedController;
 use FountainTrade\ChannelsFeeds\Http\FeedProfileController;
+use FountainTrade\ChannelsFeeds\Http\FeedPromotionController;
 use FountainTrade\ChannelsFeeds\Http\FeedSelectionController;
 use FountainTrade\ChannelsFeeds\Http\StockFeedController;
 use Illuminate\Support\Facades\Route;
@@ -53,6 +54,12 @@ Route::middleware(['web', 'feature:channels.feeds', 'auth', 'verified', 'tenant'
         Route::post('{profile}/scope', [FeedSelectionController::class, 'scope'])
             ->whereNumber('profile')
             ->name('scope');
+        Route::post('promotions/{product}', [FeedPromotionController::class, 'store'])
+            ->whereNumber('product')
+            ->name('promotions.store');
+        Route::delete('promotions/{product}', [FeedPromotionController::class, 'destroy'])
+            ->whereNumber('product')
+            ->name('promotions.destroy');
         Route::delete('{profile}', [FeedProfileController::class, 'destroy'])
             ->whereNumber('profile')
             ->middleware('password.confirm')

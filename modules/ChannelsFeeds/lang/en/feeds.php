@@ -80,6 +80,7 @@ return [
         ],
         'columns' => [
             'select' => 'Select',
+            'promotion' => 'Sale price',
             'sku' => 'SKU',
             'name' => 'Name',
             'category' => 'Category',
@@ -102,6 +103,16 @@ return [
             'pepita_missing_category' => 'No category: Pepita requires one',
             'pepita_missing_vat' => 'The VAT rate is missing or invalid (0 to 100 percent)',
             'no_name' => 'The product name is missing',
+        ],
+        'promotion' => [
+            'edit' => 'Sale price',
+            'price' => 'Sale price (gross)',
+            'starts_at' => 'Starts (optional)',
+            'ends_at' => 'Ends (optional)',
+            'save' => 'Save',
+            'clear' => 'Remove',
+            'active' => 'in effect',
+            'inactive' => 'not in effect now',
         ],
         'warning_labels' => [
             'no_gtin' => 'No valid barcode (GTIN): it goes into the feed as a product without a barcode',
@@ -157,6 +168,8 @@ return [
         'profile_limit_reached' => 'The feed limit is reached; delete one first.',
         'invalid_format' => 'Choose Google Merchant or Meta catalog.',
         'invalid_additional_images' => 'Give an https:// address and a count between 1 and 9 together (not for Meta feeds), or leave both empty.',
+        'invalid_promotion' => 'Give a sale price that is above zero and lower than the regular price, and an end that is after the start.',
+        'invalid_promotion_product' => 'The product was not found.',
         'invalid_delay' => 'Give a shipping delay between 0 and 365 days (Pepita feeds only).',
         'invalid_brand' => 'Give a brand of at most 100 characters.',
         'invalid_scope' => 'Choose whether all products or only selected products go into the feed.',

@@ -9,6 +9,7 @@ use Brick\Math\RoundingMode;
 use FountainTrade\Catalog\Contracts\ProductCategoryData;
 use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\ChannelsFeeds\Models\FeedProfile;
+use FountainTrade\ChannelsFeeds\Models\FeedPromotion;
 use FountainTrade\Core\Contracts\Money\Money;
 
 final readonly class FeedItemFactory
@@ -60,7 +61,7 @@ final readonly class FeedItemFactory
         return new FeedDiagnosis($blockers, $this->gtin($product) === null ? ['no_gtin'] : []);
     }
 
-    public function make(FeedProfile $profile, ProductData $product, bool $inStock, ?string $brand = null): ?FeedItem
+    public function make(FeedProfile $profile, ProductData $product, bool $inStock, ?string $brand = null, ?FeedPromotion $promotion = null): ?FeedItem
     {
         if ($this->diagnose($profile, $product, $inStock, null, $brand)->blockers !== []) {
             return null;
@@ -75,6 +76,7 @@ final readonly class FeedItemFactory
 
         $description = FeedText::clean((string) $product->description, self::DESCRIPTION_LIMIT);
         $sku = rawurlencode($product->sku);
+        $sale = self::salePrice($promotion, $price);
 
         return new FeedItem(
             id: $product->sku,
@@ -87,6 +89,8 @@ final readonly class FeedItemFactory
             gtin: $this->gtin($product),
             brand: $brand,
             additionalImages: $this->additionalImages($profile, $sku),
+            salePrice: $sale === null ? null : $sale->majorAmount().' '.$sale->currencyCode(),
+            saleWindow: $sale === null ? null : self::saleWindow($promotion),
         );
     }
 
@@ -108,6 +112,7 @@ final readonly class FeedItemFactory
 
         $sku = rawurlencode($product->sku);
         $quantity = $entry->quantity->toScale(0, RoundingMode::Down);
+        $sale = self::salePrice($entry->promotion, $price);
 
         return new PepitaItem(
             id: self::pepitaId($product->id),
@@ -120,6 +125,7 @@ final readonly class FeedItemFactory
             currency: $price->currencyCode(),
             price: self::trimDecimals($price->majorAmount()),
             vatPercent: self::formatBasisPoints($product->vatRateBasisPoints),
+            discountedPrice: $sale === null ? null : self::trimDecimals($sale->majorAmount()),
             categories: array_map(static fn (ProductCategoryData $category): array => ['id' => $category->id, 'name' => FeedText::clean($category->name, 200)], $entry->categories),
             imageUrl: FeedText::url(str_replace('{sku}', $sku, $profile->image_template)),
             additionalPhotos: $this->additionalImages($profile, $sku),
@@ -147,6 +153,24 @@ final readonly class FeedItemFactory
         }
 
         return $images;
+    }
+
+    private static function salePrice(?FeedPromotion $promotion, Money $regular): ?Money
+    {
+        if ($promotion === null || $promotion->currency_code !== $regular->currencyCode() || $promotion->price_minor <= 0 || $promotion->price_minor >= $regular->minorAmount()) {
+            return null;
+        }
+
+        return $promotion->price();
+    }
+
+    private static function saleWindow(?FeedPromotion $promotion): ?string
+    {
+        if ($promotion === null || $promotion->starts_at === null || $promotion->ends_at === null) {
+            return null;
+        }
+
+        return $promotion->starts_at->format('Y-m-d\\TH:iP').'/'.$promotion->ends_at->format('Y-m-d\\TH:iP');
     }
 
     public static function pepitaId(int $productId): string
@@ -206,6 +230,11 @@ final readonly class FeedItemFactory
         }
 
         return $price->minorAmount() <= 0 ? 'bad_price' : null;
+    }
+
+    public function regularPrice(ProductData $product): ?Money
+    {
+        return $this->resolvePrice($product);
     }
 
     private function grossPrice(ProductData $product, string $currencyCode): ?Money

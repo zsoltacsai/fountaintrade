@@ -7,6 +7,7 @@ namespace FountainTrade\ChannelsFeeds\Services;
 use Brick\Math\BigDecimal;
 use FountainTrade\Catalog\Contracts\ProductCategoryData;
 use FountainTrade\Catalog\Contracts\ProductData;
+use FountainTrade\ChannelsFeeds\Models\FeedPromotion;
 
 final readonly class FeedEntry
 {
@@ -19,5 +20,6 @@ final readonly class FeedEntry
         public BigDecimal $quantity,
         public array $categories = [],
         public ?string $brand = null,
+        public ?FeedPromotion $promotion = null,
     ) {}
 }

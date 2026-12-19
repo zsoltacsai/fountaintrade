@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import FeedPromotionCell from '@/components/channels/FeedPromotionCell.vue';
 import Heading from '@/components/Heading.vue';
 import PageContainer from '@/components/PageContainer.vue';
 import PageSection from '@/components/PageSection.vue';
@@ -26,6 +27,13 @@ type Row = {
     in_feed: boolean;
     reasons: string[];
     warnings: string[];
+    promotion: {
+        price: string;
+        currency: string;
+        starts_at: string | null;
+        ends_at: string | null;
+        active: boolean;
+    } | null;
 };
 
 const props = defineProps<{
@@ -478,6 +486,11 @@ const saveScope = () =>
                             t('channels-feeds::feeds.products.columns.price')
                         }}</TableHead>
                         <TableHead>{{
+                            t(
+                                'channels-feeds::feeds.products.columns.promotion',
+                            )
+                        }}</TableHead>
+                        <TableHead>{{
                             t('channels-feeds::feeds.products.columns.status')
                         }}</TableHead>
                     </TableRow>
@@ -500,6 +513,14 @@ const saveScope = () =>
                         <TableCell>{{ row.name }}</TableCell>
                         <TableCell>{{ row.category ?? '' }}</TableCell>
                         <TableCell>{{ row.price ?? '' }}</TableCell>
+                        <TableCell>
+                            <FeedPromotionCell
+                                :key="`${row.id}-${row.promotion?.price ?? ''}`"
+                                :product-id="row.id"
+                                :promotion="row.promotion"
+                                :can-manage="can_manage"
+                            />
+                        </TableCell>
                         <TableCell data-test="product-status">
                             <p v-if="row.in_feed" class="text-sm">
                                 {{ t('channels-feeds::feeds.products.ok') }}
