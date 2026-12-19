@@ -15,6 +15,8 @@ use FountainTrade\Inventory\Contracts\StockLevelReader;
 
 final readonly class GetStockLevels implements Tool
 {
+    private const int MAX_ROWS = 200;
+
     public function __construct(private StockLevelReader $levels) {}
 
     public static function definition(): ToolDefinition
@@ -42,7 +44,7 @@ final readonly class GetStockLevels implements Tool
             risk: ToolRisk::Read,
             category: DataCategory::Stock,
             outputFields: ['product_id', 'location_id', 'quantity', 'updated_at'],
-            maxRows: 200,
+            maxRows: self::MAX_ROWS,
         );
     }
 
@@ -51,14 +53,19 @@ final readonly class GetStockLevels implements Tool
         $productIds = array_values(array_unique(array_map(static fn (mixed $id): int => (int) $id, (array) $input['product_ids'])));
         $locations = is_int($input['location_id'] ?? null) ? [$input['location_id']] : null;
 
-        return new ToolOutput(array_map(
-            static fn (StockLevelData $level): array => [
-                'product_id' => $level->productId,
-                'location_id' => $level->locationId,
-                'quantity' => $level->quantity,
-                'updated_at' => $level->updatedAt?->toIso8601String(),
-            ],
-            $this->levels->levelsFor($productIds, $locations),
-        ));
+        $levels = $this->levels->levelsFor($productIds, $locations);
+
+        return new ToolOutput(
+            array_map(
+                static fn (StockLevelData $level): array => [
+                    'product_id' => $level->productId,
+                    'location_id' => $level->locationId,
+                    'quantity' => $level->quantity,
+                    'updated_at' => $level->updatedAt?->toIso8601String(),
+                ],
+                array_slice($levels, 0, self::MAX_ROWS),
+            ),
+            truncated: count($levels) > self::MAX_ROWS,
+        );
     }
 }

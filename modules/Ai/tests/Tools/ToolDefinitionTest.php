@@ -39,6 +39,13 @@ final class ToolDefinitionTest extends TestCase
         $this->assertSame('probe_tool', $this->definition()->name);
     }
 
+    public function test_a_read_personal_tool_names_the_subject_of_its_personal_data(): void
+    {
+        $definition = $this->definition(['risk' => ToolRisk::ReadPersonal, 'personalSubject' => 'customers_customer']);
+
+        $this->assertSame('customers_customer', $definition->personalSubject);
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>}>
      */
@@ -55,6 +62,9 @@ final class ToolDefinitionTest extends TestCase
         yield 'duplicate output field' => [['outputFields' => ['id', 'id'], 'textFields' => []]];
         yield 'text field outside the allowlist' => [['textFields' => ['title' => 50]]];
         yield 'text field without a cap' => [['textFields' => ['name' => 0]]];
+        yield 'read_personal without a subject' => [['risk' => ToolRisk::ReadPersonal]];
+        yield 'subject on a read tool' => [['personalSubject' => 'customers_customer']];
+        yield 'malformed subject' => [['risk' => ToolRisk::ReadPersonal, 'personalSubject' => 'Customers Customer']];
         yield 'open input schema' => [['inputSchema' => ['type' => 'object', 'properties' => []]]];
     }
 

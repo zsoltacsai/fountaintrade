@@ -8,7 +8,13 @@ use DateTimeImmutable;
 
 final class InputSchema
 {
+    public const int MAX_STRING_LENGTH = 2000;
+
+    public const int MAX_ARRAY_ITEMS = 100;
+
     private const array TYPES = ['string', 'integer', 'boolean', 'array'];
+
+    private const array IDENTITY_WORDS = ['tenant', 'company', 'organisation', 'organization', 'user', 'owner', 'actor', 'principal'];
 
     /**
      * @param  array<string, mixed>  $schema
@@ -32,8 +38,8 @@ final class InputSchema
                 throw InvalidToolDefinition::because('An input property name must be snake_case.');
             }
 
-            if (preg_match('/tenant|company|organi[sz]ation/i', $name) === 1) {
-                throw InvalidToolDefinition::because('A tool input must never carry a tenant identifier.');
+            if (self::namesAnIdentity($name)) {
+                throw InvalidToolDefinition::because('A tool input must never carry a tenant or user identifier.');
             }
 
             if (! is_array($property)) {
@@ -43,11 +49,30 @@ final class InputSchema
             self::assertPropertyBounded($property, $maxRows, $name === 'limit');
         }
 
-        foreach ($schema['required'] ?? [] as $required) {
-            if (! is_string($required) || ! array_key_exists($required, $properties)) {
+        $required = $schema['required'] ?? [];
+
+        if (! is_array($required) || ! array_is_list($required) || array_unique($required, SORT_REGULAR) !== $required) {
+            throw InvalidToolDefinition::because('The required input properties must be a list without duplicates.');
+        }
+
+        foreach ($required as $name) {
+            if (! is_string($name) || ! array_key_exists($name, $properties)) {
                 throw InvalidToolDefinition::because('A required input property is not declared.');
             }
         }
+    }
+
+    private static function namesAnIdentity(string $name): bool
+    {
+        $compact = str_replace('_', '', $name);
+
+        foreach (self::IDENTITY_WORDS as $word) {
+            if (in_array($word, explode('_', $name), true) || in_array($compact, [$word, $word.'id', $word.'ids', $word.'s'], true)) {
+                return true;
+            }
+        }
+
+        return preg_match('/tenant|company|organi[sz]ation/', $name) === 1;
     }
 
     /**
@@ -92,8 +117,12 @@ final class InputSchema
             throw InvalidToolDefinition::because('An input property has an unsupported type.');
         }
 
-        if ($type === 'string' && ! is_int($property['maxLength'] ?? null)) {
-            throw InvalidToolDefinition::because('A string input must have a maxLength.');
+        if ($type === 'string') {
+            $maxLength = $property['maxLength'] ?? null;
+
+            if (! is_int($maxLength) || $maxLength < 1 || $maxLength > self::MAX_STRING_LENGTH) {
+                throw InvalidToolDefinition::because('A string input must have a maxLength between 1 and '.self::MAX_STRING_LENGTH.'.');
+            }
         }
 
         if ($type === 'integer') {
@@ -109,8 +138,10 @@ final class InputSchema
         if ($type === 'array') {
             $items = $property['items'] ?? null;
 
-            if (! is_int($property['maxItems'] ?? null) || ! is_array($items) || ($items['type'] ?? null) === 'array') {
-                throw InvalidToolDefinition::because('An array input must have maxItems and flat items.');
+            $maxItems = $property['maxItems'] ?? null;
+
+            if (! is_int($maxItems) || $maxItems < 1 || $maxItems > self::MAX_ARRAY_ITEMS || ! is_array($items) || ($items['type'] ?? null) === 'array') {
+                throw InvalidToolDefinition::because('An array input must have maxItems between 1 and '.self::MAX_ARRAY_ITEMS.' and flat items.');
             }
 
             self::assertPropertyBounded($items, $maxRows, false);

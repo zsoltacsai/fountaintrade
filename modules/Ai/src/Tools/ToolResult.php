@@ -20,11 +20,17 @@ final readonly class ToolResult
         public bool $truncated = false,
         public array $untrustedFields = [],
         public array $invalidFields = [],
+        public ?int $retryAfter = null,
     ) {}
 
     public static function denied(string $reason): self
     {
         return new self(ToolOutcome::Denied, $reason);
+    }
+
+    public static function limited(string $reason, int $retryAfter): self
+    {
+        return new self(ToolOutcome::Limited, $reason, retryAfter: max(1, $retryAfter));
     }
 
     public static function error(string $reason): self
@@ -58,6 +64,7 @@ final readonly class ToolResult
             'truncated' => $this->succeeded() ? $this->truncated : null,
             'untrusted_text_fields' => $this->succeeded() && $this->untrustedFields !== [] ? $this->untrustedFields : null,
             'invalid_fields' => $this->invalidFields !== [] ? $this->invalidFields : null,
+            'retry_after' => $this->retryAfter,
         ], static fn (mixed $value): bool => $value !== null);
     }
 }

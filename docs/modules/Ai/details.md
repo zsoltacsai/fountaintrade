@@ -2,9 +2,9 @@
 
 A terv: [`docs/modules/Channels/design.md`](../Channels/design.md) 10. pont; a szeletek: [`slices.md`](../Channels/slices.md) C21–C28; a tulajdonosi döntések: [`owner-decisions.md`](../Channels/owner-decisions.md). Az `ai` modul az AI-csatorna közös **eszköz-rétege**: ezen át éri el egy nyelvi modellre épülő asszisztens (később az MCP-belépő és a beépített asszisztens) a bérlő adatait.
 
-## Jelenlegi állapot (C21)
+## Jelenlegi állapot (C21–C22)
 
-- Elkészült: a modulváz, a `ToolRegistry`, a `ToolRunner`, a megbízó (`Principal`), a kimenetszűrés és az öt első olvasó eszköz. **Nincs** benne tábla, útvonal, felület, MCP, modellhívás, író eszköz, hívásnapló és korlátozó (ezek a C22–C28 szeletek).
+- Elkészült (C21): a modulváz, a `ToolRegistry`, a `ToolRunner`, a megbízó (`Principal`), a kimenetszűrés és az öt első olvasó eszköz. Elkészült (C22): az `ai_tool_calls` hívásnapló, a háromszintű korlátozó (felhasználó, token, bérlő), a `read_personal` hatókör a `search_customers` eszközzel és a `PersonalDataAccessLog` bekötése, a `ft:ai:prune-calls` takarító, az `AiDataPurger` és a megőrzési szabály; valamint a C21 QA-ból jött keményítések. **Nincs** benne útvonal, felület, MCP, modellhívás és író eszköz (C23–C28).
 - Minden funkció az `ai.tools` flag mögött van, alapból KI. A modulnak ma nincs külső belépési pontja: a futtatót a későbbi felületek (MCP-belépő, asszisztens-motor) hívják, a C21 tesztekből fut.
 - **Ami nincs kipróbálva:** valódi modellel vagy MCP-klienssel semmi (nincs ilyen kód); a tesztek a GitHub CI-ban futnak.
 
@@ -21,19 +21,21 @@ A terv: [`docs/modules/Channels/design.md`](../Channels/design.md) 10. pont; a s
 
 ### A futtató sorrendje
 
-1. ismeretlen eszköz → `invalid` (`unknown_tool`);
-2. a hívás a megbízó bérlőjének kontextusában fut (`ManagesTenantContext::runAs`, a végén visszaáll az előző kontextus);
+1. a hívás a megbízó bérlőjének kontextusában fut (`ManagesTenantContext::runAs`, a végén visszaáll az előző kontextus); ismeretlen eszköz → `invalid` (`unknown_tool`);
+2. **minden hívás pontosan egy naplósort ad** (lásd lent), az eredmény csak a sor kiírása után kerül vissza a hívóhoz;
 3. **flag:** `ai.tools` és az eszköz flagje a megbízó bérlő × felhasználó szintjén → `denied` (`feature_disabled`);
 4. **csomag:** az `ai` kiegészítő és az eszköz modulja (`Entitlements::hasModule`) → `denied` (`module_not_entitled`);
 5. **hatókör:** a megbízó hatóköre tartalmazza az eszköz kockázati osztályát → `denied` (`scope_denied`);
 6. **jogosultság:** hívásonként a Core-tól (`TenantPermissions`, előtte `forget()`, így a jog elvétele a következő hívásnál érvényesül); ismeretlen felhasználó, idegen bérlő vagy tagság nélküli felhasználó → `denied` (`permission_denied`);
-7. **séma:** ismeretlen mező, hiányzó kötelező mező, rossz típus vagy tartomány → `invalid` (`invalid_input`, a mezők neve); a tiltott hívás nincs sémaellenőrzve, így a séma nem szivárog;
-8. végrehajtás; az eszköz `InvalidToolInput`-ja `invalid`, minden más kivétel `error` (`tool_failed`); a napló csak az eszköz nevét és a kivétel osztályát tartalmazza, az üzenetet nem;
-9. kimenetszűrés: csak a mező-engedélylistán lévő skalár mezők maradnak; a sorok a sorkorlátra vágva (`truncated`); a szabad szöveges mezők hosszkorlátosak és vezérlőkaraktertől mentesek, a nevük a `untrustedFields`-ben (a felületnek adatként, nem utasításként kell kezelnie).
+7. **korlátozó:** felhasználónként, tokenenként (csak ha van `key_id`) és bérlőnként percenkénti hívásszám; túllépésnél `limited` (`rate_limited`, `retry_after` másodperc), az eszköz nem fut, adat nem olvasódik. A korlát a jogosultság után ellenőrzött, így a megtagadott hívás nem fedi el a megtagadást, és a nem jogosult nem fogyasztja a bérlő keretét;
+8. **séma:** ismeretlen mező, hiányzó kötelező mező, rossz típus vagy tartomány → `invalid` (`invalid_input`, a mezők neve); a tiltott hívás nincs sémaellenőrzve, így a séma nem szivárog;
+9. végrehajtás; az eszköz `InvalidToolInput`-ja `invalid`, minden más kivétel `error` (`tool_failed`); a napló csak az eszköz nevét és a kivétel osztályát tartalmazza, az üzenetet nem;
+10. kimenetszűrés: csak a mező-engedélylistán lévő skalár mezők maradnak; a sorok a sorkorlátra vágva (`truncated`); **minden szöveges mező** vezérlőkaraktertől mentes és hosszkorlátos: a szabad szöveges mezőké az eszköz saját korlátja és a nevük a `untrustedFields`-ben (a felületnek adatként, nem utasításként kell kezelnie), a többi szövegmezőé alapból 500 karakter;
+11. `read_personal` eszköz találatainál a `PersonalDataAccessLog` bejegyzése (`Listed`, tárgy: az eszköz `personalSubject`-je, darabszám, cél `ai_tool:<név>`, a mezők neve, érték nélkül); ha ez nem írható ki, az adat nem kerül vissza (`error`, `access_log_failed`).
 
 ### Bemeneti séma (a támogatott részhalmaz)
 
-Zárt objektum (`additionalProperties: false`), `snake_case` mezőnevekkel; a mező neve nem tartalmazhat `tenant`, `company` vagy `organisation` szót (a bérlő sosem a modell paramétere). Típusok: `string` (kötelező `maxLength`; `minLength`, `enum`, `format: date`), `integer` (kötelező `minimum` és `maximum`; szigorúan egész szám, a számjegyes szöveg nem fogadható), `boolean`, `array` (kötelező `maxItems`, lapos elemek). A `limit` nevű egész mező maximuma nem haladhatja meg az eszköz sorkorlátját. A séma hibás alakja a `ToolDefinition` létrehozásakor kivétel.
+Zárt objektum (`additionalProperties: false`), `snake_case` mezőnevekkel; a mező neve nem tartalmazhat bérlő- vagy felhasználó-azonosító jellegű szót: `tenant`, `company`, `organisation`, `user`, `owner`, `actor`, `principal` (a bérlő és a felhasználó sosem a modell paramétere). Típusok: `string` (kötelező `maxLength` 1–2000; `minLength`, `enum`, `format: date`), `integer` (kötelező `minimum` és `maximum`; szigorúan egész szám, a számjegyes szöveg nem fogadható), `boolean`, `array` (kötelező `maxItems` 1–100, lapos, korlátos elemek). A `required` duplikátum nélküli lista, és csak deklarált mezőket nevez meg. A `limit` nevű egész mező maximuma nem haladhatja meg az eszköz sorkorlátját. A séma hibás alakja a `ToolDefinition` létrehozásakor kivétel.
 
 ## Eszközök
 
@@ -44,10 +46,13 @@ Zárt objektum (`additionalProperties: false`), `snake_case` mezőnevekkel; a me
 | `get_stock_levels` | `read` | `inventory.stock.view` | `inventory` | `Inventory\Contracts\StockLevelReader::levelsFor` | 200 |
 | `list_low_stock` | `read` | `inventory.stock.view` | `inventory` | `Inventory\Contracts\LowStockMonitor::mostUrgent` | 50 |
 | `sales_summary` | `read` | `reports.view` | `reports` | `Pos\Contracts\SaleReportSource::dailyTotals` | 400 |
+| `search_customers` | `read_personal` | `customers.view` | `customers` | `Customers\Contracts\CustomerDirectory::search` | 25 |
 
 - Pénz a legkisebb egységben, egész számként (`*_minor`) és pénznem-kóddal; lebegőpontos pénz nincs. A mennyiség tizedes karakterlánc, ahogy az Inventory adja.
 - A beszerzési árat és az önköltséget az eszközök nem adják vissza (a Catalogban nincs külön jog rá; design 17. pont, 23.).
 - `sales_summary`: legfeljebb 92 napos, zárt időszak a bérlő időzónájában; az időszakot a `ReportPeriod` logikájával azonos módon, az UTC-eltolás szerint (nyári időszámítás-váltás) szakaszokra bontja, és szakaszonként egy adatbázis-oldali összesítést kér (nem tölt le sorokat). A Reports modulnak nincs `Contracts` felülete, ezért az eszköz a POS `SaleReportSource` szerződésére épül, `reports.view` joggal és `reports` csomag-modullal (ugyanaz a kapu, mint a riportoldalé).
+- `get_stock_levels`: a szerződés válaszát az eszköz azonnal a sorkorlátra (200) vágja és `truncated`-et jelez; az Inventory szerződése nem lapoz, így a betöltést ez nem előzi meg (max. 50 termék × telephelyek).
+- `search_customers` (`read_personal`): a `read` hatókörű megbízónak megtagadva (`scope_denied`). Kimenet: azonosító, név, típus, e-mail, telefon, irányítószám, város, országkód, aktív; a megjegyzés, a cím sora és az adószám **nincs** benne. A név, az e-mail, a telefon és a város a szabad szöveges mezők (hosszkorlátosak, nem megbízhatóként jelöltek). A hozzáférés a Core hozzáférési naplójában is megjelenik (cél: `ai_tool:search_customers`).
 - `get_product` ismeretlen vagy idegen bérlőbeli azonosítóra `found = false` összegzést ad, sor nélkül.
 
 ## Új eszköz felvétele
@@ -56,6 +61,15 @@ Zárt objektum (`additionalProperties: false`), `snake_case` mezőnevekkel; a me
 2. Forgatókönyv a `tests/RegisteredToolsTest.php` `scenario()` metódusába: bérlőnként azonosítható adat, érvényes bemenet, és egy jelölő érték, amely a kimenetben megjelenik. Forgatókönyv nélkül `test_every_built_in_tool_is_registered_with_a_scenario` hibázik.
 3. A nyilvántartásból generált tesztek minden eszközre automatikusan futnak: a flag és a jogosultság létezése, a bérlő saját adata, **két bérlős elkülönítés** (idegen bérlő azonosítóival sem szivárog), jog megtagadása, a jog elvétele után a következő hívás megtagadása, flag és csomag kapuja, mező-engedélylista és sorkorlát, tenant-azonosító és ismeretlen mező elutasítása.
 4. A jogosultság, a flag és a szerződés tervezett változása Architekt-feladat (`AGENTS.md`, „Szerződés-igények”).
+
+## A hívásnapló és a korlátok (C22)
+
+- **`ai_tool_calls`** (csak beszúrás; a modell `updating` eseménye kivételt dob; `tenant_id`-s, `BelongsToTenant`): `user_id`, `surface` (`mcp`, `assistant`), `token_key_id`, `conversation_id`, `tool` (ismeretlen eszköznél `(unknown)`), `risk`, `arguments_hash`, `outcome`, `reason` (géppel olvasható kód), `rows_returned`, `duration_ms`, `request_id`, `occurred_at`. Indexek: `(tenant_id, occurred_at)`, `(tenant_id, user_id, occurred_at)`, `(occurred_at)` a takarításhoz. A `user_id` nem idegen kulcs, hogy a felhasználó törlése ne akadjon a naplón.
+- **Mit nem tárol:** a paraméterek és az eredmény tartalmát. Az `arguments_hash` a kanonizált (kulcsrendezett) bemenet HMAC-SHA-256 értéke az alkalmazás kulcsával, így a kis entrópiájú keresőszó nem fejthető vissza sima kivonat-táblával; a kulcs cseréje után a régi kivonatok már nem összevethetők (a napló célját ez nem érinti). A kivonat és a darabszám az egyetlen kapcsolat a hívás tartalmához.
+- **Hibatűrés iránya:** ha a naplósor nem írható ki, a hívó nem kap adatot (`error`, `call_log_failed`): adat nincs nyom nélkül. Ugyanígy a személyes adat hozzáférési naplója.
+- **Korlátozók** (`ai.limits.*` konfiguráció, percenkénti rögzített ablak, a gyorsítótár-tárolóban): `user_per_minute` (alap 60), `key_per_minute` (alap 60, csak tokenes megbízónál), `tenant_per_minute` (alap 120). **Az alapértékek induló, forrás nélküli üzemeltetési értékek** (a terv 10.6 pontja 60 hívás/perc/token javaslatot ad, a felhasználói és bérlői érték a mérés után finomítandó). Az env: `AI_TOOL_LIMIT_USER_PER_MINUTE`, `AI_TOOL_LIMIT_KEY_PER_MINUTE`, `AI_TOOL_LIMIT_TENANT_PER_MINUTE`. Az érvénytelen (1 alatti) érték az alapértékre esik vissza. A napi tokenplafon a C23-ban jön.
+- **Megőrzés:** `ai.calls.retention_days` (alap 180, env `AI_TOOL_CALL_RETENTION_DAYS`; 0 kikapcsolja), a napi `ft:ai:prune-calls` (03:45; `--days`, `--dry-run`) törli az ennél régebbi sorokat; a Core megőrzési szabálya: `ai.tool_calls` (törlés, jogalap: jogos érdek). Bérlő törlésekor az `AiDataPurger` (`TenantDataPurger`) viszi a sorokat.
+- **Érintetti jogok:** a napló nem tartalmaz személyes tartalmat, csak a felhasználó azonosítóját és a kivonatot; külön `PersonalDataSource`/`Eraser` ezért ebben a szeletben nincs, a megőrzési idő a védelem. A beszélgetés- és javaslat-adatokhoz (C24, C25) készül.
 
 ## Elfogadási feltételek (C21)
 
@@ -73,6 +87,21 @@ Zárt objektum (`additionalProperties: false`), `snake_case` mezőnevekkel; a me
 | 10 | az `ai` jogosultságai | a mátrix tesztje fut | minden cella egyezik a `docs/permissions.md` `## ai` szakaszával | `Authorization\PermissionMatrixTest` |
 | 11 | az eszközök forrása | a phpat fut | az eszközök csak más modulok `Contracts` felületét használják | phpat (`ModuleBoundaries`) |
 
+## Elfogadási feltételek (C22)
+
+| # | Adott | Amikor | Akkor | Ellenőrzi |
+|---|---|---|---|---|
+| 12 | sikeres, megtagadott, érvénytelen, hibás, ismeretlen eszközű és korlátozott hívás | a futtató lefut | mindegyik pontosan egy naplósort ad, a paraméterek és az eredmény tartalma nélkül (kanári-érték sem szerepel) | `ToolRunnerTest`, `RegisteredToolsTest` |
+| 13 | `read` hatókörű megbízó | `search_customers` | `denied` (`scope_denied`), naplósor készül; a szélesebb hatókörrel fut | `RegisteredToolsTest` |
+| 14 | a felhasználói, a token- vagy a bérlői korlát betelt | újabb hívás | `limited` (`rate_limited`, `retry_after`), az eszköz nem fut, a többi felhasználó, token és bérlő nem érintett | `ToolRunnerTest` |
+| 15 | `search_customers` találattal | hívás | a Core hozzáférési naplójában `privacy.access.listed` bejegyzés, érték nélkül; találat nélkül nincs bejegyzés | `RegisteredToolsTest` |
+| 16 | a naplósor vagy a hozzáférési napló kiírása hibázik | hívás | `error`, a válaszban nincs adat | `ToolRunnerTest` |
+| 17 | a napló régi és friss sorokkal | `ft:ai:prune-calls` | csak a megőrzésen túli sorok törlődnek; `--dry-run` és a 0 napos beállítás nem töröl; a parancs ütemezett és a megőrzési szabály hivatkozik rá | `ToolCallRetentionTest` |
+| 18 | két bérlő naplósorai | a bérlő törlése | csak az ő soraik törlődnek | `ToolCallRetentionTest` |
+| 19 | felhasználó-azonosító jellegű bemeneti mező, 0, negatív vagy túl nagy `maxLength`/`maxItems`, nem lista vagy duplikátumos `required` | a definíció létrejön | `InvalidToolDefinition` | `InputSchemaTest` |
+| 20 | nem szabad szöveges, hosszú vagy vezérlőkaraktert tartalmazó szövegmező | a kimenetszűrés fut | legfeljebb 500 karakter, vezérlőkarakter nélkül | `ToolRunnerTest` |
+| 21 | 250 sort adó készlet-szerződés; 30 termék és `limit` 25 / 26 | `get_stock_levels`, `search_products` | 200, illetve 25 sor `truncated`-del; a 26-os `limit` `invalid` | `RegisteredToolsTest` |
+
 ## Feature flagek
 
 | Flag | Cél | Bekapcsolás feltétele |
@@ -83,7 +112,7 @@ A tervezett további flagek (`ai.mcp-server`, `ai.actions`, `ai.assistant`) a sa
 
 ## Táblák
 
-Ebben a szeletben nincs tábla. Tervezett (`ai_` előtag, design 10.8): `ai_tool_calls` (C22), `ai_access_tokens` (C23), `ai_action_proposals` (C24), `ai_usage_entries`, `ai_budget_reservations` és a TD22 szerint `ai_conversations`, `ai_messages` (C25).
+Elkészült: `ai_tool_calls` (C22, lásd fent; migráció: `2027_01_09_100000_create_ai_tool_calls_table`, csak bővítő). Tervezett (`ai_` előtag, design 10.8): `ai_access_tokens` (C23), `ai_action_proposals` (C24), `ai_usage_entries`, `ai_budget_reservations` és a TD22 szerint `ai_conversations`, `ai_messages` (C25).
 
 ## Jogosultságok
 
@@ -93,10 +122,11 @@ A `docs/permissions.md` `## ai` szakasza a forrás. A C21 öt jogosultságot dek
 
 - A jogosultság-alapvonal a modul `module.json`-jában él, nem Core-módosítás (a C20 naplója szerint).
 - **Eltérés a terv 10.9 táblájától:** az `ai.assistant.use` a Könyvelőnek a terv szerint ✓ lenne, de a Core `SystemRole::allowsPermission` a Könyvelőnek csak a `*.view` és `*.export` műveletű jogosultságot engedi (különben az alkalmazás nem indul, `InvalidPermissionDeclaration`). A jogosultság ezért ma csak a Tulajdonosé és a Vezetőé; ha a Könyvelő is használhatja, az Architekt-döntés (a `READ_ONLY_ACTIONS` bővítése `use`-zal, vagy a jogosultság átnevezése).
-- A `requires` lista: `core`, `catalog`, `inventory`, `pos` (a szerződésekre épülő eszközök miatt); a `channels` a C27-ben kerül hozzá.
+- A `requires` lista: `core`, `catalog`, `customers`, `inventory`, `pos` (a szerződésekre épülő eszközök miatt); a `channels` a C27-ben kerül hozzá.
+- A `read_personal` hatókör **nincs alapból** egy megbízónál sem (`Principal` alapja: `read`); a hatókört a belépő felület (MCP-token, asszisztens-beállítás) adja a felhasználó tudatos jelölése alapján (C23, C26).
 - A beszélgetések szövegének tárolása (TD22) nyitott; a C25 alapértelmezése a tárolás nélküli megoldás.
 
 ## Nyitott feladatok
 
-- C22 (hívásnapló, korlátozók, `search_customers`), C24 (javaslat és jóváhagyás), C25–C27; C23 (TD23, TD25 döntésre vár), C28 (TD20, TD24).
+- C24 (javaslat és jóváhagyás), C25–C27; C23 (TD23, TD25 döntésre vár), C28 (TD20, TD24).
 - Az `ai.tools` flag törlésének tervezett kiadása: a platformszintű bekapcsolás után (`ft-feature-flags`).

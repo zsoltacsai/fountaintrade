@@ -1,10 +1,11 @@
 {
     "name": "ai",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "description": "AI channel: a governed tool layer over the module contracts (tool registry and runner); MCP entry, approvals and the assistant follow in later slices.",
     "requires": {
         "core": "^2.0",
         "catalog": "^2.0",
+        "customers": "^2.0",
         "inventory": "^2.0",
         "pos": "^2.0"
     },

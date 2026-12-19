@@ -8,6 +8,7 @@ use FountainTrade\Ai\Tools\Builtin\GetProduct;
 use FountainTrade\Ai\Tools\Builtin\GetStockLevels;
 use FountainTrade\Ai\Tools\Builtin\ListLowStock;
 use FountainTrade\Ai\Tools\Builtin\SalesSummary;
+use FountainTrade\Ai\Tools\Builtin\SearchCustomers;
 use FountainTrade\Ai\Tools\Builtin\SearchProducts;
 
 final class BuiltInTools
@@ -23,6 +24,7 @@ final class BuiltInTools
             GetStockLevels::class,
             ListLowStock::class,
             SalesSummary::class,
+            SearchCustomers::class,
         ];
     }
 }
