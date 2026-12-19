@@ -25,6 +25,7 @@ final class CreateFeedProfileRequest extends FormRequest
             'link_template' => ['required', 'string', 'max:500'],
             'image_template' => ['required', 'string', 'max:500'],
             'only_in_stock' => ['sometimes', 'boolean'],
+            'scope' => ['sometimes', 'string', 'max:8'],
         ];
     }
 }

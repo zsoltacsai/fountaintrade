@@ -32,3 +32,10 @@ Nem aktív vagy archivált; üres vagy 50 karakternél hosszabb SKU; nincs brutt
 - A GTIN ellenőrzőösszegét nem ellenőrizzük; a Google a rossz kódot elutasíthatja.
 - Ütemezés és gyorsítótár nincs.
 - Ami nincs kipróbálva: a feed valódi Google Merchant Center vagy Árukereső betöltésen.
+
+## Termékkijelölés (F2)
+
+- A profilnak `scope`-ja van: `all` (alapértelmezett, a meglévő profilok is ilyenek; minden aktív termék, opcionálisan a `category_ids` kategóriáira korlátozva, a kivételek kivételével) vagy `selected` (csak a kifejezetten hozzáadott termékek). A kivételek és a hozzáadások a `channels_feed_selections` táblában vannak (egy sor termékenként: `include` vagy `exclude`); a „visszavonás" (`reset`) törli a sort, vagyis visszaáll az alapszabály. A `FeedSelectionRule` ugyanezt a szabályt a `GoogleMerchantWriter` is használja, tehát amit a lista mutat, azt szolgálja ki a feed.
+- Végpontok (`channels.connections.view` az olvasáshoz, `channels.connections.manage` az íráshoz, jelszó-megerősítés nélkül; Inertia és JSON): `GET /app/channels/feeds/{id}/products?term=&category=&after=` (50 soros lap, `next_cursor`, `summary` = `in_feed` / `left_out` / `total`), `POST .../selection` (`action` = `add|remove|reset`, legfeljebb 500 `product_ids`), `POST .../selection/filter` (ugyanez a szűrésnek megfelelő összes termékre, legfeljebb 5000), `POST .../scope` (`scope`, `category_ids`).
+- A lista a Catalog új, additív `ProductListing` szerződésén át szűr és lapoz (adatbázisban, nem lapok szerint).
+- Korlátok: profilonként legfeljebb 20 000 kijelölési sor (`selection_limit_reached`); a számláló az aktív termékeket számolja, az ár / GTIN / kép hiányából adódó kizárást (F3) még nem veszi figyelembe; a kategória-szűrés pontos azonosító, alkategória-bontás nincs (a kategóriamodell lapos).

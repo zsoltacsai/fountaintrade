@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use FountainTrade\ChannelsFeeds\Http\FeedController;
 use FountainTrade\ChannelsFeeds\Http\FeedProfileController;
+use FountainTrade\ChannelsFeeds\Http\FeedSelectionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('feeds/channels/{token}.xml', FeedController::class)
@@ -29,6 +30,18 @@ Route::middleware(['web', 'feature:channels.feeds', 'auth', 'verified', 'tenant'
         Route::post('{profile}/disable', [FeedProfileController::class, 'disable'])
             ->whereNumber('profile')
             ->name('disable');
+        Route::get('{profile}/products', [FeedSelectionController::class, 'index'])
+            ->whereNumber('profile')
+            ->name('products');
+        Route::post('{profile}/selection', [FeedSelectionController::class, 'apply'])
+            ->whereNumber('profile')
+            ->name('selection');
+        Route::post('{profile}/selection/filter', [FeedSelectionController::class, 'applyToFilter'])
+            ->whereNumber('profile')
+            ->name('selection.filter');
+        Route::post('{profile}/scope', [FeedSelectionController::class, 'scope'])
+            ->whereNumber('profile')
+            ->name('scope');
         Route::delete('{profile}', [FeedProfileController::class, 'destroy'])
             ->whereNumber('profile')
             ->middleware('password.confirm')

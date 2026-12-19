@@ -43,6 +43,7 @@ final readonly class GoogleMerchantWriter
         $xml->writeElement('language', $profile->locale);
         echo $xml->flush(true);
 
+        $rule = FeedSelectionRule::for($profile);
         $since = CarbonImmutable::createFromTimestamp(0);
         $afterId = null;
 
@@ -52,6 +53,10 @@ final readonly class GoogleMerchantWriter
                 $levels = $this->levels($products);
 
                 foreach ($products as $product) {
+                    if (! $rule->allows($product)) {
+                        continue;
+                    }
+
                     $item = $this->items->make($profile, $product, $levels[$product->id] ?? false);
 
                     if ($item !== null) {
