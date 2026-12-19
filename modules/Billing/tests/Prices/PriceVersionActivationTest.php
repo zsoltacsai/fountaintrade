@@ -66,8 +66,8 @@ final class PriceVersionActivationTest extends TestCase
         $version = $this->createDraft();
         $this->disableFeature('billing.price-activation');
 
-        $this->actingAs($this->admin)->post('/admin/billing/prices/'.$version.'/activate', ['reason' => 'Go'])->assertNotFound();
-        $this->actingAs($this->admin)->post('/admin/billing/prices/'.$version.'/discard', ['reason' => 'No'])->assertNotFound();
+        $this->actingAs($this->admin)->post('/admin/billing/prices/'.$version.'/activate', ['reason' => 'Go live'])->assertNotFound();
+        $this->actingAs($this->admin)->post('/admin/billing/prices/'.$version.'/discard', ['reason' => 'No go'])->assertNotFound();
         $this->assertSame(1, $this->activeVersion());
         $this->assertSame(Price::STATUS_DRAFT, Price::query()->where('price_version', $version)->value('status'));
     }
@@ -92,14 +92,14 @@ final class PriceVersionActivationTest extends TestCase
         $version = $this->createDraft();
         $plain = User::factory()->create();
 
-        $this->actingAs($plain)->post('/admin/billing/prices/'.$version.'/activate', ['reason' => 'Go'])->assertForbidden();
-        $this->actingAs($plain)->post('/admin/billing/prices/'.$version.'/discard', ['reason' => 'No'])->assertForbidden();
+        $this->actingAs($plain)->post('/admin/billing/prices/'.$version.'/activate', ['reason' => 'Go live'])->assertForbidden();
+        $this->actingAs($plain)->post('/admin/billing/prices/'.$version.'/discard', ['reason' => 'No go'])->assertForbidden();
 
         [, $owner] = $this->tenantWithMember(SystemRole::Owner);
-        $this->actingAs($owner)->post('/admin/billing/prices/'.$version.'/activate', ['reason' => 'Go'])->assertForbidden();
+        $this->actingAs($owner)->post('/admin/billing/prices/'.$version.'/activate', ['reason' => 'Go live'])->assertForbidden();
 
         $this->admin->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
-        $this->actingAs($this->admin)->post('/admin/billing/prices/'.$version.'/activate', ['reason' => 'Go'])->assertRedirect();
+        $this->actingAs($this->admin)->post('/admin/billing/prices/'.$version.'/activate', ['reason' => 'Go live'])->assertRedirect();
 
         $this->assertSame(1, $this->activeVersion());
         $this->assertSame(Price::STATUS_DRAFT, Price::query()->where('price_version', $version)->value('status'));
@@ -204,7 +204,7 @@ final class PriceVersionActivationTest extends TestCase
         $this->app->make(PriceLockManager::class)->grant($lockedTenant, 'HUF', PriceLock::ADMIN, null, 'Test');
 
         $version = $this->createDraft();
-        $this->actingAs($this->admin)->post('/admin/billing/prices/'.$version.'/activate', ['reason' => 'Go'])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post('/admin/billing/prices/'.$version.'/activate', ['reason' => 'Go live'])->assertSessionHasNoErrors();
 
         $quoter = $this->app->make(TenantPriceQuoter::class);
         $locked = $quoter->quote($lockedTenant, 'starter', [], 'HUF', BillingCycle::Monthly);
