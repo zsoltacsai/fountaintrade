@@ -11,6 +11,7 @@ use FountainTrade\Ai\Tools\Builtin\ProposeStockAdjustment;
 use FountainTrade\Ai\Tools\Builtin\SalesSummary;
 use FountainTrade\Ai\Tools\Builtin\SearchCustomers;
 use FountainTrade\Ai\Tools\Builtin\SearchProducts;
+use FountainTrade\Ai\Tools\Builtin\StockFindings;
 
 final class BuiltInTools
 {
@@ -32,6 +33,7 @@ final class BuiltInTools
             GetProduct::class,
             GetStockLevels::class,
             ListLowStock::class,
+            StockFindings::class,
             SalesSummary::class,
             SearchCustomers::class,
         ];

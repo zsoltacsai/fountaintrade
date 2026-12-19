@@ -9,6 +9,7 @@ use FountainTrade\Ai\Console\PruneToolCallsCommand;
 use FountainTrade\Ai\Llm\ProviderRegistry;
 use FountainTrade\Ai\Privacy\AiRetentionRules;
 use FountainTrade\Ai\Services\AiDataPurger;
+use FountainTrade\Ai\Stock\StockThresholds;
 use FountainTrade\Ai\Tools\ActiveCall;
 use FountainTrade\Ai\Tools\BuiltInTools;
 use FountainTrade\Ai\Tools\ToolRegistry;
@@ -16,6 +17,8 @@ use FountainTrade\Ai\Tools\ToolRunner;
 use FountainTrade\Core\Contracts\Privacy\RetentionRuleSource;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Config\Repository as ConfigRepository;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 
 final class AiServiceProvider extends ServiceProvider
@@ -35,6 +38,7 @@ final class AiServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(ProviderRegistry::class);
+        $this->app->bind(StockThresholds::class, static fn (Application $app): StockThresholds => StockThresholds::fromConfig($app->make(ConfigRepository::class)));
         $this->app->scoped(ActiveCall::class);
         $this->app->scoped(ToolRunner::class);
         $this->app->tag([AiDataPurger::class], TenantDataPurger::TAG);
