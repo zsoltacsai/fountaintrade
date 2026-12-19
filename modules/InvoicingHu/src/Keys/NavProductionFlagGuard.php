@@ -20,11 +20,13 @@ final readonly class NavProductionFlagGuard implements FeatureChangeGuard
             return;
         }
 
-        $open = match ($scope->type) {
-            FeatureScopeType::Tenant => $this->work->openForTenant((int) $scope->id),
-            FeatureScopeType::Platform => $this->work->openAnywhere(),
-            FeatureScopeType::User => 0,
-        };
+        if ($scope->type === FeatureScopeType::User) {
+            throw FeatureChangeRefused::because($flag, (string) __('invoicing-hu::production-guard.user_scope'));
+        }
+
+        $open = $scope->type === FeatureScopeType::Tenant
+            ? $this->work->openForTenant((int) $scope->id)
+            : $this->work->openAnywhere();
 
         if ($open > 0) {
             throw FeatureChangeRefused::because($flag, (string) __('invoicing-hu::production-guard.open_work', ['count' => $open]));

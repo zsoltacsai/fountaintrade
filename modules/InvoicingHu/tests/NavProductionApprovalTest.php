@@ -266,6 +266,25 @@ final class NavProductionApprovalTest extends TestCase
         $this->assertTrue($this->approvals()->isApproved($tenantB));
     }
 
+    public function test_the_production_flag_cannot_be_turned_off_at_user_scope(): void
+    {
+        [, $owner] = $this->navTenant();
+        $this->enableFeature(NavReportingEnvironment::PRODUCTION_FLAG, FeatureScope::user($owner->id));
+
+        $this->expectException(FeatureChangeRefused::class);
+
+        $this->flags()->set(NavReportingEnvironment::PRODUCTION_FLAG, FeatureScope::user($owner->id), false, $this->origin());
+    }
+
+    public function test_a_user_scoped_override_does_not_change_the_production_environment(): void
+    {
+        [$tenantId, $owner] = $this->navTenant();
+        config(['invoicing-hu.nav.production_enabled' => true]);
+        $this->enableFeature(NavReportingEnvironment::PRODUCTION_FLAG, FeatureScope::user($owner->id));
+
+        $this->assertEquals(NavEnvironment::Test, $this->app->make(NavReportingEnvironment::class)->for($tenantId));
+    }
+
     public function test_the_flag_command_reports_the_refusal_and_keeps_the_flag_on(): void
     {
         [$tenantId] = $this->navTenant();
