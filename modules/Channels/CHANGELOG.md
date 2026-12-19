@@ -2,6 +2,10 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Channels/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Channels`.
 
+## 2.2.0
+
+- M1 (magrész): általános tokenfrissítés: `Contracts\RefreshesCredentials` és `Services\CredentialRefresher`; a `ConnectorSessions::open` a lejárat előtti 5 percben, bérlő- és kapcsolat-explicit sorzár alatt, egy tranzakcióban cseréli a titkosított tokeneket; a meglévő csatlakozók változatlanok.
+
 ## 2.1.0
 
 - Engedélyező hivatkozásos párosítás (B mód): `PairingLinks`, `AuthorizeLinkConnector`, kiadó és visszahívó végpont, egyszer használható, lejáró, kivonattal tárolt kód (C14d).
