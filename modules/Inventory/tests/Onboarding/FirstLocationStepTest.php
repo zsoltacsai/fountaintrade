@@ -91,7 +91,7 @@ final class FirstLocationStepTest extends TestCase
         $this->assertSame('completed', $step['status']);
     }
 
-    public function test_an_existing_location_blocks_the_step_even_if_it_was_never_applied(): void
+    public function test_the_step_is_hidden_and_cannot_be_applied_when_a_location_already_exists(): void
     {
         [$tenantId, $owner] = $this->tenantWithMember();
         $this->actAsTenant($tenantId);
@@ -99,8 +99,7 @@ final class FirstLocationStepTest extends TestCase
 
         $this->actingAs($owner)
             ->postJson(route('core.onboarding.apply', ['step' => 'location']), ['code' => 'SECOND', 'name' => 'Another shop'])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('code');
+            ->assertNotFound();
 
         $this->assertSame(1, DB::table('inventory_locations')->where('tenant_id', $tenantId)->count());
     }
