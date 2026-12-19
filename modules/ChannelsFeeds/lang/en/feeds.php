@@ -50,6 +50,8 @@ return [
     'revealed' => [
         'title' => 'Your feed address',
         'warning' => 'Copy it now: it is shown only once. Anyone with this address can read your product feed.',
+        'copy' => 'Copy to clipboard',
+        'copied' => 'Copied',
         'dismiss' => 'I copied it',
     ],
     'outcome' => [

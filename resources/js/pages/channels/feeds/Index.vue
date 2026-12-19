@@ -40,10 +40,25 @@ const { t } = useI18n();
 const page = usePage();
 
 const revealedUrl = ref<string | null>(null);
+const copied = ref(false);
+
+const copyUrl = async () => {
+    if (revealedUrl.value === null) {
+        return;
+    }
+
+    try {
+        await navigator.clipboard.writeText(revealedUrl.value);
+        copied.value = true;
+    } catch {
+        copied.value = false;
+    }
+};
 
 const reveal = (value: unknown) => {
     if (typeof value === 'string' && value !== '') {
         revealedUrl.value = value;
+        copied.value = false;
     }
 };
 
@@ -135,7 +150,21 @@ const destroy = (profile: FeedProfile) => {
             <p class="text-sm text-muted-foreground">
                 {{ t('channels-feeds::feeds.revealed.warning') }}
             </p>
-            <div>
+            <div class="flex flex-wrap items-center gap-2">
+                <Button
+                    type="button"
+                    variant="outline"
+                    data-test="feed-url-copy"
+                    @click="copyUrl"
+                >
+                    {{
+                        t(
+                            copied
+                                ? 'channels-feeds::feeds.revealed.copied'
+                                : 'channels-feeds::feeds.revealed.copy',
+                        )
+                    }}
+                </Button>
                 <Button
                     type="button"
                     variant="outline"

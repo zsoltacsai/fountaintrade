@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'nav' => 'Csatornák',
     'title' => 'Csatornák',
-    'description' => 'Kösd össze a webshopjaidat és a piacterekeket a Vendolummal.',
+    'description' => 'Kösd össze a webshopjaidat és a piactereket a Vendolummal.',
     'overview' => [
         'empty' => 'Még nincs összekötött bolt.',
         'coming' => 'A kapcsolatok, a termék-összerendelés, a készlet- és ár-szinkron és a webshop-rendelések a következő kiadásokban érkeznek, és akkor jelennek meg itt, amikor a munkaterületen bekapcsolják őket.',

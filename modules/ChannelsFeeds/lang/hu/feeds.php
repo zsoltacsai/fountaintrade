@@ -50,6 +50,8 @@ return [
     'revealed' => [
         'title' => 'A feed címe',
         'warning' => 'Másold ki most: csak egyszer látható. Aki ismeri ezt a címet, olvashatja a termékfeedet.',
+        'copy' => 'Másolás a vágólapra',
+        'copied' => 'Kimásolva',
         'dismiss' => 'Kimásoltam',
     ],
     'outcome' => [
