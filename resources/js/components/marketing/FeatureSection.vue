@@ -1,20 +1,25 @@
 <script setup lang="ts">
 import {
+    BarChart3,
     Boxes,
-    ClipboardCheck,
+    Bot,
     FileText,
-    Gift,
+    FileUp,
+    Package,
     RefreshCw,
     ScanBarcode,
+    Store,
+    UsersRound,
 } from '@lucide/vue';
 import SectionHeading from '@/components/marketing/SectionHeading.vue';
 import { card, sectionIds } from '@/components/marketing/marketing';
+import { Badge } from '@/components/ui/badge';
 import { useI18n } from '@/composables/useI18n';
 import { cn } from '@/lib/utils';
 
 const { t } = useI18n();
 
-const features = [
+const available = [
     {
         icon: ScanBarcode,
         title: 'welcome.features.pos.title',
@@ -22,28 +27,51 @@ const features = [
     },
     {
         icon: Boxes,
-        title: 'welcome.features.inventory.title',
-        description: 'welcome.features.inventory.description',
+        title: 'welcome.features.stock.title',
+        description: 'welcome.features.stock.description',
     },
+    {
+        icon: Package,
+        title: 'welcome.features.catalog.title',
+        description: 'welcome.features.catalog.description',
+    },
+    {
+        icon: FileUp,
+        title: 'welcome.features.import.title',
+        description: 'welcome.features.import.description',
+    },
+    {
+        icon: BarChart3,
+        title: 'welcome.features.reports.title',
+        description: 'welcome.features.reports.description',
+    },
+    {
+        icon: UsersRound,
+        title: 'welcome.features.team.title',
+        description: 'welcome.features.team.description',
+    },
+];
+
+const soon = [
     {
         icon: FileText,
         title: 'welcome.features.invoicing.title',
         description: 'welcome.features.invoicing.description',
     },
     {
+        icon: Store,
+        title: 'welcome.features.channels.title',
+        description: 'welcome.features.channels.description',
+    },
+    {
         icon: RefreshCw,
-        title: 'welcome.features.webshop.title',
-        description: 'welcome.features.webshop.description',
+        title: 'welcome.features.offline.title',
+        description: 'welcome.features.offline.description',
     },
     {
-        icon: Gift,
-        title: 'welcome.features.loyalty.title',
-        description: 'welcome.features.loyalty.description',
-    },
-    {
-        icon: ClipboardCheck,
-        title: 'welcome.features.copilot.title',
-        description: 'welcome.features.copilot.description',
+        icon: Bot,
+        title: 'welcome.features.assistant.title',
+        description: 'welcome.features.assistant.description',
     },
 ];
 </script>
@@ -62,9 +90,12 @@ const features = [
                 subtitle="welcome.features.subtitle"
             />
 
-            <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <h3 class="mt-12 text-lg font-semibold">
+                {{ t('welcome.features.now_title') }}
+            </h3>
+            <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <li
-                    v-for="feature in features"
+                    v-for="feature in available"
                     :key="feature.title"
                     :class="cn(card, 'p-6 sm:p-7')"
                 >
@@ -77,12 +108,49 @@ const features = [
                             aria-hidden="true"
                         />
                     </span>
-                    <h3 class="mt-5 text-lg font-semibold">
+                    <h4 class="mt-5 text-lg font-semibold">
                         {{ t(feature.title) }}
-                    </h3>
+                    </h4>
                     <p class="mt-2 leading-relaxed text-brand-ink-muted">
                         {{ t(feature.description) }}
                     </p>
+                </li>
+            </ul>
+
+            <h3 class="mt-14 text-lg font-semibold">
+                {{ t('welcome.features.soon_title') }}
+            </h3>
+            <p class="mt-2 max-w-2xl text-brand-ink-muted">
+                {{ t('welcome.features.soon_note') }}
+            </p>
+            <ul class="mt-4 grid gap-4 md:grid-cols-2">
+                <li
+                    v-for="feature in soon"
+                    :key="feature.title"
+                    class="flex gap-4 rounded-2xl border border-dashed border-brand-line p-6"
+                >
+                    <span
+                        class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-tint text-brand-ink"
+                    >
+                        <component
+                            :is="feature.icon"
+                            class="size-5"
+                            aria-hidden="true"
+                        />
+                    </span>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h4 class="text-lg font-semibold">
+                                {{ t(feature.title) }}
+                            </h4>
+                            <Badge variant="neutral">
+                                {{ t('welcome.status.soon') }}
+                            </Badge>
+                        </div>
+                        <p class="mt-2 leading-relaxed text-brand-ink-muted">
+                            {{ t(feature.description) }}
+                        </p>
+                    </div>
                 </li>
             </ul>
         </div>
