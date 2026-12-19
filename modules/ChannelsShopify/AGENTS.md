@@ -15,7 +15,7 @@ A `channels` modul `ChannelConnector` felületének Shopify-megvalósítása (Ad
 
 - Csak a `Channels\Contracts` és a Core használható. Kimenő hívás csak a `ConnectionAccess::http()` útján és csak `*.myshopify.com` gazdára megy; a token idegen gazdára nem mehet ki.
 - A hozzáférési token (`access_token`) nem kerül naplóba, kivételbe, válaszba; a hiba üzenete és a Shopify válaszának törzse nem kerül a kivételbe.
-- Az új termék alapból `DRAFT` státuszú; az `ACTIVE` csak az `OutboundProduct::draft = false` kérésre és a Channels közzétételi flagjei mellett jön létre.
+- Az új termék `DRAFT` státuszú. A nem-vázlat kérés `live_publish_not_allowed`, amíg a tulajdonosi jóváhagyáshoz kötött `live_publish` platformkapcsoló (`SHOPIFY_LIVE_PUBLISH`, alapból `false`) nem engedi.
 - **Ami nincs valódi boltra (fejlesztői bolt, sandbox) kipróbálva, arról nem állítjuk, hogy működik.** A GraphQL-műveletek a dokumentált Admin API szerint készültek.
 
 ## Szerződés-igények

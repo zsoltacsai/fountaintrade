@@ -287,8 +287,20 @@ final class ShopifyConnectorTest extends TestCase
         $this->assertSame([['originalSource' => 'https://cdn.example.com/i/1.webp', 'contentType' => 'IMAGE']], $input['files']);
     }
 
-    public function test_a_live_request_creates_an_active_product(): void
+    public function test_a_live_request_is_refused_without_any_call_unless_the_platform_allows_it(): void
     {
+        $connector = $this->connector([]);
+
+        $result = $this->item($connector->upsertProducts($this->access(), [$this->product(draft: false)]), 'key-1');
+
+        $this->assertSame(PushStatus::Rejected, $result->status);
+        $this->assertSame('live_publish_not_allowed', $result->errorCode);
+        $this->assertSame([], $this->http->recorded()->all());
+    }
+
+    public function test_an_owner_approved_switch_lets_a_live_request_create_an_active_product(): void
+    {
+        config()->set('channels-shopify.live_publish', true);
         $connector = $this->connector([
             'productVariants(first: 5' => ['productVariants' => ['nodes' => []]],
             'locations(first' => ['locations' => ['nodes' => [['id' => self::LOCATION]]]],

@@ -21,7 +21,7 @@ A `channels-shopify` modul a Shopify csatlakozója a `channels` motor `ChannelCo
 
 ## Termék-közzététel (vázlat)
 
-- **Alapból `DRAFT`:** az új termék `status = DRAFT`; `ACTIVE` csak az `OutboundProduct::draft = false` kérésre, és csak a Channels közzétételi flagjei (`channels.product-publish`) mellett.
+- **Csak vázlat, alapból:** az új termék `status = DRAFT`. Az `OutboundProduct::draft = false` kérés `live_publish_not_allowed` hibasor, hívás nélkül (mint az Allegro-csatlakozónál), amíg a platform külön, tulajdonosi jóváhagyáshoz kötött kapcsolója (`config/channels-shopify.php` `live_publish`, `SHOPIFY_LIVE_PUBLISH`, alapból `false`) nem engedi; bekapcsolva a kérés `ACTIVE` terméket hoz létre.
 - **Idempotencia:** a közzétételi kulcs a termék `fountaintrade.publish_key` metamezője (`single_line_text_field`). Létrehozás előtt cikkszám-keresés (pontos egyezésre szűrve): nincs találat → `productSet` (egy termék, egy `Default Title` változat, követett készlet, kezdő mennyiség a helyen, kép ha érvényes); egy találat **a mi kulcsunkkal** → helyben frissítés (`productUpdate` cím és leírás, `productVariantsBulkUpdate` ár, készlet; a státuszhoz nem nyúl), nem kettőződik, az elveszett válaszú létrehozás újrapróbálása is ide jut; egy találat más kulccsal vagy kulcs nélkül → `sku_taken`; több → `sku_ambiguous`.
 - A bolt `userErrors` kódja a tétel hibakódja (kisbetűsítve), a tétel `Rejected`.
 - **Nincs benne:** több változat és opció (a termék egy változatos), kategória-/gyűjtemény-besorolás, címkék, gyártó, SEO, kép-feltöltés utáni állapot-ellenőrzés, az `externalId` alapú átnevezés (a cikkszám a kulcs), Shopify Markets árak, bulk-műveletek (`bulkOperationRunMutation`) nagy kötegekhez.

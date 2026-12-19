@@ -40,8 +40,17 @@ final readonly class ShopifyProductPublisher
         return new PushResult(array_map(fn (OutboundProduct $item): PushItemResult => $this->publish($access, $item), $items));
     }
 
+    public static function livePublishAllowed(): bool
+    {
+        return config('channels-shopify.live_publish') === true;
+    }
+
     private function publish(ConnectionAccess $access, OutboundProduct $item): PushItemResult
     {
+        if (! $item->draft && ! self::livePublishAllowed()) {
+            return PushItemResult::rejected($item->publishKey, 'live_publish_not_allowed');
+        }
+
         $sku = trim($item->sku);
         $title = trim(mb_substr(trim($item->name), 0, self::TITLE_LIMIT));
         $amount = $item->priceMinor === null || $item->priceMinor < 1 ? null : ShopifyMoney::amount($item->priceMinor, $item->currencyCode);
