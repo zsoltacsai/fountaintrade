@@ -117,6 +117,24 @@ final readonly class FeedSelections
         return new FeedProductPage($rows, $afterId);
     }
 
+    /**
+     * @param  list<ProductData>  $products
+     * @return array<int, FeedProductRow>
+     */
+    public function rowsFor(FeedProfile $profile, array $products): array
+    {
+        $rule = FeedSelectionRule::for($profile);
+        $names = $this->categoryNames();
+        $levels = $this->levels($profile, $products);
+        $rows = [];
+
+        foreach ($products as $product) {
+            $rows[$product->id] = $this->row($profile, $rule, $names, $product, $levels);
+        }
+
+        return $rows;
+    }
+
     public function summary(int $profileId): FeedSelectionSummary
     {
         $profile = $this->load($this->gate->authorize(FeedGate::VIEW), $profileId);

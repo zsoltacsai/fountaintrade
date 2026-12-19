@@ -1,0 +1,6 @@
+### 2026-12-19, Channels, Termékek csatornánként (F7)
+- Készült: `/app/channels/products` oldal (termékenként csatorna-állapot: fent van / folyamatban / nincs fent / javítandó, okkal és a csatorna kezelőoldalára mutató hivatkozással), kulcskészletes lapozás, kereső, kategória- és „javítandó" szűrő; szerződés: `ProductChannelStatusSource` és `ProductChannelStatus` (új, a régi felületek változatlanok); a bolt-forrás (`StoreChannelStatusSource`) és a feed-forrás (`FeedChannelStatusSource`, ChannelsFeeds) címkén át csatlakozik; a feed- és közzétételi termékoldalról hivatkozás az áttekintőre; hu/en fordítás.
+- Szerződés-érintés: a ChannelsFeeds `module.json` és `composer.json` új függése a `channels` (a zárfájl megfelelő sora frissítve). Modulverzió nem változott (a kiadás-előkészítés emeli).
+- Tesztek: `ChannelProductsTest` (állapotok és okok, javítandó szűrő, kereső és lapozás, nem élő kapcsolat, jogosultság, bérlő, flag), `ChannelOverviewTest` (feed-állapotok és okok, kikapcsolt feed, szűrő, flag és bérlő).
+- Kipróbálva helyben: PHP szintaxis, Pint, `vue-tsc`, oxfmt, fordítókulcs-egyezés. A PHPUnit, a Larastan, a phpat és a `vp check` a CI-ban fut.
+- Nincs benne: csoportos művelet az oldalon, összesítő számlálók, Shopify/PrestaShop források (azok a saját szeletükben csatlakoznak).

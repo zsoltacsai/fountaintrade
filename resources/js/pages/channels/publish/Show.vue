@@ -686,6 +686,13 @@ const startSync = async () => {
             <Link :href="base" class="text-sm underline">
                 {{ t('channels::channels.publish.back') }}
             </Link>
+            <Link
+                href="/app/channels/products"
+                class="text-sm underline"
+                data-test="all-channels-link"
+            >
+                {{ t('channels::channels.overview.products_link') }}
+            </Link>
         </div>
     </PageContainer>
 </template>

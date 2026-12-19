@@ -8,6 +8,7 @@
         "php": "^8.5",
         "fountaintrade/module-core": "^2.0",
         "fountaintrade/module-catalog": "^2.0",
+        "fountaintrade/module-channels": "^2.0",
         "fountaintrade/module-inventory": "^2.0"
     },
     "autoload": {

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use FountainTrade\Channels\Http\Controllers\ChannelProductsController;
 use FountainTrade\Channels\Http\Controllers\ConnectionController;
 use FountainTrade\Channels\Http\Controllers\HelpController;
 use FountainTrade\Channels\Http\Controllers\InboundWebhookController;
@@ -33,6 +34,8 @@ Route::middleware(['web', 'feature:channels.connections', 'auth', 'verified', 't
             ->name('index');
         Route::get('help', [HelpController::class, 'show'])
             ->name('help');
+        Route::get('products', [ChannelProductsController::class, 'index'])
+            ->name('products.index');
         Route::get('connections', [ConnectionController::class, 'index'])
             ->name('connections.index');
         Route::get('connections/create', [ConnectionController::class, 'create'])
