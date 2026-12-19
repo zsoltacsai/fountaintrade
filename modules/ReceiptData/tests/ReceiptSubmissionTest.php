@@ -11,6 +11,8 @@ use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
+use FountainTrade\Core\Contracts\Features\FeatureChangeGuard;
+use FountainTrade\Core\Contracts\Features\FeatureScope;
 use FountainTrade\Core\Contracts\Notifications\NotificationCenter;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantOwners;
@@ -36,6 +38,7 @@ use FountainTrade\ReceiptData\Services\BuildReceiptDataReport;
 use FountainTrade\ReceiptData\Services\NavReceiptEndpoint;
 use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
 use FountainTrade\ReceiptData\Services\ReceiptDataCredentials;
+use FountainTrade\ReceiptData\Services\ReceiptProductionFlagGuard;
 use FountainTrade\ReceiptData\Services\ReceiptSubmissionRunner;
 use FountainTrade\ReceiptData\Services\ReceiptSubmissionService;
 use FountainTrade\ReceiptData\Services\ReceiptSubmittedDays;
@@ -197,7 +200,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertBlockedSubmit(['pos_cash_rounding_missing']);
         Http::assertNothingSent();
 
-        $this->disableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
+        $this->disableProductionFlag();
         $this->assertSame(100 + 27, $this->reports()->forDate($this->day())->totalMinor);
     }
 
@@ -587,7 +590,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertSame('12345678_20261201_9', $production->navReceiptId);
         $this->assertSame(1, DB::table('receipt_data_submissions')->count());
 
-        $this->disableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
+        $this->disableProductionFlag();
         $this->assertBlockedSubmit(['production_submission_exists']);
         $this->assertSame('production', DB::table('receipt_data_submissions')->value('environment'));
     }
@@ -606,7 +609,7 @@ final class ReceiptSubmissionTest extends TestCase
             'status' => ReceiptSubmissionStatus::RetryScheduled->value,
             'next_attempt_at' => now()->subMinute(),
         ]);
-        $this->disableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
+        $this->disableProductionFlag();
         $this->command(ProcessDueReceiptSubmissionsCommand::NAME)->assertSuccessful();
         Queue::assertPushed(SubmitReceiptData::class, 1);
 
@@ -773,6 +776,7 @@ final class ReceiptSubmissionTest extends TestCase
         $this->actAsTenant($this->tenantId);
         $this->mapRate($this->tenantId, 'standard', 'A');
         $this->saveProductionCredentials();
+        $this->approveProduction();
         $this->sellOn(self::DAY, [['100', 'standard']]);
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
 
@@ -1862,6 +1866,24 @@ final class ReceiptSubmissionTest extends TestCase
     {
         config(['receipt-data.production_enabled' => true, 'receipt-data.pos_cash_rounding_ready' => true]);
         $this->enableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
+        $this->approveProduction();
+    }
+
+    private function approveProduction(): void
+    {
+        DB::table('receiptdata_production_approvals')->updateOrInsert(
+            ['tenant_id' => $this->tenantId],
+            ['approved_by' => null, 'approved_at' => now(), 'confirmed_with' => 'tax_number', 'revoked_by' => null, 'revoked_at' => null, 'created_at' => now(), 'updated_at' => now()],
+        );
+    }
+
+    private function disableProductionFlag(): void
+    {
+        $this->app->bind(ReceiptProductionFlagGuard::class, static fn (): FeatureChangeGuard => new class implements FeatureChangeGuard
+        {
+            public function assertMayDisable(string $flag, FeatureScope $scope): void {}
+        });
+        $this->disableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
     }
 
     private function saveProductionCredentials(): void

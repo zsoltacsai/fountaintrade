@@ -138,6 +138,7 @@ final class ReceiptSubmissionRaceTest extends TestCase
 
         config(['receipt-data.production_enabled' => true, 'receipt-data.pos_cash_rounding_ready' => true]);
         $this->enableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
+        DB::table('receiptdata_production_approvals')->insert(['tenant_id' => $this->tenantId, 'approved_at' => now(), 'confirmed_with' => 'tax_number', 'created_at' => now(), 'updated_at' => now()]);
         $this->app->make(ReceiptDataCredentials::class)->saveProduction([
             'login' => 'production-user',
             'tax_number' => '12345678-1-42',

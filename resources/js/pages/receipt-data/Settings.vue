@@ -16,6 +16,7 @@ import PageSection from '@/components/PageSection.vue';
 import PageContainer from '@/components/PageContainer.vue';
 import ActionLink from '@/components/ActionLink.vue';
 import ActionLinkBar from '@/components/ActionLinkBar.vue';
+import ProductionSection from '@/components/receipt-data/ProductionSection.vue';
 
 const props = defineProps<{
     configured: boolean;
@@ -91,6 +92,16 @@ const props = defineProps<{
         valid_to: string | null;
     }[];
     issuingSoftwareName: string;
+    production: {
+        platform_enabled: boolean;
+        approved: boolean;
+        approved_at: string | null;
+        legal_name: string;
+        tax_number: string | null;
+        open_work: number;
+        credentials_configured: boolean;
+        credentials_verified_at: string | null;
+    } | null;
     submissionEnabled: boolean;
     submissions: {
         id: number;
@@ -295,6 +306,8 @@ const loadPreview = (): void => {
                 {{ t('receipt-data::receipt.test_connection') }}
             </Button>
         </PageSection>
+
+        <ProductionSection v-if="production" :production="production" />
 
         <PageSection class="grid gap-4">
             <div>

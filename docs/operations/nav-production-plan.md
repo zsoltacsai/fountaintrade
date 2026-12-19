@@ -20,6 +20,8 @@ Két további, nem NAV-specifikus kapu is kell a számla kiállításához: `INV
 
 **Figyelem (a kód alapján, nincs kipróbálva éles hoszton):** a Z2 platformkapcsoló bekapcsolása **önmagában** már **nem** nyitja meg az „Éles” környezet választását: ahhoz a bérlő Tulajdonosának a Z5 jóváhagyása is kell (a jóváhagyás maga csak bekapcsolt Z2-vel adható). A jóváhagyott bérlő mentheti és igazolhatja az éles kulcsait (`tokenExchange`-próba), de számlát csak a Z3 flaggal is rendelkező bérlő küld éles hosztra. A Z3-at ezért **csak bérlői hatókörben** szabad bekapcsolni (`--tenant=<id>`), platformhatókörben soha; az `ft:preflight` a platformflaget `WARN`-ként jelzi.
 
+**eNyugta (ReceiptData), azonos elv:** az éles eNyugta-hoszt a `RECEIPT_DATA_PRODUCTION_ENABLED` kapcsolón és a `receipt-data.enyugta-production` flagen túl a bérlő Tulajdonosának jóváhagyását (`receiptdata_production_approvals`) is kéri; az éles hitelesítők a felületen csak jóváhagyás után, sikeres NAV-ellenőrzéssel mentődnek, és a flag, illetve a jóváhagyás nem kapcsolható ki éles nyitott beküldés mellett. Részletek: [`../modules/ReceiptData/details.md`](../modules/ReceiptData/details.md) „Éles hitelesítők felülete”. A mai alapérték itt is KI, a bekapcsolás tulajdonosi döntés.
+
 ## 2. Kapuk: mikor kérhető a jóváhagyás
 
 A jóváhagyás kérése csak akkor indulhat, ha az alábbi táblázat minden sora teljesült. Állapot: 2026-12-18.

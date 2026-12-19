@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace FountainTrade\ReceiptData\Services;
 
+use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 
 final readonly class NavReceiptEndpoint
@@ -24,14 +26,26 @@ final readonly class NavReceiptEndpoint
 
     public static function productionAllowed(): bool
     {
-        return config('receipt-data.production_enabled') === true
-            && app(FeatureFlags::class)->active(self::PRODUCTION_FEATURE);
+        return self::verificationAllowed()
+            && app(FeatureFlags::class)->active(self::PRODUCTION_FEATURE, new FeatureContext(app(TenantContext::class)->currentTenantId()));
     }
 
-    public static function url(string $path, NavEnvironment $environment = NavEnvironment::Sandbox): string
+    public static function verificationAllowed(): bool
     {
-        if ($environment === NavEnvironment::Production && ! self::productionAllowed()) {
-            throw new NavEndpointNotAllowed('The NAV eNyugta production endpoint is disabled.');
+        return config('receipt-data.production_enabled') === true
+            && app(ReceiptProductionApprovalLookup::class)->approvedForCurrentTenant();
+    }
+
+    public static function url(string $path, NavEnvironment $environment = NavEnvironment::Sandbox, bool $verification = false): string
+    {
+        if ($environment === NavEnvironment::Production) {
+            $allowed = $verification
+                ? $path === 'auth/token' && self::verificationAllowed()
+                : self::productionAllowed();
+
+            if (! $allowed) {
+                throw new NavEndpointNotAllowed('The NAV eNyugta production endpoint is disabled.');
+            }
         }
 
         [$configKey, $expectedHost] = $environment === NavEnvironment::Production

@@ -28,7 +28,7 @@ Minden pont külön jelölendő (dátum, ki). A sorrend kötött.
 
 ### C. Titkok és konfiguráció
 
-9. [ ] Az éles hitelesítők **titokként** kerülnek be, nem a tárba, nem a naplóba, nem a környezeti fájlba: `docker compose exec app php artisan ft:receipt-data:production-credentials <tenant-id>` (kérdésekre; titkosított `receipt_data_production_credentials` tábla, auditált). Ellenőrzés: `ft:receipt-data:submit <tenant> <nap> --dry-run` éles flagnél kiírja az éles végpontot, hitelesítés nélkül.
+9. [ ] Az éles hitelesítők **titokként** kerülnek be, nem a tárba, nem a naplóba, nem a környezeti fájlba. **Ajánlott út (2026-12-19):** a bérlő Tulajdonosa a beállítások oldal „Éles NAV eNyugta kapcsolat” szakaszában, kétfaktoros belépéssel: előbb **jóváhagyja az éles használatot** (adószám vagy név beírásával; ehhez a 12. pont kapcsolója kell), majd megadja az öt adatot; a rendszer a NAV-nál ellenőrzi, és csak siker után menti (**ez az első éles NAV-hívás**). Régi út (ellenőrzés nélkül, CLI): `docker compose exec app php artisan ft:receipt-data:production-credentials <tenant-id>` (kérdésekre; titkosított `receipt_data_production_credentials` tábla, auditált). Ellenőrzés: `ft:receipt-data:submit <tenant> <nap> --dry-run` éles flagnél kiírja az éles végpontot, hitelesítés nélkül.
 10. [ ] A **mentés** elkészült az élesítés előtt (`docs/backup.md`), a rollback terv megvan (lásd G).
 11. [ ] A határidő-figyelés kezdőnapja az éles hitelesítők mentésének napja: ezért a 9. pontot közvetlenül az élesítés napján (vagy előtte pár nappal, a tényleges élesítés napjával) kell elvégezni, hogy a korábbi napokra ne érkezzen riasztás.
 
@@ -41,7 +41,7 @@ Minden pont külön jelölendő (dátum, ki). A sorrend kötött.
 
 ### E. Kapcsolók kikapcsolása (visszaállás)
 
-16. [ ] Szükség esetén: a bérlői flag kikapcsolása (`ft:flag:disable receipt-data.enyugta-production --tenant=<id> --reason="<indok>"`) azonnal megszünteti az éles küldést; a még sorban álló éles sorok érintetlenül `queued` / `retry_scheduled` maradnak (kérés nélkül), a flag újrabekapcsolásakor folytatódnak. A teljes leállítás: `RECEIPT_DATA_PRODUCTION_ENABLED=false`.
+16. [ ] Szükség esetén: a bérlői flag kikapcsolása (`ft:flag:disable receipt-data.enyugta-production --tenant=<id> --reason="<indok>"`) azonnal megszünteti az éles küldést; a még sorban álló éles sorok érintetlenül `queued` / `retry_scheduled` maradnak (kérés nélkül), a flag újrabekapcsolásakor folytatódnak. **Őr (2026-12-19):** a flag kikapcsolása megtagadva (kifejezett hibaüzenettel), amíg éles nyitott (`queued`, `submitting`, `retry_scheduled`, `conflict` vagy bizonytalan kimenetelű) beküldés van; előbb azokat kell lezárni. A teljes leállítás: `RECEIPT_DATA_PRODUCTION_ENABLED=false` (ezt a kód nem őrzi: nyitott éles sor mellett ne kapcsold ki).
 17. [ ] A már elfogadott éles nap adatát a rendszer nem küldi újra és nem módosítja (`/receipt/modify` nincs megvalósítva). Hibásan elfogadott napot a NAV felületén/könyvelővel kell helyesbíteni; a flag kikapcsolása ezt **nem** teszi meg.
 18. [ ] Hibás éles beküldés után: ellenőrizni a sorok állapotát (`Napi összesítő` → Beküldés), a `rejected` / `failed` / `conflict` soroknál a NAV oldalán a `requestId`-val (`last_request_id`) keresni; **sandbox-beküldéssel éles sort felülírni tilos** (`production_submission_exists` blokkolja).
 19. [ ] Az éles hitelesítők visszavonása/cseréje: új mentés a 9. pont parancsával (auditált), a NAV felhasználókezelőben a régi felhasználó letiltása.

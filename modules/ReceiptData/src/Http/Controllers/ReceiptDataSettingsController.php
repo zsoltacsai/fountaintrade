@@ -43,6 +43,7 @@ final readonly class ReceiptDataSettingsController
         private TenantDirectory $tenants,
         private FeatureFlags $features,
         private ReceiptDataSubmissions $submissions,
+        private ReceiptProductionController $production,
     ) {}
 
     public function settings(Request $request): InertiaResponse
@@ -93,6 +94,7 @@ final readonly class ReceiptDataSettingsController
             'vatMappings' => $this->vatCategoryMappings->forTenant($tenantId),
             'issuingSoftwareName' => config('receipt-data.issuing_software_name'),
             'submissionEnabled' => $submissionEnabled,
+            'production' => $this->production->stateFor($request->user()),
             'submissions' => $submissionEnabled ? array_map($this->submissionRow(...), $this->submissions->recent()) : [],
         ]);
     }
