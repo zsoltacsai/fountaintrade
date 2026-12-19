@@ -23,12 +23,13 @@ use FountainTrade\Channels\Contracts\RemoteOrderPage;
 use FountainTrade\Channels\Contracts\RemoteProduct;
 use FountainTrade\Channels\Contracts\RemoteProductPage;
 use FountainTrade\Channels\Contracts\RemoteWebhook;
+use FountainTrade\Channels\Contracts\RequiresFeature;
 use FountainTrade\Channels\Contracts\StoreProfile;
 use FountainTrade\Channels\Contracts\Testing\StoreScenario;
 use JsonException;
 use SensitiveParameter;
 
-final class FakeConnector implements AuthorizeLinkConnector, ChannelConnector, RefreshesCredentials
+final class FakeConnector implements AuthorizeLinkConnector, ChannelConnector, RefreshesCredentials, RequiresFeature
 {
     public const string SIGNATURE_HEADER = 'x-fake-signature';
 
@@ -55,6 +56,8 @@ final class FakeConnector implements AuthorizeLinkConnector, ChannelConnector, R
     public ?\Closure $onVerify = null;
 
     public ?\Closure $onPushStock = null;
+
+    public ?string $requiredFlag = null;
 
     public ?\Closure $onExpiryCheck = null;
 
@@ -398,6 +401,11 @@ final class FakeConnector implements AuthorizeLinkConnector, ChannelConnector, R
     public function calls(string $operation): int
     {
         return $this->calls[$operation] ?? 0;
+    }
+
+    public function featureFlag(): ?string
+    {
+        return $this->requiredFlag;
     }
 
     public function credentialsExpireAt(ConnectionAccess $access): ?CarbonImmutable

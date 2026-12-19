@@ -12,6 +12,7 @@ use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Contracts\OutboundTargets;
+use FountainTrade\Channels\Contracts\RequiresFeature;
 use FountainTrade\Channels\Events\ConnectionChanged;
 use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
@@ -71,7 +72,11 @@ final readonly class Connections
     {
         $this->gate->authorize(self::FLAG, self::MANAGE);
 
-        $this->registry->get($connector);
+        $resolved = $this->registry->get($connector);
+
+        if ($resolved instanceof RequiresFeature && $resolved->featureFlag() !== null) {
+            $this->gate->assert($resolved->featureFlag());
+        }
 
         $name = trim($name);
 

@@ -85,6 +85,7 @@ final class AllegroConnectorTest extends TestCase
     {
         $capabilities = $this->connector([])->capabilities();
 
+        $this->assertSame('channels.allegro', $this->connector([])->featureFlag());
         $this->assertFalse($capabilities->supportsWebhooks);
         $this->assertSame(PriceBasis::Gross, $capabilities->priceBasis);
         $this->assertTrue($capabilities->integerStock);

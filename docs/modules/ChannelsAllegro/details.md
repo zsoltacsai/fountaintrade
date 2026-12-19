@@ -2,6 +2,10 @@
 
 A `channels-allegro` modul az Allegro piactér csatlakozója a `channels` motor `ChannelConnector` felületére (M1). Kulcs: `allegro`. **Alapból kikapcsolt, éles bekapcsolása tiltott** a [`owner-decisions.md`](../Channels/owner-decisions.md) „C) Allegro éles-bekapcsolási kapuk” pontjának (TD49–TD54) lezárásáig. Az Allegro-hívások a hivatalos dokumentáció és az OpenAPI-leírás szerint készültek; **valódi hívás nem futott**, a fixture-ök a dokumentált alakból készültek.
 
+## Flag
+
+A `channels.allegro` flag (alapból KI, a Channels `module.json`-ban) a csatlakozó kapuja: kapcsolat létrehozása és minden munkamenet-megnyitás (`ConnectorSessions::open`) csak bekapcsolt flaggel megy, tehát a platform vészkapcsolója az Allegro-forgalmat bérlői beállítás nélkül is leállítja. A mechanizmus általános (`Channels\Contracts\RequiresFeature`), a többi csatlakozó nem érintett. A szinkron-szeletek flagjei (`channels.stock-sync`, `channels.price-sync`, `channels.orders`) ettől függetlenül szükségesek.
+
 ## Mit tud
 
 | Művelet | Allegro | Megjegyzés |

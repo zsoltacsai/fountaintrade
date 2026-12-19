@@ -26,6 +26,7 @@ use FountainTrade\Channels\Contracts\RemoteOrder;
 use FountainTrade\Channels\Contracts\RemoteOrderPage;
 use FountainTrade\Channels\Contracts\RemoteProduct;
 use FountainTrade\Channels\Contracts\RemoteProductPage;
+use FountainTrade\Channels\Contracts\RequiresFeature;
 use FountainTrade\Channels\Contracts\StoreProfile;
 use FountainTrade\ChannelsAllegro\Http\AllegroClient;
 use FountainTrade\Core\Contracts\Money\Currency;
@@ -33,8 +34,10 @@ use Illuminate\Support\Str;
 use SensitiveParameter;
 use Throwable;
 
-final readonly class AllegroConnector implements ChannelConnector, RefreshesCredentials
+final readonly class AllegroConnector implements ChannelConnector, RefreshesCredentials, RequiresFeature
 {
+    public const string FLAG = 'channels.allegro';
+
     public const string KEY = 'allegro';
 
     private const int BATCH_SIZE = 100;
@@ -51,6 +54,11 @@ final readonly class AllegroConnector implements ChannelConnector, RefreshesCred
     private const string PRICE_COMMAND = 'offer-price-change-commands';
 
     public function __construct(private AllegroClient $client, private AllegroOrderMapper $orders = new AllegroOrderMapper) {}
+
+    public function featureFlag(): string
+    {
+        return self::FLAG;
+    }
 
     public function key(): string
     {

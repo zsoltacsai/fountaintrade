@@ -41,6 +41,7 @@ final class ChannelsModuleTest extends TestCase
             'channels.product-publish',
             'channels.order-documents',
             'channels.plugin-pairing',
+            'channels.allegro',
         ], array_keys($this->manifestFile('module.json')['features']));
     }
 
