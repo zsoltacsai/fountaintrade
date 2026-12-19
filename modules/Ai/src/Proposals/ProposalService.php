@@ -62,23 +62,26 @@ final readonly class ProposalService
             $normalised = $action->normalise($payload);
             $hash = $this->hash($type, $normalised);
 
-            $existing = ActionProposal::query()
-                ->where('tenant_id', $principal->tenantId)
-                ->where('user_id', $principal->userId)
-                ->where('payload_hash', $hash)
-                ->where('status', ProposalStatus::Pending->value)
-                ->where('expires_at', '>', CarbonImmutable::now())
-                ->first();
+            /** @var array{0: ActionProposal, 1: bool} $result */
+            $result = $this->database->transaction(function () use ($principal, $type, $normalised, $hash): array {
+                User::query()->whereKey($principal->userId)->lockForUpdate()->value('id');
 
-            if ($existing instanceof ActionProposal) {
-                return $existing;
-            }
+                $existing = ActionProposal::query()
+                    ->where('tenant_id', $principal->tenantId)
+                    ->where('user_id', $principal->userId)
+                    ->where('payload_hash', $hash)
+                    ->where('status', ProposalStatus::Pending->value)
+                    ->where('expires_at', '>', CarbonImmutable::now())
+                    ->first();
 
-            if ($this->pendingCount($principal->tenantId, $principal->userId) >= $this->maxPending()) {
-                throw new ProposalRefused('too_many_pending');
-            }
+                if ($existing instanceof ActionProposal) {
+                    return [$existing, false];
+                }
 
-            $proposal = $this->database->transaction(function () use ($principal, $type, $normalised, $hash): ActionProposal {
+                if ($this->pendingCount($principal->tenantId, $principal->userId) >= $this->maxPending()) {
+                    throw new ProposalRefused('too_many_pending');
+                }
+
                 $proposal = ActionProposal::query()->create([
                     'tenant_id' => $principal->tenantId,
                     'user_id' => $principal->userId,
@@ -93,10 +96,14 @@ final readonly class ProposalService
 
                 $this->record('ai.proposal.created', $proposal, $principal->userId, ['action' => $type]);
 
-                return $proposal;
+                return [$proposal, true];
             });
 
-            $this->notify($principal->userId, $principal->tenantId);
+            [$proposal, $created] = $result;
+
+            if ($created) {
+                $this->notify($principal->userId, $principal->tenantId);
+            }
 
             return $proposal;
         });
