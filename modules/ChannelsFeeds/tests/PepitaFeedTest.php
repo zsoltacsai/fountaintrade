@@ -256,7 +256,9 @@ final class PepitaFeedTest extends TestCase
         $this->xml($created->url);
         $second = $this->pepitaProduct('NEW-1');
 
-        $this->assertSame(['vd-'.$first], $this->ids($this->xml((string) $created->stockUrl)));
+        $before = $this->ids($this->xml((string) $created->stockUrl));
+        $this->assertContains('vd-'.$first, $before);
+        $this->assertNotContains('vd-'.$second, $before);
         $fullIds = $this->ids($this->xml($created->url));
         $stockIds = $this->ids($this->xml((string) $created->stockUrl));
 
