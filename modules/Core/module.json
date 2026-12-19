@@ -75,6 +75,10 @@
         "core.default-country": {
             "description": "Workspace setting for the default country of new customer, supplier and location addresses.",
             "since": "2.0.1"
+        },
+        "core.onboarding": {
+            "description": "First-run setup wizard: guided, skippable steps for workspace choices that modules contribute.",
+            "since": "2.4.0"
         }
     },
     "providers": [

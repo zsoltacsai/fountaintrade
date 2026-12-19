@@ -60,6 +60,7 @@ final readonly class CoreTenantData implements TenantDataEraser, TenantPersonalD
     {
         $deleted = $this->database->table('core_notifications')->where('tenant_id', $tenantId)->delete()
             + $this->database->table('core_tenant_invitations')->where('tenant_id', $tenantId)->delete()
+            + $this->database->table('core_onboarding_steps')->where('tenant_id', $tenantId)->delete()
             + $this->database->table('core_model_has_roles')->where('tenant_id', $tenantId)->delete()
             + $this->database->table('core_tenant_user')->where('tenant_id', $tenantId)->delete();
 
