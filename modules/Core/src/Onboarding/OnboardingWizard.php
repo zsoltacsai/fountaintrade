@@ -92,6 +92,8 @@ final readonly class OnboardingWizard
 
         $step = $this->step($key);
 
+        Gate::authorize($step->permission());
+
         $this->remember($step->key(), OnboardingStatus::Skipped, $actor);
         $this->record('onboarding.step.skipped', $actor, ['step' => $step->key()]);
 

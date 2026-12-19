@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Core\Tests\Onboarding;
 
+use FountainTrade\Core\Authorization\CustomRoleService;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Onboarding\OnboardingStep;
 use FountainTrade\Core\Models\Tenant;
@@ -235,6 +236,27 @@ final class OnboardingWizardTest extends TestCase
             ->assertOk()
             ->assertJsonPath('step.status', 'completed');
         $this->assertSame([['note' => 'x']], $fake->applied);
+    }
+
+    public function test_a_step_needing_a_permission_the_member_lacks_can_be_neither_applied_nor_skipped(): void
+    {
+        $fake = new FakeOnboardingStep(key: 'fake', permission: 'core.roles.view');
+        $this->app->instance(FakeOnboardingStep::class, $fake);
+        $this->app->tag([FakeOnboardingStep::class], OnboardingStep::TAG);
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $role = $this->app->make(CustomRoleService::class)->create($owner, 'Settings admin', ['core.settings.manage', 'core.settings.view']);
+        $admin = $this->memberWithRole($this->tenant, $role->name);
+
+        $this->actingAs($admin)->getJson(route('core.onboarding.index'))
+            ->assertOk()
+            ->assertJsonPath('steps.0.key', 'fake')
+            ->assertJsonPath('steps.0.can_apply', false);
+        $this->actingAs($admin)->postJson(route('core.onboarding.apply', ['step' => 'fake']), ['note' => 'x'])->assertForbidden();
+        $this->actingAs($admin)->postJson(route('core.onboarding.skip', ['step' => 'fake']))->assertForbidden();
+
+        $this->assertSame([], $fake->applied);
+        $this->assertSame(0, DB::table('core_onboarding_steps')->where('tenant_id', $this->tenant->id)->where('step', 'fake')->count());
+        $this->actingAs($admin)->postJson(route('core.onboarding.skip', ['step' => 'company']))->assertOk();
     }
 
     public function test_an_irrelevant_step_is_not_offered(): void
