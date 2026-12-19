@@ -19,7 +19,7 @@ final readonly class FeedItemFactory
 
     public const int DESCRIPTION_LIMIT = 5000;
 
-    public function diagnose(FeedProfile $profile, ProductData $product, bool $inStock): FeedDiagnosis
+    public function diagnose(FeedProfile $profile, ProductData $product, bool $inStock, ?bool $hasCategoryPath = null): FeedDiagnosis
     {
         $blockers = [];
 
@@ -52,7 +52,7 @@ final readonly class FeedItemFactory
         }
 
         if ($profile->format === FeedProfiles::FORMAT_PEPITA_XML) {
-            $blockers = [...$blockers, ...$this->pepitaBlockers($product)];
+            $blockers = [...$blockers, ...$this->pepitaBlockers($product, $hasCategoryPath)];
 
             return new FeedDiagnosis($blockers, []);
         }
@@ -92,7 +92,7 @@ final readonly class FeedItemFactory
     {
         $product = $entry->product;
 
-        if ($this->diagnose($profile, $product, $entry->inStock)->blockers !== []) {
+        if ($this->diagnose($profile, $product, $entry->inStock, $entry->categories !== [])->blockers !== []) {
             return null;
         }
 
@@ -116,10 +116,10 @@ final readonly class FeedItemFactory
             description: $description,
             currency: $price->currencyCode(),
             price: self::trimDecimals($price->majorAmount()),
-            vatPercent: self::trimDecimals(sprintf('%.2F', $product->vatRateBasisPoints / 100)),
+            vatPercent: self::formatBasisPoints($product->vatRateBasisPoints),
             categories: array_map(static fn (ProductCategoryData $category): array => ['id' => $category->id, 'name' => FeedText::clean($category->name, 200)], $entry->categories),
-            imageUrl: str_replace('{sku}', $sku, $profile->image_template),
-            productUrl: str_replace('{sku}', $sku, $profile->link_template),
+            imageUrl: FeedText::url(str_replace('{sku}', $sku, $profile->image_template)),
+            productUrl: FeedText::url(str_replace('{sku}', $sku, $profile->link_template)),
             available: $entry->inStock,
             quantity: $quantity->isNegative() ? '0' : (string) $quantity,
             shippingDelayDays: $profile->shipping_delay_days,
@@ -131,6 +131,18 @@ final readonly class FeedItemFactory
         return 'vd-'.$productId;
     }
 
+    public static function formatBasisPoints(int $basisPoints): string
+    {
+        $whole = intdiv($basisPoints, 100);
+        $fraction = $basisPoints % 100;
+
+        if ($fraction === 0) {
+            return (string) $whole;
+        }
+
+        return $whole.'.'.rtrim(str_pad((string) $fraction, 2, '0', STR_PAD_LEFT), '0');
+    }
+
     private static function trimDecimals(string $amount): string
     {
         return str_contains($amount, '.') ? rtrim(rtrim($amount, '0'), '.') : $amount;
@@ -139,7 +151,7 @@ final readonly class FeedItemFactory
     /**
      * @return list<string>
      */
-    private function pepitaBlockers(ProductData $product): array
+    private function pepitaBlockers(ProductData $product, ?bool $hasCategoryPath): array
     {
         $blockers = [];
 
@@ -147,7 +159,7 @@ final readonly class FeedItemFactory
             $blockers[] = 'pepita_missing_description';
         }
 
-        if ($product->categoryId === null) {
+        if ($hasCategoryPath === null ? $product->categoryId === null : ! $hasCategoryPath) {
             $blockers[] = 'pepita_missing_category';
         }
 

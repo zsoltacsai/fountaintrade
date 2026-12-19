@@ -7,10 +7,13 @@ namespace FountainTrade\ChannelsFeeds\Tests;
 use App\Models\User;
 use FountainTrade\ChannelsFeeds\InvalidFeedOperation;
 use FountainTrade\ChannelsFeeds\Models\FeedProfile;
+use FountainTrade\ChannelsFeeds\Services\FeedItemFactory;
 use FountainTrade\ChannelsFeeds\Services\FeedProfileCreated;
 use FountainTrade\ChannelsFeeds\Services\FeedProfiles;
+use FountainTrade\ChannelsFeeds\Services\FeedText;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use SimpleXMLElement;
 use Tests\TestCase;
 
@@ -248,6 +251,61 @@ final class PepitaFeedTest extends TestCase
         $this->assertSame(['pepita_missing_description'], $reasons['NO-DESC']);
         $this->assertSame(['pepita_missing_category'], $reasons['NO-CAT']);
         $this->assertSame(['pepita_missing_vat'], $reasons['NO-VAT']);
+    }
+
+    public function test_a_product_whose_category_no_longer_exists_is_reported_and_left_out(): void
+    {
+        $this->pepitaProduct('OK-1');
+        $orphan = $this->pepitaProduct('ORPHAN');
+        $gone = $this->category($this->tenantId, 'Removed');
+        DB::table('catalog_products')->where('id', $orphan)->update(['category_id' => $gone]);
+        DB::table('catalog_categories')->where('id', $gone)->update(['deleted_at' => now()]);
+        $created = $this->createFeed();
+
+        $this->assertCount(1, $this->ids($this->xml($created->url)));
+
+        $rows = [];
+
+        foreach ($this->getJson('/app/channels/feeds/'.$created->id.'/products?problems=1')->json('rows') as $row) {
+            $rows[$row['sku']] = $row;
+        }
+
+        $this->assertSame(['pepita_missing_category'], $rows['ORPHAN']['reasons']);
+        $this->getJson('/app/channels/feeds/'.$created->id.'/products')->assertJsonPath('summary.problems', 1);
+    }
+
+    /**
+     * @return array<string, array{int, string}>
+     */
+    public static function vatRates(): array
+    {
+        return [
+            'whole' => [2700, '27'],
+            'half' => [550, '5.5'],
+            'two decimals' => [1825, '18.25'],
+            'five' => [500, '5'],
+            'small' => [5, '0.05'],
+            'zero' => [0, '0'],
+            'full' => [10000, '100'],
+        ];
+    }
+
+    #[DataProvider('vatRates')]
+    public function test_the_vat_percent_is_formatted_without_floating_point(int $basisPoints, string $expected): void
+    {
+        $this->assertSame($expected, FeedItemFactory::formatBasisPoints($basisPoints));
+    }
+
+    public function test_urls_lose_control_and_whitespace_characters_and_skus_are_encoded(): void
+    {
+        $this->assertSame('https://shop.example.com/p/ab', FeedText::url("https://shop.example.com/p/a \t\x07\u{200B}b\n"));
+
+        $this->pepitaProduct('SKU 1');
+        $created = $this->createFeed();
+        $product = $this->xml($created->url)->children(self::NAMESPACE)->Product;
+
+        $this->assertSame('https://shop.example.com/p/SKU%201', (string) $product->ProductUrl);
+        $this->assertSame('https://cdn.example.com/i/SKU%201.jpg', (string) $product->Photos->Photo->Url);
     }
 
     public function test_the_stock_feed_skips_products_created_after_the_last_full_fetch(): void
