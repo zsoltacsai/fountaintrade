@@ -1,1 +1,0 @@
-- Új `FeatureChangeGuard` szerződés (`FeatureChangeRefused`): egy modul megtagadhatja egy flag kikapcsolását (`set` false, `forget`, `purge`); a `ft:flag:disable` a kivétel üzenetével hibázik.

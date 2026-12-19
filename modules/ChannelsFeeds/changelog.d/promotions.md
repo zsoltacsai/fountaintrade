@@ -1,1 +1,0 @@
-- Akciós ár és érvényesség a feedekben: saját tábla (`channels_feed_promotions`), soronkénti szerkesztés a feed termékoldalán, Google `g:sale_price` (+ érvényességi idő), Meta `sale_price` oszlopok, Pepita `DiscountedPrice`.

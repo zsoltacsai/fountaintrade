@@ -1,1 +1,0 @@
-- Csatorna-áttekintő forrás (`FeedChannelStatusSource`), `FeedSelections::rowsFor`; a modul mostantól a `channels` modultól függ (szerződés-import).

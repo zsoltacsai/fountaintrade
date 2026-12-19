@@ -2,6 +2,11 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/ReceiptData/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog ReceiptData`.
 
+## 2.2.0
+
+- Éles hitelesítők böngészős felülete (csak a Tulajdonosnak, mentés NAV-ellenőrzés után), bérlőnkénti éles jóváhagyás (`receiptdata_production_approvals`), a `receipt-data.enyugta-production` flag és a jóváhagyás védelme éles nyitott beküldés mellett; az éles végpont a jóváhagyást is kéri.
+- A flag felhasználói hatókörű kikapcsolását az őr elutasítja (hu/en üzenet), és az éles eNyugta-döntés a flaget csak bérlői kontextusban értékeli, a felhasználói felülírás nem számít.
+
 ## 2.1.0
 
 - A modul minden csomagban elérhető; az éles NAV-beküldés változatlanul ki van (új teszt igazolja).

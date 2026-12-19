@@ -1,6 +1,6 @@
 {
     "name": "billing",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Tenant subscriptions to the platform: manual (comped) subscriptions that drive the Core Entitlements.",
     "requires": {
         "core": "^2.0"

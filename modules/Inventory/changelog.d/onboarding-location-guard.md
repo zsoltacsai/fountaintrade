@@ -1,1 +1,0 @@
-- Beállítás-varázsló: az első telephely lépés meglévő telephelynél nem hoz létre újat (422 a `code` mezőn).

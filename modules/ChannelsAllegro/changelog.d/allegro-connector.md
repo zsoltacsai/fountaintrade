@@ -1,1 +1,0 @@
-- M1: az Allegro csatlakozó (`allegro`): OAuth2 tokenfrissítés, `verify`, aktív ajánlatok listázása, készlet- és ár-parancsok (`FIXED`, `FIXED_PRICE`) tételenkénti eredménnyel, rendelés-lekérdezés (bruttó összeg, ismeretlen ÁFA-kulcs); csak az Allegro API-gazdára hív, kötelező `User-Agent`; termék-közzététel és webhook nincs; éles bekapcsolása tiltott (TD49–TD54).

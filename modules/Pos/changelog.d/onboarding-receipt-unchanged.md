@@ -1,1 +1,0 @@
-- Beállítás-varázsló: ha a blokk/nyugta választás nem változtat a beállításon, `pos.settings.reviewed` audit készül (`PosSettingsAudit::recordUnchanged()`), `pos.settings.updated` helyett.

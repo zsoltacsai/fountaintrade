@@ -2,6 +2,12 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Inventory/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Inventory`.
 
+## 2.4.0
+
+- Import: `stock_thresholds` célpont (minimum készlet; `Import\StockThresholdImportTarget`, `import.stock-thresholds` flag, alapból ki): cikkszám/vonalkód + telephely + minimum, a `LowStockMonitor::setThreshold()`-on át, visszavonható; a telephely-feloldás és a `default_location` opció közös osztályba (`Import\ImportLocations`) került, a `stock` célpont viselkedése változatlan; `inventory::import.targets.*` célpontnevek, hu/en.
+- Beállítás-varázsló: az első telephely lépés meglévő telephelynél nem hoz létre újat (422 a `code` mezőn).
+- Beállítás-varázsló lépés (`core.onboarding` mögött): az első telephely felvétele (`Onboarding\FirstLocationStep`); a telephely-létrehozás közös `Services\LocationCreator` szolgáltatásba került (a `LocationController::store` viselkedése változatlan).
+
 ## 2.3.0
 
 - Leltár: a számlálás cikkszám helyett vonalkóddal is rögzíthető; ha egy kód az egyik termék cikkszáma és másik termék vonalkódja, a számlálás érthető hibával elutasítva.

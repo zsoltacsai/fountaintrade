@@ -1,1 +1,0 @@
-- Termékek csatornánként: új oldal (`/app/channels/products`), `ProductChannelStatusSource` és `ProductChannelStatus` szerződés, a boltok állapotforrása; a feed-forrás a ChannelsFeeds-ben.

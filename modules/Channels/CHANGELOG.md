@@ -2,6 +2,12 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Channels/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Channels`.
 
+## 2.3.0
+
+- Termékek csatornánként: új oldal (`/app/channels/products`), `ProductChannelStatusSource` és `ProductChannelStatus` szerződés, a boltok állapotforrása; a feed-forrás a ChannelsFeeds-ben.
+- Szabály-alapú közzététel a boltban: kapcsolatonkénti kijelölés (minden / kijelölt, kategória-szabály, kivételek; `channels_publish_selections`), terméklista-oldal állapottal és „javítandó termékek" szűrővel, „Szinkron indítása" 100-as kötegekkel és folyamatjelzővel, lekapcsolás a bolti termék érintése nélkül, kapcsolatonként bekapcsolható automatikus közzététel (alapból ki).
+- M1: `Contracts\RequiresFeature` és a `channels.allegro` flag (alapból ki): a csatlakozó saját flaghez köthető; a kapcsolat létrehozása és a `ConnectorSessions::open` a flaget is kéri (a `null` flag nem kér semmit, a meglévő csatlakozók változatlanok).
+
 ## 2.2.0
 
 - M1 (magrész): általános tokenfrissítés: `Contracts\RefreshesCredentials` és `Services\CredentialRefresher`; a `ConnectorSessions::open` a lejárat előtti 5 percben, bérlő- és kapcsolat-explicit sorzár alatt, egy tranzakcióban cseréli a titkosított tokeneket; a meglévő csatlakozók változatlanok.

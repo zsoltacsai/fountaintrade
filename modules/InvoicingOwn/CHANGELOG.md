@@ -2,6 +2,11 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/InvoicingOwn/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog InvoicingOwn`.
 
+## 2.14.0
+
+- A nyitott beküldési sor csak a nem végleges állapotokat számolja (pending, submitting, awaiting_result, unknown, retry_later, halted); a végleges rejected nem blokkol.
+- Az `OpenTaxReports` szerződés megvalósítása (`EloquentOpenTaxReports`).
+
 ## 2.13.0
 
 - OI10: a `TaxReportProcessor` kezeli a `TaxReportNotSent` kivételt: `submit()` után `retry_later` a próbálkozás elhasználása nélkül (1 perc, 5 perc, 15 perc, majd óránként), `halted` vagy `rejected`; `recover()` közben a kivétel várakozás (15 perc, hibaszámlálás nélkül) vagy leállítás.
