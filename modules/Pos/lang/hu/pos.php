@@ -9,7 +9,6 @@ return [
     'sale_completed' => 'A(z) #:id eladás rögzítve.',
     'actions' => [
         'details' => 'Részletek / Visszárú',
-        'print_receipt' => 'Blokk',
         'back_to_pos' => 'Vissza a kasszához',
         'back_to_closings' => 'Vissza a napi zárásokhoz',
     ],
@@ -135,8 +134,6 @@ return [
         'effective' => 'Módosított végösszeg',
     ],
     'receipt' => [
-        'title' => 'Blokk #:id',
-        'print' => 'Blokk nyomtatása',
         'tax_number' => 'Adószám',
         'sale_number' => 'Bizonylat #',
         'date' => 'Dátum',
@@ -147,7 +144,6 @@ return [
         'gross' => 'Bruttó',
         'vat_summary' => 'ÁFA összesítő',
         'returns_notice' => 'Visszárúk és sztornók',
-        'qr_alt' => 'Blokk ellenőrző QR-kód',
         'verify_link' => 'Ellenőrző hivatkozás',
     ],
     'return_types' => [
@@ -184,14 +180,14 @@ return [
         'sale_sound_help' => 'Rövid hang szól, amikor az eladás rögzült.',
         'manual_line_approval' => 'Kézi tételhez jóváhagyás kell',
         'manual_line_approval_help' => 'Ha be van kapcsolva, kézi tételt csak jóváhagyási jogosultsággal rendelkező felhasználó rögzíthet.',
+        'use_receipt_name' => 'Nyugta felirat blokk helyett',
+        'use_receipt_name_help' => 'Bekapcsolva a vásárlás utáni bizonylat (online oldal, nyomtatás, e-mail) „nyugta” feliratot kap, kikapcsolva „blokk” feliratot. Csak a megnevezés változik: a bizonylat tartalmát, a sorszámozást és az adatszolgáltatást nem érinti, és a NAV felé semmit nem kapcsol be.',
         'save' => 'Mentés',
         'saved' => 'A kassza beállításai mentve.',
     ],
     'receipt_email' => [
         'label' => 'Vevő e-mail-címe',
         'placeholder' => 'vevo@example.com',
-        'submit' => 'Blokk küldése',
-        'sent' => 'A blokk e-mailben elküldve.',
     ],
     'devices' => [
         'nav' => 'Kasszaeszközök',

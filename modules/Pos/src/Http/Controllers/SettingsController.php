@@ -44,7 +44,7 @@ final readonly class SettingsController
     {
         Gate::authorize('pos.settings.manage');
 
-        /** @var array{sale_sound_enabled?: bool, manual_line_requires_approval?: bool} $validated */
+        /** @var array{sale_sound_enabled?: bool, manual_line_requires_approval?: bool, use_receipt_name?: bool} $validated */
         $validated = $request->validated();
         $soundAvailable = $this->features->active('pos.sale-sound');
         $changed = [];
@@ -55,6 +55,10 @@ final readonly class SettingsController
 
         if (array_key_exists('manual_line_requires_approval', $validated)) {
             $this->record($changed, PosSettings::MANUAL_LINE_REQUIRES_APPROVAL, (bool) $validated['manual_line_requires_approval']);
+        }
+
+        if (array_key_exists('use_receipt_name', $validated)) {
+            $this->record($changed, PosSettings::USE_RECEIPT_NAME, (bool) $validated['use_receipt_name']);
         }
 
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
@@ -92,7 +96,7 @@ final readonly class SettingsController
     }
 
     /**
-     * @return array{sale_sound_available: bool, sale_sound_enabled: bool, manual_line_requires_approval: bool}
+     * @return array{sale_sound_available: bool, sale_sound_enabled: bool, manual_line_requires_approval: bool, use_receipt_name: bool}
      */
     private function payload(): array
     {
@@ -102,6 +106,7 @@ final readonly class SettingsController
             'sale_sound_available' => $this->features->active('pos.sale-sound'),
             'sale_sound_enabled' => $all[PosSettings::SALE_SOUND],
             'manual_line_requires_approval' => $all[PosSettings::MANUAL_LINE_REQUIRES_APPROVAL],
+            'use_receipt_name' => $all[PosSettings::USE_RECEIPT_NAME],
         ];
     }
 }

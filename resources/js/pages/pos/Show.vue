@@ -79,6 +79,7 @@ const props = defineProps<{
     payment_methods: PaymentMethodOption[];
     canManageReturns: boolean;
     receiptEmailEnabled: boolean;
+    documentKind: 'slip' | 'receipt';
 }>();
 
 const { t, formatQuantity } = useI18n();
@@ -184,7 +185,7 @@ const submitStorno = (): void => {
                     class="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted"
                 >
                     <Printer class="size-4" />
-                    {{ t('pos::pos.actions.print_receipt') }}
+                    {{ t(`pos::document.${documentKind}.print_action`) }}
                 </Link>
             </div>
         </div>
@@ -252,7 +253,7 @@ const submitStorno = (): void => {
             </div>
             <Button type="submit" :disabled="emailForm.processing">
                 <Spinner v-if="emailForm.processing" />
-                {{ t('pos::pos.receipt_email.submit') }}
+                {{ t(`pos::document.${documentKind}.email_submit`) }}
             </Button>
         </PageSection>
 

@@ -6,7 +6,9 @@ namespace FountainTrade\Pos\Http\Controllers;
 
 use App\Models\User;
 use FountainTrade\Pos\Http\Requests\SendReceiptEmailRequest;
+use FountainTrade\Pos\Receipts\DocumentTerm;
 use FountainTrade\Pos\Receipts\ReceiptEmailer;
+use FountainTrade\Pos\Settings\PosSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -14,7 +16,7 @@ use Inertia\Inertia;
 
 final readonly class ReceiptEmailController
 {
-    public function __construct(private ReceiptEmailer $emailer) {}
+    public function __construct(private ReceiptEmailer $emailer, private PosSettings $settings) {}
 
     public function store(SendReceiptEmailRequest $request, int $sale): JsonResponse|RedirectResponse
     {
@@ -29,7 +31,7 @@ final readonly class ReceiptEmailController
             return response()->json(['queued' => true], 202);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('pos::pos.receipt_email.sent')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $this->settings->documentKind()->text(DocumentTerm::EmailSent)]);
 
         return redirect()->route('pos.sales.show', ['sale' => $sale]);
     }

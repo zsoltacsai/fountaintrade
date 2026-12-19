@@ -16,6 +16,7 @@ const props = defineProps<{
     sale_sound_available: boolean;
     sale_sound_enabled: boolean;
     manual_line_requires_approval: boolean;
+    use_receipt_name: boolean;
 }>();
 
 const { t } = useI18n();
@@ -23,6 +24,7 @@ const { t } = useI18n();
 const form = useForm({
     sale_sound_enabled: props.sale_sound_enabled,
     manual_line_requires_approval: props.manual_line_requires_approval,
+    use_receipt_name: props.use_receipt_name,
 });
 
 const submit = (): void => {
@@ -73,6 +75,26 @@ const submit = (): void => {
                     <InputError
                         :message="form.errors.manual_line_requires_approval"
                     />
+                </div>
+            </div>
+
+            <div class="flex items-start gap-3">
+                <Checkbox
+                    id="use_receipt_name"
+                    :model-value="form.use_receipt_name"
+                    data-test="pos-settings-use-receipt-name"
+                    @update:model-value="
+                        (value) => (form.use_receipt_name = value === true)
+                    "
+                />
+                <div class="grid gap-1">
+                    <Label for="use_receipt_name">
+                        {{ t('pos::pos.settings.use_receipt_name') }}
+                    </Label>
+                    <p class="text-sm text-muted-foreground">
+                        {{ t('pos::pos.settings.use_receipt_name_help') }}
+                    </p>
+                    <InputError :message="form.errors.use_receipt_name" />
                 </div>
             </div>
 

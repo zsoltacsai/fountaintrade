@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Settings;
 
 use FountainTrade\Pos\Models\PosSetting;
+use FountainTrade\Pos\Receipts\DocumentKind;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 final readonly class PosSettings
@@ -13,12 +14,14 @@ final readonly class PosSettings
 
     public const string MANUAL_LINE_REQUIRES_APPROVAL = 'pos.manual_line.requires_approval';
 
+    public const string USE_RECEIPT_NAME = 'pos.receipt.use_receipt_name';
+
     /**
      * @return list<string>
      */
     public static function keys(): array
     {
-        return [self::SALE_SOUND, self::MANUAL_LINE_REQUIRES_APPROVAL];
+        return [self::SALE_SOUND, self::MANUAL_LINE_REQUIRES_APPROVAL, self::USE_RECEIPT_NAME];
     }
 
     public function enabled(string $key): bool
@@ -30,6 +33,11 @@ final readonly class PosSettings
         $value = PosSetting::query()->where('key', $key)->value('value');
 
         return $value === '1';
+    }
+
+    public function documentKind(): DocumentKind
+    {
+        return $this->enabled(self::USE_RECEIPT_NAME) ? DocumentKind::Receipt : DocumentKind::Slip;
     }
 
     public function set(string $key, bool $value): bool

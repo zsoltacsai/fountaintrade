@@ -14,6 +14,7 @@ use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Pos\Contracts\SaleReturnData;
 use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Models\SaleReturn;
+use FountainTrade\Pos\Settings\PosSettings;
 
 final readonly class ReceiptService
 {
@@ -21,6 +22,7 @@ final readonly class ReceiptService
         private TenantDirectory $tenants,
         private ManagesTenantContext $tenantContext,
         private LocationDirectory $locations,
+        private PosSettings $settings,
     ) {}
 
     public function forSale(int $saleId): ?ReceiptData
@@ -127,6 +129,7 @@ final readonly class ReceiptService
             returnedNetTotal: $returnedNet,
             returnedVatTotal: $returnedVat,
             returnedGrossTotal: $returnedGross,
+            documentKind: $this->settings->documentKind(),
         );
     }
 

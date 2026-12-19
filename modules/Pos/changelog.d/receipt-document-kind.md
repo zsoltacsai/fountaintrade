@@ -1,0 +1,1 @@
+- Nyugta/blokk felirat: a Beállításokban bérlőnként kapcsolható `use_receipt_name` (alapból kikapcsolt = „blokk”); bekapcsolva a bizonylat oldal (belső és nyilvános), az eladás oldalak gombjai és az e-mail „nyugta” feliratot kapnak. Csak megnevezés, a tartalom, a sorszám és a NAV-adatszolgáltatás változatlan.

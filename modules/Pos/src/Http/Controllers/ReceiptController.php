@@ -61,6 +61,7 @@ final readonly class ReceiptController
         return Inertia::render('pos/Receipt', [
             'receipt' => $payload,
             'isPublic' => $isPublic,
+            'documentKind' => $receipt->documentKind->value,
         ]);
     }
 
@@ -96,6 +97,7 @@ final readonly class ReceiptController
             'paid_total_formatted' => $money($sale->paidTotal),
             'change_total_formatted' => $money($sale->changeTotal),
             'note' => $sale->note,
+            'document_kind' => $receipt->documentKind->value,
             'receipt_token' => $receipt->receiptToken,
             'receipt_url' => $receipt->receiptUrl,
             'qr_data_uri' => $receipt->qrDataUri,

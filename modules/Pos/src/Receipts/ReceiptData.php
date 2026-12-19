@@ -27,5 +27,6 @@ final readonly class ReceiptData
         public int $returnedNetTotal,
         public int $returnedVatTotal,
         public int $returnedGrossTotal,
+        public DocumentKind $documentKind,
     ) {}
 }

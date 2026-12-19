@@ -17,6 +17,7 @@ final class UpdatePosSettingsRequest extends FormRequest
         return [
             'sale_sound_enabled' => ['sometimes', 'boolean'],
             'manual_line_requires_approval' => ['sometimes', 'boolean'],
+            'use_receipt_name' => ['sometimes', 'boolean'],
         ];
     }
 }

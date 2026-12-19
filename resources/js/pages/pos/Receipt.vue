@@ -71,6 +71,7 @@ type Receipt = {
 defineProps<{
     receipt: Receipt;
     isPublic: boolean;
+    documentKind: 'slip' | 'receipt';
 }>();
 
 const { t, formatQuantity } = useI18n();
@@ -83,7 +84,7 @@ const printPage = (): void => {
 <template>
     <Head
         :title="
-            t('pos::pos.receipt.title', {
+            t(`pos::document.${documentKind}.title`, {
                 id: receipt.receipt_number ?? receipt.sale_id,
             })
         "
@@ -102,7 +103,7 @@ const printPage = (): void => {
             </Link>
             <Button type="button" size="sm" @click="printPage">
                 <Printer class="size-4" />
-                {{ t('pos::pos.receipt.print') }}
+                {{ t(`pos::document.${documentKind}.print`) }}
             </Button>
         </div>
 
@@ -277,7 +278,7 @@ const printPage = (): void => {
             >
                 <img
                     :src="receipt.qr_data_uri"
-                    :alt="t('pos::pos.receipt.qr_alt')"
+                    :alt="t(`pos::document.${documentKind}.qr_alt`)"
                     class="size-36 bg-white p-1"
                 />
                 <div class="text-[11px] text-muted-foreground print:text-black">

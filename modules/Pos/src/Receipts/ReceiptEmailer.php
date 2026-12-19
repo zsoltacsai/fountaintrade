@@ -75,6 +75,7 @@ final readonly class ReceiptEmailer
                 'rounding' => $sale->roundingTotal === 0 ? null : $money($sale->roundingTotal),
             ],
             receiptUrl: $receipt->receiptUrl,
+            documentKind: $receipt->documentKind,
         )->afterCommit());
 
         $this->audit->record(new AuditEntry(

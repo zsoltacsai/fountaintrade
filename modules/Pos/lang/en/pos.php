@@ -9,7 +9,6 @@ return [
     'sale_completed' => 'Sale #:id completed.',
     'actions' => [
         'details' => 'Details / Return',
-        'print_receipt' => 'Receipt',
         'back_to_pos' => 'Back to POS',
         'back_to_closings' => 'Back to daily closings',
     ],
@@ -135,8 +134,6 @@ return [
         'effective' => 'Effective total',
     ],
     'receipt' => [
-        'title' => 'Receipt #:id',
-        'print' => 'Print receipt',
         'tax_number' => 'Tax number',
         'sale_number' => 'Sale #',
         'date' => 'Date',
@@ -147,7 +144,6 @@ return [
         'gross' => 'Gross',
         'vat_summary' => 'VAT summary',
         'returns_notice' => 'Returns & stornos',
-        'qr_alt' => 'Receipt verification QR code',
         'verify_link' => 'Verification link',
     ],
     'return_types' => [
@@ -184,14 +180,14 @@ return [
         'sale_sound_help' => 'A short sound plays when the sale has been recorded.',
         'manual_line_approval' => 'Manual lines need approval',
         'manual_line_approval_help' => 'When on, only users with the approval permission can record a manual line.',
+        'use_receipt_name' => 'Use the Hungarian “nyugta” label instead of “blokk”',
+        'use_receipt_name_help' => 'When on, the after-sale document (online page, print, e-mail) is called “nyugta”; when off, “blokk”. In English both read “receipt”. Only the name changes: the document content, numbering and tax reporting stay as they are, and nothing is switched on towards the tax authority.',
         'save' => 'Save',
         'saved' => 'POS settings saved.',
     ],
     'receipt_email' => [
         'label' => 'Customer e-mail address',
         'placeholder' => 'customer@example.com',
-        'submit' => 'Send receipt',
-        'sent' => 'The receipt was sent by e-mail.',
     ],
     'devices' => [
         'nav' => 'POS devices',

@@ -131,6 +131,7 @@ final readonly class SaleController
             'customerSearchEnabled' => $customerSearchEnabled,
             'saleSoundEnabled' => $this->features->active('pos.sale-sound') && $this->settings->enabled(PosSettings::SALE_SOUND),
             'canManageSettings' => Gate::allows('pos.settings.manage'),
+            'documentKind' => $this->settings->documentKind()->value,
         ]);
     }
 
@@ -171,6 +172,7 @@ final readonly class SaleController
             ...$payload,
             'canManageReturns' => Gate::allows('pos.returns.manage'),
             'receiptEmailEnabled' => $this->features->active(ReceiptEmailer::FLAG),
+            'documentKind' => $this->settings->documentKind()->value,
         ]);
     }
 
