@@ -17,6 +17,7 @@ return [
         'inventory' => 'Készlet',
         'import' => 'Import',
         'billing' => 'Előfizetés',
+        'ai' => 'AI-asszisztens',
     ],
     'labels' => [
         'core' => [
@@ -164,6 +165,23 @@ return [
             'stock' => [
                 'view' => 'Készletszintek és készletmozgások megtekintése',
                 'manage' => 'Készletmozgás és korrekció rögzítése',
+            ],
+        ],
+        'ai' => [
+            'assistant' => [
+                'use' => 'A beépített AI-asszisztens használata',
+            ],
+            'tokens' => [
+                'manage' => 'Saját hozzáférési tokenek létrehozása és visszavonása',
+            ],
+            'actions' => [
+                'approve' => 'Az asszisztens által javasolt műveletek jóváhagyása vagy elutasítása',
+            ],
+            'usage' => [
+                'view' => 'Az AI használatának, költségének és az eszközhívás-naplónak a megtekintése',
+            ],
+            'settings' => [
+                'manage' => 'Az engedélyezett hatókörök és eszközök beállítása, más tagok tokenjeinek visszavonása',
             ],
         ],
         'billing' => [

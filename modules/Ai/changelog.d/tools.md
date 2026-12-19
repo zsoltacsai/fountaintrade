@@ -1,0 +1,1 @@
+- C21: az `ai` modul váza és a közös eszköz-réteg: `ToolRegistry`, `ToolRunner` (megbízó, flag, csomag, hatókör, jogosultság és sémaellenőrzés, kimenetszűrés és sorkorlát), első olvasó eszközök (`search_products`, `get_product`, `get_stock_levels`, `list_low_stock`, `sales_summary`); az `ai.tools` flag mögött, alapból KI. MCP, modellhívás, felület és írás nincs benne.
