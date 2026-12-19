@@ -57,6 +57,10 @@
         "billing.addon-checkout": {
             "description": "Purchase add-ons together with the plan at checkout. The add-ons are charged in the one subscription price and enabled on activation.",
             "since": "2.0.0"
+        },
+        "billing.price-change": {
+            "description": "Notify paying workspaces about a price increase at least 30 days ahead and reprice their subscription at the provider from the next billing cycle.",
+            "since": "2.0.0"
         }
     },
     "providers": [

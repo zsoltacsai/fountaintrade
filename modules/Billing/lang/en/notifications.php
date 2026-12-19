@@ -47,4 +47,11 @@ return [
         'title' => 'Payment received',
         'body' => 'Thank you, the subscription is active again.',
     ],
+    'price_change' => [
+        'title' => 'Price change from :date',
+        'body' => 'The price of your :plan plan changes from :old to :new from :date, starting with the billing period that begins then. Until then nothing changes. If you do not want to continue at the new price, you can cancel your subscription free of charge at any time before :date under Billing.',
+    ],
+    'mail' => [
+        'action' => 'Open billing',
+    ],
 ];

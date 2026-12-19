@@ -6,6 +6,7 @@ namespace FountainTrade\Billing\Http\Controllers;
 
 use FountainTrade\Billing\Contracts\SubscriptionData;
 use FountainTrade\Billing\Contracts\SubscriptionSummary;
+use FountainTrade\Billing\PriceChange\PriceChangeOverview;
 use FountainTrade\Billing\Subscriptions\SubscriptionChanges;
 use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
@@ -23,6 +24,7 @@ final readonly class SubscriptionOverviewController
         private PlanRepository $plans,
         private FeatureFlags $features,
         private SubscriptionChanges $changes,
+        private PriceChangeOverview $priceChanges,
     ) {}
 
     public function __invoke(Request $request): Response
@@ -43,6 +45,7 @@ final readonly class SubscriptionOverviewController
                 'can_cancel' => $manages && $changes['can_cancel'],
                 'can_withdraw' => $manages && $changes['can_withdraw'],
             ],
+            'price_change' => $this->priceChanges->pending($tenantId, app()->getLocale()),
             'can_change_plan' => $manages && $changes['can_change'] && $this->features->active('billing.checkout'),
             'can_portal' => $manages && $changes['can_portal'] && $this->features->active('billing.checkout'),
             'invoices_enabled' => $this->features->active('billing.platform-invoicing'),

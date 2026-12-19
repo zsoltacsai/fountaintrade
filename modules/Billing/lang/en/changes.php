@@ -12,6 +12,10 @@ return [
         'notice' => 'Upgrades take effect immediately, and the payment provider charges the prorated difference for the rest of the current period right away. Switching to a lower plan is not available yet.',
         'submit' => 'Switch to this plan',
     ],
+    'price_change' => [
+        'title' => 'Price change from :date',
+        'description' => 'The price of your plan changes from :old to :new from :date, starting with the billing period that begins then. Until then nothing changes. You can cancel free of charge at any time before that date.',
+    ],
     'cancellation' => [
         'start' => 'Cancel subscription',
         'confirm' => 'Your subscription stays active until the end of the paid period, then your workspace becomes read-only. Nothing is refunded automatically. You can withdraw the cancellation until then.',

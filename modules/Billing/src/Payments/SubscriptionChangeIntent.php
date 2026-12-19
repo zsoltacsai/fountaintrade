@@ -14,5 +14,6 @@ final readonly class SubscriptionChangeIntent
         public string $currency,
         public int $amountMinor,
         public string $operationKey,
+        public bool $prorate = true,
     ) {}
 }

@@ -47,4 +47,11 @@ return [
         'title' => 'Megérkezett a fizetés',
         'body' => 'Köszönjük, az előfizetés ismét aktív.',
     ],
+    'price_change' => [
+        'title' => 'Árváltozás :date naptól',
+        'body' => 'A(z) :plan csomag ára :date naptól :old helyett :new lesz, az akkor kezdődő számlázási időszaktól. Addig semmi nem változik. Ha nem kívánod az új áron folytatni, az előfizetést :date előtt bármikor, díjmentesen lemondhatod a Számlázás oldalon.',
+    ],
+    'mail' => [
+        'action' => 'Számlázás megnyitása',
+    ],
 ];

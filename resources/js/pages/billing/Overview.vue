@@ -37,6 +37,11 @@ const props = defineProps<{
     can_change_plan: boolean;
     can_portal: boolean;
     checkout_return: boolean;
+    price_change: {
+        old: string;
+        new: string;
+        effective_at: string;
+    } | null;
     cancellation: {
         scheduled: boolean;
         effective_at: string | null;
@@ -181,6 +186,29 @@ const planName = computed(() =>
             </p>
             <p class="mt-1 text-muted-foreground">
                 {{ t('billing::checkout.return_description') }}
+            </p>
+        </PageSection>
+
+        <PageSection
+            v-if="price_change"
+            class="flex flex-col gap-2 text-sm"
+            role="status"
+        >
+            <p class="font-medium">
+                {{
+                    t('billing::changes.price_change.title', {
+                        date: formatDate(price_change.effective_at),
+                    })
+                }}
+            </p>
+            <p class="text-muted-foreground">
+                {{
+                    t('billing::changes.price_change.description', {
+                        old: price_change.old,
+                        new: price_change.new,
+                        date: formatDate(price_change.effective_at),
+                    })
+                }}
             </p>
         </PageSection>
 

@@ -150,6 +150,19 @@ A `StripePaymentProvider` (`billing.payment_provider=stripe`) a `PaymentProvider
 - **Nincs benne (S3b):** kiegészítő felvétele vagy levétele aktív előfizetésen (új állapotgép-átmenet, arányosítás, a metadata frissítése), mennyiség (egy kiegészítő egy darab), a kiegészítők külön szolgáltatói tételként és számlasorként. A kiegészítő lemondása ma csak az előfizetés lemondásával történik.
 - **Kipróbálva:** csak Fake adapterrel és mockolt HTTP-vel (`AddonCheckoutTest`, CI). Valódi Stripe-fiókon nem (S4): a metadata kiolvasása, a termékneves összevont tétel és a csomagváltás kiegészítővel ellenőrzendő.
 
+## Árváltozás értesítése és újraárazás (S2, D20/D21, 2026-12-19)
+
+- **Flag:** `billing.price-change` (platform, alapból ki). Kikapcsolva az ütemező és a futtató parancs semmit nem tesz (`InvalidPriceChange::DISABLED`), a tenant-áttekintés nem mutat értesítést. Az első éles áremelés előtt kötelező, a pilotban nem kell.
+- **Ütemezés:** `ft:billing:price-change:schedule <verzió> --reason= [--dry-run]` (kézi, a Tulajdonos indítja, miután az új árverziót aktiválták). A verziónak az aktív árverziónak kell lennie (`not_active`). Minden fizetős, aktív, szolgáltatóhoz kötött előfizetésre kiszámolja az új árat az új verzió árlistájából (csomag + a szolgáltatótól visszaolvasott kiegészítők, a szolgáltatónál kiszámlázott ciklus és pénznem), és csak **emelés** esetén (`új > a szolgáltatónál jelenlegi összeg`) rögzít egy `billing_price_change_notices` sort. Kihagyja és számlálja: `already_scheduled`, `price_locked` (aktív árzár a csomagra), `provider_unlinked`, `provider_unavailable`, `cancellation_pending` (lemondás ütemezve), `provider_incomplete`, `plan_mismatch`, `price_unavailable`, `not_increase`. Az ismételt futtatás idempotens (egyedi `(subscription_id, price_version)`).
+- **Hatályba lépés:** a szolgáltatói időszakhatár (`current_period_end`), ha az az értesítéstől számított 30 napnál nincs közelebb, különben a következő ciklushatár (havi: +1 hónap, éves: +1 év, a 30. napot elérve). Az új összeg a rekordban rögzül; **a csomagváltás a szolgáltatónál addig nem történik meg**, az ügyfél a hatályba lépésig a régi áron fizet.
+- **Értesítés:** a Tulajdonosoknak (`TenantOwners`; külön számlázási kapcsolattartó még nincs) adatbázis- és **e-mail**-csatornán (`BillingNotice` `price_change`, Resend a `MAIL_MAILER=resend` mellett), a régi és az új áron, a hatályba lépés napján és a díjmentes lemondás jelzésével; idempotens (`billing_notice_logs`). A tenant-áttekintés (`/app/billing`) is mutatja (`price_change` prop).
+- **Díjmentes lemondás:** az értesítéstől a hatályba lépésig a meglévő lemondás (az időszak végéig) bármikor elérhető; a lemondás ütemezése megállítja az újraárazást (`cancellation_pending`).
+- **Újraárazás:** `ft:billing:price-change:run` (óránként ütemezve, a flag mögött). A hatályba lépés előtt 12 órával (`LEAD_HOURS`) a szolgáltatónál **arányosítás nélkül** (`proration_behavior=none`, nincs azonnali számla; a `SubscriptionChangeIntent::prorate = false`) cseréli az előfizetés tételét az új összegre; a művelet kulcsa `billing:price-change:<notice id>`, a szolgáltatói oldali `alreadyApplied` ellenőrzés miatt újrafuttatható. Alkalmazás előtt újraellenőriz: aktív fizetős előfizetés (lejárt fizetésnél halasztás), a csomag, a ciklus és a kiegészítők változatlanok (egyébként `subscription_changed`: a csomagváltás már az aktív, új áron árazott), nincs árzár, nincs lemondás, a szolgáltatói összeg a régi (vagy már az új). Szolgáltatói hiba: legfeljebb 5 próbálkozás (`attempts`), utána `failed` (audit `billing.price_change.failed`, hibanapló).
+- **Audit:** `billing.price_change.scheduled` / `.notified` / `.applied` / `.skipped` / `.failed`.
+- **Nincs benne:** árcsökkentés a meglévő előfizetéseken (ma nem érvényesül automatikusan), az árzár lejáratakor a szolgáltatónál lévő összeg átállítása, külön számlázási kapcsolattartó e-mail-címe, az értesítés több nyelven a címzett nyelvén.
+- **Tulajdonosi előfeltételek (nem kód):** az ÁSZF árváltoztatási záradéka, a Resend feladó-domain DNS (SPF/DKIM/DMARC) és az éles Resend-kulcs ([`docs/operations/email.md`](../../operations/email.md)).
+- **Kipróbálva:** csak Fake adapterrel és mockolt HTTP-vel (`PriceChangeTest`, `StripePaymentProviderTest`, CI). Valódi Stripe-fiókon nem (S4): az `proration_behavior=none` csere a megvalósításban a következő számlán az új összeget adja-e.
+
 ## B11 (2026-12-13): árgarancia és ajánlói program (előkészítés, flag mögött)
 
 - **Mi van benne:** három új tábla (expand, a meglévők változatlanok): `billing_price_locks` (bérlői, egy bérlőre egy sor: `price_version`, `currency`, `locked_until`, `source` = `early_customer` / `admin`, feloldás ideje és oka), `billing_referral_links` (bérlőnként egy kisbetűs, 12 karakteres kód), `billing_referrals` (egy ajánlott bérlőhöz egy sor: `attributed` → `qualified` / `review` / `rejected`, jutalom-állapot `none` / `pending`). `PriceLockManager` (zár kiadása és feloldása, érvényesség), `TenantPriceQuoter` (a bérlőnek szóló ajánlat a zárolt árverzióból, ha a zár él és a deviza egyezik; különben az aktív verzióból), `ReferralProgram` (link, hozzárendelés, minősítés). Az ajánlat-számítást a Csomagok oldal kártyái és `quote` végpontja, a Checkout-indítás és a csomagváltás (`SubscriptionChanges`) is a `TenantPriceQuoter`-en át végzi. A zár (D22) **csak a fizetett csomag árára** vonatkozik: a zárolt árverzióból csak a zár csomagjának sora jön, a kiegészítők és minden más csomag az aktuális árjegyzékből.
@@ -255,6 +268,7 @@ A mátrix: [`docs/permissions.md`](../../permissions.md) `## billing`; a HTTP-te
 - `billing.price-activation`: a piszkozat árverzió aktiválása és elvetése a platform adminban; alapból ki. Az aktiválás az új Checkoutok és ajánlatok árát váltja, bekapcsolása és használata tulajdonosi jóváhagyáshoz kötött.
 - `billing.referrals`: az ajánlói link, a hozzárendelés és a minősítés (B11); a jutalom csak `pending`-ként rögzül; alapból ki, bekapcsolása előtt tulajdonosi és jogi jóváhagyás kell.
 - `billing.addon-checkout`: kiegészítők vásárlása a csomaggal együtt a Checkoutban (S3); alapból ki, az éles Stripe-on csak a teszt-módos végpróba (S4) után kapcsolható.
+- `billing.price-change`: az árváltozás értesítése (30 nap, e-mail) és a meglévő előfizetések újraárazása a következő ciklustól (S2, D20/D21); alapból ki, az első éles áremelés előtt kötelező.
 
 ## Táblák (előtag: `billing_`)
 
@@ -262,6 +276,8 @@ A mátrix: [`docs/permissions.md`](../../permissions.md) `## billing`; a HTTP-te
 |---|---|---|
 | `billing_subscriptions` | igen | `tenant_id` (egyedi, `restrictOnDelete`), `public_id` (egyedi ULID), `status`, `billing_mode`, `plan_slug`, `comped_until`, `canceled_at`; index `(status, comped_until)` |
 | `billing_subscription_events` | igen | hozzáfűzős: `subscription_id`, `tenant_id` (mindkettő `restrictOnDelete`), `event`, `from_status`, `to_status`, `billing_mode`, `plan_slug`, `source`, `note`, `occurred_at`; index `(subscription_id, occurred_at)`, `(tenant_id, occurred_at)` |
+
+S2 tábla: `billing_price_change_notices` (bérlői, `restrictOnDelete`, a `BillingDataPurger` törli; egyedi `(subscription_id, price_version)`; állapot `pending`/`notified`/`applied`/`skipped`/`failed`; új tábla, expand).
 
 B11 táblák: `billing_price_locks`, `billing_referral_links`, `billing_referrals` (lásd a B11 szakaszt; új táblák, expand).
 

@@ -12,6 +12,10 @@ return [
         'notice' => 'A magasabb csomagra váltás azonnal életbe lép; a folyó időszak hátralévő részének különbözetét a fizetési szolgáltató azonnal terheli. Az alacsonyabb csomagra váltás még nem érhető el.',
         'submit' => 'Váltás erre a csomagra',
     ],
+    'price_change' => [
+        'title' => 'Árváltozás :date naptól',
+        'description' => 'A csomagod ára :date naptól :old helyett :new lesz, az akkor kezdődő számlázási időszaktól. Addig semmi nem változik. Ezen időpont előtt bármikor, díjmentesen lemondhatod az előfizetést.',
+    ],
     'cancellation' => [
         'start' => 'Előfizetés lemondása',
         'confirm' => 'Az előfizetésed a kifizetett időszak végéig aktív marad, utána a munkaterületed csak olvasható lesz. Automatikus visszatérítés nincs. Addig visszavonhatod a lemondást.',

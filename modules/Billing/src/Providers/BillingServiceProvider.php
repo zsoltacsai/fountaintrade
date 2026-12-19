@@ -13,6 +13,8 @@ use FountainTrade\Billing\Console\ReleasePriceLock;
 use FountainTrade\Billing\Console\ReviewReferrals;
 use FountainTrade\Billing\Console\RunLifecycle;
 use FountainTrade\Billing\Console\RunPayments;
+use FountainTrade\Billing\Console\RunPriceChange;
+use FountainTrade\Billing\Console\SchedulePriceChange;
 use FountainTrade\Billing\Console\SeedPriceList;
 use FountainTrade\Billing\Console\SetGuaranteeWindow;
 use FountainTrade\Billing\Console\SweepWebhooks;
@@ -31,6 +33,7 @@ use FountainTrade\Billing\Listeners\RecordBillingAudit;
 use FountainTrade\Billing\Listeners\SendLifecycleNotice;
 use FountainTrade\Billing\Listeners\StartTrialOnTenantCreated;
 use FountainTrade\Billing\Payments\FakePaymentProvider;
+use FountainTrade\Billing\PriceChange\PriceChangeFlag;
 use FountainTrade\Billing\Prices\EloquentPublicPriceCatalog;
 use FountainTrade\Billing\Privacy\BillingTenantData;
 use FountainTrade\Billing\Subscriptions\EloquentSubscriptionSummary;
@@ -113,6 +116,13 @@ final class BillingServiceProvider extends ServiceProvider
                 ->when(static fn (): bool => app(FeatureFlags::class)->active(RunPayments::FLAG, FeatureContext::platform()));
         });
 
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            $schedule->command(RunPriceChange::NAME)
+                ->hourly()
+                ->withoutOverlapping()
+                ->when(static fn (): bool => app(PriceChangeFlag::class)->enabled());
+        });
+
         RateLimiter::for('billing-webhooks', static fn (Request $request): Limit => Limit::perMinute(600)->by('ip:'.$request->ip()));
 
         RateLimiter::for('billing-checkout', static fn (Request $request): array => [
@@ -126,7 +136,7 @@ final class BillingServiceProvider extends ServiceProvider
         ]);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SeedPriceList::class, RunLifecycle::class, RunPayments::class, SweepWebhooks::class, CheckBillingConfiguration::class, ExportInvoices::class, RedispatchInvoices::class, GrantPriceLock::class, ReleasePriceLock::class, ReviewReferrals::class, CreditReferralReward::class, SetGuaranteeWindow::class]);
+            $this->commands([SeedPriceList::class, RunLifecycle::class, RunPayments::class, SweepWebhooks::class, CheckBillingConfiguration::class, ExportInvoices::class, RedispatchInvoices::class, GrantPriceLock::class, ReleasePriceLock::class, ReviewReferrals::class, CreditReferralReward::class, SetGuaranteeWindow::class, SchedulePriceChange::class, RunPriceChange::class]);
         }
     }
 
