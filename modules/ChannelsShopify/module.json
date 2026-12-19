@@ -1,0 +1,17 @@
+{
+    "name": "channels-shopify",
+    "version": "2.1.0",
+    "description": "Shopify connector engine for the Channels module: Admin GraphQL client, store verification, catalogue reading, stock and price commands and draft product publishing.",
+    "requires": {
+        "core": "^2.0",
+        "channels": "^2.0"
+    },
+    "provides": [
+        "channel-connector"
+    ],
+    "permissions": [],
+    "plans": [],
+    "providers": [
+        "FountainTrade\\ChannelsShopify\\Providers\\ChannelsShopifyServiceProvider"
+    ]
+}

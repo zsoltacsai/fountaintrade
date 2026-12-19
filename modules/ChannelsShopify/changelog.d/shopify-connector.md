@@ -1,0 +1,1 @@
+- Shopify csatlakozó (`shopify`): Admin GraphQL kliens a célcím-védelmen át, `verify()`, terméklista (változatonként), készlet- és ár-írás tételenkénti eredménnyel, termék-vázlat (`DRAFT`) létrehozása és frissítése `upsertProducts`-szal; alapból kikapcsolt (`channels.shopify`), hamis-válaszos teszt, valódi bolt nélkül.
