@@ -36,6 +36,8 @@ export type VatRate = {
     name_en: string;
 };
 
+export type DocumentKind = 'slip' | 'receipt';
+
 export type CatalogSettings = {
     currency: { code: string; fraction_digits: number };
     vat_rates: VatRate[];
@@ -44,6 +46,7 @@ export type CatalogSettings = {
     customer_display: boolean;
     receipt_email: boolean;
     mobile_count: boolean;
+    document_kind?: DocumentKind;
 };
 
 export type CatalogCursor = {
@@ -64,6 +67,7 @@ export type CatalogPage = {
         customer_display?: boolean;
         receipt_email?: boolean;
         mobile_count?: boolean;
+        document_kind?: DocumentKind;
     };
     server_time: string;
 };

@@ -1,0 +1,7 @@
+### 2026-12-19, Onboarding, POS: nyugta/blokk felirat az offline kasszán (A2 szelet)
+- Készült: a terminál-katalógus `settings.document_kind` (`slip`/`receipt`) a `PosSettings::documentKind()` értékéből; a terminál a katalógus-szinkronnal az eszköz `settings` metaadatába menti (alapérték és régi eszköz-adat: `slip`), a `documentKindOf()` adja a kulcsot; a bizonylat-nézet (QR-felirat és súgó), az e-mail mező címkéje, a legutóbbi bizonylatok (cím, „blokkhoz/nyugtához”, gomb) és a visszárú címe `pos::terminal.document.{slip,receipt}.*` változatot használ (hu: blokk/nyugta; en mindkettő „receipt”); a régi kulcsok kikerültek.
+- Eltérés: a vevőkijelző QR-felirata („Digitális blokk”) külön alkalmazás, amely nem kapja meg a beállítást, ezért a magyar szöveg semleges lett („Digitális bizonylat”); ez a kikapcsolt alapértéknél is látható változás, angolul nem.
+- Nem változott: az ütközés-okok szövegei és a „Blokkszám-hézag” jelzés (belső, vezetői üzenetek), a súgó és a zárás-táblák.
+- Kipróbálva: `php -l`, Pint a módosult PHP fájlokon, `oxfmt` ellenőrzés a Vue/TS fájlokon. A PHPUnit (új: `TerminalCatalogApiTest` két esete), a vitest (új: `documentKind.test.ts`, kiegészített `sync.test.ts`), a `vue-tsc`, a `vp check` és az `ft:i18n:check` helyben nem futott, a CI a mérvadó.
+- Nincs kipróbálva: valódi offline eszköz, a szolgáltatás-worker gyorsítótára a beállítás váltása után; a beállítás-változás az eszközön a következő katalógus-szinkronnál lép érvénybe.
+- Következő: B1 szelet (varázsló váz, Core `OnboardingStep` szerződés).

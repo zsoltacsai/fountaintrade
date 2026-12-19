@@ -1,0 +1,2 @@
+### 2026-12-19, Onboarding, POS: nyugta/blokk felirat az offline kasszán (A2)
+- Rendszerszintű bejegyzés: [`docs/handoff/entries/2026-12-19-receipt-document-kind-terminal.md`](../../../handoff/entries/2026-12-19-receipt-document-kind-terminal.md). Módosult: `TerminalCatalog` (`settings.document_kind`), a terminál `types.ts`/`sync.ts`, új `documentKind.ts`, a ReceiptView, SaleScreen és DocumentsPanel, `lang/{hu,en}/terminal.php` (`document.{slip,receipt}`); részletek: `details.md` „Kassza beállítások”.

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { canSell } from './clock';
+import { documentKindOf } from './documentKind';
 import { vatRateFor } from './documents';
 import { formatMoney, t } from './i18n';
 import { lineAmounts, parseMajor } from './money';
@@ -17,6 +18,7 @@ const prices = ref<Record<number, string>>({});
 const unknownProduct = ref(false);
 
 const settings = computed(() => state.settings);
+const kind = computed(() => documentKindOf(settings.value));
 const results = computed(() => terminal.search(term.value));
 const sellable = computed(() => canSell(lock.value));
 
@@ -216,7 +218,7 @@ function submitSearch(): void {
 
             <div v-if="settings?.receipt_email" class="flex flex-col gap-1">
                 <label class="text-sm font-medium" for="receipt-email">{{
-                    t('pos::terminal.sale.receipt_email')
+                    t(`pos::terminal.document.${kind}.email_label`)
                 }}</label>
                 <Input
                     id="receipt-email"
