@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace FountainTrade\ChannelsFeeds\Services;
 
-use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use FountainTrade\Catalog\Contracts\CatalogUnavailable;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
-use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\ChannelsFeeds\Models\FeedProfile;
-use FountainTrade\Inventory\Contracts\StockLevelReader;
 use XMLWriter;
 
 final readonly class GoogleMerchantWriter
@@ -23,7 +20,7 @@ final readonly class GoogleMerchantWriter
 
     public function __construct(
         private ProductCatalog $catalog,
-        private StockLevelReader $stock,
+        private FeedStockLookup $stock,
         private FeedItemFactory $items,
     ) {}
 
@@ -50,7 +47,7 @@ final readonly class GoogleMerchantWriter
         try {
             for ($page = 0; $page < self::MAX_PAGES; $page++) {
                 $products = $this->catalog->changedSince($since, $afterId, self::PAGE);
-                $levels = $this->levels($products);
+                $levels = $this->stock->inStock($products);
 
                 foreach ($products as $product) {
                     if (! $rule->allows($product)) {
@@ -81,25 +78,6 @@ final readonly class GoogleMerchantWriter
         $xml->endElement();
         $xml->endDocument();
         echo $xml->flush(true);
-    }
-
-    /**
-     * @param  list<ProductData>  $products
-     * @return array<int, bool>
-     */
-    private function levels(array $products): array
-    {
-        if ($products === []) {
-            return [];
-        }
-
-        $totals = [];
-
-        foreach ($this->stock->levelsFor(array_map(static fn (ProductData $product): int => $product->id, $products)) as $level) {
-            $totals[$level->productId] = ($totals[$level->productId] ?? BigDecimal::zero())->plus(BigDecimal::of($level->quantity));
-        }
-
-        return array_map(static fn (BigDecimal $total): bool => $total->isPositive(), $totals);
     }
 
     private function writeItem(XMLWriter $xml, FeedItem $item): void

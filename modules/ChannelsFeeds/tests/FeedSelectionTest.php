@@ -61,6 +61,21 @@ final class FeedSelectionTest extends TestCase
         return $ids;
     }
 
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return array<string, array<string, mixed>>
+     */
+    private function bySku(array $rows): array
+    {
+        $indexed = [];
+
+        foreach ($rows as $row) {
+            $indexed[(string) $row['sku']] = $row;
+        }
+
+        return $indexed;
+    }
+
     private function category(int $tenantId, string $name): int
     {
         return (int) DB::table('catalog_categories')->insertGetId([
@@ -85,7 +100,7 @@ final class FeedSelectionTest extends TestCase
         $this->assertSame(['A', 'B'], $this->served());
         $this->actingAs($this->owner)->getJson(route('channels.feeds.products', $this->profileId))
             ->assertOk()
-            ->assertJsonPath('summary', ['in_feed' => 2, 'left_out' => 0, 'total' => 2])
+            ->assertJsonPath('summary.in_feed', 2)->assertJsonPath('summary.left_out', 0)->assertJsonPath('summary.total', 2)
             ->assertJsonCount(2, 'rows');
     }
 
@@ -98,7 +113,7 @@ final class FeedSelectionTest extends TestCase
             ->postJson(route('channels.feeds.selection', $this->profileId), ['action' => 'remove', 'product_ids' => [$a]])
             ->assertOk()
             ->assertJsonPath('changed', 1)
-            ->assertJsonPath('summary', ['in_feed' => 1, 'left_out' => 1, 'total' => 2]);
+            ->assertJsonPath('summary.in_feed', 1)->assertJsonPath('summary.left_out', 1)->assertJsonPath('summary.total', 2);
 
         $this->assertSame(['B'], $this->served());
     }
@@ -109,13 +124,13 @@ final class FeedSelectionTest extends TestCase
         $this->product($this->tenantId, 'B', 2000);
 
         $this->actingAs($this->owner)->postJson(route('channels.feeds.scope', $this->profileId), ['scope' => 'selected'])->assertOk()
-            ->assertJsonPath('summary', ['in_feed' => 0, 'left_out' => 2, 'total' => 2]);
+            ->assertJsonPath('summary.in_feed', 0)->assertJsonPath('summary.left_out', 2)->assertJsonPath('summary.total', 2);
         $this->assertSame([], $this->served());
 
         $this->actingAs($this->owner)
             ->postJson(route('channels.feeds.selection', $this->profileId), ['action' => 'add', 'product_ids' => [$a]])
             ->assertOk()
-            ->assertJsonPath('summary', ['in_feed' => 1, 'left_out' => 1, 'total' => 2]);
+            ->assertJsonPath('summary.in_feed', 1)->assertJsonPath('summary.left_out', 1)->assertJsonPath('summary.total', 2);
         $this->assertSame(['A'], $this->served());
     }
 
@@ -133,11 +148,11 @@ final class FeedSelectionTest extends TestCase
         $this->actingAs($this->owner)
             ->postJson(route('channels.feeds.scope', $this->profileId), ['scope' => 'all', 'category_ids' => [$coffee]])
             ->assertOk()
-            ->assertJsonPath('summary', ['in_feed' => 2, 'left_out' => 1, 'total' => 3]);
+            ->assertJsonPath('summary.in_feed', 2)->assertJsonPath('summary.left_out', 1)->assertJsonPath('summary.total', 3);
         $this->assertSame(['ESP', 'LAT'], $this->served());
 
         $this->actingAs($this->owner)->postJson(route('channels.feeds.selection', $this->profileId), ['action' => 'remove', 'product_ids' => [$latte]])->assertOk()
-            ->assertJsonPath('summary', ['in_feed' => 1, 'left_out' => 2, 'total' => 3]);
+            ->assertJsonPath('summary.in_feed', 1)->assertJsonPath('summary.left_out', 2)->assertJsonPath('summary.total', 3);
         $this->assertSame(['ESP'], $this->served());
     }
 
@@ -190,6 +205,88 @@ final class FeedSelectionTest extends TestCase
             ->assertJsonCount(2, 'rows')
             ->assertJsonPath('next_cursor', null)
             ->assertJsonPath('rows.0.in_feed', true);
+    }
+
+    public function test_the_listing_explains_why_a_product_is_not_in_the_feed(): void
+    {
+        $this->product($this->tenantId, 'OK', 1000, barcode: '5901234123457');
+        $this->product($this->tenantId, 'NOGTIN', 1000);
+        $this->product($this->tenantId, 'NOPRICE', null);
+        $this->product($this->tenantId, 'USD', 1000, 'USD');
+        $this->product($this->tenantId, str_repeat('L', 51), 1000);
+        $removed = $this->product($this->tenantId, 'REMOVED', 1000, barcode: '5901234123458');
+        $this->actingAs($this->owner)->postJson(route('channels.feeds.selection', $this->profileId), ['action' => 'remove', 'product_ids' => [$removed]])->assertOk();
+
+        $rows = $this->bySku($this->actingAs($this->owner)->getJson(route('channels.feeds.products', $this->profileId))->assertOk()->json('rows'));
+
+        $this->assertTrue($rows['OK']['in_feed']);
+        $this->assertSame([], $rows['OK']['reasons']);
+        $this->assertSame([], $rows['OK']['warnings']);
+        $this->assertTrue($rows['NOGTIN']['in_feed']);
+        $this->assertSame(['no_gtin'], $rows['NOGTIN']['warnings']);
+        $this->assertSame(['no_price'], $rows['NOPRICE']['reasons']);
+        $this->assertSame(['wrong_currency'], $rows['USD']['reasons']);
+        $this->assertSame(['sku_too_long'], $rows[str_repeat('L', 51)]['reasons']);
+        $this->assertSame(['not_selected'], $rows['REMOVED']['reasons']);
+        $this->assertFalse($rows['REMOVED']['in_feed']);
+    }
+
+    public function test_the_summary_counts_products_the_feed_cannot_serve(): void
+    {
+        $this->product($this->tenantId, 'OK', 1000, barcode: '5901234123457');
+        $this->product($this->tenantId, 'NOGTIN', 1000);
+        $this->product($this->tenantId, 'NOPRICE', null);
+
+        $this->actingAs($this->owner)->getJson(route('channels.feeds.products', $this->profileId))
+            ->assertOk()
+            ->assertJsonPath('summary.in_feed', 2)
+            ->assertJsonPath('summary.left_out', 1)
+            ->assertJsonPath('summary.problems', 1)
+            ->assertJsonPath('summary.warnings', 1);
+        $this->assertSame(['NOGTIN', 'OK'], $this->served());
+    }
+
+    public function test_the_problems_filter_lists_only_selected_products_that_need_attention(): void
+    {
+        $this->product($this->tenantId, 'OK', 1000, barcode: '5901234123457');
+        $this->product($this->tenantId, 'NOGTIN', 1000);
+        $this->product($this->tenantId, 'NOPRICE', null);
+        $removed = $this->product($this->tenantId, 'REMOVED', null);
+        $this->actingAs($this->owner)->postJson(route('channels.feeds.selection', $this->profileId), ['action' => 'remove', 'product_ids' => [$removed]])->assertOk();
+
+        $response = $this->actingAs($this->owner)->getJson(route('channels.feeds.products', ['profile' => $this->profileId, 'problems' => 1]))->assertOk();
+
+        $this->assertSame(['NOGTIN', 'NOPRICE'], array_keys($this->bySku($response->json('rows'))));
+        $response->assertJsonPath('filters.problems', true)->assertJsonPath('next_cursor', null);
+    }
+
+    public function test_an_out_of_stock_product_is_explained_on_a_stock_only_feed(): void
+    {
+        $profile = FeedProfile::query()->findOrFail($this->profileId);
+        $profile->forceFill(['only_in_stock' => true])->save();
+        $stocked = $this->product($this->tenantId, 'STOCKED', 1000, barcode: '5901234123457');
+        $this->stockOf($this->tenantId, $stocked, '3');
+        $this->product($this->tenantId, 'EMPTY', 1000, barcode: '5901234123458');
+
+        $rows = $this->bySku($this->actingAs($this->owner)->getJson(route('channels.feeds.products', $this->profileId))->assertOk()->json('rows'));
+
+        $this->assertTrue($rows['STOCKED']['in_feed']);
+        $this->assertSame(['out_of_stock'], $rows['EMPTY']['reasons']);
+    }
+
+    public function test_the_problems_filter_pages_by_cursor(): void
+    {
+        for ($i = 1; $i <= 52; $i++) {
+            $this->product($this->tenantId, sprintf('N-%02d', $i), null);
+        }
+
+        $first = $this->actingAs($this->owner)->getJson(route('channels.feeds.products', ['profile' => $this->profileId, 'problems' => 1]))->assertOk();
+        $first->assertJsonCount(50, 'rows');
+
+        $this->actingAs($this->owner)->getJson(route('channels.feeds.products', ['profile' => $this->profileId, 'problems' => 1, 'after' => $first->json('next_cursor')]))
+            ->assertOk()
+            ->assertJsonCount(2, 'rows')
+            ->assertJsonPath('next_cursor', null);
     }
 
     public function test_the_inertia_page_gets_the_listing(): void

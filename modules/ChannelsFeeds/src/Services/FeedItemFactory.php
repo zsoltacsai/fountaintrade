@@ -18,25 +18,47 @@ final readonly class FeedItemFactory
 
     public const int DESCRIPTION_LIMIT = 5000;
 
+    public function diagnose(FeedProfile $profile, ProductData $product, bool $inStock): FeedDiagnosis
+    {
+        $blockers = [];
+
+        if (! $product->active || $product->archived) {
+            $blockers[] = 'inactive';
+        }
+
+        if ($product->sku === '') {
+            $blockers[] = 'sku_missing';
+        } elseif (mb_strlen($product->sku) > self::ID_LIMIT) {
+            $blockers[] = 'sku_too_long';
+        }
+
+        $problem = $this->priceProblem($product, $profile->currency_code);
+
+        if ($problem !== null) {
+            $blockers[] = $problem;
+        }
+
+        if ($profile->only_in_stock && ! $inStock) {
+            $blockers[] = 'out_of_stock';
+        }
+
+        if (FeedText::clean($product->name, self::TITLE_LIMIT) === '') {
+            $blockers[] = 'no_name';
+        }
+
+        return new FeedDiagnosis($blockers, $this->gtin($product) === null ? ['no_gtin'] : []);
+    }
+
     public function make(FeedProfile $profile, ProductData $product, bool $inStock): ?FeedItem
     {
-        if (! $product->active || $product->archived || $product->sku === '' || mb_strlen($product->sku) > self::ID_LIMIT) {
+        if ($this->diagnose($profile, $product, $inStock)->blockers !== []) {
             return null;
         }
 
         $price = $this->grossPrice($product, $profile->currency_code);
-
-        if ($price === null) {
-            return null;
-        }
-
-        if ($profile->only_in_stock && ! $inStock) {
-            return null;
-        }
-
         $title = FeedText::clean($product->name, self::TITLE_LIMIT);
 
-        if ($title === '') {
+        if ($price === null || $title === '') {
             return null;
         }
 
@@ -55,7 +77,33 @@ final readonly class FeedItemFactory
         );
     }
 
+    private function priceProblem(ProductData $product, string $currencyCode): ?string
+    {
+        $price = $this->resolvePrice($product);
+
+        if ($price === null) {
+            return 'no_price';
+        }
+
+        if ($price->currencyCode() !== $currencyCode) {
+            return 'wrong_currency';
+        }
+
+        return $price->minorAmount() <= 0 ? 'bad_price' : null;
+    }
+
     private function grossPrice(ProductData $product, string $currencyCode): ?Money
+    {
+        $price = $this->resolvePrice($product);
+
+        if ($price === null || $price->currencyCode() !== $currencyCode || $price->minorAmount() <= 0) {
+            return null;
+        }
+
+        return $price;
+    }
+
+    private function resolvePrice(ProductData $product): ?Money
     {
         $price = $product->salePriceGross;
 
@@ -67,10 +115,6 @@ final readonly class FeedItemFactory
                 ->toInt();
 
             $price = Money::ofMinor($gross, $product->salePriceNet->currencyCode());
-        }
-
-        if ($price === null || $price->currencyCode() !== $currencyCode || $price->minorAmount() <= 0) {
-            return null;
         }
 
         return $price;

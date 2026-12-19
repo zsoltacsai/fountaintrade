@@ -48,6 +48,8 @@ return [
         'summary' => [
             'in_feed' => 'A feedben',
             'left_out' => 'Kimarad',
+            'problems' => 'Javítandó',
+            'warnings' => 'Vonalkód nélkül',
             'total' => 'Aktív termék',
         ],
         'scope' => [
@@ -62,6 +64,8 @@ return [
             'category' => 'Kategória',
             'all_categories' => 'Minden kategória',
             'apply' => 'Szűrés',
+            'problems_only' => 'Csak a javítandó termékek',
+            'problems_all' => 'Minden termék mutatása',
             'reset' => 'Szűrők törlése',
         ],
         'columns' => [
@@ -70,10 +74,24 @@ return [
             'name' => 'Név',
             'category' => 'Kategória',
             'price' => 'Ár',
-            'in_feed' => 'A feedben',
+            'status' => 'Állapot',
         ],
-        'yes' => 'Igen',
-        'no' => 'Nem',
+        'problems_hint' => 'Ezek a termékek ki vannak jelölve, de amíg nem javítod őket, nem kerülhetnek a feedbe.',
+        'ok' => 'Benne van a feedben',
+        'reasons' => [
+            'not_selected' => 'Nincs kijelölve a feedbe',
+            'inactive' => 'A termék nem aktív',
+            'sku_missing' => 'Hiányzik a cikkszám',
+            'sku_too_long' => 'A cikkszám hosszabb 50 karakternél: rövidítsd le',
+            'no_price' => 'Nincs eladási ár: add meg a terméknél',
+            'wrong_currency' => 'Az ár pénzneme nem egyezik a feed pénznemével',
+            'bad_price' => 'Az ár nulla vagy negatív',
+            'out_of_stock' => 'Nincs készleten (ez a feed csak a készleten lévő termékeket tartalmazza)',
+            'no_name' => 'Hiányzik a termék neve',
+        ],
+        'warning_labels' => [
+            'no_gtin' => 'Nincs érvényes vonalkód (GTIN): vonalkód nélküli termékként kerül a feedbe',
+        ],
         'empty' => 'Nincs a szűrésnek megfelelő termék.',
         'actions' => [
             'add_selected' => 'A kijelöltek hozzáadása a feedhez',

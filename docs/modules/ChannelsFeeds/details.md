@@ -39,3 +39,10 @@ Nem aktív vagy archivált; üres vagy 50 karakternél hosszabb SKU; nincs brutt
 - Végpontok (`channels.connections.view` az olvasáshoz, `channels.connections.manage` az íráshoz, jelszó-megerősítés nélkül; Inertia és JSON): `GET /app/channels/feeds/{id}/products?term=&category=&after=` (50 soros lap, `next_cursor`, `summary` = `in_feed` / `left_out` / `total`), `POST .../selection` (`action` = `add|remove|reset`, legfeljebb 500 `product_ids`), `POST .../selection/filter` (ugyanez a szűrésnek megfelelő összes termékre, legfeljebb 5000), `POST .../scope` (`scope`, `category_ids`).
 - A lista a Catalog új, additív `ProductListing` szerződésén át szűr és lapoz (adatbázisban, nem lapok szerint).
 - Korlátok: profilonként legfeljebb 20 000 kijelölési sor (`selection_limit_reached`); a számláló az aktív termékeket számolja, az ár / GTIN / kép hiányából adódó kizárást (F3) még nem veszi figyelembe; a kategória-szűrés pontos azonosító, alkategória-bontás nincs (a kategóriamodell lapos).
+
+## Hibalista és „javítandó termékek" (F3)
+
+- A `FeedItemFactory::diagnose()` kódokat ad vissza: **kizáró** okok (a termék nem kerül a feedbe): `inactive`, `sku_missing`, `sku_too_long`, `no_price`, `wrong_currency`, `bad_price`, `out_of_stock` (csak „készleten lévők" profilnál), `no_name`; **figyelmeztetés**: `no_gtin` (a termék bekerül, `identifier_exists no`-val). A `make()` ugyanezt használja, tehát a magyarázat és a feed nem térhet el. A kijelöléssel ki nem zárt terméknél a `not_selected` ok is megjelenik.
+- A terméklista soronként mutatja az okokat és a figyelmeztetést (hu/en, javítási tanáccsal). A `?problems=1` szűrő csak a kijelölt, de kizárt vagy figyelmeztetéses termékeket listázza (kurzoros lapozással, kérésenként legfeljebb 2000 termék átnézésével).
+- A számláló pontos (`in_feed`, `left_out`, `problems`, `warnings`), ha az aktív termékek száma legfeljebb 20 000; efölött a korábbi becslés marad, és a `problems` / `warnings` `null` (a felület nem mutatja).
+- A képhiány nincs termékenként ellenőrizve: a képcím a profil sablonjából jön (`{sku}`), tehát minden termék kap képcímet; hogy a kép létezik-e, nem ismert.

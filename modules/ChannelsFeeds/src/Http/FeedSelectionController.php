@@ -30,14 +30,16 @@ final readonly class FeedSelectionController
         $categoryId = is_string($category) && ctype_digit($category) && $category !== '0' ? (int) $category : null;
         $afterId = is_string($after) && ctype_digit($after) ? (int) $after : null;
 
-        $page = $this->selections->page($profile, $term, $categoryId, $afterId);
+        $onlyProblems = $request->query('problems') === '1';
+
+        $page = $this->selections->page($profile, $term, $categoryId, $afterId, $onlyProblems);
         $payload = [
             'profile' => $this->selections->describe($profile),
             'rows' => array_map($this->row(...), $page->rows),
             'next_cursor' => $page->nextCursor,
             'summary' => $this->summary($this->selections->summary($profile)),
             'categories' => $this->selections->categories(),
-            'filters' => ['term' => $term, 'category' => $categoryId],
+            'filters' => ['term' => $term, 'category' => $categoryId, 'problems' => $onlyProblems],
             'can_manage' => Gate::allows(FeedGate::MANAGE),
         ];
 
@@ -102,14 +104,16 @@ final readonly class FeedSelectionController
             'category' => $row->category,
             'price' => $row->price,
             'in_feed' => $row->inFeed,
+            'reasons' => $row->reasons,
+            'warnings' => $row->warnings,
         ];
     }
 
     /**
-     * @return array{in_feed: int, left_out: int, total: int}
+     * @return array{in_feed: int, left_out: int, total: int, problems: ?int, warnings: ?int}
      */
     private function summary(FeedSelectionSummary $summary): array
     {
-        return ['in_feed' => $summary->inFeed, 'left_out' => $summary->leftOut, 'total' => $summary->total];
+        return ['in_feed' => $summary->inFeed, 'left_out' => $summary->leftOut, 'total' => $summary->total, 'problems' => $summary->problems, 'warnings' => $summary->warnings];
     }
 }

@@ -10,5 +10,7 @@ final readonly class FeedSelectionSummary
         public int $inFeed,
         public int $leftOut,
         public int $total,
+        public ?int $problems,
+        public ?int $warnings,
     ) {}
 }
