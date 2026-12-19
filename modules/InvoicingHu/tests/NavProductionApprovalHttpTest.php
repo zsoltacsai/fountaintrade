@@ -67,6 +67,7 @@ final class NavProductionApprovalHttpTest extends TestCase
         $payload = ['confirmation' => '12345678-2-06', 'current_password' => 'password'];
 
         $this->actingAs($accountant)->postJson(route('invoicing.hu.nav-keys.production-approval.approve'), $payload)->assertForbidden();
+        $this->app->make('auth')->forgetGuards();
         $this->postJson(route('invoicing.hu.nav-keys.production-approval.approve'), $payload)->assertUnauthorized();
         $this->assertSame(0, DB::table('invoicinghu_nav_production_approvals')->count());
     }
