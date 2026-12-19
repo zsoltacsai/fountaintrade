@@ -74,6 +74,16 @@ Route::middleware(['web', 'feature:billing.subscriptions', 'auth', 'verified', '
         Route::post('prices', [PriceController::class, 'store'])
             ->middleware('throttle:api')
             ->name('prices.store');
+        Route::middleware('feature:billing.price-activation')->group(function (): void {
+            Route::post('prices/{version}/activate', [PriceController::class, 'activate'])
+                ->whereNumber('version')
+                ->middleware('throttle:api')
+                ->name('prices.activate');
+            Route::post('prices/{version}/discard', [PriceController::class, 'discard'])
+                ->whereNumber('version')
+                ->middleware('throttle:api')
+                ->name('prices.discard');
+        });
         Route::middleware('feature:billing.coupons')->group(function (): void {
             Route::get('coupons', [CouponController::class, 'index'])->name('coupons.index');
             Route::post('coupons', [CouponController::class, 'store'])->middleware('throttle:api')->name('coupons.store');
