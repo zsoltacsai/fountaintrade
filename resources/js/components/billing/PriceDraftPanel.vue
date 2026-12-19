@@ -44,8 +44,7 @@ const { t } = useI18n();
 const form = useForm({ reason: '' });
 
 const errorMessage = computed(
-    () =>
-        (form.errors as Record<string, string | undefined>).version ?? null,
+    () => (form.errors as Record<string, string | undefined>).version ?? null,
 );
 
 function activate(): void {

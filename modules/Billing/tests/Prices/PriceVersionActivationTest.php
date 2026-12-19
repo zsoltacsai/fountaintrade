@@ -56,11 +56,6 @@ final class PriceVersionActivationTest extends TestCase
         return $this->app->make(PublicPriceCatalog::class)->quote('starter', [], 'HUF', BillingCycle::Monthly)->total->minorAmount();
     }
 
-    private function draftVersion(): int
-    {
-        return (int) Price::query()->where('status', Price::STATUS_DRAFT)->max('price_version');
-    }
-
     private function activeVersion(): ?int
     {
         return $this->app->make(PriceList::class)->activeVersion();
