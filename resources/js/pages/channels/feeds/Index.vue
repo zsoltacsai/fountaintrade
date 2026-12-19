@@ -25,6 +25,7 @@ type FeedProfile = {
     currency_code: string;
     only_in_stock: boolean;
     enabled: boolean;
+    scope: string;
     token_rotated_at: string | null;
 };
 
@@ -40,10 +41,25 @@ const { t } = useI18n();
 const page = usePage();
 
 const revealedUrl = ref<string | null>(null);
+const copied = ref(false);
+
+const copyUrl = async () => {
+    if (revealedUrl.value === null) {
+        return;
+    }
+
+    try {
+        await navigator.clipboard.writeText(revealedUrl.value);
+        copied.value = true;
+    } catch {
+        copied.value = false;
+    }
+};
 
 const reveal = (value: unknown) => {
     if (typeof value === 'string' && value !== '') {
         revealedUrl.value = value;
+        copied.value = false;
     }
 };
 
@@ -83,6 +99,7 @@ const createForm = useForm({
     link_template: '',
     image_template: '',
     only_in_stock: false,
+    scope: 'all',
 });
 
 const submit = () =>
@@ -135,7 +152,21 @@ const destroy = (profile: FeedProfile) => {
             <p class="text-sm text-muted-foreground">
                 {{ t('channels-feeds::feeds.revealed.warning') }}
             </p>
-            <div>
+            <div class="flex flex-wrap items-center gap-2">
+                <Button
+                    type="button"
+                    variant="outline"
+                    data-test="feed-url-copy"
+                    @click="copyUrl"
+                >
+                    {{
+                        t(
+                            copied
+                                ? 'channels-feeds::feeds.revealed.copied'
+                                : 'channels-feeds::feeds.revealed.copy',
+                        )
+                    }}
+                </Button>
                 <Button
                     type="button"
                     variant="outline"
@@ -196,7 +227,20 @@ const destroy = (profile: FeedProfile) => {
                                     : 'channels-feeds::feeds.status.disabled',
                             )
                         }}</TableCell>
-                        <TableCell v-if="can_manage" class="flex gap-2">
+                        <TableCell
+                            v-if="can_manage"
+                            class="flex flex-wrap gap-2"
+                        >
+                            <Button as-child variant="outline" size="sm">
+                                <Link
+                                    :href="`/app/channels/feeds/${profile.id}/products`"
+                                    data-test="feed-products"
+                                >
+                                    {{
+                                        t('channels-feeds::feeds.products.open')
+                                    }}
+                                </Link>
+                            </Button>
                             <Button
                                 type="button"
                                 variant="outline"
@@ -320,6 +364,23 @@ const destroy = (profile: FeedProfile) => {
                 <p class="text-xs text-muted-foreground">
                     {{ t('channels-feeds::feeds.create.image_hint') }}
                 </p>
+            </div>
+            <div class="grid gap-2">
+                <Label for="feed-scope">{{
+                    t('channels-feeds::feeds.create.scope')
+                }}</Label>
+                <select
+                    id="feed-scope"
+                    v-model="createForm.scope"
+                    class="h-9 rounded-md border bg-transparent px-3 text-sm"
+                >
+                    <option value="all">
+                        {{ t('channels-feeds::feeds.scope.all') }}
+                    </option>
+                    <option value="selected">
+                        {{ t('channels-feeds::feeds.scope.selected') }}
+                    </option>
+                </select>
             </div>
             <label class="flex items-center gap-2 text-sm">
                 <input v-model="createForm.only_in_stock" type="checkbox" />

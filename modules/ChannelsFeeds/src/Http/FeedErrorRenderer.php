@@ -25,6 +25,11 @@ final readonly class FeedErrorRenderer
         'invalid_template' => 'channels-feeds::feeds.errors.invalid_template',
         'name_taken' => 'channels-feeds::feeds.errors.name_taken',
         'profile_limit_reached' => 'channels-feeds::feeds.errors.profile_limit_reached',
+        'invalid_scope' => 'channels-feeds::feeds.errors.invalid_scope',
+        'invalid_category' => 'channels-feeds::feeds.errors.invalid_category',
+        'invalid_selection' => 'channels-feeds::feeds.errors.invalid_selection',
+        'invalid_action' => 'channels-feeds::feeds.errors.invalid_action',
+        'selection_limit_reached' => 'channels-feeds::feeds.errors.selection_limit_reached',
     ];
 
     public function __construct(private ExceptionHandler $handler) {}
