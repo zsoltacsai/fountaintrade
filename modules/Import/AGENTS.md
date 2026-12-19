@@ -8,7 +8,7 @@ A terv: [`docs/import-module-design.md`](../../docs/import-module-design.md).
 
 ## Cél
 
-Általános adatimport-motor (feltöltés, hozzárendelés, próbafuttatás, sorba állított import, visszavonás). A motor nem ismer entitást és nem ír célmodul-táblát: a célmodul a Core `Contracts\Import\ImportTarget` szerződést valósítja meg. Célpontok: `customers`, `suppliers`, `products`, `stock`. Olvasók, profilok, a szabályok kifejtése: [`details.md`](../../docs/modules/Import/details.md).
+Általános adatimport-motor (feltöltés, hozzárendelés, próbafuttatás, sorba állított import, visszavonás). A motor nem ismer entitást és nem ír célmodul-táblát: a célmodul a Core `Contracts\Import\ImportTarget` szerződést valósítja meg. Célpontok: `customers`, `suppliers`, `products`, `stock`, `stock_thresholds`. Olvasók, profilok, a szabályok kifejtése: [`details.md`](../../docs/modules/Import/details.md).
 
 ## Szabályok
 

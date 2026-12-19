@@ -56,6 +56,10 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - **Átvezetés és lejárat:** az átvezetés a kiadott tételeket a célon azonos számmal, azonos lejárattal veszi be. Ha a cél már tartalmaz ugyanilyen számú tételt **más** lejárattal, az egész átvezetés visszagörgetődik (`InvalidStockLot`), a vezérlő `422`-t ad a `lines` mezőn. Lejárat nélküli tétel a cél azonos számú tételébe olvad és annak lejáratát megtartja; lejárattal érkező tétel a cél lejárat nélküli, azonos számú tételébe olvadva beállítja annak lejáratát (a tétel lejárata így utólag megadható, módosítani nem lehet).
 - **Hibás tételmennyiség:** a nem szám alakú tételmennyiség `InvalidStockLot`, nem általános mozgáshiba.
 
+## Import: minimum készlet (`stock_thresholds` célpont)
+
+- `Import\StockThresholdImportTarget` (`core.import.targets` tag; kulcs `stock_thresholds`), `import.stock-thresholds` feature flag (az Import `module.json`-ban, alapból ki), jogosultság `import.run` + `inventory.stock.manage`. Mezők: `sku`, `barcode`, `location`, `min_quantity` (kötelező, nemnegatív, legfeljebb 3 tizedes, a 0 érvényes); kulcs telephely + termék. Írás és visszavonás kizárólag a `LowStockMonitor::setThreshold()`-on át (`inventory.stock.threshold_changed` audit); a közös telephely-feloldás és a `default_location` opció az `Import\ImportLocations`-ben van (a `stock` célpont is ezt használja). Új tábla és migráció nincs. Részletek, forgatókönyvek: Import `details.md` („Minimum készlet célpont”).
+
 ## Import: visszavonás (I5)
 
 - A `StockImportTarget::revert()` (I5): a bevételezést **ellenmozgással** (`Adjustment`, jegyzet és `importRunId`) állítja vissza, a készlet nem mehet negatívba (`insufficient_stock`), inaktív telephelyen `location_inactive`. A `StockReferenceGuard` jelzi, hogy a terméknek van készletszintje vagy mozgása (a Catalog termék törlése ilyenkor kimarad). Részletek: Import `details.md`.

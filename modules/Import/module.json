@@ -38,6 +38,10 @@
             "description": "Opening stock import from CSV files (inventory).",
             "since": "2.0.0"
         },
+        "import.stock-thresholds": {
+            "description": "Minimum stock level (reorder threshold) import from CSV files (inventory).",
+            "since": "2.3.0"
+        },
         "import.boms": {
             "description": "Bill of materials import from CSV files (Manufacturing import target).",
             "since": "2.0.0"

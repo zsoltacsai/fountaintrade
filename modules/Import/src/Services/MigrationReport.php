@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Import\Services;
 
 use FountainTrade\Import\Support\CsvCell;
+use FountainTrade\Import\Support\TargetLabel;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class MigrationReport
@@ -62,7 +63,7 @@ final readonly class MigrationReport
     {
         $head = [
             (string) $number,
-            (string) __($step->target->module().'::import.target'),
+            TargetLabel::of($step->target),
             (string) __('import::import.migration.states.'.$step->state->value),
         ];
 

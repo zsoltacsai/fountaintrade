@@ -1,0 +1,2 @@
+- Új `import.stock-thresholds` feature flag az Inventory `stock_thresholds` (minimum készlet) célpontjához; a motor a célpont nevét `<modul>::import.targets.<kulcs>` alatt is keresi (`Support\TargetLabel`), így egy modul több célpontot adhat.
+- Tesztek: a visszavonás oldal-útvonala (`ImportRevertBrowserFlowTest`), 10 500 soros futás időmérése és memóriakorlátja a CI-ban (`ImportLargeRunTest`), a Windows-1250 / ISO-8859-2 megkülönböztetés generált magyar mintával (`EncodingDistinctionTest`, `ImportEncodingFlowTest`).
