@@ -143,6 +143,7 @@ export async function syncCatalog({
                 customer_display: page.settings.customer_display ?? false,
                 receipt_email: page.settings.receipt_email ?? false,
                 mobile_count: page.settings.mobile_count ?? false,
+                document_kind: page.settings.document_kind ?? 'slip',
             });
             await touch(page.server_time);
 

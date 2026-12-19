@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatMilli } from './documents';
+import { documentKindOf } from './documentKind';
 import { formatDateTime, formatMoney, t } from './i18n';
 import type { PaymentMethod } from './money';
 import ReceiptView from './ReceiptView.vue';
@@ -11,6 +12,7 @@ import type { ReturnDocument, SaleDocument, TerminalDocument } from './types';
 
 const terminal = useTerminal();
 const { state } = terminal;
+const kind = computed(() => documentKindOf(state.settings));
 
 const shown = computed(() => state.documents.slice(0, 40));
 const viewing = ref<SaleDocument | null>(null);
@@ -117,7 +119,9 @@ function isReturn(document: TerminalDocument): document is ReturnDocument {
 
 <template>
     <aside class="flex flex-col gap-3">
-        <h2 class="font-medium">{{ t('pos::terminal.documents.title') }}</h2>
+        <h2 class="font-medium">
+            {{ t(`pos::terminal.document.${kind}.list_title`) }}
+        </h2>
 
         <p v-if="shown.length === 0" class="text-sm text-muted-foreground">
             {{ t('pos::terminal.documents.empty') }}
@@ -171,7 +175,7 @@ function isReturn(document: TerminalDocument): document is ReturnDocument {
                     class="text-xs text-muted-foreground"
                 >
                     {{
-                        t('pos::terminal.documents.for_sale', {
+                        t(`pos::terminal.document.${kind}.for_sale`, {
                             number:
                                 saleOf(document.sale_client_uuid)
                                     ?.receipt_number ?? '',
@@ -184,7 +188,7 @@ function isReturn(document: TerminalDocument): document is ReturnDocument {
                         variant="outline"
                         @click="viewing = document"
                     >
-                        {{ t('pos::terminal.documents.receipt') }}
+                        {{ t(`pos::terminal.document.${kind}.name`) }}
                     </Button>
                     <Button
                         v-if="terminal.canReturn(document)"
@@ -204,7 +208,7 @@ function isReturn(document: TerminalDocument): document is ReturnDocument {
         >
             <h3 class="font-medium">
                 {{
-                    t('pos::terminal.return.title', {
+                    t(`pos::terminal.document.${kind}.return_title`, {
                         number: returning.receipt_number,
                     })
                 }}

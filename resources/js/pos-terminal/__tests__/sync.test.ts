@@ -345,6 +345,7 @@ describe('catalog sync', () => {
             after_id: 1,
         });
         expect((await storage.getMeta('settings'))?.sale_sound).toBe(true);
+        expect((await storage.getMeta('settings'))?.document_kind).toBe('slip');
     });
 
     it('stores the server resume cursor so a same-second change is read again', async () => {

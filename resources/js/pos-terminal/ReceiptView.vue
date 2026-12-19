@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Button } from '@/components/ui/button';
+import { documentKindOf } from './documentKind';
 import { formatDateTime, formatMoney, formatQuantity, t } from './i18n';
 import { parseMajor } from './money';
 import { encodeQr, qrPath } from './qr';
@@ -12,6 +13,7 @@ const props = defineProps<{ sale: SaleDocument }>();
 defineEmits<{ close: [] }>();
 
 const { state } = useTerminal();
+const kind = computed(() => documentKindOf(state.settings));
 
 const view = computed(() => props.sale.view);
 const url = computed(
@@ -112,12 +114,12 @@ function print(): void {
                     class="w-full bg-white"
                     shape-rendering="crispEdges"
                     role="img"
-                    :aria-label="t('pos::terminal.receipt.qr')"
+                    :aria-label="t(`pos::terminal.document.${kind}.qr`)"
                 >
                     <path :d="qr.path" fill="#000" />
                 </svg>
                 <p class="text-center text-xs text-muted-foreground">
-                    {{ t('pos::terminal.receipt.qr_hint') }}
+                    {{ t(`pos::terminal.document.${kind}.qr_hint`) }}
                 </p>
             </div>
 

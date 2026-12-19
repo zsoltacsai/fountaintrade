@@ -183,6 +183,31 @@ final class TerminalCatalogApiTest extends TestCase
         $this->fetchCatalog($token)->assertOk()->assertJsonPath('settings.sale_sound', true);
     }
 
+    public function test_the_document_kind_follows_the_tenants_receipt_name_setting(): void
+    {
+        [$tenantId, , $token] = $this->terminal();
+        $this->actAsTenant($tenantId);
+
+        $this->fetchCatalog($token)->assertOk()->assertJsonPath('settings.document_kind', 'slip');
+
+        $this->app->make(PosSettings::class)->set(PosSettings::USE_RECEIPT_NAME, true);
+
+        $this->fetchCatalog($token)->assertOk()->assertJsonPath('settings.document_kind', 'receipt');
+    }
+
+    public function test_the_document_kind_of_one_tenant_does_not_reach_another_tenants_device(): void
+    {
+        [$tenantA] = $this->terminal();
+        $this->actAsTenant($tenantA);
+        $this->app->make(PosSettings::class)->set(PosSettings::USE_RECEIPT_NAME, true);
+
+        [$tenantB, , $tokenB] = $this->terminal();
+        $this->assertNotSame($tenantA, $tenantB);
+        $this->actAsTenant($tenantB);
+
+        $this->fetchCatalog($tokenB)->assertOk()->assertJsonPath('settings.document_kind', 'slip');
+    }
+
     public function test_the_catalog_request_counts_as_a_server_contact(): void
     {
         [, , $token] = $this->terminal();

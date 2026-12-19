@@ -71,6 +71,7 @@ final readonly class TerminalCatalog
                 'receipt_email' => $this->features->active('pos.receipt-email', new FeatureContext($device->tenant_id)),
                 'mobile_count' => $this->features->active('pos.mobile-count', new FeatureContext($device->tenant_id)),
                 'customer_display' => $this->features->active('pos.customer-display', new FeatureContext($device->tenant_id)),
+                'document_kind' => $this->settings->documentKind()->value,
             ],
             'server_time' => now()->toIso8601String(),
         ];
