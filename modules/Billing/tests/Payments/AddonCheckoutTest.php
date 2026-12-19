@@ -67,10 +67,10 @@ final class AddonCheckoutTest extends TestCase
      */
     private function tenantAddons(int $tenantId): array
     {
-        $addons = $this->app->make(TenantDirectory::class)->find($tenantId)?->addons ?? [];
+        $addons = $this->app->make(TenantDirectory::class)->find($tenantId)->addons ?? [];
         sort($addons);
 
-        return array_values($addons);
+        return $addons;
     }
 
     /**
@@ -100,7 +100,7 @@ final class AddonCheckoutTest extends TestCase
         $this->assertSame($this->priceOf('business', ['ai-pack', 'extra-user']), $session->amount_minor);
         $this->assertGreaterThan($this->priceOf('business', []), $session->amount_minor);
         $this->assertSame(['ai-pack', 'extra-user'], $this->fake()->checkoutIntent('cs_fake_000001')?->addons);
-        $this->assertSame($session->amount_minor, $this->fake()->checkoutIntent('cs_fake_000001')?->amountMinor);
+        $this->assertSame($session->amount_minor, $this->fake()->checkoutIntent('cs_fake_000001')->amountMinor);
     }
 
     public function test_the_client_amount_is_ignored_when_addons_are_bought(): void
