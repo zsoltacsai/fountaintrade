@@ -213,7 +213,7 @@ final class OnboardingWizardTest extends TestCase
 
     public function test_a_step_contributed_by_a_module_is_offered_only_when_its_flag_is_on_and_only_managers_of_the_wizard_apply_it(): void
     {
-        $fake = new FakeOnboardingStep(key: 'fake', feature: 'core.onboarding-fake');
+        $fake = new FakeOnboardingStep(key: 'fake', feature: 'core.privacy-requests');
         $this->app->instance(FakeOnboardingStep::class, $fake);
         $this->app->tag([FakeOnboardingStep::class], OnboardingStep::TAG);
         $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
@@ -222,7 +222,7 @@ final class OnboardingWizardTest extends TestCase
         $this->actingAs($owner)->getJson(route('core.onboarding.index'))->assertJsonPath('total', 2);
         $this->actingAs($owner)->postJson(route('core.onboarding.apply', ['step' => 'fake']), ['note' => 'x'])->assertNotFound();
 
-        $this->enableFeature('core.onboarding-fake');
+        $this->enableFeature('core.privacy-requests');
 
         $this->actingAs($owner)->getJson(route('core.onboarding.index'))
             ->assertJsonPath('total', 3)
@@ -244,6 +244,8 @@ final class OnboardingWizardTest extends TestCase
         $this->app->instance(FakeOnboardingStep::class, $fake);
         $this->app->tag([FakeOnboardingStep::class], OnboardingStep::TAG);
         $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $this->enableFeature('core.members');
+        $this->grantCustomRoles($this->tenant);
         $role = $this->app->make(CustomRoleService::class)->create($owner, 'Settings admin', ['core.settings.manage', 'core.settings.view']);
         $admin = $this->memberWithRole($this->tenant, $role->name);
 
