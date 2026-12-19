@@ -15,6 +15,12 @@ A `channels-feeds` modul a bérlő katalógusából kimenő termékfeedet állí
 - Minden hiba azonos 404 JSON: ismeretlen vagy hibás alakú token, letiltott profil, kikapcsolt flag, a `channels` modul nélküli bérlő. Sebességkorlát: IP-nként 120/perc, tokenenként 30/perc.
 - A kiszolgálás a profil bérlőjének környezetében fut; az idegen bérlő termékei nem kerülhetnek a feedbe (negatív teszt).
 
+## Kezelőfelület
+
+- `GET /app/channels/feeds` (lista és létrehozás; `channels/feeds/Index`), `POST /app/channels/feeds`, `POST /app/channels/feeds/{id}/rotate|enable|disable`, `DELETE /app/channels/feeds/{id}`; Inertia és JSON. Kapu: `channels.feeds` flag, `auth`, `verified`, `tenant`, `channels` entitlement; a létrehozás, a forgatás és a törlés jelszó-megerősítéshez kötött. A feed-cím a válaszban (JSON) vagy egyszeri Inertia flash-ben (oldal) jelenik meg, listában soha.
+- Hibák: ismeretlen profil és kikapcsolt flag 404, csomag nélkül 403, érvénytelen bemenet 422 `reason`-nel (`invalid_name`, `invalid_locale`, `invalid_currency`, `invalid_template`, `name_taken`, `profile_limit_reached`).
+- A csatorna-cím (a profil neve) és minden termékszöveg megtisztul az érvénytelen XML-karakterektől és a HTML-címkéktől.
+
 ## Kizárt termékek
 
 Nem aktív vagy archivált; üres vagy 50 karakternél hosszabb SKU; nincs bruttó ár (és nettó + ÁFA-kulcs sem) vagy 0; más pénznemű; üres név; „csak raktáron lévők" profilnál a készlet nélküli. A kizárásról a feed nem ad jelzést (későbbi szelet: számláló a kezelőfelületen).
@@ -24,5 +30,5 @@ Nem aktív vagy archivált; üres vagy 50 karakternél hosszabb SKU; nincs brutt
 - A feed oldalanként 500 termékkel, legfeljebb 200 oldalnyi (100 000 termék) adatot streamel; ennél nagyobb katalógus csonkul.
 - `ETag`/`Last-Modified` és gyorsítótár nincs; minden lekérés a katalógusból épít.
 - A GTIN ellenőrzőösszegét nem ellenőrizzük; a Google a rossz kódot elutasíthatja.
-- Kezelőfelület, útvonal a profilkezelésre és ütemezés nincs; a profilokat ma a `FeedProfiles` szolgáltatás kezeli.
+- Ütemezés és gyorsítótár nincs.
 - Ami nincs kipróbálva: a feed valódi Google Merchant Center vagy Árukereső betöltésen.

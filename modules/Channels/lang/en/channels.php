@@ -10,6 +10,7 @@ return [
         'empty' => 'No store is connected yet.',
         'coming' => 'Connections, product matching, stock and price sync and online orders arrive in the next releases and appear here once they are switched on for your workspace.',
         'help_link' => 'Channels help',
+        'feeds_link' => 'Product feeds',
     ],
     'help' => [
         'title' => 'Channels help',

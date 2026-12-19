@@ -1,0 +1,1 @@
+- Feed-kezelés: oldal és JSON-végpontok a profilokhoz (`/app/channels/feeds`: lista, létrehozás, új cím, engedélyezés/tiltás, törlés), a feed-cím egyszeri megjelenítése (Inertia flash), jelszó-megerősítés a létrehozáshoz, forgatáshoz és törléshez, hu/en fordítás; a csatorna-cím (a profil neve) is megtisztul az érvénytelen XML-karakterektől.

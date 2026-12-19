@@ -16,6 +16,8 @@ final readonly class FeedProfiles
 
     public const int LIMIT = 10;
 
+    public const int NAME_LIMIT = 120;
+
     public const int TOKEN_BYTES = 24;
 
     public function __construct(
@@ -151,7 +153,7 @@ final readonly class FeedProfiles
 
     private function validate(string $name, string $locale, string $currencyCode, string $linkTemplate, string $imageTemplate): void
     {
-        if ($name === '' || mb_strlen($name) > 120) {
+        if ($name === '' || mb_strlen($name) > self::NAME_LIMIT) {
             throw InvalidFeedOperation::because('invalid_name');
         }
 

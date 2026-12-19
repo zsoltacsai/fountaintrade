@@ -34,13 +34,13 @@ final readonly class FeedItemFactory
             return null;
         }
 
-        $title = $this->text($product->name, self::TITLE_LIMIT);
+        $title = FeedText::clean($product->name, self::TITLE_LIMIT);
 
         if ($title === '') {
             return null;
         }
 
-        $description = $this->text((string) $product->description, self::DESCRIPTION_LIMIT);
+        $description = FeedText::clean((string) $product->description, self::DESCRIPTION_LIMIT);
         $sku = rawurlencode($product->sku);
 
         return new FeedItem(
@@ -85,13 +85,5 @@ final readonly class FeedItemFactory
         }
 
         return null;
-    }
-
-    private function text(string $value, int $limit): string
-    {
-        $clean = preg_replace('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', '', strip_tags($value)) ?? '';
-        $collapsed = trim(preg_replace('/\s+/u', ' ', $clean) ?? '');
-
-        return mb_substr($collapsed, 0, $limit);
     }
 }
