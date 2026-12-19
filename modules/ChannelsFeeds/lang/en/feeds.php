@@ -48,6 +48,8 @@ return [
         'summary' => [
             'in_feed' => 'In the feed',
             'left_out' => 'Left out',
+            'problems' => 'Needs fixing',
+            'warnings' => 'Without barcode',
             'total' => 'Active products',
         ],
         'scope' => [
@@ -62,6 +64,8 @@ return [
             'category' => 'Category',
             'all_categories' => 'All categories',
             'apply' => 'Filter',
+            'problems_only' => 'Only products to fix',
+            'problems_all' => 'Show all products',
             'reset' => 'Clear filters',
         ],
         'columns' => [
@@ -70,10 +74,24 @@ return [
             'name' => 'Name',
             'category' => 'Category',
             'price' => 'Price',
-            'in_feed' => 'In the feed',
+            'status' => 'Status',
         ],
-        'yes' => 'Yes',
-        'no' => 'No',
+        'problems_hint' => 'These products are selected but cannot go into the feed until you fix them.',
+        'ok' => 'In the feed',
+        'reasons' => [
+            'not_selected' => 'Not selected for the feed',
+            'inactive' => 'The product is not active',
+            'sku_missing' => 'The SKU is missing',
+            'sku_too_long' => 'The SKU is longer than 50 characters: shorten it',
+            'no_price' => 'No selling price: set one on the product',
+            'wrong_currency' => 'The price currency differs from the feed currency',
+            'bad_price' => 'The price is zero or negative',
+            'out_of_stock' => 'Out of stock (this feed only lists products in stock)',
+            'no_name' => 'The product name is missing',
+        ],
+        'warning_labels' => [
+            'no_gtin' => 'No valid barcode (GTIN): it goes into the feed as a product without a barcode',
+        ],
         'empty' => 'No product matches the filters.',
         'actions' => [
             'add_selected' => 'Add selected to the feed',

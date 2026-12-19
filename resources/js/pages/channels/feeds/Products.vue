@@ -24,6 +24,8 @@ type Row = {
     category: string | null;
     price: string | null;
     in_feed: boolean;
+    reasons: string[];
+    warnings: string[];
 };
 
 const props = defineProps<{
@@ -35,9 +37,19 @@ const props = defineProps<{
     };
     rows: Row[];
     next_cursor: number | null;
-    summary: { in_feed: number; left_out: number; total: number };
+    summary: {
+        in_feed: number;
+        left_out: number;
+        total: number;
+        problems: number | null;
+        warnings: number | null;
+    };
     categories: { id: number; name: string }[];
-    filters: { term: string | null; category: number | null };
+    filters: {
+        term: string | null;
+        category: number | null;
+        problems: boolean;
+    };
     can_manage: boolean;
 }>();
 
@@ -50,7 +62,23 @@ const filterForm = useForm({
     term: props.filters.term ?? '',
     category:
         props.filters.category === null ? '' : String(props.filters.category),
+    problems: props.filters.problems,
 });
+
+const reasonLabels = computed<Record<string, string>>(() => ({
+    not_selected: t('channels-feeds::feeds.products.reasons.not_selected'),
+    inactive: t('channels-feeds::feeds.products.reasons.inactive'),
+    sku_missing: t('channels-feeds::feeds.products.reasons.sku_missing'),
+    sku_too_long: t('channels-feeds::feeds.products.reasons.sku_too_long'),
+    no_price: t('channels-feeds::feeds.products.reasons.no_price'),
+    wrong_currency: t('channels-feeds::feeds.products.reasons.wrong_currency'),
+    bad_price: t('channels-feeds::feeds.products.reasons.bad_price'),
+    out_of_stock: t('channels-feeds::feeds.products.reasons.out_of_stock'),
+    no_name: t('channels-feeds::feeds.products.reasons.no_name'),
+    no_gtin: t('channels-feeds::feeds.products.warning_labels.no_gtin'),
+}));
+
+const label = (code: string) => reasonLabels.value[code] ?? code;
 
 const query = (after?: number | null) => {
     const params: Record<string, string> = {};
@@ -63,6 +91,10 @@ const query = (after?: number | null) => {
         params.category = filterForm.category;
     }
 
+    if (filterForm.problems) {
+        params.problems = '1';
+    }
+
     if (after) {
         params.after = String(after);
     }
@@ -73,6 +105,11 @@ const query = (after?: number | null) => {
 const applyFilters = () => {
     selected.value = [];
     router.get(`${base.value}/products`, query(), { preserveScroll: true });
+};
+
+const toggleProblems = () => {
+    filterForm.problems = !filterForm.problems;
+    applyFilters();
 };
 
 const clearFilters = () => {
@@ -161,7 +198,7 @@ const saveScope = () =>
 
         <PageSection
             as="div"
-            class="grid grid-cols-3 gap-4 text-center"
+            class="grid grid-cols-2 gap-4 text-center sm:grid-cols-4"
             data-test="feed-summary"
         >
             <div>
@@ -180,6 +217,18 @@ const saveScope = () =>
                     {{ t('channels-feeds::feeds.products.summary.left_out') }}
                 </p>
             </div>
+            <div v-if="summary.problems !== null">
+                <p
+                    class="text-2xl font-semibold"
+                    :class="summary.problems > 0 ? 'text-destructive' : ''"
+                    data-test="summary-problems"
+                >
+                    {{ summary.problems }}
+                </p>
+                <p class="text-xs text-muted-foreground">
+                    {{ t('channels-feeds::feeds.products.summary.problems') }}
+                </p>
+            </div>
             <div>
                 <p class="text-2xl font-semibold" data-test="summary-total">
                     {{ summary.total }}
@@ -189,6 +238,15 @@ const saveScope = () =>
                 </p>
             </div>
         </PageSection>
+
+        <p
+            v-if="summary.warnings"
+            class="text-sm text-muted-foreground"
+            data-test="summary-warnings"
+        >
+            {{ summary.warnings }}
+            {{ t('channels-feeds::feeds.products.summary.warnings') }}
+        </p>
 
         <PageSection
             v-if="can_manage"
@@ -291,6 +349,23 @@ const saveScope = () =>
             <Button type="submit">
                 {{ t('channels-feeds::feeds.products.filters.apply') }}
             </Button>
+            <Button
+                v-if="summary.problems !== null"
+                type="button"
+                variant="outline"
+                data-test="filter-problems"
+                @click="toggleProblems"
+            >
+                {{
+                    filterForm.problems
+                        ? t(
+                              'channels-feeds::feeds.products.filters.problems_all',
+                          )
+                        : t(
+                              'channels-feeds::feeds.products.filters.problems_only',
+                          )
+                }}
+            </Button>
             <Button type="button" variant="outline" @click="clearFilters">
                 {{ t('channels-feeds::feeds.products.filters.reset') }}
             </Button>
@@ -353,6 +428,10 @@ const saveScope = () =>
             </Button>
         </div>
 
+        <p v-if="filters.problems" class="text-sm" data-test="problems-hint">
+            {{ t('channels-feeds::feeds.products.problems_hint') }}
+        </p>
+
         <p v-if="rows.length === 0" class="text-sm" data-test="products-empty">
             {{ t('channels-feeds::feeds.products.empty') }}
         </p>
@@ -387,7 +466,7 @@ const saveScope = () =>
                             t('channels-feeds::feeds.products.columns.price')
                         }}</TableHead>
                         <TableHead>{{
-                            t('channels-feeds::feeds.products.columns.in_feed')
+                            t('channels-feeds::feeds.products.columns.status')
                         }}</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -409,13 +488,27 @@ const saveScope = () =>
                         <TableCell>{{ row.name }}</TableCell>
                         <TableCell>{{ row.category ?? '' }}</TableCell>
                         <TableCell>{{ row.price ?? '' }}</TableCell>
-                        <TableCell>{{
-                            t(
-                                row.in_feed
-                                    ? 'channels-feeds::feeds.products.yes'
-                                    : 'channels-feeds::feeds.products.no',
-                            )
-                        }}</TableCell>
+                        <TableCell data-test="product-status">
+                            <p v-if="row.in_feed" class="text-sm">
+                                {{ t('channels-feeds::feeds.products.ok') }}
+                            </p>
+                            <ul
+                                v-if="row.reasons.length > 0"
+                                class="text-sm text-destructive"
+                            >
+                                <li v-for="code in row.reasons" :key="code">
+                                    {{ label(code) }}
+                                </li>
+                            </ul>
+                            <ul
+                                v-if="row.warnings.length > 0"
+                                class="text-xs text-muted-foreground"
+                            >
+                                <li v-for="code in row.warnings" :key="code">
+                                    {{ label(code) }}
+                                </li>
+                            </ul>
+                        </TableCell>
                     </TableRow>
                 </TableBody>
             </Table>
