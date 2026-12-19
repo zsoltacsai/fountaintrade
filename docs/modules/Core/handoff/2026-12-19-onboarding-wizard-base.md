@@ -1,0 +1,2 @@
+### 2026-12-19, Onboarding, Core: beállítás-varázsló váza (B1)
+- Rendszerszintű bejegyzés: [`docs/handoff/entries/2026-12-19-onboarding-wizard-base.md`](../../../handoff/entries/2026-12-19-onboarding-wizard-base.md). Új: `Contracts\Onboarding`, `Onboarding\{OnboardingWizard,CompanyDetailsStep,RegionStep}`, `Models\OnboardingStepState`, `OnboardingController`, migráció, `lang/{en,hu}/onboarding.php`; részletek: `details.md` („Nyilvános szerződések”, „Feature flagek”, „Táblák”).

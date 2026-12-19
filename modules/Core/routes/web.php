@@ -8,6 +8,7 @@ use FountainTrade\Core\Http\Controllers\AuditLogController;
 use FountainTrade\Core\Http\Controllers\DataProcessingAgreementController;
 use FountainTrade\Core\Http\Controllers\DefaultCountryController;
 use FountainTrade\Core\Http\Controllers\NotificationController;
+use FountainTrade\Core\Http\Controllers\OnboardingController;
 use FountainTrade\Core\Http\Controllers\PrivacyRegimeController;
 use FountainTrade\Core\Http\Controllers\PrivacyRequestController;
 use FountainTrade\Core\Http\Controllers\PrivacyTemplateController;
@@ -106,6 +107,21 @@ Route::middleware(['web', 'feature:core.default-country', 'auth', 'verified', 't
             ->name('default-country.show');
         Route::patch('settings/default-country', [DefaultCountryController::class, 'update'])
             ->name('default-country.update');
+    });
+
+Route::middleware(['web', 'feature:core.onboarding', 'auth', 'verified', 'tenant'])
+    ->prefix('app')
+    ->name('core.onboarding.')
+    ->group(function (): void {
+        Route::get('setup', [OnboardingController::class, 'index'])->name('index');
+        Route::post('setup/steps/{step}', [OnboardingController::class, 'apply'])
+            ->where('step', '[a-z0-9-]+')
+            ->name('apply');
+        Route::post('setup/steps/{step}/skip', [OnboardingController::class, 'skip'])
+            ->where('step', '[a-z0-9-]+')
+            ->name('skip');
+        Route::post('setup/dismiss', [OnboardingController::class, 'dismiss'])->name('dismiss');
+        Route::delete('setup/dismiss', [OnboardingController::class, 'restore'])->name('restore');
     });
 
 Route::middleware(['web', 'feature:core.tenant-settings', 'auth', 'verified', 'tenant'])
