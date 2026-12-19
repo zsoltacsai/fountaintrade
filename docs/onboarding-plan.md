@@ -1,6 +1,6 @@
 # Nyugta/blokk kapcsoló és első beállítás-varázsló: terv
 
-Állapot: 2026-12-19, tervezet (kód még nincs). Felelős: Onboarding. A terv két, egymástól függetlenül szállítható részből áll; a megvalósítás kis szeletekben, külön PR-okban megy.
+Állapot: 2026-12-19; a szeletek közül az A1, A2, B1 beolvadt, a B2 PR-ban van. Felelős: Onboarding. A terv két, egymástól függetlenül szállítható részből áll; a megvalósítás kis szeletekben, külön PR-okban megy.
 
 ## 1. Mit kért a tulajdonos
 
@@ -77,7 +77,7 @@ A „nyugta” megnevezés a magyar szabályozásban adattartalmi követelményt
 | 1 | A1: kapcsoló és online megjelenés | `PosSettings` kulcs, beállító oldal, `DocumentKind`, `document.php` hu/en, bizonylat oldal, e-mail, eladás oldalak, tesztek (izoláció, jogosultság, paritás), POS docs | PR-jelzésre |
 | 2 | A2: offline kassza | terminál-katalógus, PWA bizonylat-nézet, szolgáltatás-worker gyorsítótár | |
 | 3 | B1: váz | `OnboardingStep` szerződés, állapot-tábla, szolgáltatás, útvonalak, flag, jogosultság, Core lépések (cégadat, ország/nyelv) | |
-| 4 | B2: felület | Vue varázsló, áttekintő kártya, egyszeri felajánlás | |
+| 4 | B2: felület | Vue varázsló, áttekintő kártya, egyszeri felajánlás (új `OnboardingProgress` Core-szerződés az `app/` rétegnek) | |
 | 5 | B3: modul-lépések | POS (bizonylat-típus), Inventory (telephely), Invoicing (mód-választás) | |
 | 6 | B4: bekapcsolás és dokumentáció | platform-alapérték, Súgó/pilot onboarding frissítése, modul-összesítő | tulajdonosi jóváhagyás |
 

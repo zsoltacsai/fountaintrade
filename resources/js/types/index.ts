@@ -5,3 +5,4 @@ export * from './ui';
 export * from './tenancy';
 export * from './permissions';
 export * from './dashboard';
+export * from './onboarding';

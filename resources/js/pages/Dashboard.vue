@@ -10,6 +10,7 @@ import {
 import { computed, ref } from 'vue';
 import MiniBars from '@/components/charts/MiniBars.vue';
 import LowStockCard from '@/components/dashboard/LowStockCard.vue';
+import OnboardingCard from '@/components/dashboard/OnboardingCard.vue';
 import RecentSalesCard from '@/components/dashboard/RecentSalesCard.vue';
 import SalesSeriesCard from '@/components/dashboard/SalesSeriesCard.vue';
 import StatCard from '@/components/dashboard/StatCard.vue';
@@ -28,6 +29,7 @@ import type {
     DashboardWidgets,
     LowStockPayload,
     OpenPurchasingPayload,
+    OnboardingSummary,
     SalesSummary,
 } from '@/types';
 
@@ -46,6 +48,7 @@ const props = defineProps<{
     nameDays: string[] | null;
     widgets: DashboardWidgets;
     timezone: string;
+    onboarding?: OnboardingSummary | null;
 }>();
 
 const { t, intlLocale, formatCurrency, formatNumber } = useI18n();
@@ -144,6 +147,8 @@ const nameDayText = computed(() => {
                 </Button>
             </template>
         </PageHeader>
+
+        <OnboardingCard v-if="onboarding" :summary="onboarding" />
 
         <div
             v-if="!anyVisible"

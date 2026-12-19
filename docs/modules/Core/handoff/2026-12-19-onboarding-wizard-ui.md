@@ -1,0 +1,2 @@
+### 2026-12-19, Onboarding, Core: beállítás-varázsló felület (B2)
+- Rendszerszintű bejegyzés: [`docs/handoff/entries/2026-12-19-onboarding-wizard-ui.md`](../../../handoff/entries/2026-12-19-onboarding-wizard-ui.md). Új: `Contracts\Onboarding\OnboardingProgress`, `resources/js/pages/core/Onboarding.vue`, `components/onboarding/{CompanyStepForm,RegionStepForm}.vue`, `components/dashboard/OnboardingCard.vue`; részletek: `details.md` („Nyilvános szerződések”, „Feature flagek”, „Táblák”).
