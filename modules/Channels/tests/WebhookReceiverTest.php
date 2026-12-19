@@ -308,6 +308,25 @@ final class WebhookReceiverTest extends TestCase
         $this->assertSame(4, $this->connector->calls('verifyWebhook'));
     }
 
+    public function test_a_disabled_connector_flag_answers_like_an_unknown_key_and_processes_nothing(): void
+    {
+        $this->world();
+        $this->connector->requiredFlag = 'channels.stock-sync';
+        $this->disableFeature('channels.stock-sync');
+        $unknown = $this->deliver(str_repeat('e', 32), $this->body(), $this->secret());
+
+        $blocked = $this->deliver($this->key(), $this->body(), $this->secret());
+
+        $blocked->assertNotFound();
+        $this->assertSame((string) $unknown->getContent(), (string) $blocked->getContent());
+        $this->assertSame(0, $this->events());
+        $this->assertSame(2, $this->connector->calls('verifyWebhook'));
+
+        $this->enableFeature('channels.stock-sync');
+        $this->deliver($this->key(), $this->body(), $this->secret())->assertOk();
+        $this->assertSame(1, $this->events());
+    }
+
     public function test_a_body_over_one_megabyte_is_a_413(): void
     {
         $this->world();

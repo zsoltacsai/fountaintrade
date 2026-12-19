@@ -1,0 +1,17 @@
+{
+    "name": "fountaintrade/module-channels-allegro",
+    "description": "FountainTrade Allegro connector engine for the Channels module.",
+    "type": "library",
+    "version": "2.1.0",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.5",
+        "fountaintrade/module-core": "^2.0",
+        "fountaintrade/module-channels": "^2.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "FountainTrade\\ChannelsAllegro\\": "src/"
+        }
+    }
+}

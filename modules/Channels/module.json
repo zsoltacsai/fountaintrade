@@ -94,6 +94,10 @@
         "channels.plugin-pairing": {
             "description": "Pairing with a store-side connector plugin.",
             "since": "2.0.0"
+        },
+        "channels.allegro": {
+            "description": "The Allegro marketplace connector.",
+            "since": "2.1.0"
         }
     },
     "providers": [

@@ -1,0 +1,1 @@
+- M1: `Contracts\RequiresFeature` és a `channels.allegro` flag (alapból ki): a csatlakozó saját flaghez köthető; a kapcsolat létrehozása és a `ConnectorSessions::open` a flaget is kéri (a `null` flag nem kér semmit, a meglévő csatlakozók változatlanok).

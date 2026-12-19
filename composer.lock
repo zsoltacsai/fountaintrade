@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b8b660a817f3babb471afc632be9a549",
+    "content-hash": "114443e657e20b28e42c991ffc8d13a8",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1297,6 +1297,34 @@
                 "proprietary"
             ],
             "description": "FountainTrade Channels module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-channels-allegro",
+            "version": "2.1.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/ChannelsAllegro",
+                "reference": "5879810e233fd769bfd2f340b9ecb93ff1b33530"
+            },
+            "require": {
+                "fountaintrade/module-channels": "^2.0",
+                "fountaintrade/module-core": "^2.0",
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\ChannelsAllegro\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade Allegro connector engine for the Channels module.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
