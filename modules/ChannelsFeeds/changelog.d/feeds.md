@@ -1,1 +1,0 @@
-- M2/Feed: kimenő termékfeed a bérlő katalógusából (`google_merchant`: RSS 2.0, `g:` névtér), titkos, forgatható feed-URL-lel (csak a hash tárolódik), bérlőnkénti profilokkal (hu/en, pénznem, hivatkozás- és képsablon); a `channels.feeds` flag mögött, alapból KI. Az Árukereső saját formátuma nincs benne (a hivatalos specifikáció nem érhető el).

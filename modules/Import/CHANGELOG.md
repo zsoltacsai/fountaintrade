@@ -2,6 +2,11 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Import/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Import`.
 
+## 2.3.0
+
+- Új `import.stock-thresholds` feature flag az Inventory `stock_thresholds` (minimum készlet) célpontjához; a motor a célpont nevét `<modul>::import.targets.<kulcs>` alatt is keresi (`Support\TargetLabel`), így egy modul több célpontot adhat.
+- Tesztek: a visszavonás oldal-útvonala (`ImportRevertBrowserFlowTest`), 10 500 soros futás időmérése és memóriakorlátja a CI-ban (`ImportLargeRunTest`), a Windows-1250 / ISO-8859-2 megkülönböztetés generált magyar mintával (`EncodingDistinctionTest`, `ImportEncodingFlowTest`).
+
 ## 2.2.0
 
 - A hibák és figyelmeztetések soronként, mezőnévvel mondatban jelennek meg („A(z) 5. sorban hiányzik a(z) Cikkszám.”); a hibajelentés CSV mezőcímkét és mondatot ad, és megismétli az eredeti fájl fejlécét, így a javított sorok újra feltölthetők.

@@ -1,1 +1,0 @@
-- Hibalista a feed terméklistáján: soronként a kimaradás oka és a javítási tanács (hiányzó ár, pénznem, cikkszám, készlet, vonalkód), „javítandó termékek" szűrő és számláló; a diagnózis és a feed ugyanazt a szabályt használja (`FeedItemFactory::diagnose`).

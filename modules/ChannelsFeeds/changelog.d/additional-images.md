@@ -1,1 +1,0 @@
-- További képek a feed-profilon (`additional_image_template`, `additional_image_count`): Google `g:additional_image_link`, Pepita további `Photo` elemek; a Meta kizáró ok a feloldott márkanévre épül.

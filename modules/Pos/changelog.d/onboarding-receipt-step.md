@@ -1,1 +1,0 @@
-- Beállítás-varázsló lépés (`core.onboarding` mögött): „Blokk vagy nyugta” a `Onboarding\ReceiptTypeStep`-pel, ugyanazzal a beállítással és audittal, mint a POS beállítások oldal; a settings-audit közös `Settings\PosSettingsAudit` szolgáltatásba került.

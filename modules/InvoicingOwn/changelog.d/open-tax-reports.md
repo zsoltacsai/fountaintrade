@@ -1,1 +1,0 @@
-- Az `OpenTaxReports` szerződés megvalósítása (`EloquentOpenTaxReports`).

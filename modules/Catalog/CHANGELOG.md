@@ -2,6 +2,12 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Catalog/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Catalog`.
 
+## 2.3.0
+
+- Új, visszafelé kompatibilis `ProductBrandCatalog` szerződés (`ProductBrandData`, `EloquentProductBrandCatalog`): a bérlő márkáinak listája.
+- Kategória-fa: a kategóriának nem kötelező szülője van (`parent_category_id`, expand migráció, legfeljebb 4 szint, kör és túl mély fa tiltva); a `ProductCategoryPaths` útvonala mostantól gyökértől a levélig tart (szignatúra változatlan, visszafelé kompatibilis); a kategóriák oldalán szülőválasztó és fa-sorrendű lista.
+- Új, visszafelé kompatibilis szerződés: `Contracts\ProductListing` (`listing()` azonosító szerinti kurzorral, `countMatching()`) és `ProductListFilter` (keresés, kategóriák, csak aktív); a `ProductCatalog` változatlan. A Channels feed termék-kijelölő listája használja (a kategória-szűrés az adatbázisban fut, nem lapok szerint).
+
 ## 2.2.0
 
 - Új `Contracts\ProductImageSource` (`temporaryUrl`, `open`), `ProductImageSize`, `ProductImageUrl`, `ProductImageFile`: a termékkép kiadása a csatornának méret szerint, rövid életű, aláírt, az S3 kulcsot nem felfedő címen vagy bájtfolyamként (Channels SZ8). Új, aláírt `GET /catalog/channel-images/{bérlő}/{termék}/{verzió}/{méret}` végpont; a lejárat a `catalog.images.channel_url_seconds` beállítással állítható.

@@ -2,6 +2,11 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Invoicing/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Invoicing`.
 
+## 2.17.0
+
+- Beállítás-varázsló lépés (`core.onboarding` mögött): számlázó-mód választása (`Onboarding\InvoicingModeStep`), amely nem tárol és nem kér hozzáférést, csak a meglévő beállító oldalra visz.
+- Új `Country\OpenTaxReports` szerződés: a bérlő nem lezárt adatszolgáltatási sorainak száma.
+
 ## 2.16.0
 
 - `ExternalDraftInvoices` szerződés: számlapiszkozat létrehozása külső bizonylatból külső hivatkozás szerinti egyediséggel (SZ6); a közös piszkozat-magra épül; az egyediség a számla új `external_*` oszlopain és egyedi indexén él (bővítő migráció); `invoicing.external-drafts` flag (alapból ki) és az `invoicing` modul csomag-jogosultsága kapuzza.

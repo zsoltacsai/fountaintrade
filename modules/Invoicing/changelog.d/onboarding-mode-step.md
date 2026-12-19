@@ -1,1 +1,0 @@
-- Beállítás-varázsló lépés (`core.onboarding` mögött): számlázó-mód választása (`Onboarding\InvoicingModeStep`), amely nem tárol és nem kér hozzáférést, csak a meglévő beállító oldalra visz.

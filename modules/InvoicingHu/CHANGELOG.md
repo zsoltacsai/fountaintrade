@@ -2,6 +2,10 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/InvoicingHu/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog InvoicingHu`.
 
+## 2.14.0
+
+- Bérlőnkénti éles használati jóváhagyás (`invoicinghu_nav_production_approvals`): jóváhagyás nélkül az éles NAV-környezet nem választható és a beküldés a teszthosztra megy; az `invoicing-hu.nav-production` flag nem kapcsolható ki éles nyitott tranzakció mellett.
+
 ## 2.13.0
 
 - OI10: NAV-beküldés hamis NAV-val: `Reporting\NavInvoiceReporter` (`submit`, `check`, `recover`) a `manageInvoice`, `queryTransactionStatus`, `queryTransactionList` és `queryInvoiceCheck` hívásokkal; az elveszett tranzakció keresése a belső XML lenyomatával, 5 perc várakozással és újraküldés csak a keresés után; hibabesorolás a NAV hibakódjai szerint; platformszintű (bérlők közös) kérés-limiter és kimaradás-megszakító naplóeseményekkel; `ft:invoicing-hu:status`; a belső XML privát S3-on a bérlő előtagján; a `readiness()` változatlanul fail-closed (OI11). A belépési pontokon flag, csomag és (felhasználói hívásnál) jogosultság kapu; a beküldés a bérlősor zárolásával kizárja a párhuzamos és duplikált `manageInvoice`-t; a megszakító a `MAINTENANCE_MODE`-ra platform-, az `5xx`-re bérlőszintű.

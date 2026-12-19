@@ -2,6 +2,16 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Core/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Core`.
 
+## 2.4.0
+
+- Új `FeatureChangeGuard` szerződés (`FeatureChangeRefused`): egy modul megtagadhatja egy flag kikapcsolását (`set` false, `forget`, `purge`); a `ft:flag:disable` a kivétel üzenetével hibázik.
+- 2.4.0: a `core.onboarding` flag a `features.platform_defaults` listán: a beállítás-varázsló platformszinten alapból be van (tulajdonosi döntés), a tárolt érték (a kikapcsolás is) felülírja.
+- Beállítás-varázsló: az elvégzett vagy kihagyott lépés akkor is látszik, ha közben már nem releváns (a haladás és az összesítés nem csökken).
+- Új hu/en audit-címke: `pos_settings_reviewed` (a beállítás-varázsló változatlan blokk/nyugta választásához). A `core.onboarding` alapból ki marad.
+- Beállítás-varázsló: a lépés `can_apply` jelzése a `core.settings.manage` jogosultságot is figyelembe veszi, az áttekintés `can_manage` mezőt kap; az elvégzett lépés kihagyása nem módosítja az állapotot.
+- Beállítás-varázsló váza (`core.onboarding` flag, alapból ki): `Contracts\Onboarding\OnboardingStep` (a modulok címkével adják a lépéseiket), bérlő-szűrt állapot (`core_onboarding_steps`), `OnboardingWizard` szolgáltatás (áttekintés, alkalmazás, kihagyás, bezárás, újranyitás, audit) és JSON-útvonalak (`/app/setup`), két Core-lépés (cégadatok, ország és időzóna).
+- Beállítás-varázsló felület (`core.onboarding` flag mögött): Vue oldal (`/app/setup`: haladásjelző, egy lépés egy kártya, „Kihagyom” és „Mentés és tovább”), áttekintő kártya az `/app` oldalon és egyszeri, nem erőltetett felajánlás az első látogatáskor; a böngészős kérések az Inertia-oldalt kapják, a JSON-kérések változatlanul JSON-t. Új Core-szerződés: `Contracts\Onboarding\OnboardingProgress`.
+
 ## 2.3.0
 
 - C20 (SZ11): az audit bejegyzés eredet-jelölése: `Contracts\Audit\AuditOrigin` (`ui`, `api`, `channel`, `ai`), `AuditEntry::$origin`, `AuditRecord::$origin`, `AuditFilter::$origin` (mind bővítő, alapérték `ui`; a meglévő hívók változatlanok); bővítő migráció (`2027_01_03_100000_add_origin_to_core_audit_logs_table`: `origin` string(16) alapértékkel, `(tenant_id, origin, occurred_at)` index, üres `down()`); az olvasó ismeretlen értéket `ui`-nak olvas.

@@ -2,6 +2,13 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Pos/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Pos`.
 
+## 2.3.0
+
+- Beállítás-varázsló lépés (`core.onboarding` mögött): „Blokk vagy nyugta” a `Onboarding\ReceiptTypeStep`-pel, ugyanazzal a beállítással és audittal, mint a POS beállítások oldal; a settings-audit közös `Settings\PosSettingsAudit` szolgáltatásba került.
+- Beállítás-varázsló: ha a blokk/nyugta választás nem változtat a beállításon, `pos.settings.reviewed` audit készül (`PosSettingsAudit::recordUnchanged()`), `pos.settings.updated` helyett.
+- Nyugta/blokk felirat az offline kasszán: a terminál-katalógus `settings.document_kind` mezője (`slip` vagy `receipt`) a bérlő `use_receipt_name` beállítását viszi az eszközre; a bizonylat-nézet, az e-mail mező, a legutóbbi bizonylatok és a visszárú címe követi. A vevőkijelző QR-felirata semleges („Digitális bizonylat”).
+- Nyugta/blokk felirat: a Beállításokban bérlőnként kapcsolható `use_receipt_name` (alapból kikapcsolt = „blokk”); bekapcsolva a bizonylat oldal (belső és nyilvános), az eladás oldalak gombjai és az e-mail „nyugta” feliratot kapnak. Csak megnevezés, a tartalom, a sorszám és a NAV-adatszolgáltatás változatlan.
+
 ## 2.2.0
 
 - Vevőkereső az eladási oldalon (`pos.customer-search` flag, platformszinten alapból be): `GET /app/pos/customers/search` (név, e-mail, telefon, adószám; legfeljebb 8 találat) és billentyűzettel kezelhető, késleltetett keresőmező; kikapcsolt flagnél a korábbi `customer_q` keresés marad.

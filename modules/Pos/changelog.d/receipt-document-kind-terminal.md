@@ -1,1 +1,0 @@
-- Nyugta/blokk felirat az offline kasszán: a terminál-katalógus `settings.document_kind` mezője (`slip` vagy `receipt`) a bérlő `use_receipt_name` beállítását viszi az eszközre; a bizonylat-nézet, az e-mail mező, a legutóbbi bizonylatok és a visszárú címe követi. A vevőkijelző QR-felirata semleges („Digitális bizonylat”).

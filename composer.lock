@@ -1204,7 +1204,7 @@
             "dist": {
                 "type": "path",
                 "url": "modules/Ai",
-                "reference": "3be2bf681c1c12e652fa6a22354ac13e42845e56"
+                "reference": "4f922310a877589c266caf5ebfdf7b731dfde68a"
             },
             "require": {
                 "php": "^8.5"
@@ -1226,11 +1226,11 @@
         },
         {
             "name": "fountaintrade/module-billing",
-            "version": "2.0.0",
+            "version": "2.1.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Billing",
-                "reference": "8e41fdfb5700e6ed38ed37cea952e642fa0cb134"
+                "reference": "0d036d802c333eefa253dc4160e1ec115e563cdd"
             },
             "require": {
                 "php": "^8.5"
@@ -1278,11 +1278,11 @@
         },
         {
             "name": "fountaintrade/module-catalog",
-            "version": "2.2.0",
+            "version": "2.3.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Catalog",
-                "reference": "faa7dc82af2885614cf10f2e3290b0a80486ac7c"
+                "reference": "ae40cfd443cbc66e75824e1d0a9ddd4dffc76d76"
             },
             "require": {
                 "php": "^8.5"
@@ -1304,11 +1304,11 @@
         },
         {
             "name": "fountaintrade/module-channels",
-            "version": "2.2.0",
+            "version": "2.3.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Channels",
-                "reference": "0accf25239260d2bb16326a62cd68a5374c59696"
+                "reference": "c4706a269533a9a59a2756b7dcaf7ffca088ad67"
             },
             "require": {
                 "php": "^8.5"
@@ -1334,7 +1334,7 @@
             "dist": {
                 "type": "path",
                 "url": "modules/ChannelsAllegro",
-                "reference": "5879810e233fd769bfd2f340b9ecb93ff1b33530"
+                "reference": "a5314c9b3df99cd0b75fda580350a70bf091f9d3"
             },
             "require": {
                 "fountaintrade/module-channels": "^2.0",
@@ -1362,7 +1362,7 @@
             "dist": {
                 "type": "path",
                 "url": "modules/ChannelsFeeds",
-                "reference": "26b972318d550cbfe544c160f36ee9bc0f905258"
+                "reference": "ae40cfd443cbc66e75824e1d0a9ddd4dffc76d76"
             },
             "require": {
                 "fountaintrade/module-catalog": "^2.0",
@@ -1392,7 +1392,7 @@
             "dist": {
                 "type": "path",
                 "url": "modules/ChannelsPrestaShop",
-                "reference": "6d1cb627936aee62995df7516198d1fbf8898dff"
+                "reference": "c4706a269533a9a59a2756b7dcaf7ffca088ad67"
             },
             "require": {
                 "fountaintrade/module-channels": "^2.0",
@@ -1420,7 +1420,7 @@
             "dist": {
                 "type": "path",
                 "url": "modules/ChannelsShopify",
-                "reference": "e7c142ed621589b9c7fc63c6238434e06e027f40"
+                "reference": "33eac15e6530a2e412057f29621afca0994e6e77"
             },
             "require": {
                 "fountaintrade/module-channels": "^2.0",
@@ -1476,7 +1476,7 @@
             "dist": {
                 "type": "path",
                 "url": "modules/Core",
-                "reference": "85a504bb2e3c01b822a150a5effd4f4755621c20"
+                "reference": "d92ad0cf6d1cfd563526736792e64bab562e23ca"
             },
             "require": {
                 "brick/money": "^0.15.2",
@@ -1526,11 +1526,11 @@
         },
         {
             "name": "fountaintrade/module-import",
-            "version": "2.2.0",
+            "version": "2.3.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Import",
-                "reference": "2c45cd830ed2ace8463e70baee5017e0886677cd"
+                "reference": "5af65e3b42de0af7a587c939c2c123d1a068f4dd"
             },
             "require": {
                 "php": "^8.5"
@@ -1552,11 +1552,11 @@
         },
         {
             "name": "fountaintrade/module-inventory",
-            "version": "2.3.0",
+            "version": "2.4.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Inventory",
-                "reference": "2aa8c3e8df95b08f687d7804861d68f5dbbe1406"
+                "reference": "8c554b794578ff71a09475a2fc7f30ff3346ecdd"
             },
             "require": {
                 "php": "^8.5"
@@ -1578,11 +1578,11 @@
         },
         {
             "name": "fountaintrade/module-invoicing",
-            "version": "2.16.0",
+            "version": "2.17.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Invoicing",
-                "reference": "6758ca71c93834ad4b524973d8f45509aeb3dfaf"
+                "reference": "d92ad0cf6d1cfd563526736792e64bab562e23ca"
             },
             "require": {
                 "php": "^8.5"
@@ -1632,11 +1632,11 @@
         },
         {
             "name": "fountaintrade/module-invoicing-hu",
-            "version": "2.13.0",
+            "version": "2.14.0",
             "dist": {
                 "type": "path",
                 "url": "modules/InvoicingHu",
-                "reference": "f472d4bf117e0c97a9bfd1299f1b522e66b3ea47"
+                "reference": "d92ad0cf6d1cfd563526736792e64bab562e23ca"
             },
             "require": {
                 "fountaintrade/module-core": "^2.0",
@@ -1688,11 +1688,11 @@
         },
         {
             "name": "fountaintrade/module-invoicing-own",
-            "version": "2.13.0",
+            "version": "2.14.0",
             "dist": {
                 "type": "path",
                 "url": "modules/InvoicingOwn",
-                "reference": "2096828de8c5c9d0604830f57f023979ce0afb1a"
+                "reference": "d92ad0cf6d1cfd563526736792e64bab562e23ca"
             },
             "require": {
                 "dompdf/dompdf": "^3.1",
@@ -1826,11 +1826,11 @@
         },
         {
             "name": "fountaintrade/module-pos",
-            "version": "2.2.0",
+            "version": "2.3.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Pos",
-                "reference": "cb1b106f7e223db6d572db7ad7b7e7259a37a3c3"
+                "reference": "d582c25752bc401192a3aa1abd1006b2f8776341"
             },
             "require": {
                 "php": "^8.5"
@@ -1878,11 +1878,11 @@
         },
         {
             "name": "fountaintrade/module-receipt-data",
-            "version": "2.1.0",
+            "version": "2.2.0",
             "dist": {
                 "type": "path",
                 "url": "modules/ReceiptData",
-                "reference": "09af3cb7cf79729fdcc652b7080fb7e150c0bcca"
+                "reference": "844daa57d07d51215b15df27199ca26d5f661660"
             },
             "require": {
                 "fountaintrade/module-core": "^2.0",

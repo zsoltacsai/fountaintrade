@@ -1,1 +1,0 @@
-- Beállítás-varázsló váza (`core.onboarding` flag, alapból ki): `Contracts\Onboarding\OnboardingStep` (a modulok címkével adják a lépéseiket), bérlő-szűrt állapot (`core_onboarding_steps`), `OnboardingWizard` szolgáltatás (áttekintés, alkalmazás, kihagyás, bezárás, újranyitás, audit) és JSON-útvonalak (`/app/setup`), két Core-lépés (cégadatok, ország és időzóna).
