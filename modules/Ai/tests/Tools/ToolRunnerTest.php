@@ -90,14 +90,14 @@ final class ToolRunnerTest extends TestCase
     public function test_a_tool_failure_is_reported_without_its_message(): void
     {
         [$tenantId, $user] = $this->tenantWithMember();
-        Log::spy();
+        $log = Log::spy();
 
         $result = $this->runner(FailingTool::class)->run(new Principal($user->id, $tenantId), 'failing_probe', ['mode' => 'crash']);
 
         $this->assertSame(ToolOutcome::Error, $result->outcome);
         $this->assertSame('tool_failed', $result->reason);
         $this->assertStringNotContainsString(FailingTool::CANARY, (string) json_encode($result->toArray()));
-        Log::shouldHaveReceived('warning')->once()->with('ai.tool_failed', ['tool' => 'failing_probe', 'exception' => RuntimeException::class]);
+        $log->shouldHaveReceived('warning')->once()->with('ai.tool_failed', ['tool' => 'failing_probe', 'exception' => RuntimeException::class]);
     }
 
     public function test_a_tool_can_reject_its_input_after_the_schema_check(): void

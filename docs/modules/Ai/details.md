@@ -53,7 +53,7 @@ Zárt objektum (`additionalProperties: false`), `snake_case` mezőnevekkel; a me
 ## Új eszköz felvétele
 
 1. Osztály a `Tools\Builtin` alatt (`Tool`), a `BuiltInTools::all()` listába.
-2. Forgatókönyv a `tests/RegisteredToolsTest.php` `seed()` metódusába: bérlőnként azonosítható adat, érvényes bemenet, és egy jelölő érték, amely a kimenetben megjelenik. Forgatókönyv nélkül `test_every_built_in_tool_is_registered_with_a_scenario` hibázik.
+2. Forgatókönyv a `tests/RegisteredToolsTest.php` `scenario()` metódusába: bérlőnként azonosítható adat, érvényes bemenet, és egy jelölő érték, amely a kimenetben megjelenik. Forgatókönyv nélkül `test_every_built_in_tool_is_registered_with_a_scenario` hibázik.
 3. A nyilvántartásból generált tesztek minden eszközre automatikusan futnak: a flag és a jogosultság létezése, a bérlő saját adata, **két bérlős elkülönítés** (idegen bérlő azonosítóival sem szivárog), jog megtagadása, a jog elvétele után a következő hívás megtagadása, flag és csomag kapuja, mező-engedélylista és sorkorlát, tenant-azonosító és ismeretlen mező elutasítása.
 4. A jogosultság, a flag és a szerződés tervezett változása Architekt-feladat (`AGENTS.md`, „Szerződés-igények”).
 

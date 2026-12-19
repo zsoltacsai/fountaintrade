@@ -143,7 +143,7 @@ final readonly class ToolRunner
 
         return new ToolResult(
             ToolOutcome::Ok,
-            rows: array_values($rows),
+            rows: $rows,
             summary: $this->clean($definition, $output->summary, $untrusted),
             truncated: $truncated,
             untrustedFields: $untrusted,

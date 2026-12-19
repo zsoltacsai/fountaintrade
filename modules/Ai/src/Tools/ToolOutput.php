@@ -7,7 +7,7 @@ namespace FountainTrade\Ai\Tools;
 final readonly class ToolOutput
 {
     /**
-     * @param  list<array<string, scalar|null>>  $rows
+     * @param  list<array<string, mixed>>  $rows
      * @param  array<string, scalar|null>  $summary
      */
     public function __construct(

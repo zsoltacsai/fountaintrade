@@ -46,7 +46,7 @@ final class RegisteredToolsTest extends TestCase
     /**
      * @return array{input: array<string, mixed>, marker: string}
      */
-    private function seed(string $tool, int $tenantId, int $variant): array
+    private function scenario(string $tool, int $tenantId, int $variant): array
     {
         $sku = 'MARK-'.$variant.'-'.$tenantId.'-'.$tool;
 
@@ -76,7 +76,7 @@ final class RegisteredToolsTest extends TestCase
                 return ['input' => ['from' => '2026-12-09', 'to' => '2026-12-11'], 'marker' => (string) $gross];
         }
 
-        $this->fail("The tool [{$tool}] has no scenario in RegisteredToolsTest::seed(); a tool cannot be registered without its generated tests.");
+        $this->fail("The tool [{$tool}] has no scenario in RegisteredToolsTest::scenario(); a tool cannot be registered without its generated tests.");
     }
 
     /**
@@ -103,7 +103,7 @@ final class RegisteredToolsTest extends TestCase
         );
 
         foreach ($registry->names() as $name) {
-            $this->assertNotSame('', $this->seed($name, $tenantId, 1)['marker']);
+            $this->assertNotSame('', $this->scenario($name, $tenantId, 1)['marker']);
         }
     }
 
@@ -124,7 +124,7 @@ final class RegisteredToolsTest extends TestCase
     public function test_the_tool_returns_the_data_of_its_own_tenant(string $tool): void
     {
         [$tenantId, $user] = $this->tenantWithMember();
-        $seed = $this->seed($tool, $tenantId, 1);
+        $seed = $this->scenario($tool, $tenantId, 1);
 
         $result = $this->runTool($tool, $user->id, $tenantId, $seed['input']);
 
@@ -137,8 +137,8 @@ final class RegisteredToolsTest extends TestCase
     {
         [$ownTenant, $user] = $this->tenantWithMember();
         [$otherTenant] = $this->tenantWithMember();
-        $own = $this->seed($tool, $ownTenant, 1);
-        $other = $this->seed($tool, $otherTenant, 2);
+        $own = $this->scenario($tool, $ownTenant, 1);
+        $other = $this->scenario($tool, $otherTenant, 2);
 
         $withOwnInput = $this->runTool($tool, $user->id, $ownTenant, $own['input']);
         $withForeignInput = $this->runTool($tool, $user->id, $ownTenant, $other['input']);
@@ -152,7 +152,7 @@ final class RegisteredToolsTest extends TestCase
     public function test_the_tool_is_denied_without_its_permission(string $tool): void
     {
         [$tenantId, $user] = $this->tenantWithMember(null);
-        $seed = $this->seed($tool, $tenantId, 1);
+        $seed = $this->scenario($tool, $tenantId, 1);
 
         $result = $this->runTool($tool, $user->id, $tenantId, $seed['input']);
 
@@ -164,7 +164,7 @@ final class RegisteredToolsTest extends TestCase
     public function test_taking_the_permission_away_applies_to_the_next_call(string $tool): void
     {
         [$tenantId, $user] = $this->tenantWithMember();
-        $seed = $this->seed($tool, $tenantId, 1);
+        $seed = $this->scenario($tool, $tenantId, 1);
 
         $before = $this->runTool($tool, $user->id, $tenantId, $seed['input']);
         DB::table('core_model_has_roles')->where('model_id', $user->id)->where('tenant_id', $tenantId)->delete();
@@ -179,8 +179,8 @@ final class RegisteredToolsTest extends TestCase
     {
         [$tenantId, $user] = $this->tenantWithMember();
         [$withoutAiTenant, $withoutAiUser] = $this->tenantWithMember(withAi: false);
-        $seed = $this->seed($tool, $tenantId, 1);
-        $withoutAiSeed = $this->seed($tool, $withoutAiTenant, 1);
+        $seed = $this->scenario($tool, $tenantId, 1);
+        $withoutAiSeed = $this->scenario($tool, $withoutAiTenant, 1);
 
         $withoutPackage = $this->runTool($tool, $withoutAiUser->id, $withoutAiTenant, $withoutAiSeed['input']);
         $this->disableFeature('ai.tools');
@@ -196,7 +196,7 @@ final class RegisteredToolsTest extends TestCase
     {
         [$tenantId, $user] = $this->tenantWithMember();
         $definition = $this->app->make(ToolRegistry::class)->definition($tool);
-        $seed = $this->seed($tool, $tenantId, 1);
+        $seed = $this->scenario($tool, $tenantId, 1);
 
         $result = $this->runTool($tool, $user->id, $tenantId, $seed['input']);
 
@@ -213,7 +213,7 @@ final class RegisteredToolsTest extends TestCase
     public function test_the_tool_rejects_a_tenant_identifier_and_unknown_fields(string $tool): void
     {
         [$tenantId, $user] = $this->tenantWithMember();
-        $seed = $this->seed($tool, $tenantId, 1);
+        $seed = $this->scenario($tool, $tenantId, 1);
 
         $result = $this->runTool($tool, $user->id, $tenantId, [...$seed['input'], 'tenant_id' => $tenantId + 1]);
 
@@ -224,8 +224,8 @@ final class RegisteredToolsTest extends TestCase
     public function test_each_tool_asks_for_its_own_permission(): void
     {
         [$tenantId, $user] = $this->tenantWithMember(SystemRole::Accountant);
-        $product = $this->seed('get_product', $tenantId, 1);
-        $sales = $this->seed('sales_summary', $tenantId, 1);
+        $product = $this->scenario('get_product', $tenantId, 1);
+        $sales = $this->scenario('sales_summary', $tenantId, 1);
 
         $this->assertSame(ToolOutcome::Denied, $this->runTool('get_product', $user->id, $tenantId, $product['input'])->outcome);
         $this->assertSame(ToolOutcome::Ok, $this->runTool('sales_summary', $user->id, $tenantId, $sales['input'])->outcome);
