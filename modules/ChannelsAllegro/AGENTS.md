@@ -15,7 +15,7 @@ A `channels` modul `ChannelConnector` és `RefreshesCredentials` felületének A
 
 - Csak a `Channels\Contracts` és a Core használható. Kimenő hívás csak a konfigurált Allegro API-gazdára mehet (a token idegen gazdára nem mehet ki), a `User-Agent` kötelező és a regisztrált névvel egyezik.
 - A token, a frissítő token és a kliens titka nem kerül naplóba, kivételbe, válaszba; a hiba üzenete és az Allegro válaszának törzse nem kerül a kivételbe.
-- Ajánlatot nem hozunk létre, ajánlatadatot nem importálunk a Catalogba és nem tárolunk az összerendelésen túl (Allegro feltételek 4.1).
+- Ajánlatadatot nem importálunk a Catalogba és nem tárolunk az összerendelésen túl (Allegro feltételek 4.1). Ajánlatot csak `INACTIVE` vázlatként hozunk létre (`AllegroOfferPublisher`), alapból kikapcsolva (`ALLEGRO_OFFER_CREATION`); élesítés (aktív ajánlat) nincs, az tulajdonosi döntés (TD50, TD52 jogi jóváhagyás).
 - **Éles bekapcsolás tiltott** a TD49–TD54 lezárásáig. Ami nincs valódi Allegro-hívásra kipróbálva, arról nem állítjuk, hogy működik.
 
 ## Szerződés-igények
