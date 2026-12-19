@@ -184,7 +184,7 @@ final class AllegroConnectorTest extends TestCase
             ['id' => '111', 'name' => 'Mug', 'external' => ['id' => 'SKU-1'], 'stock' => ['available' => 7], 'sellingMode' => ['price' => ['amount' => '12.34', 'currency' => 'PLN']]],
             ['id' => '222', 'name' => 'Cup', 'stock' => ['available' => 0], 'sellingMode' => ['price' => ['amount' => '5.00', 'currency' => 'PLN']]],
         ];
-        $connector = $this->connector(['api.allegro.pl/sale/offers*' => $this->http->response(['offers' => $offers, 'count' => 2, 'totalCount' => 5])]);
+        $connector = $this->connector(['api.allegro.pl/sale/offers*' => $this->http->response(['offers' => $offers, 'count' => 2, 'totalCount' => 20])]);
 
         $page = $connector->listProducts($this->access(), '10', 2);
 

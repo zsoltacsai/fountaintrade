@@ -113,12 +113,16 @@ final readonly class WebhookReceiver
         $keys = $this->registry->keys();
         sort($keys);
 
-        if ($keys !== []) {
-            try {
-                $this->verify($keys[0], $rawBody, $headers, [bin2hex(random_bytes(32))]);
-            } catch (ConnectorFailure|InvalidChannelOperation) {
-                return WebhookOutcome::NotFound;
+        try {
+            foreach ($keys as $key) {
+                if ($this->registry->get($key)->capabilities()->supportsWebhooks) {
+                    $this->verify($key, $rawBody, $headers, [bin2hex(random_bytes(32))]);
+
+                    break;
+                }
             }
+        } catch (ConnectorFailure|InvalidChannelOperation) {
+            return WebhookOutcome::NotFound;
         }
 
         return WebhookOutcome::NotFound;
