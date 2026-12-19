@@ -8,6 +8,7 @@ use FountainTrade\Channels\Contracts\ConnectorFailure;
 use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\InboundNotice;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
+use FountainTrade\Channels\Contracts\RequiresFeature;
 use FountainTrade\Channels\Events\ConnectionChanged;
 use FountainTrade\Channels\Jobs\ProcessInboundEvent;
 use FountainTrade\Channels\Models\Connection;
@@ -82,6 +83,11 @@ final readonly class WebhookReceiver
 
         try {
             $connector = $this->registry->get($connection->connector);
+
+            if ($connector instanceof RequiresFeature && $connector->featureFlag() !== null && ! $this->features->active($connector->featureFlag())) {
+                return $this->unknown($rawBody, $headers);
+            }
+
             $notice = $this->verify($connection->connector, $rawBody, $headers, Webhooks::secretsOf($connection));
         } catch (ConnectorFailure|InvalidChannelOperation) {
             return WebhookOutcome::Ignored;
