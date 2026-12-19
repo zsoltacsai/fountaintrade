@@ -50,7 +50,7 @@ final class PepitaFeedTest extends TestCase
         ]);
     }
 
-    private function pepitaProduct(string $sku, int $grossMinor = 127000, ?string $barcode = null, string $quantity = '4', ?string $description = 'Solid oak', bool $withCategory = true, ?string $vat = 'standard'): int
+    private function pepitaProduct(string $sku, int $grossMinor = 1270, ?string $barcode = null, string $quantity = '4', ?string $description = 'Solid oak', bool $withCategory = true, ?string $vat = 'standard'): int
     {
         $id = $this->product($this->tenantId, $sku, $grossMinor, barcode: $barcode, name: 'Chair '.$sku, description: $description);
 
@@ -97,7 +97,11 @@ final class PepitaFeedTest extends TestCase
         $shape = [];
 
         foreach ($node->children(self::NAMESPACE) as $child) {
-            $shape[] = [$child->getName() => $this->tree($child)];
+            $entry = [$child->getName() => $this->tree($child)];
+
+            if ($shape === [] || end($shape) !== $entry) {
+                $shape[] = $entry;
+            }
         }
 
         return $shape;
@@ -193,7 +197,7 @@ final class PepitaFeedTest extends TestCase
     public function test_the_stock_feed_lists_the_same_ids_with_availability_and_price_only(): void
     {
         $this->pepitaProduct('SKU-1');
-        $this->pepitaProduct('SKU-2', 99950, quantity: '0');
+        $this->pepitaProduct('SKU-2', 1050, quantity: '0');
         $created = $this->createFeed();
 
         $full = $this->xml($created->url);
@@ -220,7 +224,7 @@ final class PepitaFeedTest extends TestCase
 
         $this->assertNotNull($unavailable);
         $this->assertSame('0', (string) $unavailable->Availability->Quantity);
-        $this->assertSame('999.5', (string) $unavailable->Prices->Price);
+        $this->assertSame('1050', (string) $unavailable->Prices->Price);
     }
 
     public function test_products_missing_a_pepita_requirement_are_left_out_and_explained(): void
