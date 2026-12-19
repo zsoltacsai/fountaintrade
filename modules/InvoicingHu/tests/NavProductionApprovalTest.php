@@ -19,6 +19,7 @@ use FountainTrade\InvoicingHu\Models\NavTransaction;
 use FountainTrade\InvoicingHu\Reporting\NavReportingEnvironment;
 use FountainTrade\InvoicingHu\Tests\Concerns\PreparesNavKeys;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -271,9 +272,10 @@ final class NavProductionApprovalTest extends TestCase
         $this->enableFeature(NavReportingEnvironment::PRODUCTION_FLAG, FeatureScope::tenant($tenantId));
         $this->insertTransaction($tenantId, 'production', NavTransaction::SENT);
 
-        $this->artisan('ft:flag:disable', ['flag' => NavReportingEnvironment::PRODUCTION_FLAG, '--tenant' => (string) $tenantId, '--by' => 'tester', '--reason' => 'test'])
-            ->expectsOutputToContain('cannot be turned off')
-            ->assertFailed();
+        $exitCode = Artisan::call('ft:flag:disable', ['flag' => NavReportingEnvironment::PRODUCTION_FLAG, '--tenant' => (string) $tenantId, '--by' => 'tester', '--reason' => 'test']);
+
+        $this->assertNotSame(0, $exitCode);
+        $this->assertStringContainsString('cannot be turned off', Artisan::output());
 
         $this->assertTrue($this->app->make(FeatureFlags::class)->active(NavReportingEnvironment::PRODUCTION_FLAG, new FeatureContext($tenantId)));
     }

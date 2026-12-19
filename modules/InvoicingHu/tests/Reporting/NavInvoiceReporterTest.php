@@ -450,7 +450,7 @@ final class NavInvoiceReporterTest extends TestCase
 
         config(['invoicing-hu.nav.production_enabled' => true]);
 
-        $this->assertSame(NavEnvironment::Test, $this->app->make(NavReportingEnvironment::class)->for($tenantId));
+        $this->assertEquals(NavEnvironment::Test, $this->app->make(NavReportingEnvironment::class)->for($tenantId));
 
         DB::table('invoicinghu_nav_production_approvals')->insert(['tenant_id' => $tenantId, 'approved_at' => now(), 'confirmed_with' => 'tax_number', 'created_at' => now(), 'updated_at' => now()]);
 
