@@ -456,6 +456,7 @@ final class ToolRunnerTest extends TestCase
     public function test_a_personal_data_tool_records_the_access_without_values(): void
     {
         [$tenantId, $user] = $this->tenantWithMember();
+        /** @var ArrayObject<int, PersonalDataAccess> $recorded */
         $recorded = new ArrayObject;
         $this->app->instance(PersonalDataAccessLog::class, new class($recorded) implements PersonalDataAccessLog
         {

@@ -25,7 +25,7 @@ final readonly class ToolCallRecorder
             'surface' => $principal->surface->value,
             'token_key_id' => $principal->tokenKeyId,
             'conversation_id' => $principal->conversationId,
-            'tool' => $definition?->name ?? self::UNKNOWN_TOOL,
+            'tool' => $definition->name ?? self::UNKNOWN_TOOL,
             'risk' => $definition?->risk->value,
             'arguments_hash' => $this->hash($input),
             'outcome' => $result->outcome->value,

@@ -66,7 +66,7 @@ final readonly class ToolRunner
         try {
             $this->calls->record($principal, $definition, $input, $result, intdiv((int) (hrtime(true) - $started), 1_000_000));
         } catch (Throwable $exception) {
-            Log::warning('ai.call_log_failed', ['tool' => $definition?->name ?? ToolCallRecorder::UNKNOWN_TOOL, 'exception' => $exception::class]);
+            Log::warning('ai.call_log_failed', ['tool' => $definition->name ?? ToolCallRecorder::UNKNOWN_TOOL, 'exception' => $exception::class]);
 
             return ToolResult::error('call_log_failed');
         }

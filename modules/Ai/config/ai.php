@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 return [
     'limits' => [
-        'user_per_minute' => (int) env('AI_TOOL_LIMIT_USER_PER_MINUTE', 60),
-        'key_per_minute' => (int) env('AI_TOOL_LIMIT_KEY_PER_MINUTE', 60),
-        'tenant_per_minute' => (int) env('AI_TOOL_LIMIT_TENANT_PER_MINUTE', 120),
+        'user_per_minute' => 60,
+        'key_per_minute' => 60,
+        'tenant_per_minute' => 120,
     ],
     'calls' => [
-        'retention_days' => (int) env('AI_TOOL_CALL_RETENTION_DAYS', 180),
+        'retention_days' => 180,
     ],
 ];

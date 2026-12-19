@@ -17,6 +17,7 @@ use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -25,7 +26,7 @@ final class ToolCallRetentionTest extends TestCase
     use InteractsWithAiTenants;
     use RefreshDatabase;
 
-    private function call(int $tenantId, int $userId, string $occurredAt): void
+    private function logRow(int $tenantId, int $userId, string $occurredAt): void
     {
         DB::table('ai_tool_calls')->insert([
             'tenant_id' => $tenantId,
@@ -46,11 +47,12 @@ final class ToolCallRetentionTest extends TestCase
     {
         [$tenantId, $user] = $this->tenantWithMember();
         config(['ai.calls.retention_days' => 30]);
-        $this->call($tenantId, $user->id, now()->subDays(31)->toDateTimeString());
-        $this->call($tenantId, $user->id, now()->subDays(45)->toDateTimeString());
-        $this->call($tenantId, $user->id, now()->subDays(29)->toDateTimeString());
+        $this->logRow($tenantId, $user->id, now()->subDays(31)->toDateTimeString());
+        $this->logRow($tenantId, $user->id, now()->subDays(45)->toDateTimeString());
+        $this->logRow($tenantId, $user->id, now()->subDays(29)->toDateTimeString());
 
-        $this->artisan(PruneToolCallsCommand::NAME)->expectsOutputToContain('Deleted 2 tool call log rows')->assertSuccessful();
+        $this->assertSame(0, Artisan::call(PruneToolCallsCommand::NAME));
+        $this->assertStringContainsString('Deleted 2 tool call log rows', Artisan::output());
 
         $this->assertSame(1, DB::table('ai_tool_calls')->count());
     }
@@ -59,11 +61,13 @@ final class ToolCallRetentionTest extends TestCase
     {
         [$tenantId, $user] = $this->tenantWithMember();
         config(['ai.calls.retention_days' => 30]);
-        $this->call($tenantId, $user->id, now()->subDays(100)->toDateTimeString());
+        $this->logRow($tenantId, $user->id, now()->subDays(100)->toDateTimeString());
 
-        $this->artisan(PruneToolCallsCommand::NAME, ['--dry-run' => true])->expectsOutputToContain('Would delete 1 tool call log rows')->assertSuccessful();
+        $this->assertSame(0, Artisan::call(PruneToolCallsCommand::NAME, ['--dry-run' => true]));
+        $this->assertStringContainsString('Would delete 1 tool call log rows', Artisan::output());
         config(['ai.calls.retention_days' => 0]);
-        $this->artisan(PruneToolCallsCommand::NAME)->expectsOutputToContain('retention is disabled')->assertSuccessful();
+        $this->assertSame(0, Artisan::call(PruneToolCallsCommand::NAME));
+        $this->assertStringContainsString('retention is disabled', Artisan::output());
 
         $this->assertSame(1, DB::table('ai_tool_calls')->count());
     }
@@ -71,9 +75,9 @@ final class ToolCallRetentionTest extends TestCase
     public function test_the_days_option_overrides_the_configured_retention(): void
     {
         [$tenantId, $user] = $this->tenantWithMember();
-        $this->call($tenantId, $user->id, now()->subDays(10)->toDateTimeString());
+        $this->logRow($tenantId, $user->id, now()->subDays(10)->toDateTimeString());
 
-        $this->artisan(PruneToolCallsCommand::NAME, ['--days' => 5])->assertSuccessful();
+        $this->assertSame(0, Artisan::call(PruneToolCallsCommand::NAME, ['--days' => 5]));
 
         $this->assertSame(0, DB::table('ai_tool_calls')->count());
     }
@@ -113,9 +117,9 @@ final class ToolCallRetentionTest extends TestCase
     {
         [$tenantId, $user] = $this->tenantWithMember();
         [$otherTenant, $otherUser] = $this->tenantWithMember();
-        $this->call($tenantId, $user->id, now()->toDateTimeString());
-        $this->call($tenantId, $user->id, now()->toDateTimeString());
-        $this->call($otherTenant, $otherUser->id, now()->toDateTimeString());
+        $this->logRow($tenantId, $user->id, now()->toDateTimeString());
+        $this->logRow($tenantId, $user->id, now()->toDateTimeString());
+        $this->logRow($otherTenant, $otherUser->id, now()->toDateTimeString());
 
         $removed = $this->app->make(AiDataPurger::class)->purge($tenantId);
 
