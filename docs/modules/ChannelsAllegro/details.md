@@ -11,13 +11,14 @@ A `channels-allegro` modul az Allegro piactér csatlakozója a `channels` motor 
 | `pushStock` | `PUT /sale/offer-quantity-change-commands/{uuid}`, majd `GET …/{uuid}/tasks` | egy parancs egy értéket ír több ajánlatra, ezért az azonos mennyiségű tételek egy parancsba kerülnek (legfeljebb 100 ajánlat); a feladatok állapota (`SUCCESS`, `FAIL`, `NEW`) tételenkénti eredmény |
 | `pushPrices` | `PUT /sale/offer-price-change-commands/{uuid}`, majd `GET …/tasks` | `FIXED_PRICE`, bruttó ár; az azonos árú tételek egy parancsba kerülnek; nettó alapú ár `invalid_price` |
 | `fetchOrder` | `GET /order/checkout-forms/{id}` | a `revision` mező átkerül; 404 → nincs ilyen rendelés |
-| `listOrdersModifiedSince` | `GET /order/checkout-forms?updatedAt.gte=…` | lapozás `offset`-tel (legfeljebb 10 000); az Allegro nem kínál rendelés-webhookot, ezért az `OrderPoller` kérdezi le |
+| `listOrdersModifiedSince` | `GET /order/checkout-forms?updatedAt.gte=…` | lapozás `offset`-tel (legfeljebb 10 000); az Allegro nem kínál rendelés-webhookot, ezért az `OrderPoller` kérdezi le. Az `/order/events` végpontot nem használjuk: a módosítási idő szerinti lista ugyanazt az inkrementális beolvasást adja teljes rendelésekkel, az események csak 60 napot őriznek és rendelésenként külön lekérdezést kérnének |
 | termék közzététele, webhook | – | nincs (a `FieldGroup::Product` nincs a képességek között; `upsertProducts` minden tételt `product_publish_unsupported` kóddal visszautasít) |
 
 ## Hitelesítés és tokenfrissítés
 
 - A hozzáférési token 12 órás, a frissítő token egyszer használatos, és minden frissítés újat ad ([Allegro: hitelesítés](https://developer.allegro.pl/tutorials/uwierzytelnianie-i-autoryzacja-zlq9e75GdIR)). A csatlakozó `RefreshesCredentials` felületet valósít meg; a `ConnectorSessions::open` a lejárat előtti 5 percben frissít (`channels` mag, [`details.md`](../Channels/details.md) „Általános tokenfrissítés”).
 - A kapcsolat hitelesítő adata: `access_token`, `refresh_token`, `access_expires_at` (Unix-idő). Az alkalmazás Client ID-ja és titka **platformszintű** (`config/channels-allegro.php`, `ALLEGRO_CLIENT_ID`, `ALLEGRO_CLIENT_SECRET`), bérlőnként csak a tokenek tárolódnak, titkosítva.
+- A frissítő hívás a magban rögzített időkereten belül marad (3 másodperc kapcsolódás, 10 másodperc összesen: `RefreshesCredentials`), mert a mag sorzár alatt hívja.
 - A token-végpont az `allegro.pl` (sandbox: `allegro.pl.allegrosandbox.pl`), nem az API-gazda; Basic kliens-hitelesítés. A csatlakozó nem tárol bejelentkezési adatot (3.4 b).
 - **A kezdeti tokenek megszerzése (OAuth-átirányítás, a 10 másodperces egyszeri kód cseréje) ebben a szeletben nincs megvalósítva**: következő szelet (M2). Addig a csatlakozó csak a fixture-ökkel tesztelt; a kapcsolat nem párosítható.
 - Az API-hívás **csak** a konfigurált Allegro API-gazdára megy (`api.allegro.pl`, sandbox: `api.allegro.pl.allegrosandbox.pl`); minden más gazdánál `blocked_address`, kérés nélkül: a felhasználó által megadott alap-cím nem küldheti rá a tokent idegen szerverre. A `User-Agent` kötelező és a regisztrált alkalmazásnévvel egyezik (`ALLEGRO_USER_AGENT`); hiányában a hívás kérés nélkül `unavailable`.

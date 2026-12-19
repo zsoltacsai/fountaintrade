@@ -7,6 +7,7 @@ namespace FountainTrade\ChannelsAllegro\Http;
 use FountainTrade\Channels\Contracts\ConnectionAccess;
 use FountainTrade\Channels\Contracts\ConnectorFailure;
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
+use FountainTrade\Channels\Contracts\RefreshesCredentials;
 use FountainTrade\ChannelsAllegro\TransportFailure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
@@ -20,8 +21,6 @@ final readonly class AllegroClient
     private const int MAX_BODY_BYTES = 8_388_608;
 
     private const int MAX_RETRY_AFTER_SECONDS = 86_400;
-
-    private const int TIMEOUT_SECONDS = 15;
 
     public function __construct(private Factory $http) {}
 
@@ -59,7 +58,7 @@ final readonly class AllegroClient
 
         try {
             $response = $this->http
-                ->withOptions(['allow_redirects' => false, 'verify' => true, 'timeout' => self::TIMEOUT_SECONDS])
+                ->withOptions(['allow_redirects' => false, 'verify' => true, 'connect_timeout' => RefreshesCredentials::CONNECT_TIMEOUT_SECONDS, 'timeout' => RefreshesCredentials::TIMEOUT_SECONDS])
                 ->withBasicAuth($environment->clientId, $environment->clientSecret)
                 ->withUserAgent($environment->userAgent)
                 ->acceptJson()
