@@ -1278,11 +1278,11 @@
         },
         {
             "name": "fountaintrade/module-channels",
-            "version": "2.1.0",
+            "version": "2.2.0",
             "dist": {
                 "type": "path",
                 "url": "modules/Channels",
-                "reference": "d698522d5621bb89fd0cfa71443510bb1e1a57cf"
+                "reference": "0accf25239260d2bb16326a62cd68a5374c59696"
             },
             "require": {
                 "php": "^8.5"

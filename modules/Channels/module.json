@@ -1,6 +1,6 @@
 {
     "name": "channels",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "description": "Sales channel core: connector contracts, connections, product links, outbound sync and the channel order store.",
     "requires": {
         "core": "^2.0",

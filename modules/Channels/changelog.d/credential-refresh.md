@@ -1,1 +1,0 @@
-- M1 (magrész): általános tokenfrissítés: `Contracts\RefreshesCredentials` és `Services\CredentialRefresher`; a `ConnectorSessions::open` a lejárat előtti 5 percben, bérlő- és kapcsolat-explicit sorzár alatt, egy tranzakcióban cseréli a titkosított tokeneket; a meglévő csatlakozók változatlanok.
