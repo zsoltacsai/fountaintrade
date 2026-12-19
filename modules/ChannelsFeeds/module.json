@@ -4,6 +4,7 @@
     "description": "Outbound product feeds for price comparison sites and shopping channels, generated from the tenant catalog behind secret URLs.",
     "requires": {
         "core": "^2.0",
+        "channels": "^2.0",
         "catalog": "^2.0",
         "inventory": "^2.0"
     },

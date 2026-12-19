@@ -539,6 +539,13 @@ const saveScope = () =>
             <Link href="/app/channels/feeds" class="text-sm underline">
                 {{ t('channels-feeds::feeds.products.back') }}
             </Link>
+            <Link
+                href="/app/channels/products"
+                class="text-sm underline"
+                data-test="all-channels-link"
+            >
+                {{ t('channels::channels.overview.products_link') }}
+            </Link>
         </div>
     </PageContainer>
 </template>

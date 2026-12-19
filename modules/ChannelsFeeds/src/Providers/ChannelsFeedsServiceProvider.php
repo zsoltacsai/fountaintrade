@@ -6,6 +6,7 @@ namespace FountainTrade\ChannelsFeeds\Providers;
 
 use FountainTrade\ChannelsFeeds\Http\FeedErrorRenderer;
 use FountainTrade\ChannelsFeeds\InvalidFeedOperation;
+use FountainTrade\ChannelsFeeds\Services\FeedChannelStatusSource;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Exceptions\Handler;
@@ -15,6 +16,11 @@ use Illuminate\Support\ServiceProvider;
 
 final class ChannelsFeedsServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->tag([FeedChannelStatusSource::class], 'channels.product-status-sources');
+    }
+
     public function boot(): void
     {
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');

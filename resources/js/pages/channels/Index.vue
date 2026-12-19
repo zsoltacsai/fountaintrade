@@ -60,6 +60,12 @@ const { isActive } = useFeatures();
         </p>
 
         <ActionLinkBar>
+            <ActionLink
+                href="/app/channels/products"
+                data-test="channels-products-link"
+            >
+                {{ t('channels::channels.overview.products_link') }}
+            </ActionLink>
             <ActionLink href="/app/channels/connections">
                 {{ t('channels::channels.connections.title') }}
             </ActionLink>
