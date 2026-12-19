@@ -115,6 +115,10 @@ final readonly class PepitaXmlWriter
         $xml->writeElement('Currency', $item->currency);
         $xml->writeElement('Price', $item->price);
         $xml->writeElement('VatPercent', $item->vatPercent);
+
+        if ($item->discountedPrice !== null) {
+            $xml->writeElement('DiscountedPrice', $item->discountedPrice);
+        }
         $xml->endElement();
 
         $xml->startElement('Categories');
@@ -156,6 +160,11 @@ final readonly class PepitaXmlWriter
         $xml->startElement('Prices');
         $xml->writeElement('Currency', $item->currency);
         $xml->writeElement('Price', $item->price);
+
+        if ($item->discountedPrice !== null) {
+            $xml->writeElement('DiscountedPrice', $item->discountedPrice);
+        }
+
         $xml->endElement();
         $xml->endElement();
     }

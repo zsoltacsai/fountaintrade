@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace FountainTrade\ChannelsFeeds\Http;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\ChannelsFeeds\Http\Requests\FeedScopeRequest;
 use FountainTrade\ChannelsFeeds\Http\Requests\FeedSelectionRequest;
+use FountainTrade\ChannelsFeeds\Models\FeedPromotion;
 use FountainTrade\ChannelsFeeds\Services\FeedGate;
 use FountainTrade\ChannelsFeeds\Services\FeedProductRow;
+use FountainTrade\ChannelsFeeds\Services\FeedPromotions;
 use FountainTrade\ChannelsFeeds\Services\FeedSelections;
 use FountainTrade\ChannelsFeeds\Services\FeedSelectionSummary;
 use Illuminate\Http\JsonResponse;
@@ -19,7 +22,10 @@ use Inertia\Response as InertiaResponse;
 
 final readonly class FeedSelectionController
 {
-    public function __construct(private FeedSelections $selections) {}
+    public function __construct(
+        private FeedSelections $selections,
+        private FeedPromotions $promotions,
+    ) {}
 
     public function index(Request $request, int $profile): InertiaResponse|JsonResponse
     {
@@ -33,9 +39,10 @@ final readonly class FeedSelectionController
         $onlyProblems = $request->query('problems') === '1';
 
         $page = $this->selections->page($profile, $term, $categoryId, $afterId, $onlyProblems);
+        $promotions = $this->promotions->forProducts(array_map(static fn (FeedProductRow $row): int => $row->id, $page->rows));
         $payload = [
             'profile' => $this->selections->describe($profile),
-            'rows' => array_map($this->row(...), $page->rows),
+            'rows' => array_map(fn (FeedProductRow $row): array => $this->row($row) + ['promotion' => $this->promotion($promotions[$row->id] ?? null)], $page->rows),
             'next_cursor' => $page->nextCursor,
             'summary' => $this->summary($this->selections->summary($profile)),
             'categories' => $this->selections->categories(),
@@ -90,6 +97,24 @@ final readonly class FeedSelectionController
         }
 
         return redirect()->back(fallback: route('channels.feeds.products', $profile));
+    }
+
+    /**
+     * @return array{price: string, currency: string, starts_at: string|null, ends_at: string|null, active: bool}|null
+     */
+    private function promotion(?FeedPromotion $promotion): ?array
+    {
+        if ($promotion === null) {
+            return null;
+        }
+
+        return [
+            'price' => $promotion->price()->majorAmount(),
+            'currency' => $promotion->currency_code,
+            'starts_at' => $promotion->starts_at?->toIso8601String(),
+            'ends_at' => $promotion->ends_at?->toIso8601String(),
+            'active' => $promotion->isActiveAt(CarbonImmutable::now()),
+        ];
     }
 
     /**

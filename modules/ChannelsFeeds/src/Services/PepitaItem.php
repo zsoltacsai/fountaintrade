@@ -21,6 +21,7 @@ final readonly class PepitaItem
         public string $currency,
         public string $price,
         public string $vatPercent,
+        public ?string $discountedPrice,
         public array $categories,
         public string $imageUrl,
         public array $additionalPhotos,

@@ -8,7 +8,7 @@ use FountainTrade\ChannelsFeeds\Models\FeedProfile;
 
 final readonly class MetaCsvWriter
 {
-    public const array COLUMNS = ['id', 'title', 'description', 'availability', 'condition', 'price', 'link', 'image_link', 'brand', 'gtin'];
+    public const array COLUMNS = ['id', 'title', 'description', 'availability', 'condition', 'price', 'link', 'image_link', 'brand', 'gtin', 'sale_price', 'sale_price_effective_date'];
 
     public function __construct(private FeedItemStream $stream) {}
 
@@ -38,6 +38,8 @@ final readonly class MetaCsvWriter
                 $item->imageLink,
                 $item->brand ?? '',
                 $item->gtin ?? '',
+                $item->salePrice ?? '',
+                $item->saleWindow ?? '',
             ]);
         }
 

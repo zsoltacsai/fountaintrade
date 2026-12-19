@@ -65,6 +65,14 @@ final readonly class GoogleMerchantWriter
         $xml->writeElement('g:condition', 'new');
         $xml->writeElement('g:price', $item->price);
 
+        if ($item->salePrice !== null) {
+            $xml->writeElement('g:sale_price', $item->salePrice);
+
+            if ($item->saleWindow !== null) {
+                $xml->writeElement('g:sale_price_effective_date', $item->saleWindow);
+            }
+        }
+
         if ($item->gtin !== null) {
             $xml->writeElement('g:gtin', $item->gtin);
         } else {
