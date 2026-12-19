@@ -29,6 +29,12 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class StockThresholdImportTarget implements ImportTarget
 {
+    public const array MESSAGE_KEYS = [
+        'target_stock' => 'inventory::import.targets.stock',
+        'target_stock_thresholds' => 'inventory::import.targets.stock_thresholds',
+        'threshold_already_set' => 'inventory::import.issues.threshold_already_set',
+    ];
+
     public function __construct(
         private ProductCatalog $products,
         private LowStockMonitor $monitor,
