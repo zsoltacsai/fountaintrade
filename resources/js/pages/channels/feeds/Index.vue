@@ -1,0 +1,353 @@
+<script setup lang="ts">
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import Heading from '@/components/Heading.vue';
+import PageContainer from '@/components/PageContainer.vue';
+import PageSection from '@/components/PageSection.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import { useI18n } from '@/composables/useI18n';
+
+type FeedProfile = {
+    id: number;
+    name: string;
+    format: string;
+    locale: string;
+    currency_code: string;
+    only_in_stock: boolean;
+    enabled: boolean;
+    token_rotated_at: string | null;
+};
+
+const FLASH_KEY = 'feed_url';
+
+const props = defineProps<{
+    profiles: FeedProfile[];
+    can_manage: boolean;
+    limit: number;
+}>();
+
+const { t } = useI18n();
+const page = usePage();
+
+const revealedUrl = ref<string | null>(null);
+
+const reveal = (value: unknown) => {
+    if (typeof value === 'string' && value !== '') {
+        revealedUrl.value = value;
+    }
+};
+
+let stopListening: (() => void) | undefined;
+
+onMounted(() => {
+    stopListening = router.on('flash', (event) => {
+        const flash = (event as CustomEvent).detail?.flash as
+            | Record<string, unknown>
+            | undefined;
+
+        reveal(flash?.[FLASH_KEY]);
+    });
+
+    reveal((page.flash as Record<string, unknown> | undefined)?.[FLASH_KEY]);
+});
+
+onUnmounted(() => {
+    stopListening?.();
+    revealedUrl.value = null;
+});
+
+const feedError = computed(() => {
+    const errors = page.props.errors as Record<string, string> | undefined;
+
+    return errors?.feeds ?? null;
+});
+
+const canCreate = computed(
+    () => props.can_manage && props.profiles.length < props.limit,
+);
+
+const form = useForm({
+    name: '',
+    locale: 'hu',
+    currency_code: 'HUF',
+    link_template: '',
+    image_template: '',
+    only_in_stock: false,
+});
+
+const submit = () =>
+    form.post('/app/channels/feeds', {
+        preserveScroll: true,
+        onSuccess: () => form.reset(),
+    });
+
+const rotate = (profile: FeedProfile) => {
+    if (window.confirm(t('channels-feeds::feeds.actions.confirm_rotate'))) {
+        router.post(`/app/channels/feeds/${profile.id}/rotate`);
+    }
+};
+
+const toggle = (profile: FeedProfile) =>
+    router.post(
+        `/app/channels/feeds/${profile.id}/${profile.enabled ? 'disable' : 'enable'}`,
+    );
+
+const destroy = (profile: FeedProfile) => {
+    if (window.confirm(t('channels-feeds::feeds.actions.confirm_delete'))) {
+        router.delete(`/app/channels/feeds/${profile.id}`);
+    }
+};
+</script>
+
+<template>
+    <Head :title="t('channels-feeds::feeds.title')" />
+
+    <PageContainer width="4xl">
+        <Heading
+            :title="t('channels-feeds::feeds.title')"
+            :description="t('channels-feeds::feeds.description')"
+        />
+
+        <PageSection
+            v-if="revealedUrl"
+            as="div"
+            class="flex flex-col gap-2"
+            data-test="feed-url-revealed"
+        >
+            <p class="text-sm font-medium">
+                {{ t('channels-feeds::feeds.revealed.title') }}
+            </p>
+            <code
+                class="rounded-md bg-muted p-2 text-sm break-all"
+                data-test="feed-url"
+                >{{ revealedUrl }}</code
+            >
+            <p class="text-sm text-muted-foreground">
+                {{ t('channels-feeds::feeds.revealed.warning') }}
+            </p>
+            <div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    data-test="feed-url-dismiss"
+                    @click="revealedUrl = null"
+                >
+                    {{ t('channels-feeds::feeds.revealed.dismiss') }}
+                </Button>
+            </div>
+        </PageSection>
+
+        <p
+            v-if="profiles.length === 0"
+            class="text-sm"
+            data-test="feeds-empty"
+        >
+            {{ t('channels-feeds::feeds.empty') }}
+        </p>
+
+        <PageSection as="div" flush v-else>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>{{
+                            t('channels-feeds::feeds.columns.name')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('channels-feeds::feeds.columns.format')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('channels-feeds::feeds.columns.language')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('channels-feeds::feeds.columns.currency')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('channels-feeds::feeds.columns.status')
+                        }}</TableHead>
+                        <TableHead v-if="can_manage">{{
+                            t('channels-feeds::feeds.columns.actions')
+                        }}</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow
+                        v-for="profile in profiles"
+                        :key="profile.id"
+                        data-test="feed-row"
+                    >
+                        <TableCell>{{ profile.name }}</TableCell>
+                        <TableCell>{{
+                            t(`channels-feeds::feeds.format.${profile.format}`)
+                        }}</TableCell>
+                        <TableCell>{{
+                            t(`channels-feeds::feeds.locales.${profile.locale}`)
+                        }}</TableCell>
+                        <TableCell>{{ profile.currency_code }}</TableCell>
+                        <TableCell>{{
+                            t(
+                                profile.enabled
+                                    ? 'channels-feeds::feeds.status.enabled'
+                                    : 'channels-feeds::feeds.status.disabled',
+                            )
+                        }}</TableCell>
+                        <TableCell v-if="can_manage" class="flex gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                data-test="feed-rotate"
+                                @click="rotate(profile)"
+                            >
+                                {{ t('channels-feeds::feeds.actions.rotate') }}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                data-test="feed-toggle"
+                                @click="toggle(profile)"
+                            >
+                                {{
+                                    t(
+                                        profile.enabled
+                                            ? 'channels-feeds::feeds.actions.disable'
+                                            : 'channels-feeds::feeds.actions.enable',
+                                    )
+                                }}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                data-test="feed-delete"
+                                @click="destroy(profile)"
+                            >
+                                {{ t('channels-feeds::feeds.actions.delete') }}
+                            </Button>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
+        </PageSection>
+
+        <PageSection
+            v-if="canCreate"
+            as="form"
+            class="flex flex-col gap-4"
+            data-test="feed-create"
+            @submit.prevent="submit"
+        >
+            <h2 class="text-base font-medium">
+                {{ t('channels-feeds::feeds.create.title') }}
+            </h2>
+            <div class="grid gap-2">
+                <Label for="feed-name">{{
+                    t('channels-feeds::feeds.create.name')
+                }}</Label>
+                <Input
+                    id="feed-name"
+                    v-model="form.name"
+                    maxlength="120"
+                    required
+                />
+                <p v-if="form.errors.name" class="text-sm text-destructive">
+                    {{ form.errors.name }}
+                </p>
+            </div>
+            <div class="grid gap-2">
+                <Label for="feed-locale">{{
+                    t('channels-feeds::feeds.create.locale')
+                }}</Label>
+                <select
+                    id="feed-locale"
+                    v-model="form.locale"
+                    class="h-9 rounded-md border bg-transparent px-3 text-sm"
+                >
+                    <option value="hu">
+                        {{ t('channels-feeds::feeds.locales.hu') }}
+                    </option>
+                    <option value="en">
+                        {{ t('channels-feeds::feeds.locales.en') }}
+                    </option>
+                </select>
+            </div>
+            <div class="grid gap-2">
+                <Label for="feed-currency">{{
+                    t('channels-feeds::feeds.create.currency')
+                }}</Label>
+                <Input
+                    id="feed-currency"
+                    v-model="form.currency_code"
+                    maxlength="3"
+                    required
+                />
+            </div>
+            <div class="grid gap-2">
+                <Label for="feed-link">{{
+                    t('channels-feeds::feeds.create.link_template')
+                }}</Label>
+                <Input
+                    id="feed-link"
+                    v-model="form.link_template"
+                    type="url"
+                    placeholder="https://"
+                    maxlength="500"
+                    required
+                />
+                <p class="text-xs text-muted-foreground">
+                    {{ t('channels-feeds::feeds.create.link_hint') }}
+                </p>
+            </div>
+            <div class="grid gap-2">
+                <Label for="feed-image">{{
+                    t('channels-feeds::feeds.create.image_template')
+                }}</Label>
+                <Input
+                    id="feed-image"
+                    v-model="form.image_template"
+                    type="url"
+                    placeholder="https://"
+                    maxlength="500"
+                    required
+                />
+                <p class="text-xs text-muted-foreground">
+                    {{ t('channels-feeds::feeds.create.image_hint') }}
+                </p>
+            </div>
+            <label class="flex items-center gap-2 text-sm">
+                <input v-model="form.only_in_stock" type="checkbox" />
+                {{ t('channels-feeds::feeds.create.only_in_stock') }}
+            </label>
+            <p
+                v-if="feedError"
+                class="text-sm text-destructive"
+                data-test="feed-error"
+            >
+                {{ feedError }}
+            </p>
+            <div>
+                <Button type="submit" :disabled="form.processing">
+                    {{ t('channels-feeds::feeds.create.submit') }}
+                </Button>
+            </div>
+        </PageSection>
+
+        <p class="text-xs text-muted-foreground">
+            {{ t('channels-feeds::feeds.limit', { limit: limit }) }}
+        </p>
+
+        <Link href="/app/channels" class="text-sm underline">
+            {{ t('channels-feeds::feeds.back') }}
+        </Link>
+    </PageContainer>
+</template>

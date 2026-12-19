@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
+import { useFeatures } from '@/composables/useFeatures';
 import { useI18n } from '@/composables/useI18n';
 import PageContainer from '@/components/PageContainer.vue';
 import ActionLink from '@/components/ActionLink.vue';
@@ -17,6 +18,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const { isActive } = useFeatures();
 </script>
 
 <template>
@@ -60,6 +62,13 @@ const { t } = useI18n();
         <ActionLinkBar>
             <ActionLink href="/app/channels/connections">
                 {{ t('channels::channels.connections.title') }}
+            </ActionLink>
+            <ActionLink
+                v-if="isActive('channels.feeds')"
+                href="/app/channels/feeds"
+                data-test="channels-feeds-link"
+            >
+                {{ t('channels::channels.overview.feeds_link') }}
             </ActionLink>
             <ActionLink href="/app/channels/help">
                 {{ t('channels::channels.overview.help_link') }}

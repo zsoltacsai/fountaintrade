@@ -37,7 +37,7 @@ final readonly class GoogleMerchantWriter
         $xml->writeAttribute('version', '2.0');
         $xml->writeAttribute('xmlns:g', self::NAMESPACE);
         $xml->startElement('channel');
-        $xml->writeElement('title', $profile->name);
+        $xml->writeElement('title', FeedText::clean($profile->name, FeedProfiles::NAME_LIMIT) ?: 'Feed');
         $xml->writeElement('link', rtrim((string) config('app.url'), '/'));
         $xml->writeElement('description', $profile->locale === 'hu' ? 'Termékfeed' : 'Product feed');
         $xml->writeElement('language', $profile->locale);

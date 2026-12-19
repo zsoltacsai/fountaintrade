@@ -196,6 +196,24 @@ final class FeedServingTest extends TestCase
         $this->get('/feeds/channels/'.str_repeat('b', 48).'.xml')->assertNotFound();
     }
 
+    public function test_the_channel_title_is_cleaned_of_invalid_xml_characters(): void
+    {
+        $this->product($this->tenantId, 'SKU-1', 1000);
+        DB::table('channels_feed_profiles')->update(['name' => "Main\u{0001}  <b>feed</b>\u{FFFF}"]);
+
+        $xml = $this->feed();
+
+        $this->assertSame('Main feed', (string) $xml->channel->title);
+        $this->assertCount(1, $xml->channel->item);
+    }
+
+    public function test_a_channel_title_that_is_empty_after_cleaning_falls_back_to_a_default(): void
+    {
+        DB::table('channels_feed_profiles')->update(['name' => "\u{0001}\u{0002}"]);
+
+        $this->assertSame('Feed', (string) $this->feed()->channel->title);
+    }
+
     public function test_the_english_profile_labels_the_channel_in_english(): void
     {
         $xml = $this->feed($this->makeFeed('English feed', 'en', 'EUR'));

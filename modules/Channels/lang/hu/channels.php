@@ -10,6 +10,7 @@ return [
         'empty' => 'Még nincs összekötött bolt.',
         'coming' => 'A kapcsolatok, a termék-összerendelés, a készlet- és ár-szinkron és a webshop-rendelések a következő kiadásokban érkeznek, és akkor jelennek meg itt, amikor a munkaterületen bekapcsolják őket.',
         'help_link' => 'Csatorna súgó',
+        'feeds_link' => 'Termékfeedek',
     ],
     'help' => [
         'title' => 'Csatorna súgó',
