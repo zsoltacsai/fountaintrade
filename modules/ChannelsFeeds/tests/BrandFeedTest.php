@@ -41,7 +41,7 @@ final class BrandFeedTest extends TestCase
     {
         $withBrand = $this->product($this->tenantId, 'BRANDED', 1000, barcode: '5901234123457');
         $this->product($this->tenantId, 'PLAIN', 1000, barcode: '5901234123458');
-        $this->brandFor($this->tenantId, $withBrand, 'Acme <Pro>');
+        $this->brandFor($this->tenantId, $withBrand, 'Acme & Co');
 
         $xml = new SimpleXMLElement($this->get($this->url(FeedProfiles::FORMAT_GOOGLE_MERCHANT, 'House'))->assertOk()->streamedContent());
         $brands = [];
@@ -50,7 +50,7 @@ final class BrandFeedTest extends TestCase
             $brands[(string) $item->children('g', true)->id] = (string) $item->children('g', true)->brand;
         }
 
-        $this->assertSame(['BRANDED' => 'Acme <Pro>', 'PLAIN' => 'House'], $brands);
+        $this->assertSame(['BRANDED' => 'Acme & Co', 'PLAIN' => 'House'], $brands);
     }
 
     public function test_the_google_feed_has_no_brand_element_without_any_brand(): void
