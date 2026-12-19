@@ -1,0 +1,5 @@
+### 2026-12-19, Design, Vendolum kezdőoldal: végleges árak és szövegek
+- Készült: a tulajdonosi döntések átvezetése: az árak végleges megállapodásként jelennek meg („Előzetes árak” jelzés és „változhatnak” szövegek törölve), a próbaidő minden szövegből kikerült, a regisztráció nyitott (a „Fiók létrehozása” marad, a megjegyzés csak azt mondja, hogy a csomagot regisztrációkor választod, és az online befizetés még nincs bekötve), a hero eyebrow semleges („Felhőalapú bolti rendszer”, a láblécben a cégnév marad), a NAV-adatszolgáltatás és a rendelés-szinkron jelen időben szerepel, jogi/megfelelőségi állítás nélkül. Az őrző teszt a próbaidő-szövegeket is tiltja. A `landing-research.md` állítás-nyilvántartása és nyitott kérdései igazítva.
+- Kipróbálva: `vp fmt --check`, `vp lint`, hu/en kulcsparitás és használat; a PHPUnit és az `ft:i18n:check` a CI-ban.
+- Nincs kipróbálva: böngészős kirajzolás az új szövegekkel, képernyőolvasó.
+- Következő: impresszum és jogi szövegek, hreflang/canonical, az online fizetés bekötése utáni megjegyzés-módosítás.
