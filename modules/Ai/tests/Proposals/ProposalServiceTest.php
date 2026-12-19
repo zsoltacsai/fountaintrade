@@ -125,6 +125,53 @@ final class ProposalServiceTest extends TestCase
         $this->assertSame(1, DB::table('ai_action_proposals')->where('tenant_id', $tenantId)->count());
     }
 
+    public function test_the_user_row_is_locked_before_the_duplicate_and_cap_checks_so_concurrent_proposals_serialise(): void
+    {
+        [$tenantId, $user, $locationId, $productId] = $this->scenario();
+        $statements = [];
+        DB::listen(static function ($query) use (&$statements): void {
+            $statements[] = strtolower($query->sql);
+        });
+
+        $this->service()->propose($this->principal($user, $tenantId), 'stock_adjustment', $this->payload($locationId, $productId));
+
+        $lock = $this->firstStatement($statements, static fn (string $sql): bool => str_contains($sql, 'from `users`') && str_contains($sql, 'for update'));
+        $duplicate = $this->firstStatement($statements, static fn (string $sql): bool => str_contains($sql, 'from `ai_action_proposals`') && str_contains($sql, '`payload_hash`'));
+        $insert = $this->firstStatement($statements, static fn (string $sql): bool => str_contains($sql, 'insert into `ai_action_proposals`'));
+
+        $this->assertNotNull($lock);
+        $this->assertNotNull($duplicate);
+        $this->assertNotNull($insert);
+        $this->assertLessThan($duplicate, $lock);
+        $this->assertLessThan($insert, $duplicate);
+    }
+
+    public function test_a_repeated_proposal_is_recorded_and_notified_once(): void
+    {
+        [$tenantId, $user, $locationId, $productId] = $this->scenario();
+        $principal = $this->principal($user, $tenantId);
+
+        $this->service()->propose($principal, 'stock_adjustment', $this->payload($locationId, $productId));
+        $this->service()->propose($principal, 'stock_adjustment', $this->payload($locationId, $productId));
+
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'ai.proposal.created')->where('tenant_id', $tenantId)->count());
+    }
+
+    /**
+     * @param  list<string>  $statements
+     * @param  callable(string): bool  $matches
+     */
+    private function firstStatement(array $statements, callable $matches): ?int
+    {
+        foreach ($statements as $index => $sql) {
+            if ($matches($sql)) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
     public function test_invalid_parameters_are_refused_by_field(): void
     {
         [$tenantId, $user, $locationId, $productId] = $this->scenario('2.000');

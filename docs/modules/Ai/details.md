@@ -192,7 +192,7 @@ Az AI-funkciók a modellt egy **adapter-szerződés** mögött érik el, hogy a 
 | 37 | jogosultság nélküli felhasználó, kikapcsolt flag, vendég | az oldal és a döntési útvonalak | 403, 404, illetve átirányítás a belépésre | `ActionProposalPageTest` |
 | 38 | lejárt `pending` és régi lezárt sorok | `ft:ai:expire-proposals` | a lejártak `expired`, a régiek törlődnek; `--dry-run` nem módosít | `ProposalServiceTest` |
 | 39 | két bérlő javaslatai | a bérlő törlése | csak az ő soraik törlődnek | `ProposalServiceTest` |
-| 40 | felhasználónként `max_pending` függő javaslat | újabb javaslat | `too_many_pending`, javaslat nincs; azonos paraméterekre ugyanaz a javaslat | `ProposalServiceTest`, `ProposeStockAdjustmentToolTest` |
+| 40 | felhasználónként `max_pending` függő javaslat | újabb javaslat | `too_many_pending`, javaslat nincs; azonos paraméterekre ugyanaz a javaslat; **két egyidejű kérés is egyet hoz létre és a felső korlátot sem lépi túl**: a létrehozás tranzakciója előbb zárolja a javaslattevő `users` sorát (zár az első), és csak utána olvassa a duplikátumot és a darabszámot | `ProposalServiceTest`, `ProposeStockAdjustmentToolTest` |
 
 ## Feature flagek
 
