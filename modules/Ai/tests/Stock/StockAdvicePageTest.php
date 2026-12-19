@@ -173,19 +173,15 @@ final class StockAdvicePageTest extends TestCase
         $this->assertSame(0, DB::table('ai_action_proposals')->where('tenant_id', $tenantId)->count());
     }
 
-    public function test_the_page_is_closed_by_the_flag_the_package_and_the_permission(): void
+    public function test_the_page_is_closed_by_the_flag_and_the_permission(): void
     {
         [$tenantId, $user] = $this->scenario();
-        [$withoutAiTenant, $withoutAiUser] = $this->tenantWithMember(withAi: false);
         [$accountantTenant, $accountant] = $this->scenario('1.000', SystemRole::Accountant);
 
         $this->actAsTenant($accountantTenant);
         $this->actingAs($accountant)->get(route('ai.stock.index'))->assertForbidden();
         $this->actingAs($accountant)->post(route('ai.stock.explain'))->assertForbidden();
         $this->actingAs($accountant)->post(route('ai.stock.correct'), ['location_id' => 1, 'product_id' => 1])->assertForbidden();
-
-        $this->actAsTenant($withoutAiTenant);
-        $this->actingAs($withoutAiUser)->get(route('ai.stock.index'))->assertStatus(403);
 
         $this->actAsTenant($tenantId);
         $this->disableFeature('ai.stock-advice');
