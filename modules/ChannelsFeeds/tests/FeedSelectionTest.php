@@ -214,7 +214,7 @@ final class FeedSelectionTest extends TestCase
         $this->product($this->tenantId, 'NOPRICE', null);
         $this->product($this->tenantId, 'USD', 1000, 'USD');
         $this->product($this->tenantId, str_repeat('L', 51), 1000);
-        $removed = $this->product($this->tenantId, 'REMOVED', 1000, barcode: '5901234123457');
+        $removed = $this->product($this->tenantId, 'REMOVED', 1000, barcode: '5901234123458');
         $this->actingAs($this->owner)->postJson(route('channels.feeds.selection', $this->profileId), ['action' => 'remove', 'product_ids' => [$removed]])->assertOk();
 
         $rows = $this->bySku($this->actingAs($this->owner)->getJson(route('channels.feeds.products', $this->profileId))->assertOk()->json('rows'));
