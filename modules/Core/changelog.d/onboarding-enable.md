@@ -1,0 +1,1 @@
+- A `core.onboarding` flag a `features.platform_defaults` listán: a beállítás-varázsló platformszinten alapból be van, a tárolt érték (a kikapcsolás is) felülírja. Új audit-címke: `pos_settings_reviewed`.

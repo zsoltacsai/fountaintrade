@@ -1,6 +1,6 @@
 # Nyugta/blokk kapcsoló és első beállítás-varázsló: terv
 
-Állapot: 2026-12-19; a szeletek közül az A1, A2, B1, B2 beolvadt, a B3 PR-ban van. Felelős: Onboarding. A terv két, egymástól függetlenül szállítható részből áll; a megvalósítás kis szeletekben, külön PR-okban megy.
+Állapot: 2026-12-19; a szeletek közül az A1, A2, B1, B2, B3 beolvadt, a B4 PR-ban van. Felelős: Onboarding. A terv két, egymástól függetlenül szállítható részből áll; a megvalósítás kis szeletekben, külön PR-okban megy.
 
 ## 1. Mit kért a tulajdonos
 
@@ -59,7 +59,7 @@ A „nyugta” megnevezés a magyar szabályozásban adattartalmi követelményt
 - **Jogosultság**: nincs új jogosultság (a B1-ben döntve): az áttekintéshez `core.settings.view`, minden módosításhoz `core.settings.manage` (Tulajdonos); a lépések saját jogosultságát (pl. `pos.settings.manage`) is kérik, így aki egy lépéshez nem jogosult, azt látja de nem tudja alkalmazni.
 - **Felület**: Vue oldal a közös komponensekkel (lépéslista, haladásjelző, egy lépés egy kártya, „Kihagyom” és „Mentés és tovább”), billentyűzettel és képernyőolvasóval használható; az áttekintő (`/app`) egy kártyán mutatja a hátralévő lépéseket. A lépéseket később a Beállításokból bárki a jogosultsága szerint ugyanúgy módosíthatja, a varázsló csak egy vezetett nézet.
 - **Első belépés**: az `/app` egyszeri, megszakítható felajánlás (nem erőltetett átirányítás): a kártya látszik, és a bérlő tulajdonosa az első látogatáskor egyszer az `/app/setup` oldalra kerül (az „ajánlva” jelzés tárolt). A varázsló sosem blokkol.
-- **Bekapcsolás**: `core.onboarding` flag alapból KI a szeletek alatt; az utolsó szelet felveszi a `features.platform_defaults` listára (tulajdonosi döntés alapján).
+- **Bekapcsolás**: `core.onboarding` flag alapból KI a szeletek alatt; a B4 szelet felveszi a `features.platform_defaults` listára (tulajdonosi döntés alapján, külön commitban; a tárolt érték, a kikapcsolás is, felülírja, így bérlőnként és platformszinten is kikapcsolható).
 
 ### 4.3 Lépések (sorrend)
 
