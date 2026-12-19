@@ -1,0 +1,2 @@
+### 2026-12-19, Onboarding, POS: nyugta/blokk felirat (A1)
+- Rendszerszintű bejegyzés: [`docs/handoff/entries/2026-12-19-receipt-document-kind.md`](../../../handoff/entries/2026-12-19-receipt-document-kind.md). Módosult: `PosSettings` (új kulcs `pos.receipt.use_receipt_name`), `SettingsController` és kérés, `DocumentKind`/`DocumentTerm`, `ReceiptData.documentKind`, `ReceiptMail`, a `lang/{hu,en}/document.php`, a Vue oldalak (Receipt, Index, Show, Settings); részletek: `details.md` „Kassza beállítások”.

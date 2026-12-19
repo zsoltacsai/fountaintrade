@@ -2,7 +2,7 @@
 <html lang="{{ app()->getLocale() }}">
 <body style="font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; line-height: 1.5;">
     <h1 style="font-size: 20px; margin: 0 0 4px;">{{ $merchantName }}</h1>
-    <p style="margin: 0 0 16px; color: #555;">{{ __('pos::mail.receipt.number', ['number' => $receiptNumber]) }} · {{ $completedAt }}</p>
+    <p style="margin: 0 0 16px; color: #555;">{{ $numberLabel }} · {{ $completedAt }}</p>
 
     <table style="width: 100%; border-collapse: collapse;">
         @foreach ($lines as $line)
@@ -31,8 +31,8 @@
         </tr>
     </table>
 
-    <p style="margin: 20px 0 8px;">{{ __('pos::mail.receipt.link_intro') }}</p>
-    <p style="margin: 0;"><a href="{{ $receiptUrl }}">{{ __('pos::mail.receipt.link') }}</a></p>
-    <p style="margin: 24px 0 0; font-size: 12px; color: #777;">{{ __('pos::mail.receipt.footer') }}</p>
+    <p style="margin: 20px 0 8px;">{{ $linkIntro }}</p>
+    <p style="margin: 0;"><a href="{{ $receiptUrl }}">{{ $linkLabel }}</a></p>
+    <p style="margin: 24px 0 0; font-size: 12px; color: #777;">{{ $footer }}</p>
 </body>
 </html>

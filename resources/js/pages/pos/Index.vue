@@ -96,6 +96,7 @@ const props = defineProps<{
     barcodeSaleEnabled: boolean;
     customerSearchEnabled: boolean;
     canManageSettings: boolean;
+    documentKind: 'slip' | 'receipt';
 }>();
 
 const { t, formatQuantity } = useI18n();
@@ -637,7 +638,9 @@ const submit = (): void => {
                                     >
                                         <Printer class="size-3.5" />
                                         {{
-                                            t('pos::pos.actions.print_receipt')
+                                            t(
+                                                `pos::document.${documentKind}.print_action`,
+                                            )
                                         }}
                                     </Link>
                                     <Link

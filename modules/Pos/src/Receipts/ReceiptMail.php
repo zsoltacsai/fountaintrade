@@ -28,12 +28,13 @@ final class ReceiptMail extends Mailable implements ShouldQueue
         public readonly array $lines,
         public readonly array $totals,
         #[SensitiveParameter] public readonly string $receiptUrl,
+        public readonly DocumentKind $documentKind = DocumentKind::Slip,
     ) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: __('pos::mail.receipt.subject', ['merchant' => self::singleLine($this->merchantName), 'number' => self::singleLine($this->receiptNumber)]),
+            subject: $this->documentKind->text(DocumentTerm::MailSubject, ['merchant' => self::singleLine($this->merchantName), 'number' => self::singleLine($this->receiptNumber)]),
         );
     }
 
@@ -49,6 +50,10 @@ final class ReceiptMail extends Mailable implements ShouldQueue
             with: [
                 'merchantName' => $this->merchantName,
                 'receiptNumber' => $this->receiptNumber,
+                'numberLabel' => $this->documentKind->text(DocumentTerm::MailNumber, ['number' => $this->receiptNumber]),
+                'linkIntro' => $this->documentKind->text(DocumentTerm::MailLinkIntro),
+                'linkLabel' => $this->documentKind->text(DocumentTerm::MailLink),
+                'footer' => $this->documentKind->text(DocumentTerm::MailFooter),
                 'completedAt' => $this->completedAt,
                 'lines' => $this->lines,
                 'totals' => $this->totals,
