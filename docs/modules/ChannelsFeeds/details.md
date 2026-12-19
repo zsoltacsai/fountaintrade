@@ -1,0 +1,28 @@
+# ChannelsFeeds – részletek
+
+A `channels-feeds` modul a bérlő katalógusából kimenő termékfeedet állít elő. **Alapból kikapcsolt** (`channels.feeds`, a Channels `module.json`-ban); új jogosultsága nincs, a `channels.connections.view` (megtekintés) és `channels.connections.manage` (létrehozás, forgatás, tiltás, törlés) jogosultságot használja.
+
+## Formátum és forrás
+
+- Ma egy formátum van: `google_merchant`, RSS 2.0, `xmlns:g="http://base.google.com/ns/1.0"`, `channel/item`. A forrás a Google Merchant Center hivatalos feed-leírása ([RSS 2.0](https://support.google.com/merchants/answer/160589), [termékadat-specifikáció](https://support.google.com/merchants/answer/7052112)); a termékadat-specifikációnak csak az eleje volt szó szerint olvasható, a `shipping` és a későbbi attribútumok részben összefoglalóból valók, ezért ezek nincsenek a feedben.
+- Az **Árukereső** saját formátuma nincs benne: a hivatalos specifikáció automatizált lekéréskor 403-at ad (TD57). A keresési részletekből ismert kötelező mezők (`Identifier`, `Product Number`, `delivery_time`) nem szolgálnak fixture-ként.
+- Elemenként: `g:id` (SKU, legfeljebb 50 karakter), `title` (150), `description` (5000, HTML nélkül; hiányában a név), `link`, `g:image_link`, `g:availability` (`in_stock` / `out_of_stock` a raktárkészlet összegéből), `g:condition` = `new`, `g:price` (`1270.00 HUF` alakban, bruttó), `g:gtin` (8, 12, 13 vagy 14 számjegyű vonalkód) vagy `g:identifier_exists` = `no`.
+
+## Profil és URL
+
+- Egy profil (`channels_feed_profiles`, bérlőnként legfeljebb 10): név, formátum, nyelv (`hu`/`en`: a csatorna címkéi), pénznem (csak ilyen pénznemű ár kerül be), termék-hivatkozás sablon (`https://…{sku}…`, kötelező a `{sku}`), kép-hivatkozás sablon, „csak raktáron lévők", engedélyezett-e.
+- URL: `GET /feeds/channels/{token}.xml`, a token 24 véletlen bájt (48 hex). **Csak a hash tárolódik**; az URL egyszer látható (létrehozás, forgatás). Forgatáskor a régi URL azonnal 404.
+- Minden hiba azonos 404 JSON: ismeretlen vagy hibás alakú token, letiltott profil, kikapcsolt flag, a `channels` modul nélküli bérlő. Sebességkorlát: IP-nként 120/perc, tokenenként 30/perc.
+- A kiszolgálás a profil bérlőjének környezetében fut; az idegen bérlő termékei nem kerülhetnek a feedbe (negatív teszt).
+
+## Kizárt termékek
+
+Nem aktív vagy archivált; üres vagy 50 karakternél hosszabb SKU; nincs bruttó ár (és nettó + ÁFA-kulcs sem) vagy 0; más pénznemű; üres név; „csak raktáron lévők" profilnál a készlet nélküli. A kizárásról a feed nem ad jelzést (későbbi szelet: számláló a kezelőfelületen).
+
+## Korlátok és kockázat
+
+- A feed oldalanként 500 termékkel, legfeljebb 200 oldalnyi (100 000 termék) adatot streamel; ennél nagyobb katalógus csonkul.
+- `ETag`/`Last-Modified` és gyorsítótár nincs; minden lekérés a katalógusból épít.
+- A GTIN ellenőrzőösszegét nem ellenőrizzük; a Google a rossz kódot elutasíthatja.
+- Kezelőfelület, útvonal a profilkezelésre és ütemezés nincs; a profilokat ma a `FeedProfiles` szolgáltatás kezeli.
+- Ami nincs kipróbálva: a feed valódi Google Merchant Center vagy Árukereső betöltésen.

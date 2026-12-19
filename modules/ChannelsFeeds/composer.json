@@ -1,0 +1,18 @@
+{
+    "name": "fountaintrade/module-channels-feeds",
+    "description": "FountainTrade outbound product feeds for the Channels module family.",
+    "type": "library",
+    "version": "2.1.0",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.5",
+        "fountaintrade/module-core": "^2.0",
+        "fountaintrade/module-catalog": "^2.0",
+        "fountaintrade/module-inventory": "^2.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "FountainTrade\\ChannelsFeeds\\": "src/"
+        }
+    }
+}

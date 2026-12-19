@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "114443e657e20b28e42c991ffc8d13a8",
+    "content-hash": "8e0cecc36e9eb2f310e96e74bc36e29a",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1325,6 +1325,35 @@
                 "proprietary"
             ],
             "description": "FountainTrade Allegro connector engine for the Channels module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-channels-feeds",
+            "version": "2.1.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/ChannelsFeeds",
+                "reference": "26b972318d550cbfe544c160f36ee9bc0f905258"
+            },
+            "require": {
+                "fountaintrade/module-catalog": "^2.0",
+                "fountaintrade/module-core": "^2.0",
+                "fountaintrade/module-inventory": "^2.0",
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\ChannelsFeeds\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade outbound product feeds for the Channels module family.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
