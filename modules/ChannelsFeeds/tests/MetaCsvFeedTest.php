@@ -56,6 +56,11 @@ final class MetaCsvFeedTest extends TestCase
         $this->assertStringStartsWith("\xEF\xBB\xBF", $content);
 
         $stream = fopen('php://temp', 'r+');
+
+        if ($stream === false) {
+            $this->fail('The temporary stream could not be opened.');
+        }
+
         fwrite($stream, substr($content, 3));
         rewind($stream);
         $rows = [];
