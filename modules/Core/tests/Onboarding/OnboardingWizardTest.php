@@ -12,6 +12,7 @@ use FountainTrade\Core\Tests\Concerns\InteractsWithAuditLog;
 use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 final class OnboardingWizardTest extends TestCase
@@ -268,6 +269,133 @@ final class OnboardingWizardTest extends TestCase
         $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
 
         $this->actingAs($owner)->getJson(route('core.onboarding.index'))->assertJsonPath('total', 2);
+    }
+
+    public function test_a_browser_visit_renders_the_setup_page_with_the_overview(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        $this->actingAs($owner)
+            ->get(route('core.onboarding.index'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+                ->component('core/Onboarding')
+                ->where('overview.dismissed', false)
+                ->where('overview.total', 2)
+                ->where('overview.steps.0.key', 'company')
+                ->where('overview.steps.1.key', 'region'),
+            );
+    }
+
+    public function test_a_browser_submission_saves_the_step_and_goes_back_while_an_invalid_one_returns_the_errors(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $page = route('core.onboarding.index');
+
+        $this->actingAs($owner)->from($page)
+            ->post(route('core.onboarding.apply', ['step' => 'company']), ['contact_name' => 'Browser Contact'])
+            ->assertRedirect($page);
+        $this->assertSame('Browser Contact', DB::table('core_tenant_profiles')->where('tenant_id', $this->tenant->id)->value('contact_name'));
+
+        $this->actingAs($owner)->from($page)
+            ->post(route('core.onboarding.apply', ['step' => 'company']), ['contact_email' => 'not-an-email'])
+            ->assertRedirect($page)
+            ->assertSessionHasErrors('contact_email');
+
+        $this->actingAs($owner)->from($page)
+            ->post(route('core.onboarding.skip', ['step' => 'region']))
+            ->assertRedirect($page);
+        $this->assertSame('skipped', DB::table('core_onboarding_steps')->where('tenant_id', $this->tenant->id)->where('step', 'region')->value('status'));
+    }
+
+    public function test_dismissing_from_the_browser_goes_to_the_dashboard_and_reopening_returns_to_the_wizard(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        $this->actingAs($owner)->post(route('core.onboarding.dismiss'))->assertRedirect(route('dashboard'));
+        $this->actingAs($owner)->delete(route('core.onboarding.restore'))->assertRedirect(route('core.onboarding.index'));
+        $this->assertSame(0, DB::table('core_onboarding_steps')->where('tenant_id', $this->tenant->id)->where('step', '_wizard')->count());
+    }
+
+    public function test_the_owner_is_sent_to_the_wizard_once_on_the_first_dashboard_visit(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        $this->actingAs($owner)->get(route('dashboard'))->assertRedirect(route('core.onboarding.index'));
+
+        $this->actingAs($owner)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+                ->component('Dashboard')
+                ->where('onboarding.total', 2)
+                ->where('onboarding.done', 0)
+                ->where('onboarding.remaining', 2)
+                ->where('onboarding.can_manage', true),
+            );
+        $this->assertSame(1, DB::table('core_onboarding_steps')->where('tenant_id', $this->tenant->id)->where('step', '_offered')->count());
+    }
+
+    public function test_the_dashboard_card_follows_the_progress_and_disappears_when_done_or_dismissed(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $this->actingAs($owner)->get(route('dashboard'))->assertRedirect();
+
+        $this->actingAs($owner)->postJson(route('core.onboarding.skip', ['step' => 'company']))->assertOk();
+        $this->actingAs($owner)->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('onboarding.done', 1)
+            ->where('onboarding.remaining', 1),
+        );
+
+        $this->actingAs($owner)->postJson(route('core.onboarding.skip', ['step' => 'region']))->assertOk();
+        $this->actingAs($owner)->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('onboarding', null),
+        );
+
+        $this->actingAs($owner)->deleteJson(route('core.onboarding.restore'))->assertOk();
+        $this->actingAs($owner)->postJson(route('core.onboarding.dismiss'))->assertOk();
+        $this->actingAs($owner)->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('onboarding', null),
+        );
+    }
+
+    public function test_the_first_visit_offer_is_neither_made_nor_used_up_for_members_who_cannot_manage_it(): void
+    {
+        $accountant = $this->memberWithRole($this->tenant, SystemRole::Accountant);
+        $cashier = $this->memberWithRole($this->tenant, SystemRole::Cashier);
+
+        $this->actingAs($accountant)->get(route('dashboard'))->assertOk()->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('onboarding.can_manage', false),
+        );
+        $this->actingAs($cashier)->get(route('dashboard'))->assertOk()->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('onboarding', null),
+        );
+        $this->assertSame(0, DB::table('core_onboarding_steps')->where('step', '_offered')->count());
+    }
+
+    public function test_the_dashboard_offers_nothing_while_the_flag_is_off(): void
+    {
+        $this->disableFeature('core.onboarding');
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        $this->actingAs($owner)->get(route('dashboard'))->assertOk()->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('onboarding', null),
+        );
+        $this->assertSame(0, DB::table('core_onboarding_steps')->count());
+    }
+
+    public function test_the_first_visit_offer_of_one_tenant_does_not_use_up_the_offer_of_another(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $this->actingAs($owner)->get(route('dashboard'))->assertRedirect(route('core.onboarding.index'));
+
+        $other = Tenant::create(['name' => 'Other Store', 'country_code' => 'HU']);
+        $this->profile($other);
+        $otherOwner = $this->memberWithRole($other, SystemRole::Owner);
+        $this->actAsTenant($other);
+
+        $this->actingAs($otherOwner)->get(route('dashboard'))->assertRedirect(route('core.onboarding.index'));
+        $this->assertSame(1, DB::table('core_onboarding_steps')->where('tenant_id', $other->id)->where('step', '_offered')->count());
     }
 
     private function profile(Tenant $tenant): void

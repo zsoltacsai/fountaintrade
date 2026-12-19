@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
+use FountainTrade\Core\Contracts\Onboarding\OnboardingProgress;
 use FountainTrade\Core\Contracts\Onboarding\OnboardingStatus;
 use FountainTrade\Core\Contracts\Onboarding\OnboardingStep;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-final readonly class OnboardingWizard
+final readonly class OnboardingWizard implements OnboardingProgress
 {
     public const string FLAG = 'core.onboarding';
 
@@ -31,6 +32,8 @@ final readonly class OnboardingWizard
     public const string MANAGE_PERMISSION = 'core.settings.manage';
 
     public const string WIZARD_KEY = '_wizard';
+
+    public const string OFFER_KEY = '_offered';
 
     public function __construct(
         private Container $container,
@@ -57,6 +60,52 @@ final readonly class OnboardingWizard
             'done' => $done,
             'steps' => $steps,
         ];
+    }
+
+    public function summary(): ?array
+    {
+        if (! $this->isOpenForTenant() || ! Gate::allows(self::VIEW_PERMISSION)) {
+            return null;
+        }
+
+        $states = $this->states();
+
+        if (isset($states[self::WIZARD_KEY])) {
+            return null;
+        }
+
+        $steps = $this->available();
+        $remaining = count(array_filter($steps, static fn (OnboardingStep $step): bool => ! isset($states[$step->key()])));
+
+        if ($remaining === 0) {
+            return null;
+        }
+
+        return [
+            'total' => count($steps),
+            'done' => count($steps) - $remaining,
+            'remaining' => $remaining,
+            'can_manage' => Gate::allows(self::MANAGE_PERMISSION),
+        ];
+    }
+
+    public function claimFirstOffer(User $actor): bool
+    {
+        if ($this->summary() === null || ! Gate::allows(self::MANAGE_PERMISSION)) {
+            return false;
+        }
+
+        if (OnboardingStepState::query()->where('step', self::OFFER_KEY)->exists()) {
+            return false;
+        }
+
+        try {
+            OnboardingStepState::query()->create(['step' => self::OFFER_KEY, 'status' => OnboardingStatus::Completed, 'actor_id' => $actor->id]);
+        } catch (UniqueConstraintViolationException) {
+            return false;
+        }
+
+        return true;
     }
 
     /**
@@ -217,14 +266,19 @@ final readonly class OnboardingWizard
         ));
     }
 
+    private function isOpenForTenant(): bool
+    {
+        $tenantId = $this->tenantContext->currentTenantId();
+
+        return $tenantId !== null && $tenantId !== '' && $this->features->active(self::FLAG);
+    }
+
     /**
      * @throws AccessDeniedHttpException
      */
     private function authorize(string $permission): void
     {
-        $tenantId = $this->tenantContext->currentTenantId();
-
-        if ($tenantId === null || $tenantId === '' || ! $this->features->active(self::FLAG)) {
+        if (! $this->isOpenForTenant()) {
             throw new AccessDeniedHttpException(__('core::onboarding.errors.unavailable'));
         }
 
