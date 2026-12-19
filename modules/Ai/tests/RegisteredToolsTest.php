@@ -43,7 +43,7 @@ final class RegisteredToolsTest extends TestCase
      */
     public static function tools(): iterable
     {
-        foreach (BuiltInTools::all() as $tool) {
+        foreach (BuiltInTools::readers() as $tool) {
             yield $tool::definition()->name => [$tool::definition()->name];
         }
     }
@@ -127,8 +127,12 @@ final class RegisteredToolsTest extends TestCase
             collect(BuiltInTools::all())->map(static fn (string $tool): string => $tool::definition()->name)->sort()->values()->all(),
         );
 
-        foreach ($registry->names() as $name) {
-            $this->assertNotSame('', $this->scenario($name, $tenantId, 1)['marker']);
+        foreach (BuiltInTools::readers() as $tool) {
+            $this->assertNotSame('', $this->scenario($tool::definition()->name, $tenantId, 1)['marker']);
+        }
+
+        foreach (BuiltInTools::proposers() as $tool) {
+            $this->assertSame(ToolRisk::Write, $tool::definition()->risk);
         }
     }
 

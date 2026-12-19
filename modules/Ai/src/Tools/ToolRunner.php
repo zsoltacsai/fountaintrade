@@ -37,6 +37,7 @@ final readonly class ToolRunner
         private ToolLimiter $limiter,
         private ToolCallRecorder $calls,
         private PersonalDataAccessLog $accessLog,
+        private ActiveCall $active,
     ) {}
 
     /**
@@ -107,7 +108,7 @@ final readonly class ToolRunner
         }
 
         try {
-            $result = $this->finalise($definition, $this->container->make($class)->execute($arguments));
+            $result = $this->finalise($definition, $this->active->during($principal, fn (): ToolOutput => $this->container->make($class)->execute($arguments)));
         } catch (InvalidToolInput $exception) {
             return ToolResult::invalid('invalid_input', $exception->fields);
         } catch (Throwable $exception) {

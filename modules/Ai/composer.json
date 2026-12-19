@@ -2,7 +2,7 @@
     "name": "fountaintrade/module-ai",
     "description": "FountainTrade AI channel module.",
     "type": "library",
-    "version": "2.2.1",
+    "version": "2.3.0",
     "license": "proprietary",
     "require": {
         "php": "^8.5"

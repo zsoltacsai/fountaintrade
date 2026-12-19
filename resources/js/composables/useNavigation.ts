@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/vue3';
 import {
     Banknote,
     BarChart3,
+    Bot,
     Boxes,
     CreditCard,
     Factory,
@@ -208,6 +209,13 @@ export function useNavigation(): {
                     icon: Store,
                     feature: 'channels.connections',
                     permission: 'channels.connections.view',
+                },
+                {
+                    title: 'ai::ai.nav',
+                    href: '/app/ai/actions',
+                    icon: Bot,
+                    feature: 'ai.actions',
+                    permission: 'ai.actions.approve',
                 },
             ],
         },

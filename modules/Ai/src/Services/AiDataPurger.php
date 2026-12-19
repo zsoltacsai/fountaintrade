@@ -13,6 +13,7 @@ final readonly class AiDataPurger implements TenantDataPurger
 
     private const array TABLES = [
         'ai_tool_calls',
+        'ai_action_proposals',
     ];
 
     public function module(): string

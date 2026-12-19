@@ -2,10 +2,10 @@
 
 A terv: [`docs/modules/Channels/design.md`](../Channels/design.md) 10. pont; a szeletek: [`slices.md`](../Channels/slices.md) C21–C28; a tulajdonosi döntések: [`owner-decisions.md`](../Channels/owner-decisions.md). Az `ai` modul az AI-csatorna közös **eszköz-rétege**: ezen át éri el egy nyelvi modellre épülő asszisztens (később az MCP-belépő és a beépített asszisztens) a bérlő adatait.
 
-## Jelenlegi állapot (C21–C22)
+## Jelenlegi állapot (C21–C24)
 
-- Elkészült (C21): a modulváz, a `ToolRegistry`, a `ToolRunner`, a megbízó (`Principal`), a kimenetszűrés és az öt első olvasó eszköz. Elkészült (C22): az `ai_tool_calls` hívásnapló, a háromszintű korlátozó (felhasználó, token, bérlő), a `read_personal` hatókör a `search_customers` eszközzel és a `PersonalDataAccessLog` bekötése, a `ft:ai:prune-calls` takarító, az `AiDataPurger` és a megőrzési szabály; valamint a C21 QA-ból jött keményítések. **Nincs** benne útvonal, felület, MCP, modellhívás és író eszköz (C23–C28).
-- Minden funkció az `ai.tools` flag mögött van, alapból KI. A modulnak ma nincs külső belépési pontja: a futtatót a későbbi felületek (MCP-belépő, asszisztens-motor) hívják, a C21 tesztekből fut.
+- Elkészült (C21): a modulváz, a `ToolRegistry`, a `ToolRunner`, a megbízó (`Principal`), a kimenetszűrés és az öt első olvasó eszköz. Elkészült (C22): az `ai_tool_calls` hívásnapló, a háromszintű korlátozó (felhasználó, token, bérlő), a `read_personal` hatókör a `search_customers` eszközzel és a `PersonalDataAccessLog` bekötése, a `ft:ai:prune-calls` takarító, az `AiDataPurger` és a megőrzési szabály; valamint a C21 QA-ból jött keményítések. Elkészült (C24): a műveletjavaslat és jóváhagyás (`ai_action_proposals`, `ai.actions` flag, `/app/ai/actions`) és az első író eszköz, a `propose_stock_adjustment` (lásd lent). **Nincs** benne MCP-belépő, modellhívás és asszisztens-felület (C23, C25–C28).
+- Minden funkció az `ai.tools` flag mögött van, alapból KI; a javaslatok és a jóváhagyó oldal az `ai.actions` mögött is (alapból KI). A futtatót a későbbi felületek (MCP-belépő, asszisztens-motor) hívják, ma tesztekből fut; a jóváhagyó oldal az egyetlen felület.
 - **Ami nincs kipróbálva:** valódi modellel vagy MCP-klienssel semmi (nincs ilyen kód); a tesztek a GitHub CI-ban futnak.
 
 ## Az eszköz-réteg
@@ -48,6 +48,7 @@ Zárt objektum (`additionalProperties: false`), `snake_case` mezőnevekkel; a me
 | `list_low_stock` | `read` | `inventory.stock.view` | `inventory` | `Inventory\Contracts\LowStockMonitor::mostUrgent` | 50 |
 | `sales_summary` | `read` | `reports.view` | `reports` | `Pos\Contracts\SaleReportSource::dailyTotals` | 400 |
 | `search_customers` | `read_personal` | `customers.view` | `customers` | `Customers\Contracts\CustomerDirectory::search` | 25 |
+| `propose_stock_adjustment` | `write` | `ai.actions.approve` és `inventory.stock.manage` | `inventory` | `Inventory\Contracts\StockLedger::level`, `::record` (csak jóváhagyáskor) | 1 |
 
 - Pénz a legkisebb egységben, egész számként (`*_minor`) és pénznem-kóddal; lebegőpontos pénz nincs. A mennyiség tizedes karakterlánc, ahogy az Inventory adja.
 - A beszerzési árat és az önköltséget az eszközök nem adják vissza (a Catalogban nincs külön jog rá; design 17. pont, 23.).
@@ -58,10 +59,27 @@ Zárt objektum (`additionalProperties: false`), `snake_case` mezőnevekkel; a me
 
 ## Új eszköz felvétele
 
-1. Osztály a `Tools\Builtin` alatt (`Tool`), a `BuiltInTools::all()` listába.
+1. Osztály a `Tools\Builtin` alatt (`Tool`), a `BuiltInTools::readers()` (olvasó) vagy `proposers()` (író, csak javaslatot hozó) listába. Író eszköz a C24 „Új akció felvétele” lépései szerint készül; a generált, minden eszközre futó tesztek az olvasókra vonatkoznak, az író eszköznek saját tesztosztálya van (`ProposeStockAdjustmentToolTest`).
 2. Forgatókönyv a `tests/RegisteredToolsTest.php` `scenario()` metódusába: bérlőnként azonosítható adat, érvényes bemenet, és egy jelölő érték, amely a kimenetben megjelenik. Forgatókönyv nélkül `test_every_built_in_tool_is_registered_with_a_scenario` hibázik.
 3. A nyilvántartásból generált tesztek minden eszközre automatikusan futnak: a flag és a jogosultság létezése, a bérlő saját adata, **két bérlős elkülönítés** (idegen bérlő azonosítóival sem szivárog), jog megtagadása, a jog elvétele után a következő hívás megtagadása, flag és csomag kapuja, mező-engedélylista és sorkorlát, tenant-azonosító és ismeretlen mező elutasítása.
 4. A jogosultság, a flag és a szerződés tervezett változása Architekt-feladat (`AGENTS.md`, „Szerződés-igények”).
+
+## Műveletjavaslat és jóváhagyás (C24)
+
+Az AI írást **csak javasolhat**; a változtatás az ember jóváhagyásával, a felületen, szerveroldali előnézet alapján történik (a terv 10.4 „Író műveletek jóváhagyása”, TD21: első a készletkorrekció, automatikus írás nincs).
+
+- **Folyamat:** az asszisztens a `propose_stock_adjustment` eszközt hívja (`write` osztály: csak az `assistant` felületen és csak `write` hatókörrel fut; MCP-n `surface_denied`). Az eszköz **semmit nem módosít**: egy `pending` állapotú `ai_action_proposals` sort hoz létre, és értesíti a javaslattevőt. A felhasználó a `/app/ai/actions` oldalon látja az előnézetet (termék, raktárhely, jelenlegi készlet, változás, készlet a változtatás után), és jóváhagyja vagy elutasítja. Jóváhagyás csak belépett munkamenetből (CSRF-védett `POST`), MCP-n és a beszélgetésben nem lehetséges: nincs ilyen útvonal vagy eszköz.
+- **Eszköz bemenet:** `location_id`, `product_id`, `quantity` (előjeles változás, legfeljebb 9 egész és 3 tizedes; nem 0). **Szabad szöveg nincs**: a modell nem adhat megjegyzést vagy okot, így a modell szövege sehol nem kerül előnézetbe, készletmozgásba vagy naplóba. A bemenetet a `StockAdjustment` akció ellenőrzi (a raktárhely aktív és a bérlőé, a termék a katalógusban van és nincs archiválva, a készlet a változtatás után nem negatív); hiba esetén `invalid` a mezők nevével. Eszköz-kimenet: `proposal_id`, `status` (`pending`, vagy `too_many_pending`), `expires_at`, `awaiting_approval`.
+- **Jogosultság:** a javaslathoz `ai.actions.approve` **és** `inventory.stock.manage` kell (a javaslattevő a jóváhagyó is, ezért jóváhagyási jog nélkül a javaslat halott lenne); a jóváhagyáskor mindkettő újra ellenőrződik (`TenantPermissions::forget()` után), a flag (`ai.tools` és `ai.actions`) és a csomag (`ai` és az akció modulja) is.
+- **Csak a javaslattevő dönthet:** a javaslat a létrehozó felhasználóé; más felhasználó vagy más bérlő javaslatát nem lehet jóváhagyni vagy elutasítani (`not_found`, az eltérés nem szivárog). A felhasználó csak a sajátjait látja.
+- **Végrehajtás:** a tárolt paraméterekkel, **egy adatbázis-tranzakcióban**: a sor `lockForUpdate` zárolása (zár az első), állapotellenőrzés (`pending`, nem lejárt), jogosultság, az akció végrehajtása (`StockLedger::record`, ok `adjustment`, `actor_id` a jóváhagyó, forrás `ai_proposal` + a javaslat azonosítója), az állapot `executed`-re állítása (`result_id` a készletmozgás azonosítója) és az audit-bejegyzés ugyanabban a tranzakcióban; bármelyik hibája mindent visszagörget. Kétszer nem hajtódik végre (a második kísérlet `not_pending`). A végrehajtás előtt a paramétereket újra ellenőrzi (`state_changed`, ha a raktárhely, a termék vagy a készlet közben megváltozott).
+- **Hibák:** ha a jog vagy a flag közben megszűnt, a végrehajtás hibával áll meg, a javaslat `pending` marad (a felhasználó elutasíthatja, vagy lejár). Ha az állapot változott (`stock_insufficient`, `state_changed`, `location_inactive`, `product_missing`, `movement_invalid`) vagy a javaslat lejárt, a javaslat lezárul (`failed` / `expired`, az ok a `failure_reason`-ben), adatváltozás nélkül.
+- **Lejárat:** `ai.proposals.ttl_hours` (alap 24, env `AI_PROPOSAL_TTL_HOURS`); a `ft:ai:expire-proposals` (óránként) a lejárt `pending` sorokat `expired`-re állítja (audit: `ai.proposal.expired`), és törli a megőrzési időn (`ai.proposals.retention_days`, alap 90, env `AI_PROPOSAL_RETENTION_DAYS`) túli lezárt sorokat (`--days`, `--dry-run`). A lejárt, de még nem lezárt javaslat jóváhagyása is elutasított.
+- **Korlát:** felhasználónként legfeljebb `ai.proposals.max_pending` (alap 20, env `AI_PROPOSAL_MAX_PENDING`) függő javaslat; efölött az eszköz `too_many_pending` állapotot ad, javaslat nem készül. Azonos paraméterű függő javaslat nem duplázódik (a HMAC-kivonat a felhasználó × akció × paraméterek alapján; a meglévőt adja vissza).
+- **Tárolás:** `ai_action_proposals` (bérlőnként, `BelongsToTenant`): `user_id` (javaslattevő), `conversation_id`, `action`, `payload` (**titkosítva**, `encrypted:array`; a nyers érték az adatbázisban nem olvasható), `payload_hash`, `status` (`pending`, `executed`, `rejected`, `expired`, `failed`), `expires_at`, `decided_by`, `decided_at`, `failure_reason`, `result_id`, `request_id`. A megőrzési szabály: `ai.action_proposals` (törlés, jogos érdek); a bérlő törlésekor az `AiDataPurger` viszi.
+- **Audit (SZ11):** a Core auditjába `ai.proposal.created`, `executed`, `rejected`, `expired`, `failed` bejegyzések kerülnek `ai` eredettel, a művelet felhasználójával (létrehozáskor a javaslattevő, döntéskor a jóváhagyó) és a javaslat azonosítójával; paramétert nem tartalmaznak. A készletmozgás Inventory-auditja (`inventory.stock.changed`) a szokásos módon külön készül.
+- **Új akció felvétele:** `ProposalAction` megvalósítás a `Proposals\Actions` alatt (típus, jogosultság, modul, `normalise`, `preview`, `execute`), a `ProposalActions::all()` listába, és egy `proposers()` eszköz a `BuiltInTools`-ban; előnézeti mezők a hu/en nyelvi fájlba (`ai::ai.actions.fields.*`).
+- **Felület:** `/app/ai/actions` (`ai.actions.index`; `feature:ai.actions`, `auth`, `verified`, `tenant`, `entitlement:ai`, `ai.actions.approve`), `POST …/{id}/approve` és `…/reject` (percenként 30). Vue oldal: `resources/js/pages/ai/Actions.vue`; menü: „AI-javaslatok” (flag és jogosultság alapján).
 
 ## A hívásnapló és a korlátok (C22)
 
@@ -112,17 +130,38 @@ Zárt objektum (`additionalProperties: false`), `snake_case` mezőnevekkel; a me
 | 24 | a felhasználó tagsága felfüggesztve két hívás között | `search_customers` újra | `denied` (`permission_denied`), nincs adat | `RegisteredToolsTest` |
 | 25 | két bérlő azonos nevű vevője | `search_customers` az egyik bérlő nevében | csak a saját bérlő vevője; a másiké nem jelenik meg | `RegisteredToolsTest` |
 
+## Elfogadási feltételek (C24)
+
+| # | Adott | Amikor | Akkor | Ellenőrzi |
+|---|---|---|---|---|
+| 26 | `propose_stock_adjustment` hívása | az eszköz lefut | csak `pending` javaslat jön létre; készlet és készletmozgás nem változik; a napló kockázati osztálya `write` | `ProposeStockAdjustmentToolTest` |
+| 27 | `read` hatókör, vagy `mcp` felület | az eszköz hívása | `scope_denied`, illetve `surface_denied`, javaslat nincs | `ProposeStockAdjustmentToolTest` |
+| 28 | a modell szabad szöveget vagy azonosítót ad (`note`, `reason`, `tenant_id`, `user_id`) | az eszköz hívása | `invalid`, javaslat nincs | `ProposeStockAdjustmentToolTest` |
+| 29 | idegen bérlő terméke vagy raktárhelye, rossz vagy negatívba vivő mennyiség | az eszköz hívása | `invalid` a mező nevével | `ProposeStockAdjustmentToolTest`, `ProposalServiceTest` |
+| 30 | a javaslat paraméterei | az adatbázis sora | a `payload` titkosított (nincs olvasható mező és érték) | `ProposalServiceTest` |
+| 31 | jóváhagyás | végrehajtás | a tárolt paraméterekkel, a jóváhagyó mint szereplő, `ai_proposal` forrással, `ai` eredetű audittal; a második jóváhagyás `not_pending`, egy készletmozgás | `ProposalServiceTest` |
+| 32 | másik felhasználó vagy másik bérlő javaslata | jóváhagyás vagy elutasítás | `not_found`, adat nem változik | `ProposalServiceTest`, `ActionProposalPageTest` |
+| 33 | elutasított vagy lejárt javaslat | jóváhagyás | nem hajtódik végre; a lejárt `expired` lesz | `ProposalServiceTest` |
+| 34 | a jog elvétele vagy a flag kikapcsolása a jóváhagyásig | jóváhagyás | `permission_denied` / `feature_disabled`, a javaslat `pending`, adat nem változik | `ProposalServiceTest` |
+| 35 | a készlet a javaslat óta megváltozott | jóváhagyás | `state_changed`, a javaslat `failed`, adatváltozás nélkül | `ProposalServiceTest` |
+| 36 | a javaslat előnézete | az oldal betöltődik | a szerver számolja a tárolt paraméterekből (jelenlegi, változás, új készlet) | `ProposalServiceTest`, `ActionProposalPageTest` |
+| 37 | jogosultság nélküli felhasználó, kikapcsolt flag, vendég | az oldal és a döntési útvonalak | 403, 404, illetve átirányítás a belépésre | `ActionProposalPageTest` |
+| 38 | lejárt `pending` és régi lezárt sorok | `ft:ai:expire-proposals` | a lejártak `expired`, a régiek törlődnek; `--dry-run` nem módosít | `ProposalServiceTest` |
+| 39 | két bérlő javaslatai | a bérlő törlése | csak az ő soraik törlődnek | `ProposalServiceTest` |
+| 40 | felhasználónként `max_pending` függő javaslat | újabb javaslat | `too_many_pending`, javaslat nincs; azonos paraméterekre ugyanaz a javaslat | `ProposalServiceTest`, `ProposeStockAdjustmentToolTest` |
+
 ## Feature flagek
 
 | Flag | Cél | Bekapcsolás feltétele |
 |---|---|---|
 | `ai.tools` | az eszköz-réteg kapuja; minden későbbi AI-felület előfeltétele | alapból KI; először egy bérlőn (`ft:flag:enable ai.tools --tenant=<id> --reason=…`); a platformszintű kikapcsolás vészkapcsoló. Nincs belépési pontja a felületnek, ezért a bekapcsolás ma nem hoz látható változást |
+| `ai.actions` | a műveletjavaslatok és a jóváhagyó oldal (C24); az `ai.tools` is kell hozzá | alapból KI; először egy bérlőn (`ft:flag:enable ai.actions --tenant=<id> --reason=…`); az útvonal a platformszintű flaget is kéri, ezért a bérlői bekapcsolás előtt platformszinten be kell kapcsolni. Valódi asszisztens-felület még nincs: a javaslatot ma csak az eszköz-réteg hívása hozza létre |
 
-A tervezett további flagek (`ai.mcp-server`, `ai.actions`, `ai.assistant`) a saját szeletükkel kerülnek a `module.json`-ba.
+A tervezett további flagek (`ai.mcp-server`, `ai.assistant`) a saját szeletükkel kerülnek a `module.json`-ba.
 
 ## Táblák
 
-Elkészült: `ai_tool_calls` (C22, lásd fent; migráció: `2027_01_09_100000_create_ai_tool_calls_table`, csak bővítő). Tervezett (`ai_` előtag, design 10.8): `ai_access_tokens` (C23), `ai_action_proposals` (C24), `ai_usage_entries`, `ai_budget_reservations` és a TD22 szerint `ai_conversations`, `ai_messages` (C25).
+Elkészült: `ai_tool_calls` (C22, lásd fent; migráció: `2027_01_09_100000_create_ai_tool_calls_table`, csak bővítő) és `ai_action_proposals` (C24; migráció: `2027_01_10_100000_create_ai_action_proposals_table`, csak bővítő, üres `down()`). Tervezett (`ai_` előtag, design 10.8): `ai_access_tokens` (C23), `ai_usage_entries`, `ai_budget_reservations` és a TD22 szerint `ai_conversations`, `ai_messages` (C25).
 
 ## Jogosultságok
 
@@ -138,5 +177,5 @@ A `docs/permissions.md` `## ai` szakasza a forrás. A C21 öt jogosultságot dek
 
 ## Nyitott feladatok
 
-- C24 (javaslat és jóváhagyás), C25–C27; C23 (TD23, TD25 döntésre vár), C28 (TD20, TD24).
+- C25–C27; C23 (TD23, TD25 döntésre vár), C28 (TD20, TD24).
 - Az `ai.tools` flag törlésének tervezett kiadása: a platformszintű bekapcsolás után (`ft-feature-flags`).

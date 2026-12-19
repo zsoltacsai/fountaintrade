@@ -11,4 +11,9 @@ return [
     'calls' => [
         'retention_days' => 180,
     ],
+    'proposals' => [
+        'ttl_hours' => 24,
+        'max_pending' => 20,
+        'retention_days' => 90,
+    ],
 ];
