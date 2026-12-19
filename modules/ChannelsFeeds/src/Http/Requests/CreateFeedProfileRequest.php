@@ -28,6 +28,8 @@ final class CreateFeedProfileRequest extends FormRequest
             'scope' => ['sometimes', 'string', 'max:8'],
             'format' => ['sometimes', 'string', 'max:24'],
             'default_brand' => ['nullable', 'string', 'max:200'],
+            'additional_image_template' => ['nullable', 'string', 'max:500'],
+            'additional_image_count' => ['nullable', 'integer', 'min:0', 'max:9'],
             'shipping_delay_days' => ['nullable', 'integer', 'min:0', 'max:365'],
         ];
     }

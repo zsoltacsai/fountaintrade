@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $link_template
  * @property string $image_template
  * @property string|null $default_brand
+ * @property string|null $additional_image_template
+ * @property int $additional_image_count
  * @property bool $only_in_stock
  * @property bool $enabled
  * @property string $scope

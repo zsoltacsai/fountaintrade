@@ -27,6 +27,8 @@ type FeedProfile = {
     enabled: boolean;
     scope: string;
     shipping_delay_days: number | null;
+    additional_image_template: string | null;
+    additional_image_count: number;
     token_rotated_at: string | null;
 };
 
@@ -110,6 +112,8 @@ const createForm = useForm({
     format: 'google_merchant',
     default_brand: '',
     shipping_delay_days: '',
+    additional_image_template: '',
+    additional_image_count: '0',
 });
 
 const submit = () =>
@@ -443,6 +447,39 @@ const destroy = (profile: FeedProfile) => {
                     {{ t('channels-feeds::feeds.create.default_brand_hint') }}
                 </p>
             </div>
+            <template v-if="createForm.format !== 'meta_csv'">
+                <div class="grid gap-2">
+                    <Label for="feed-extra-images">{{
+                        t(
+                            'channels-feeds::feeds.create.additional_image_template',
+                        )
+                    }}</Label>
+                    <Input
+                        id="feed-extra-images"
+                        v-model="createForm.additional_image_template"
+                        maxlength="500"
+                    />
+                    <p class="text-xs text-muted-foreground">
+                        {{
+                            t(
+                                'channels-feeds::feeds.create.additional_image_hint',
+                            )
+                        }}
+                    </p>
+                </div>
+                <div class="grid gap-2">
+                    <Label for="feed-extra-count">{{
+                        t('channels-feeds::feeds.create.additional_image_count')
+                    }}</Label>
+                    <Input
+                        id="feed-extra-count"
+                        v-model="createForm.additional_image_count"
+                        type="number"
+                        min="0"
+                        max="9"
+                    />
+                </div>
+            </template>
             <template v-if="createForm.format === 'pepita_xml'">
                 <div class="grid gap-2">
                     <Label for="feed-delay">{{

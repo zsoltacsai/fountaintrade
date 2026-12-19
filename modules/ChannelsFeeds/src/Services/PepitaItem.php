@@ -8,6 +8,7 @@ final readonly class PepitaItem
 {
     /**
      * @param  list<array{id: int, name: string}>  $categories
+     * @param  list<string>  $additionalPhotos
      */
     public function __construct(
         public string $id,
@@ -22,6 +23,7 @@ final readonly class PepitaItem
         public string $vatPercent,
         public array $categories,
         public string $imageUrl,
+        public array $additionalPhotos,
         public string $productUrl,
         public bool $available,
         public string $quantity,

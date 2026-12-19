@@ -6,6 +6,9 @@ namespace FountainTrade\ChannelsFeeds\Services;
 
 final readonly class FeedItem
 {
+    /**
+     * @param  list<string>  $additionalImages
+     */
     public function __construct(
         public string $id,
         public string $title,
@@ -16,5 +19,6 @@ final readonly class FeedItem
         public string $price,
         public ?string $gtin,
         public ?string $brand = null,
+        public array $additionalImages = [],
     ) {}
 }

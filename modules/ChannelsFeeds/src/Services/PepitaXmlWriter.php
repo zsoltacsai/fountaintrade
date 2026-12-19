@@ -133,6 +133,14 @@ final readonly class PepitaXmlWriter
         $xml->writeElement('Url', $item->imageUrl);
         $xml->writeElement('IsPrimary', 'true');
         $xml->endElement();
+
+        foreach ($item->additionalPhotos as $photo) {
+            $xml->startElement('Photo');
+            $xml->writeElement('Url', $photo);
+            $xml->writeElement('IsPrimary', 'false');
+            $xml->endElement();
+        }
+
         $xml->endElement();
 
         $xml->writeElement('ProductUrl', $item->productUrl);
