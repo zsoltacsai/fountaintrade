@@ -1,0 +1,1 @@
+- Ajánlat-vázlat közzététele (`AllegroOfferPublisher`, `upsertProducts`): `INACTIVE` ajánlat `POST /sale/product-offers`-szal, cikkszám szerinti idempotencia (`external.id`), a `Product` mezőcsoport csak a platform `ALLEGRO_OFFER_CREATION` kapcsolójával (alapból ki); élesítés nincs, hamis-válaszos teszt.

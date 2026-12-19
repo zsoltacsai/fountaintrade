@@ -14,7 +14,6 @@ use FountainTrade\Channels\Contracts\ConnectorFailure;
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\FieldGroup;
 use FountainTrade\Channels\Contracts\InboundNotice;
-use FountainTrade\Channels\Contracts\OutboundProduct;
 use FountainTrade\Channels\Contracts\PriceBasis;
 use FountainTrade\Channels\Contracts\PushItemResult;
 use FountainTrade\Channels\Contracts\PushResult;
@@ -50,7 +49,12 @@ final readonly class AllegroConnector implements ChannelConnector, RefreshesCred
 
     private const string PRICE_COMMAND = 'offer-price-change-commands';
 
-    public function __construct(private AllegroClient $client, private AllegroOrderMapper $orders = new AllegroOrderMapper) {}
+    private AllegroOfferPublisher $offers;
+
+    public function __construct(private AllegroClient $client, private AllegroOrderMapper $orders = new AllegroOrderMapper)
+    {
+        $this->offers = new AllegroOfferPublisher($client);
+    }
 
     public function featureFlag(): string
     {
@@ -66,14 +70,14 @@ final readonly class AllegroConnector implements ChannelConnector, RefreshesCred
     {
         return new ConnectorCapabilities(
             batchSize: self::BATCH_SIZE,
-            fieldGroups: [FieldGroup::Stock, FieldGroup::Price],
+            fieldGroups: AllegroOfferPublisher::enabled() ? [FieldGroup::Stock, FieldGroup::Price, FieldGroup::Product] : [FieldGroup::Stock, FieldGroup::Price],
             supportsWebhooks: false,
             priceBasis: PriceBasis::Gross,
             integerStock: true,
             signatureHasTimestamp: false,
             signatureHasNonce: false,
             providesRevision: true,
-            storesMetadata: false,
+            storesMetadata: AllegroOfferPublisher::enabled(),
             searchesMetadata: false,
             credentialFields: ['access_token', 'refresh_token', 'access_expires_at'],
         );
@@ -210,10 +214,7 @@ final readonly class AllegroConnector implements ChannelConnector, RefreshesCred
 
     public function upsertProducts(ConnectionAccess $access, array $items): PushResult
     {
-        return new PushResult(array_map(
-            static fn (OutboundProduct $item): PushItemResult => PushItemResult::rejected($item->publishKey, 'product_publish_unsupported'),
-            $items,
-        ));
+        return $this->offers->upsert($access, $items);
     }
 
     public function registerWebhooks(ConnectionAccess $access, string $callbackUrl, #[SensitiveParameter] string $secret): array

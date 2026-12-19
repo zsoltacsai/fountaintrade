@@ -46,6 +46,26 @@ final readonly class AllegroClient
     }
 
     /**
+     * @param  array<string, mixed>  $body
+     *
+     * @throws ConnectorFailure
+     */
+    public function post(ConnectionAccess $access, string $path, array $body): AllegroResponse
+    {
+        return $this->send($access, static fn (PendingRequest $request): Response => $request->withBody((string) json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), AllegroEnvironment::ACCEPT)->post($path), []);
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     *
+     * @throws ConnectorFailure
+     */
+    public function patch(ConnectionAccess $access, string $path, array $body): AllegroResponse
+    {
+        return $this->send($access, static fn (PendingRequest $request): Response => $request->withBody((string) json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), AllegroEnvironment::ACCEPT)->patch($path), []);
+    }
+
+    /**
      * @throws ConnectorFailure
      */
     public function refreshToken(#[SensitiveParameter] string $refreshToken): AllegroResponse

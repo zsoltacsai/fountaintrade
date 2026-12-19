@@ -103,3 +103,9 @@ A `FeedChannelStatusSource` a Channels `ProductChannelStatusSource` szerződés�
 - **Pepita:** a `Categories` egy blokkban, gyökértől a levélig sorolja a `Category` elemeket (az éles bővítmény mintájához hasonlóan több elem); a `pepita_missing_category` kizáró változatlan: kategória nélküli vagy archivált kategóriájú termék kimarad.
 - **Meta CSV:** nem változott (nincs útvonal-oszlop).
 - **Archivált szülő:** az útvonalban megmarad (a név érvényes); archivált levél-kategóriájú termék útvonala üres.
+
+## Változatok a feedekben (F9, parkolva)
+
+- **Állapot:** nincs megvalósítva. A Catalogban van változat-modell (`catalog_product_variants`: cikkszám, név, méret, szín, aktív; `ProductVariantCatalog`), de a változatnak nincs ára, vonalkódja és képe, az Inventory készlete pedig csak termék-szintű (Channels `design.md` 10. nyitott pont).
+- **Előfeltételek (nem a ChannelsFeeds hatásköre):** (1) Catalog: változat-ár és -vonalkód, visszafelé kompatibilis új szerződéssel; (2) Inventory: változat-szintű készlet; (3) Pepita: hivatalos spec a változatokra (az éles bővítmény mintájában nincs `Variations` blokk).
+- **Vázlat, ha az előfeltételek megvannak:** Google: a változat külön `item`, `g:item_group_id` = a szülő termék cikkszáma, `g:size` és `g:color` a változat méretéből és színéből; Meta CSV: külön sor `item_group_id` oszloppal; Pepita: külön `Product` változatonként `StructuredId`-val, amíg a spec mást nem mond. A szülő termék a változatos termékeknél nem kerül ki önálló tételként.
