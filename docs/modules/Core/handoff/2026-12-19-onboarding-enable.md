@@ -1,2 +1,0 @@
-### 2026-12-19, Onboarding, Core: a beállítás-varázsló alapból be (B4)
-- Rendszerszintű bejegyzés: [`docs/handoff/entries/2026-12-19-onboarding-enable.md`](../../../handoff/entries/2026-12-19-onboarding-enable.md). A `core.onboarding` a `features.platform_defaults` listán (külön commit, tulajdonosi jóváhagyással); új audit-címke: `pos_settings_reviewed`; részletek: `details.md` („Feature flagek”).
