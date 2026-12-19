@@ -51,5 +51,6 @@ return [
     ],
     'guard' => [
         'open_work' => ':count nyitott éles eNyugta-beküldés van. Az éles flag kikapcsolása után ezek nem jutnának el a NAV-hoz. Várd meg, amíg lezárulnak.',
+        'user_scope' => 'Az éles eNyugta-flag csak platform- vagy bérlőszinten értelmezett, felhasználói felülírás nem engedélyezett.',
     ],
 ];

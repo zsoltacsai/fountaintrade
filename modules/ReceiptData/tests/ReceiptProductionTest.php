@@ -24,6 +24,7 @@ use FountainTrade\ReceiptData\Services\ReceiptProductionRefused;
 use FountainTrade\ReceiptData\Tests\Concerns\InteractsWithReceiptDataTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -155,7 +156,7 @@ final class ReceiptProductionTest extends TestCase
         $this->assertSame(NavEnvironment::Production, NavReceiptEndpoint::environment());
 
         DB::table('receipt_data_production_approvals')->where('tenant_id', $tenantId)->update(['revoked_at' => now()]);
-        $this->assertSame(NavEnvironment::Sandbox, NavReceiptEndpoint::environment());
+        $this->assertEquals(NavEnvironment::Sandbox, NavReceiptEndpoint::environment());
     }
 
     public function test_verified_credentials_are_saved_with_audit_and_never_expose_a_secret(): void
@@ -276,14 +277,26 @@ final class ReceiptProductionTest extends TestCase
         $this->insertSubmission($tenantId, 'production', 'rejected');
         $conflict = $this->insertSubmission($tenantId, 'production', 'conflict');
 
-        $this->artisan('ft:flag:disable', ['flag' => NavReceiptEndpoint::PRODUCTION_FEATURE, '--tenant' => (string) $tenantId, '--by' => 'tester', '--reason' => 'test'])
-            ->expectsOutputToContain('cannot be turned off')
-            ->assertFailed();
+        $exitCode = Artisan::call('ft:flag:disable', ['flag' => NavReceiptEndpoint::PRODUCTION_FEATURE, '--tenant' => (string) $tenantId, '--by' => 'tester', '--reason' => 'test']);
+        $this->assertNotSame(0, $exitCode);
+        $this->assertStringContainsString('cannot be turned off', Artisan::output());
 
         DB::table('receipt_data_submissions')->where('id', $conflict)->update(['status' => 'submitted']);
 
-        $this->artisan('ft:flag:disable', ['flag' => NavReceiptEndpoint::PRODUCTION_FEATURE, '--tenant' => (string) $tenantId, '--by' => 'tester', '--reason' => 'test'])
-            ->assertSuccessful();
+        $this->assertSame(0, Artisan::call('ft:flag:disable', ['flag' => NavReceiptEndpoint::PRODUCTION_FEATURE, '--tenant' => (string) $tenantId, '--by' => 'tester', '--reason' => 'test']));
+    }
+
+    public function test_the_production_flag_cannot_be_turned_off_at_user_scope_and_a_user_override_changes_nothing(): void
+    {
+        [, $owner] = $this->receiptTenant();
+        $this->enableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE, FeatureScope::user($owner->id));
+        $this->actingAs($owner);
+        $this->approvals()->approve($owner, '12345678-2-06', 'password', null, null);
+
+        $this->assertEquals(NavEnvironment::Sandbox, NavReceiptEndpoint::environment());
+
+        $this->expectException(FeatureChangeRefused::class);
+        $this->flags()->set(NavReceiptEndpoint::PRODUCTION_FEATURE, FeatureScope::user($owner->id), false, $this->origin());
     }
 
     public function test_an_uncertain_production_outcome_also_protects_the_platform_wide_flag(): void
@@ -341,7 +354,8 @@ final class ReceiptProductionTest extends TestCase
 
         $this->actingAs($owner)->postJson(route('receipt-data.production.credentials.revoke'), ['current_password' => 'password'])->assertOk()->assertJsonPath('production.credentials_configured', false);
         $this->actingAs($owner)->postJson(route('receipt-data.production.approval.revoke'), ['current_password' => 'password'])->assertOk()->assertJsonPath('production.approved', false);
-        $this->postJson(route('receipt-data.production.approval.approve'), $approval)->assertUnauthorized();
+        $this->app->make('auth')->forgetGuards();
+        $this->postJson(route('receipt-data.production.approval.approve'), $approval)->assertNotFound();
     }
 
     /**

@@ -51,5 +51,6 @@ return [
     ],
     'guard' => [
         'open_work' => ':count open production eNyugta submission(s) exist. Turning the production flag off would stop them from being delivered. Wait until they are finished.',
+        'user_scope' => 'The production eNyugta flag only applies at platform or tenant level; a per-user override is not allowed.',
     ],
 ];

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace FountainTrade\ReceiptData\Services;
 
+use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 
 final readonly class NavReceiptEndpoint
@@ -25,7 +27,7 @@ final readonly class NavReceiptEndpoint
     public static function productionAllowed(): bool
     {
         return self::verificationAllowed()
-            && app(FeatureFlags::class)->active(self::PRODUCTION_FEATURE);
+            && app(FeatureFlags::class)->active(self::PRODUCTION_FEATURE, new FeatureContext(app(TenantContext::class)->currentTenantId()));
     }
 
     public static function verificationAllowed(): bool
