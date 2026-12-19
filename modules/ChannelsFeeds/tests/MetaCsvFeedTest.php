@@ -79,7 +79,12 @@ final class MetaCsvFeedTest extends TestCase
 
         $this->assertSame(['id', 'title', 'description', 'availability', 'condition', 'price', 'link', 'image_link', 'brand', 'gtin'], $rows[0]);
         $this->assertCount(3, $rows);
-        $byId = collect(array_slice($rows, 1))->keyBy(0);
+        $byId = [];
+
+        foreach (array_slice($rows, 1) as $row) {
+            $byId[(string) $row[0]] = $row;
+        }
+
         $this->assertSame('Chair, "oak"', $byId['SKU-1'][1]);
         $this->assertSame('in stock', $byId['SKU-1'][3]);
         $this->assertSame('new', $byId['SKU-1'][4]);
