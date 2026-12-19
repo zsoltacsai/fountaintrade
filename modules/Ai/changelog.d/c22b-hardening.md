@@ -1,0 +1,1 @@
+- C22b (2.2.1): felületkorlát: a `read_personal` és a `write` eszköz csak az `assistant` felületen fut (`surface_denied`, `Surface::allows`); a szöveges bemenet nem tartalmazhat vezérlőkaraktert; a tagság felfüggesztése és a bérlők közötti elkülönítés tesztelt; a fail-closed napló és a hívásnapló tartalma dokumentálva.

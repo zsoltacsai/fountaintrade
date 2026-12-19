@@ -45,6 +45,17 @@ A nyilvántartás minden személyes adatot tartalmazó adatkörhöz megmondja, m
 | `purchasing.suppliers` | amíg a bérlő fennáll | jogos érdek | anonimizálás | kérelemre (S7) |
 | `billing.trial_claims` | 24 hónap | jogos érdek | törlés | `ft:billing:lifecycle:run` (`TrialClaims::prune`) |
 
+## Mit tárol az AI hívásnapló
+
+Az `ai_tool_calls` (`ai.tool_calls`, 180 nap, napi `ft:ai:prune-calls`) hívásonként egy sort tárol, **paraméter- és eredménytartalom nélkül**:
+
+- a bérlő, a felhasználó azonosítója, a felület (`mcp`, `assistant`), a token azonosítója (`key_id`, nem a titok), a beszélgetés és a kérés azonosítója;
+- az eszköz neve és kockázati osztálya (`read`, `read_personal`, `write`);
+- a kanonizált bemenet HMAC-SHA-256 kivonata az alkalmazás kulcsával (a keresőszó nem fejthető vissza belőle, a kulcs cseréje után a régi kivonatok nem összevethetők);
+- az eredmény (`ok`, `denied`, `invalid`, `error`, `limited`), a géppel olvasható ok, a visszaadott sorok száma, az időtartam és az időbélyeg.
+
+A hívott személyes adat tartalma (pl. a keresett vevő neve) sem a naplóba, sem a hibaüzenetbe nem kerül; a személyes adat olvasását a Core hozzáférési naplója rögzíti (érték nélkül). A felhasználó azonosítója nem idegen kulcs, ezért a fiók törlését a napló nem akadályozza; a sorok a megőrzési idő után, illetve a bérlő törlésekor törlődnek.
+
 ## Nyitott pontok
 
 - **Billing:** a lejárt próba-igényléseket (`billing_trial_claims`, `billing.claim_retention_months`, 24 hónap) a `ft:billing:lifecycle:run` törli (`TrialClaims::prune`); a futtató csak akkor ütemezett, ha a Billing életciklus-flagjei közül legalább egy aktív (`BillingServiceProvider`), ezért flag nélkül a takarítás sem fut. A jelentés a szabályt `enforced`-ként listázza.
