@@ -62,6 +62,10 @@ final readonly class GoogleMerchantWriter
             $xml->writeElement('g:brand', $item->brand);
         }
 
+        if ($item->productType !== null) {
+            $xml->writeElement('g:product_type', $item->productType);
+        }
+
         $xml->writeElement('g:condition', 'new');
         $xml->writeElement('g:price', $item->price);
 

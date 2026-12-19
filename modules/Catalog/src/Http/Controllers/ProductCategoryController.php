@@ -8,6 +8,7 @@ use App\Models\User;
 use FountainTrade\Catalog\Http\Requests\StoreProductCategoryRequest;
 use FountainTrade\Catalog\Http\Requests\UpdateProductCategoryRequest;
 use FountainTrade\Catalog\Models\ProductCategory;
+use FountainTrade\Catalog\Services\ProductCategoryTree;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
@@ -28,13 +29,19 @@ final class ProductCategoryController
 
         $archived = $request->boolean('archived');
 
+        $tree = self::tree();
         $categories = ProductCategory::query()
             ->when($archived, static fn ($query) => $query->onlyTrashed())
             ->withCount('products')
-            ->orderBy('name')
-            ->orderBy('id')
             ->get()
-            ->map(static fn (ProductCategory $category): array => self::serialize($category))
+            ->map(static fn (ProductCategory $category): array => self::serialize($category, $tree))
+            ->sortBy(static fn (array $row): string => mb_strtolower($row['path']).'|'.str_pad((string) $row['id'], 12, '0', STR_PAD_LEFT), SORT_NATURAL)
+            ->values()
+            ->all();
+        $parentOptions = ProductCategory::query()
+            ->get(['id', 'name', 'parent_category_id'])
+            ->map(static fn (ProductCategory $category): array => ['id' => $category->id, 'parent_category_id' => $category->parent_category_id, 'path' => $tree->pathName($category->id), 'depth' => $tree->depth($category->id)])
+            ->sortBy(static fn (array $row): string => mb_strtolower($row['path']), SORT_NATURAL)
             ->values()
             ->all();
 
@@ -44,6 +51,8 @@ final class ProductCategoryController
 
         return Inertia::render('catalog/Categories', [
             'categories' => $categories,
+            'parentOptions' => $parentOptions,
+            'maxDepth' => ProductCategoryTree::MAX_DEPTH,
             'canManage' => Gate::allows('catalog.products.manage'),
             'archived' => $archived,
         ]);
@@ -58,7 +67,7 @@ final class ProductCategoryController
         $this->recordAudit($request, $category, 'catalog.category.created');
 
         if ($request->wantsJson() && ! $request->inertia()) {
-            return response()->json(['category' => self::serialize($category)], 201);
+            return response()->json(['category' => self::serialize($category, self::tree())], 201);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog::products.categories.created', ['name' => $category->name])]);
@@ -75,7 +84,7 @@ final class ProductCategoryController
         $this->recordAudit($request, $category, 'catalog.category.updated');
 
         if ($request->wantsJson() && ! $request->inertia()) {
-            return response()->json(['category' => self::serialize($category)]);
+            return response()->json(['category' => self::serialize($category, self::tree())]);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog::products.categories.updated', ['name' => $category->name])]);
@@ -115,14 +124,22 @@ final class ProductCategoryController
         return redirect()->route('catalog.categories.index', ['archived' => 1]);
     }
 
+    private static function tree(): ProductCategoryTree
+    {
+        return ProductCategoryTree::forTenant((int) (app(TenantContext::class)->currentTenantId() ?? 0));
+    }
+
     /**
-     * @return array{id: int, name: string, products_count: int, archived: bool}
+     * @return array{id: int, name: string, parent_category_id: int|null, path: string, depth: int, products_count: int, archived: bool}
      */
-    private static function serialize(ProductCategory $category): array
+    private static function serialize(ProductCategory $category, ProductCategoryTree $tree): array
     {
         return [
             'id' => $category->id,
             'name' => $category->name,
+            'parent_category_id' => $category->parent_category_id,
+            'path' => $tree->pathName($category->id),
+            'depth' => $tree->depth($category->id),
             'products_count' => $category->products_count,
             'archived' => $category->trashed(),
         ];

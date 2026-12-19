@@ -95,3 +95,11 @@ A `FeedChannelStatusSource` a Channels `ProductChannelStatusSource` szerződés�
 - **Beállítás:** a feed termékoldalán soronként (`Akciós ár` oszlop): ár, nem kötelező kezdet és vég; `POST /app/channels/feeds/promotions/{termék}` (`channels.feeds.promotions.store`), `DELETE` ugyanezen (`…destroy`); jogosultság: `channels.connections.manage`. Szabály: az akciós ár nagyobb nullánál és kisebb a termék rendes bruttó áránál (a termék pénznemében), a vég a kezdet után van (`invalid_promotion`, ismeretlen termék: `invalid_promotion_product`).
 - **Kiírás (a feed lekérésekor számolva):** csak az éppen érvényes akció kerül ki (kezdet nincs vagy múlt, vég nincs vagy jövő), és csak ha még mindig a rendes ár alatt van (ha a rendes ár időközben lecsökkent, az akció kimarad). Google: `g:sale_price`, és ha mindkét határ megvan, `g:sale_price_effective_date` (`ÉÉÉÉ-HH-NNTÓÓ:PP±ZZ:ZZ/…`); Meta CSV: új `sale_price` és `sale_price_effective_date` oszlop a végén; Pepita: `Prices/DiscountedPrice` a `VatPercent` után a teljes feedben, és a `Price` után a készletfeedben.
 - **Nincs benne:** akció-előzmény, termékenkénti csoportos akció, feedenkénti eltérő akció, az akciós ár a Catalogban és az eladási felületeken (külön döntés), automatikus lejárat-értesítés.
+
+## Kategória-fa a feedekben (F8d)
+
+- **Forrás:** a Catalog kategóriái fát alkotnak (`parent_category_id`, legfeljebb 4 szint); a `ProductCategoryPaths` a termék kategóriájának teljes útvonalát adja gyökértől a levélig. A feed csak ezt olvassa, a szerződés szignatúrája nem változott.
+- **Google:** `g:product_type` = `Gyökér > Ág > Levél` (a nevek tisztítva); kategória nélküli terméknél az elem elmarad. A `g:google_product_category` (Google saját taxonómiája) külön döntés, nincs benne.
+- **Pepita:** a `Categories` egy blokkban, gyökértől a levélig sorolja a `Category` elemeket (az éles bővítmény mintájához hasonlóan több elem); a `pepita_missing_category` kizáró változatlan: kategória nélküli vagy archivált kategóriájú termék kimarad.
+- **Meta CSV:** nem változott (nincs útvonal-oszlop).
+- **Archivált szülő:** az útvonalban megmarad (a név érvényes); archivált levél-kategóriájú termék útvonala üres.

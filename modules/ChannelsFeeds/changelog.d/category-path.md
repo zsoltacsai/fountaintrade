@@ -1,0 +1,1 @@
+- Kategória-útvonal a feedekben: Google `g:product_type` (`Gyökér > Ág > Levél`), a Pepita `Categories` a gyökértől a levélig sorolja a kategóriákat.

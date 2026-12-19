@@ -33,7 +33,7 @@ final readonly class FeedItemStream
     public function items(FeedProfile $profile): iterable
     {
         foreach ($this->entries($profile) as $entry) {
-            yield $entry === null ? null : $this->items->make($profile, $entry->product, $entry->inStock, $entry->brand, $entry->promotion);
+            yield $entry === null ? null : $this->items->make($profile, $entry->product, $entry->inStock, $entry->brand, $entry->promotion, $entry->categories);
         }
     }
 
@@ -52,7 +52,7 @@ final readonly class FeedItemStream
                 $totals = $this->stock->totals($products);
                 $promotions = $this->promotions->forProducts(array_map(static fn (ProductData $product): int => $product->id, $products));
                 $now = CarbonImmutable::now();
-                $paths = $profile->format === FeedProfiles::FORMAT_PEPITA_XML ? $this->paths->forProducts(array_map(static fn (ProductData $product): int => $product->id, $products)) : [];
+                $paths = in_array($profile->format, [FeedProfiles::FORMAT_PEPITA_XML, FeedProfiles::FORMAT_GOOGLE_MERCHANT], true) ? $this->paths->forProducts(array_map(static fn (ProductData $product): int => $product->id, $products)) : [];
 
                 foreach ($products as $product) {
                     if ($stats !== null) {

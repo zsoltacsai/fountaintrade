@@ -9,6 +9,7 @@ use FountainTrade\Catalog\Contracts\ProductCategoryData;
 use FountainTrade\Catalog\Contracts\ProductCategoryPaths;
 use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Models\ProductCategory;
+use FountainTrade\Catalog\Services\ProductCategoryTree;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
@@ -41,6 +42,7 @@ final readonly class EloquentProductCategoryPaths implements ProductCategoryPath
         )));
 
         $paths = [];
+        $tree = null;
 
         foreach (array_chunk($unique, 500) as $chunk) {
             $products = Product::query()->where('tenant_id', $tenantId)->withoutTrashed()->whereIn('id', $chunk)->get(['id', 'category_id']);
@@ -52,14 +54,19 @@ final readonly class EloquentProductCategoryPaths implements ProductCategoryPath
             $categories = [];
 
             if ($categoryIds !== []) {
-                foreach (ProductCategory::query()->where('tenant_id', $tenantId)->withoutTrashed()->whereIn('id', $categoryIds)->get(['id', 'name']) as $category) {
-                    $categories[$category->id] = new ProductCategoryData($category->id, $category->name);
+                $tree ??= ProductCategoryTree::forTenant($tenantId);
+
+                foreach (ProductCategory::query()->where('tenant_id', $tenantId)->withoutTrashed()->whereIn('id', $categoryIds)->get(['id']) as $category) {
+                    $categories[$category->id] = array_map(
+                        static fn (int $id): ProductCategoryData => new ProductCategoryData($id, $tree->name($id) ?? ''),
+                        $tree->chain($category->id),
+                    );
                 }
             }
 
             foreach ($products as $product) {
                 $category = $product->category_id === null ? null : ($categories[$product->category_id] ?? null);
-                $paths[$product->id] = $category === null ? [] : [$category];
+                $paths[$product->id] = $category ?? [];
             }
         }
 
