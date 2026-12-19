@@ -20,6 +20,8 @@ use FountainTrade\Billing\Payments\ProviderRequestFailed;
 use FountainTrade\Billing\Payments\ProviderSubscriptionState;
 use FountainTrade\Billing\PriceChange\InvalidPriceChange;
 use FountainTrade\Billing\PriceChange\PriceChangeApplier;
+use FountainTrade\Billing\PriceChange\PriceChangeClaim;
+use FountainTrade\Billing\PriceChange\PriceChangeNotifier;
 use FountainTrade\Billing\PriceChange\PriceChangeScheduler;
 use FountainTrade\Billing\Subscriptions\SubscriptionChanges;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithBilling;
@@ -27,6 +29,7 @@ use FountainTrade\Billing\Tests\Concerns\InteractsWithPayments;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -266,6 +269,52 @@ final class PriceChangeTest extends TestCase
         $this->assertSame(PriceChangeNotice::APPLIED, $fresh?->status);
         $this->assertNotNull($fresh->applied_at);
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'billing.price_change.applied')->where('tenant_id', $tenantId)->count());
+    }
+
+    public function test_a_claimed_notice_is_handled_once_even_when_a_second_run_holds_a_stale_copy(): void
+    {
+        [$tenantId] = $this->paidTenant();
+        $this->raisePricesToVersionTwo();
+        $this->scheduler()->schedule(2, 'x', null, false);
+        $stale = $this->noticeOf($tenantId);
+        $this->assertNotNull($stale);
+        $this->makeDue($stale);
+
+        $lock = Cache::lock('billing:price-change:'.$stale->id, 60);
+        $this->assertTrue($lock->get());
+        $busy = $this->applier()->run();
+        $this->assertSame(0, $busy['applied']);
+        $this->assertSame([], $this->fake()->changeAttemptKeys());
+        $lock->release();
+
+        $this->assertSame(1, $this->applier()->run()['applied']);
+
+        $calls = 0;
+        $result = $this->app->make(PriceChangeClaim::class)->run($stale, PriceChangeNotice::NOTIFIED, static function () use (&$calls): string {
+            $calls++;
+
+            return 'ran';
+        });
+
+        $this->assertNull($result);
+        $this->assertSame(0, $calls);
+        $this->assertCount(1, $this->fake()->changeAttemptKeys());
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'billing.price_change.applied')->where('tenant_id', $tenantId)->count());
+    }
+
+    public function test_a_stale_pending_copy_does_not_notify_twice(): void
+    {
+        [$tenantId, $owner] = $this->paidTenant();
+        $this->raisePricesToVersionTwo();
+        $this->scheduler()->schedule(2, 'x', null, false);
+        $stale = $this->noticeOf($tenantId);
+        $this->assertNotNull($stale);
+        $stale->status = PriceChangeNotice::PENDING;
+
+        $this->app->make(PriceChangeNotifier::class)->notify($stale);
+
+        Notification::assertSentToTimes($owner, BillingNotice::class, 1);
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'billing.price_change.notified')->where('tenant_id', $tenantId)->count());
     }
 
     public function test_a_cancellation_before_the_effective_date_stops_the_repricing(): void

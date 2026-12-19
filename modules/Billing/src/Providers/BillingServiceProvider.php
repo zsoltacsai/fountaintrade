@@ -120,6 +120,7 @@ final class BillingServiceProvider extends ServiceProvider
             $schedule->command(RunPriceChange::NAME)
                 ->hourly()
                 ->withoutOverlapping()
+                ->onOneServer()
                 ->when(static fn (): bool => app(PriceChangeFlag::class)->enabled());
         });
 

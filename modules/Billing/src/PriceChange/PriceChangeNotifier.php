@@ -20,14 +20,20 @@ final readonly class PriceChangeNotifier
         private ManagesTenantContext $tenants,
         private PlanRepository $plans,
         private PriceChangeAudit $audit,
+        private PriceChangeClaim $claim,
     ) {}
 
     public function notify(PriceChangeNotice $notice): void
     {
-        if ($notice->status !== PriceChangeNotice::PENDING) {
-            return;
-        }
+        $this->claim->run($notice, PriceChangeNotice::PENDING, function (PriceChangeNotice $claimed): bool {
+            $this->deliver($claimed);
 
+            return true;
+        });
+    }
+
+    private function deliver(PriceChangeNotice $notice): void
+    {
         $subscription = Subscription::withoutTenantScope()->where('tenant_id', $notice->tenant_id)->find($notice->subscription_id);
 
         if (! $subscription instanceof Subscription) {

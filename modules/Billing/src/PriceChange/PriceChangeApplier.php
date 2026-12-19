@@ -35,6 +35,7 @@ final readonly class PriceChangeApplier
         private PriceLockManager $locks,
         private ManagesTenantContext $tenants,
         private PriceChangeNotifier $notifier,
+        private PriceChangeClaim $claim,
         private PriceChangeAudit $audit,
         private LoggerInterface $logger,
     ) {}
@@ -58,7 +59,11 @@ final readonly class PriceChangeApplier
             ->where('effective_at', '<=', Carbon::instance($now->addHours(self::LEAD_HOURS)))
             ->orderBy('id')
             ->each(function (PriceChangeNotice $notice) use (&$result): void {
-                $result[$this->apply($notice)]++;
+                $outcome = $this->claim->run($notice, PriceChangeNotice::NOTIFIED, fn (PriceChangeNotice $claimed): string => $this->apply($claimed));
+
+                if ($outcome !== null) {
+                    $result[$outcome]++;
+                }
             });
 
         return $result;
