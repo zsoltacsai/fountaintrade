@@ -45,6 +45,7 @@ final readonly class FeedProfiles
                 $profile->currency_code,
                 $profile->only_in_stock,
                 $profile->enabled,
+                $profile->scope,
                 $profile->token_rotated_at,
             ))
             ->all());
@@ -53,13 +54,17 @@ final readonly class FeedProfiles
     /**
      * @throws InvalidFeedOperation
      */
-    public function create(string $name, string $locale, string $currencyCode, string $linkTemplate, string $imageTemplate, bool $onlyInStock = false): FeedProfileCreated
+    public function create(string $name, string $locale, string $currencyCode, string $linkTemplate, string $imageTemplate, bool $onlyInStock = false, string $scope = FeedProfile::SCOPE_ALL): FeedProfileCreated
     {
         $tenantId = $this->gate->authorize(FeedGate::MANAGE);
 
         $name = trim($name);
         $currencyCode = strtoupper(trim($currencyCode));
         $this->validate($name, $locale, $currencyCode, $linkTemplate, $imageTemplate);
+
+        if (! in_array($scope, [FeedProfile::SCOPE_ALL, FeedProfile::SCOPE_SELECTED], true)) {
+            throw InvalidFeedOperation::because('invalid_scope');
+        }
 
         if (FeedProfile::query()->where('tenant_id', $tenantId)->count() >= self::LIMIT) {
             throw InvalidFeedOperation::because('profile_limit_reached');
@@ -80,6 +85,7 @@ final readonly class FeedProfiles
             'link_template' => $linkTemplate,
             'image_template' => $imageTemplate,
             'only_in_stock' => $onlyInStock,
+            'scope' => $scope,
             'enabled' => true,
             'token_hash' => hash('sha256', $token),
             'token_rotated_at' => now(),

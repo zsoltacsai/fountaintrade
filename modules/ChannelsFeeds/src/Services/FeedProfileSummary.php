@@ -16,6 +16,7 @@ final readonly class FeedProfileSummary
         public string $currencyCode,
         public bool $onlyInStock,
         public bool $enabled,
+        public string $scope,
         public ?CarbonImmutable $tokenRotatedAt,
     ) {}
 }

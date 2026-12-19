@@ -55,6 +55,7 @@ final readonly class FeedProfileController
             $request->string('link_template')->toString(),
             $request->string('image_template')->toString(),
             $request->boolean('only_in_stock'),
+            $request->has('scope') ? $request->string('scope')->toString() : 'all',
         );
 
         return $this->revealed($request, $created, 'created', 201);
@@ -122,6 +123,7 @@ final readonly class FeedProfileController
             'currency_code' => $profile->currencyCode,
             'only_in_stock' => $profile->onlyInStock,
             'enabled' => $profile->enabled,
+            'scope' => $profile->scope,
             'token_rotated_at' => $profile->tokenRotatedAt instanceof CarbonImmutable ? $profile->tokenRotatedAt->toIso8601String() : null,
         ];
     }
