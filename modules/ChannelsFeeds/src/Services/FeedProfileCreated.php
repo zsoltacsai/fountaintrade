@@ -11,6 +11,7 @@ final readonly class FeedProfileCreated
     public function __construct(
         public int $id,
         #[SensitiveParameter] public string $url,
+        #[SensitiveParameter] public ?string $stockUrl = null,
     ) {}
 
     /**
@@ -18,6 +19,6 @@ final readonly class FeedProfileCreated
      */
     public function __debugInfo(): array
     {
-        return ['id' => $this->id, 'url' => '[redacted]'];
+        return ['id' => $this->id, 'url' => '[redacted]', 'stockUrl' => $this->stockUrl === null ? null : '[redacted]'];
     }
 }

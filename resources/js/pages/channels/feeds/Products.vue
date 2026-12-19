@@ -78,6 +78,15 @@ const reasonLabels = computed<Record<string, string>>(() => ({
         'channels-feeds::feeds.products.reasons.meta_needs_brand_or_gtin',
     ),
     no_name: t('channels-feeds::feeds.products.reasons.no_name'),
+    pepita_missing_description: t(
+        'channels-feeds::feeds.products.reasons.pepita_missing_description',
+    ),
+    pepita_missing_category: t(
+        'channels-feeds::feeds.products.reasons.pepita_missing_category',
+    ),
+    pepita_missing_vat: t(
+        'channels-feeds::feeds.products.reasons.pepita_missing_vat',
+    ),
     no_gtin: t('channels-feeds::feeds.products.warning_labels.no_gtin'),
 }));
 

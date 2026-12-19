@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Az owner WooCommerce-pluginjának élő kimenete (egy teljes és egy készletfeed-termék, a leírás rövidítve, a token nélkül).
+  Nem a Pepita hivatalos mintája; formai referencia. A gyökér névterét a plugin leírása adja.
+-->
+<Catalog xmlns="https://pepita.hu/feed/1.0">
+  <Product>
+    <Id>wps-9216</Id>
+    <LastMod>1778619211</LastMod>
+    <ProductNumber>HDS10-001</ProductNumber>
+    <Descriptions>
+      <Name>Stencil - Nagy pöttyös</Name>
+      <Description>A játékos geometria ereje: …</Description>
+    </Descriptions>
+    <Prices>
+      <Currency>HUF</Currency>
+      <Price>1050</Price>
+      <VatPercent>27</VatPercent>
+    </Prices>
+    <Categories>
+      <Category>
+        <Id>87</Id>
+        <Name>Webáruház</Name>
+      </Category>
+      <Category>
+        <Id>111</Id>
+        <Name>Stencilek</Name>
+      </Category>
+      <Category>
+        <Id>28683</Id>
+        <Name>HDS10 - 9,5x20 cm</Name>
+      </Category>
+    </Categories>
+    <Photos>
+      <Photo>
+        <Url>https://fndeco.com/wp-content/uploads/2012/03/nagy-pottos-festosablon.jpg</Url>
+        <IsPrimary>true</IsPrimary>
+      </Photo>
+    </Photos>
+    <ProductUrl>https://fndeco.com/termek/stencil-festosablon-nagy-pottyos/</ProductUrl>
+    <Availability>
+      <Available>true</Available>
+      <Quantity>849</Quantity>
+      <ShippingDelay>2</ShippingDelay>
+    </Availability>
+  </Product>
+</Catalog>

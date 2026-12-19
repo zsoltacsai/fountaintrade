@@ -132,6 +132,8 @@ final readonly class FeedSelections
         $warnings = 0;
         $afterId = null;
 
+        $names = $this->categoryNames();
+
         do {
             $products = $this->listing->listing(new ProductListFilter, $afterId, self::SCAN_BATCH);
             $levels = $this->levels($profile, $products);
@@ -143,7 +145,7 @@ final readonly class FeedSelections
                     continue;
                 }
 
-                $diagnosis = $this->items->diagnose($profile, $product, $this->available($profile, $levels, $product));
+                $diagnosis = $this->items->diagnose($profile, $product, $this->available($profile, $levels, $product), $this->hasCategoryPath($product, $names));
 
                 if ($diagnosis->blockers !== []) {
                     $problems++;
@@ -180,7 +182,7 @@ final readonly class FeedSelections
     private function row(FeedProfile $profile, FeedSelectionRule $rule, array $names, ProductData $product, array $levels): FeedProductRow
     {
         $selected = $rule->allows($product);
-        $diagnosis = $this->items->diagnose($profile, $product, $this->available($profile, $levels, $product));
+        $diagnosis = $this->items->diagnose($profile, $product, $this->available($profile, $levels, $product), $this->hasCategoryPath($product, $names));
         $reasons = $selected ? $diagnosis->blockers : ['not_selected', ...$diagnosis->blockers];
         $warnings = $selected && $diagnosis->blockers === [] ? $diagnosis->warnings : [];
 
@@ -389,6 +391,14 @@ final readonly class FeedSelections
         }
 
         return $names;
+    }
+
+    /**
+     * @param  array<int, string>  $names
+     */
+    private function hasCategoryPath(ProductData $product, array $names): bool
+    {
+        return $product->categoryId !== null && isset($names[$product->categoryId]);
     }
 
     private function assertAction(string $action): void

@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace FountainTrade\ChannelsFeeds\Services;
 
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use FountainTrade\Catalog\Contracts\CatalogUnavailable;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
+use FountainTrade\Catalog\Contracts\ProductCategoryPaths;
+use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\ChannelsFeeds\Models\FeedProfile;
 
 final readonly class FeedItemStream
@@ -19,12 +22,23 @@ final readonly class FeedItemStream
         private ProductCatalog $catalog,
         private FeedStockLookup $stock,
         private FeedItemFactory $items,
+        private ProductCategoryPaths $paths,
     ) {}
 
     /**
      * @return iterable<FeedItem|null>
      */
     public function items(FeedProfile $profile): iterable
+    {
+        foreach ($this->entries($profile) as $entry) {
+            yield $entry === null ? null : $this->items->make($profile, $entry->product, $entry->inStock);
+        }
+    }
+
+    /**
+     * @return iterable<FeedEntry|null>
+     */
+    public function entries(FeedProfile $profile, ?FeedStreamStats $stats = null): iterable
     {
         $rule = FeedSelectionRule::for($profile);
         $since = CarbonImmutable::createFromTimestamp(0);
@@ -33,11 +47,18 @@ final readonly class FeedItemStream
         try {
             for ($page = 0; $page < self::MAX_PAGES; $page++) {
                 $products = $this->catalog->changedSince($since, $afterId, self::PAGE);
-                $levels = $this->stock->inStock($products);
+                $totals = $this->stock->totals($products);
+                $paths = $profile->format === FeedProfiles::FORMAT_PEPITA_XML ? $this->paths->forProducts(array_map(static fn (ProductData $product): int => $product->id, $products)) : [];
 
                 foreach ($products as $product) {
+                    if ($stats !== null) {
+                        $stats->maxProductId = max($stats->maxProductId, $product->id);
+                    }
+
                     if ($rule->allows($product)) {
-                        yield $this->items->make($profile, $product, $levels[$product->id] ?? false);
+                        $total = $totals[$product->id] ?? BigDecimal::zero();
+
+                        yield new FeedEntry($product, $total->isPositive(), $total, $paths[$product->id] ?? []);
                     }
                 }
 

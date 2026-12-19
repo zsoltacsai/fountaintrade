@@ -18,6 +18,15 @@ final readonly class FeedStockLookup
      */
     public function inStock(array $products): array
     {
+        return array_map(static fn (BigDecimal $total): bool => $total->isPositive(), $this->totals($products));
+    }
+
+    /**
+     * @param  list<ProductData>  $products
+     * @return array<int, BigDecimal>
+     */
+    public function totals(array $products): array
+    {
         if ($products === []) {
             return [];
         }
@@ -28,6 +37,6 @@ final readonly class FeedStockLookup
             $totals[$level->productId] = ($totals[$level->productId] ?? BigDecimal::zero())->plus(BigDecimal::of($level->quantity));
         }
 
-        return array_map(static fn (BigDecimal $total): bool => $total->isPositive(), $totals);
+        return $totals;
     }
 }
