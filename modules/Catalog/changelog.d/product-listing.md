@@ -1,0 +1,1 @@
+- Új, visszafelé kompatibilis szerződés: `Contracts\ProductListing` (`listing()` azonosító szerinti kurzorral, `countMatching()`) és `ProductListFilter` (keresés, kategóriák, csak aktív); a `ProductCatalog` változatlan. A Channels feed termék-kijelölő listája használja (a kategória-szűrés az adatbázisban fut, nem lapok szerint).
