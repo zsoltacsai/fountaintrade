@@ -286,6 +286,20 @@ final class StockAdvisorTest extends TestCase
         $this->assertCount(StockAdvisor::MAX_FINDINGS_TO_EXPLAIN, json_decode($this->model->requests[0]->messages[0]->content, true)['findings']);
     }
 
+    public function test_the_findings_alone_need_the_same_access_and_never_call_the_model(): void
+    {
+        $analysis = $this->advisor($this->stock())->findings(self::TENANT, $this->user());
+
+        $this->assertCount(2, $analysis->findings);
+        $this->assertSame([], $this->model->requests);
+        $this->assertSame([], $this->audit);
+
+        $this->permissions = [];
+
+        $this->expectException(AdviceRefused::class);
+        $this->advisor($this->stock())->findings(self::TENANT, $this->user());
+    }
+
     /**
      * @return iterable<string, array{string, string}>
      */

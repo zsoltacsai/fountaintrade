@@ -6,9 +6,11 @@ namespace FountainTrade\Ai\Proposals;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Closure;
 use FountainTrade\Ai\Models\ActionProposal;
 use FountainTrade\Ai\Notifications\ProposalNotice;
 use FountainTrade\Ai\Tools\Principal;
+use FountainTrade\Ai\Tools\ToolRisk;
 use FountainTrade\Ai\Tools\ToolRunner;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
@@ -97,6 +99,26 @@ final readonly class ProposalService
             $this->notify($principal->userId, $principal->tenantId);
 
             return $proposal;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>|Closure(): array<string, mixed>  $payload
+     *
+     * @throws InvalidProposal
+     * @throws ProposalRefused
+     */
+    public function proposeAs(int $tenantId, User $user, string $type, array|Closure $payload): ActionProposal
+    {
+        return $this->tenants->runAs($tenantId, function () use ($tenantId, $user, $type, $payload): ActionProposal {
+            $action = $this->actions->find($type) ?? throw new ProposalRefused('unknown_action');
+            $this->assertMayDecide($tenantId, $user, $action);
+
+            return $this->propose(
+                new Principal($user->id, $tenantId, [ToolRisk::Read, ToolRisk::Write]),
+                $type,
+                $payload instanceof Closure ? $payload() : $payload,
+            );
         });
     }
 

@@ -34,8 +34,7 @@ final readonly class StockAnalyzer
     {
         $now ??= CarbonImmutable::now();
         $findings = [];
-        $levels = $this->levels();
-        $pairs = $this->pairs($levels);
+        [$pairs, $seen] = $this->pairs();
 
         foreach ($pairs as $level) {
             $history = $this->ledger->history($level->locationId, $level->productId, $this->thresholds->historyLimit);
@@ -59,17 +58,21 @@ final readonly class StockAnalyzer
         return new StockAnalysis(
             array_slice($sorted, 0, $this->thresholds->maxFindings),
             count($pairs),
-            count($levels) > count($pairs) || count($sorted) > $this->thresholds->maxFindings,
+            $seen > count($pairs) || count($sorted) > $this->thresholds->maxFindings,
             $now,
         );
     }
 
     /**
-     * @return list<StockLevelData>
+     * @return array{0: list<StockLevelData>, 1: int}
      */
-    private function levels(): array
+    private function pairs(): array
     {
-        $levels = [];
+        $limit = $this->thresholds->maxPairs;
+        $negative = [];
+        $lowest = [];
+        $highest = [];
+        $seen = 0;
 
         foreach ($this->locations->all() as $location) {
             if (! $location->active) {
@@ -77,46 +80,55 @@ final readonly class StockAnalyzer
             }
 
             foreach ($this->ledger->levelsAt($location->id) as $level) {
-                if (Decimal::compare($level->quantity, '0', self::SCALE) !== 0) {
-                    $levels[] = $level;
+                if (Decimal::compare($level->quantity, '0', self::SCALE) === 0) {
+                    continue;
+                }
+
+                $seen++;
+
+                if (Decimal::compare($level->quantity, '0', self::SCALE) < 0) {
+                    $negative[] = $level;
+                } else {
+                    $lowest[] = $level;
+                    $highest[] = $level;
                 }
             }
+
+            $negative = $this->smallest($negative, $limit);
+            $lowest = $this->smallest($lowest, $limit);
+            $highest = array_reverse($this->smallest($highest, $limit, true));
         }
 
-        return $levels;
+        $picked = $negative;
+        $low = 0;
+        $high = count($highest) - 1;
+        $fromLow = true;
+        $taken = [];
+
+        while (count($picked) < $limit && ($fromLow ? $low < count($lowest) : $high >= 0)) {
+            $level = $fromLow ? $lowest[$low++] : $highest[$high--];
+            $key = $level->locationId.':'.$level->productId;
+
+            if (! isset($taken[$key])) {
+                $taken[$key] = true;
+                $picked[] = $level;
+            }
+
+            $fromLow = ! $fromLow;
+        }
+
+        return [$picked, $seen];
     }
 
     /**
      * @param  list<StockLevelData>  $levels
      * @return list<StockLevelData>
      */
-    private function pairs(array $levels): array
+    private function smallest(array $levels, int $limit, bool $largest = false): array
     {
-        $negative = [];
-        $positive = [];
+        usort($levels, fn (StockLevelData $a, StockLevelData $b): int => (Decimal::compare($a->quantity, $b->quantity, self::SCALE) * ($largest ? -1 : 1)) ?: $a->productId <=> $b->productId ?: $a->locationId <=> $b->locationId);
 
-        foreach ($levels as $level) {
-            if (Decimal::compare($level->quantity, '0', self::SCALE) < 0) {
-                $negative[] = $level;
-            } else {
-                $positive[] = $level;
-            }
-        }
-
-        usort($negative, fn (StockLevelData $a, StockLevelData $b): int => Decimal::compare($a->quantity, $b->quantity, self::SCALE) ?: $a->productId <=> $b->productId);
-        usort($positive, fn (StockLevelData $a, StockLevelData $b): int => Decimal::compare($a->quantity, $b->quantity, self::SCALE) ?: $a->productId <=> $b->productId);
-
-        $picked = array_slice($negative, 0, $this->thresholds->maxPairs);
-        $low = 0;
-        $high = count($positive) - 1;
-        $fromLow = true;
-
-        while (count($picked) < $this->thresholds->maxPairs && $low <= $high) {
-            $picked[] = $fromLow ? $positive[$low++] : $positive[$high--];
-            $fromLow = ! $fromLow;
-        }
-
-        return $picked;
+        return array_slice($levels, 0, $limit);
     }
 
     /**
