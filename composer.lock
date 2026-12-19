@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "34f5309bf71ba45d23c679600b7e6aac",
+    "content-hash": "7a72f2b26e331076001e853d4d58f123",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1381,6 +1381,34 @@
                 "proprietary"
             ],
             "description": "FountainTrade outbound product feeds for the Channels module family.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-channels-prestashop",
+            "version": "2.1.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/ChannelsPrestaShop",
+                "reference": "6d1cb627936aee62995df7516198d1fbf8898dff"
+            },
+            "require": {
+                "fountaintrade/module-channels": "^2.0",
+                "fountaintrade/module-core": "^2.0",
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\ChannelsPrestaShop\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade PrestaShop connector engine for the Channels module.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
