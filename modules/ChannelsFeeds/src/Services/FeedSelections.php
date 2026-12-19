@@ -58,7 +58,7 @@ final readonly class FeedSelections
             'id' => $profile->id,
             'name' => $profile->name,
             'scope' => $profile->scope,
-            'category_ids' => array_values(array_map(intval(...), $profile->category_ids ?? [])),
+            'category_ids' => ($profile->category_ids ?? []),
         ];
     }
 
@@ -90,7 +90,7 @@ final readonly class FeedSelections
     {
         $profile = $this->load($this->gate->authorize(FeedGate::VIEW), $profileId);
         $total = $this->listing->countMatching(new ProductListFilter);
-        $categoryIds = array_values(array_map(intval(...), $profile->category_ids ?? []));
+        $categoryIds = ($profile->category_ids ?? []);
 
         if ($profile->scope === FeedProfile::SCOPE_SELECTED) {
             $inFeed = $this->countActive($this->productIdsWithMode($profile, FeedSelection::INCLUDE), []);

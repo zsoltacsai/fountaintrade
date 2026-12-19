@@ -42,7 +42,7 @@ final class FeedSelectionRule
             }
         }
 
-        return new self($profile->scope, $included, $excluded, array_values(array_map(intval(...), $profile->category_ids ?? [])));
+        return new self($profile->scope, $included, $excluded, ($profile->category_ids ?? []));
     }
 
     public function allows(ProductData $product): bool

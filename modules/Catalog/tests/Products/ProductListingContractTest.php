@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Catalog\Tests\Products;
 
+use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Catalog\Contracts\ProductListFilter;
 use FountainTrade\Catalog\Contracts\ProductListing;
 use FountainTrade\Catalog\Tests\Concerns\InteractsWithCatalogTenants;
@@ -30,12 +31,12 @@ final class ProductListingContractTest extends TestCase
     }
 
     /**
-     * @param  list<object>  $products
+     * @param  list<ProductData>  $products
      * @return list<string>
      */
     private function skus(array $products): array
     {
-        return array_map(static fn (object $product): string => $product->sku, $products);
+        return array_map(static fn (ProductData $product): string => $product->sku, $products);
     }
 
     public function test_the_listing_walks_products_by_id_with_a_cursor(): void
