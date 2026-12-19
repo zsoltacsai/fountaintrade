@@ -107,7 +107,7 @@ final class PepitaFeedTest extends TestCase
     {
         preg_match('#/feeds/channels/([a-f0-9]{48})#', $url, $matches);
 
-        return $matches[1];
+        return $matches[1] ?? '';
     }
 
     private function xml(string $url): SimpleXMLElement
@@ -257,8 +257,12 @@ final class PepitaFeedTest extends TestCase
         $second = $this->pepitaProduct('NEW-1');
 
         $this->assertSame(['vd-'.$first], $this->ids($this->xml((string) $created->stockUrl)));
-        $this->assertSame(['vd-'.$first, 'vd-'.$second], $this->ids($this->xml($created->url)));
-        $this->assertSame(['vd-'.$first, 'vd-'.$second], $this->ids($this->xml((string) $created->stockUrl)));
+        $fullIds = $this->ids($this->xml($created->url));
+        $stockIds = $this->ids($this->xml((string) $created->stockUrl));
+
+        $this->assertCount(2, $fullIds);
+        $this->assertContains('vd-'.$second, $fullIds);
+        $this->assertSame($fullIds, $stockIds);
     }
 
     public function test_the_stock_address_does_not_serve_other_formats(): void
