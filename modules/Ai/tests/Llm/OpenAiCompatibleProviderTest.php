@@ -244,6 +244,17 @@ final class OpenAiCompatibleProviderTest extends TestCase
         yield 'content is not text' => [['choices' => [['message' => ['content' => ['x']]]]]];
         yield 'tool call without a name' => [['choices' => [['message' => ['content' => null, 'tool_calls' => [['id' => 'c1', 'function' => ['arguments' => '{}']]]]]]]];
         yield 'tool call with broken arguments' => [['choices' => [['message' => ['content' => null, 'tool_calls' => [['id' => 'c1', 'function' => ['name' => 'x', 'arguments' => '{nope']]]]]]]];
+        yield 'too many tool calls' => [['choices' => [['message' => ['content' => null, 'tool_calls' => array_fill(0, 17, ['id' => 'c1', 'function' => ['name' => 'x', 'arguments' => '{}']])]]]]];
+        yield 'oversized tool arguments' => [['choices' => [['message' => ['content' => null, 'tool_calls' => [['id' => 'c1', 'function' => ['name' => 'x', 'arguments' => '{"a":"'.str_repeat('a', 65_536).'"}']]]]]]]];
+    }
+
+    public function test_the_tool_call_limits_still_allow_the_maximum(): void
+    {
+        $this->app->make(Factory::class)->fake(['*' => Factory::response(['choices' => [['message' => ['content' => null, 'tool_calls' => array_fill(0, 16, ['id' => 'c1', 'function' => ['name' => 'x', 'arguments' => '{"a":"'.str_repeat('a', 65_000).'"}']])], 'finish_reason' => 'tool_calls']]], 200)]);
+
+        $response = $this->provider(['retries' => 0])->complete($this->chatRequest());
+
+        $this->assertCount(16, $response->toolCalls);
     }
 
     #[DataProvider('brokenBodies')]

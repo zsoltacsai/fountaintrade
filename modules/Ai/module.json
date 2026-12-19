@@ -49,7 +49,7 @@
             "since": "2.3.0"
         },
         "ai.live-model": {
-            "description": "Allow the live model adapters (hosted API or a local OpenAI-compatible endpoint); the fake provider never needs it.",
+            "description": "Allow the live model adapters (hosted API or a local endpoint in the openai_compatible format); the fake provider never needs it.",
             "since": "2.4.0"
         }
     },

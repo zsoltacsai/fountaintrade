@@ -18,6 +18,10 @@ final readonly class OpenAiCompatibleProvider implements ModelProvider
 
     private const int MAX_TEXT_CHARACTERS = 32_000;
 
+    private const int MAX_TOOL_CALLS = 16;
+
+    private const int MAX_ARGUMENT_BYTES = 65_536;
+
     private const int MAX_RETRY_AFTER_SECONDS = 3600;
 
     private string $endpoint;
@@ -235,7 +239,7 @@ final readonly class OpenAiCompatibleProvider implements ModelProvider
             return [];
         }
 
-        if (! is_array($raw)) {
+        if (! is_array($raw) || count($raw) > self::MAX_TOOL_CALLS) {
             throw new ModelProviderFailed(ModelFailureKind::InvalidResponse);
         }
 
@@ -246,6 +250,11 @@ final readonly class OpenAiCompatibleProvider implements ModelProvider
             $id = is_array($call) ? ($call['id'] ?? null) : null;
             $name = $function['name'] ?? null;
             $arguments = $function['arguments'] ?? '{}';
+
+            if (is_string($arguments) && strlen($arguments) > self::MAX_ARGUMENT_BYTES) {
+                throw new ModelProviderFailed(ModelFailureKind::InvalidResponse);
+            }
+
             $decoded = is_string($arguments) ? json_decode($arguments === '' ? '{}' : $arguments, true) : null;
 
             if (! is_string($id) || ! is_string($name) || ! is_array($decoded)) {
