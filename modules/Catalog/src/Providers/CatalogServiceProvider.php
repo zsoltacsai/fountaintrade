@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Catalog\Providers;
 
+use FountainTrade\Catalog\Catalog\EloquentProductBrandCatalog;
 use FountainTrade\Catalog\Catalog\EloquentProductCatalog;
 use FountainTrade\Catalog\Catalog\EloquentProductCategoryCatalog;
 use FountainTrade\Catalog\Catalog\EloquentProductCategoryPaths;
@@ -12,6 +13,7 @@ use FountainTrade\Catalog\Catalog\EloquentProductImageSource;
 use FountainTrade\Catalog\Catalog\EloquentProductListing;
 use FountainTrade\Catalog\Catalog\EloquentProductPriceHistory;
 use FountainTrade\Catalog\Catalog\EloquentProductVariantCatalog;
+use FountainTrade\Catalog\Contracts\ProductBrandCatalog;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductCategoryCatalog;
 use FountainTrade\Catalog\Contracts\ProductCategoryPaths;
@@ -51,6 +53,7 @@ final class CatalogServiceProvider extends ServiceProvider
         $this->app->singleton(ProductVariantCatalog::class, EloquentProductVariantCatalog::class);
         $this->app->singleton(ProductIdLookup::class, EloquentProductIdLookup::class);
         $this->app->singleton(ProductCategoryCatalog::class, EloquentProductCategoryCatalog::class);
+        $this->app->singleton(ProductBrandCatalog::class, EloquentProductBrandCatalog::class);
         $this->app->scoped(ProductCategoryPaths::class, EloquentProductCategoryPaths::class);
         $this->app->scoped(ProductImageSource::class, EloquentProductImageSource::class);
         $this->app->scoped(ProductImportTarget::class);

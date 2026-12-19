@@ -39,7 +39,7 @@ final readonly class FeedItemFactory
             $blockers[] = $problem;
         }
 
-        if ($profile->format === FeedProfiles::FORMAT_META_CSV && trim((string) $profile->default_brand) === '' && $this->gtin($product) === null) {
+        if ($profile->format === FeedProfiles::FORMAT_META_CSV && trim((string) $profile->default_brand) === '' && $product->brandId === null && $this->gtin($product) === null) {
             $blockers[] = 'meta_needs_brand_or_gtin';
         }
 
@@ -60,7 +60,7 @@ final readonly class FeedItemFactory
         return new FeedDiagnosis($blockers, $this->gtin($product) === null ? ['no_gtin'] : []);
     }
 
-    public function make(FeedProfile $profile, ProductData $product, bool $inStock): ?FeedItem
+    public function make(FeedProfile $profile, ProductData $product, bool $inStock, ?string $brand = null): ?FeedItem
     {
         if ($this->diagnose($profile, $product, $inStock)->blockers !== []) {
             return null;
@@ -85,6 +85,7 @@ final readonly class FeedItemFactory
             inStock: $inStock,
             price: $price->majorAmount().' '.$price->currencyCode(),
             gtin: $this->gtin($product),
+            brand: $brand,
         );
     }
 
@@ -114,6 +115,7 @@ final readonly class FeedItemFactory
             productNumber: $product->sku,
             name: $name,
             description: $description,
+            brand: $entry->brand,
             currency: $price->currencyCode(),
             price: self::trimDecimals($price->majorAmount()),
             vatPercent: self::formatBasisPoints($product->vatRateBasisPoints),

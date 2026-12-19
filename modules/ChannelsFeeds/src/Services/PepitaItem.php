@@ -16,6 +16,7 @@ final readonly class PepitaItem
         public string $productNumber,
         public string $name,
         public string $description,
+        public ?string $brand,
         public string $currency,
         public string $price,
         public string $vatPercent,

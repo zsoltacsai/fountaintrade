@@ -18,5 +18,6 @@ final readonly class FeedEntry
         public bool $inStock,
         public BigDecimal $quantity,
         public array $categories = [],
+        public ?string $brand = null,
     ) {}
 }

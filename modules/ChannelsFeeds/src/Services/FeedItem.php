@@ -15,5 +15,6 @@ final readonly class FeedItem
         public bool $inStock,
         public string $price,
         public ?string $gtin,
+        public ?string $brand = null,
     ) {}
 }

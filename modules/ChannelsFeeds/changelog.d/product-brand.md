@@ -1,0 +1,1 @@
+- Termékenkénti márka a Google, Meta és Pepita feedben (a profil alapértelmezett márkája tartalék); a Meta kizáró ok a termék saját márkáját is elfogadja.

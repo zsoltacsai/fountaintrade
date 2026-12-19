@@ -39,7 +39,7 @@ return [
         'shipping_delay_days' => 'Shipping delay (days)',
         'shipping_delay_hint' => 'Optional. Pepita shows it as the delivery time of products; leave it empty to omit it.',
         'default_brand' => 'Default brand',
-        'default_brand_hint' => 'Meta needs a brand or a barcode for every product. The brand is written to every row; leave it empty only if all your products have a barcode.',
+        'default_brand_hint' => 'Meta needs a brand or a barcode for every product. The brand is written to every product that has no brand of its own; leave it empty only if all your products have a barcode.',
         'scope' => 'Which products go into the feed',
         'submit' => 'Create feed',
     ],

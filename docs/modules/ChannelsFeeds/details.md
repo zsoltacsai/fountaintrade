@@ -74,3 +74,10 @@ Nem aktív vagy archivált; üres vagy 50 karakternél hosszabb SKU; nincs brutt
 ## Csatorna-áttekintő forrás (F7)
 
 A `FeedChannelStatusSource` a Channels `ProductChannelStatusSource` szerződését valósítja meg: minden feed-profilra megadja, hogy egy termék bent van-e (`in`), nincs kijelölve vagy a profil ki van kapcsolva (`out`), vagy hibaok miatt kimarad (`problem`, a `FeedSelections::rowsFor` okaival). A forrás csak akkor ad adatot, ha a `channels.feeds` flag és a `channels` modul-jogosultság él, és a felhasználó láthatja a csatornákat. Részletek: [`../Channels/details.md`](../Channels/details.md), „Termékek csatornánként (F7)".
+
+## Márka a feedekben (F8)
+
+- A termék saját márkája (`catalog_brands`, a Catalog új `ProductBrandCatalog` szerződésén át) bekerül mindhárom formátumba: Google `g:brand`, Meta `brand` oszlop, Pepita `Descriptions/Brand` (a `Description` után). Ha a terméknek nincs márkája, a profil `default_brand` mezője az alapértelmezés; ha az sincs, a Google és a Pepita feedben nincs márkaelem, a Meta sorban az oszlop üres.
+- A Meta kizáró ok (`meta_needs_brand_or_gtin`) mostantól csak akkor lép életbe, ha nincs sem saját márka, sem alapértelmezett márka, sem érvényes vonalkód. Szélső eset: ha a terméken lévő márka időközben archiválódott, a diagnózis még márkásnak tekinti, a feedsor márkája viszont üres.
+- A márkanév felhasználói szöveg, a CSV-ben ugyanaz a formula-injekciós kockázat érvényes, mint a terméknévnél és a leírásnál: a CSV-t táblázatkezelőben (Excel, Google Táblázatok) megnyitni nem biztonságos, a Meta a fájlt programból olvassa be. A feed nem módosítja a mezőket (egy bevezető aposztróf megváltoztatná az adatot); a kockázatot a felhasználói tájékoztatás és a fent leírt megjegyzés kezeli.
+- **Továbbra is hiányzik** (a Catalognak séma-bővítés kell hozzá, nem csak szerződés): többszintű kategória-fa (a kategóriák laposak), akciós ár, több fotó, változatok ára és készlete, gyártó, MPN, garancia, méretek, attribútumok. Ezek külön szeletek, a Catalog oldali döntéssel.

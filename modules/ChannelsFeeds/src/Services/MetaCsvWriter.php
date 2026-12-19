@@ -16,7 +16,6 @@ final readonly class MetaCsvWriter
     {
         echo "\xEF\xBB\xBF".$this->line(self::COLUMNS);
 
-        $brand = FeedText::clean((string) $profile->default_brand, 100);
         $buffer = '';
 
         foreach ($this->stream->items($profile) as $item) {
@@ -37,7 +36,7 @@ final readonly class MetaCsvWriter
                 $item->price,
                 $item->link,
                 $item->imageLink,
-                $brand,
+                $item->brand ?? '',
                 $item->gtin ?? '',
             ]);
         }

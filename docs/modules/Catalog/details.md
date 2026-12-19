@@ -141,3 +141,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | Címkesablonok (méret, mezők), közvetlen nyomtató-integráció | halasztva | – hardverfüggő, a POS/mobil szelettel együtt |
 | Bővíthető mértékegység-lista | halasztva | – kezelőfelület és adatmodell-döntés (K2); a mostani normalizált szabad szöveg nem akadályoz semmit |
 | `catalog.products` feature flag | nem készül | – a funkció teljes, nem félkész (lásd Nyitott feladatok) |
+
+## Márka-szerződés (ProductBrandCatalog)
+
+Új, visszafelé kompatibilis felület a feedek és csatornák számára: `Contracts\ProductBrandCatalog::all()` az aktuális bérlő nem archivált márkáit adja `ProductBrandData` (azonosító, név) elemekként, név szerint rendezve. A `ProductData::$brandId` mellé ezzel kapható a márkanév; a régi felületek változatlanok. Megvalósítás: `EloquentProductBrandCatalog` (a `ProductCategoryCatalog` mintájára, bérlő-hatókörrel, archivált márkák nélkül).

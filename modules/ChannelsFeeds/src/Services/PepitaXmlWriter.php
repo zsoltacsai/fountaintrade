@@ -104,6 +104,11 @@ final readonly class PepitaXmlWriter
         $xml->startElement('Descriptions');
         $xml->writeElement('Name', $item->name);
         $xml->writeElement('Description', $item->description);
+
+        if ($item->brand !== null) {
+            $xml->writeElement('Brand', $item->brand);
+        }
+
         $xml->endElement();
 
         $xml->startElement('Prices');
