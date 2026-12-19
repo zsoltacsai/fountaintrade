@@ -1,0 +1,1 @@
+- Új hu/en audit-címke: `pos_settings_reviewed` (a beállítás-varázsló változatlan blokk/nyugta választásához). A `core.onboarding` alapból ki marad.

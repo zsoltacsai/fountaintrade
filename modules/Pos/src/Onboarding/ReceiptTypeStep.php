@@ -80,12 +80,14 @@ final readonly class ReceiptTypeStep implements OnboardingStep
     public function apply(User $actor, array $input): void
     {
         $kind = DocumentKind::from((string) $input['document_kind']);
-        $changed = [];
+        $useReceiptName = $kind === DocumentKind::Receipt;
 
-        if ($this->settings->set(PosSettings::USE_RECEIPT_NAME, $kind === DocumentKind::Receipt)) {
-            $changed[PosSettings::USE_RECEIPT_NAME] = $kind === DocumentKind::Receipt;
+        if ($this->settings->set(PosSettings::USE_RECEIPT_NAME, $useReceiptName)) {
+            $this->audit->record([PosSettings::USE_RECEIPT_NAME => $useReceiptName], $actor->id);
+
+            return;
         }
 
-        $this->audit->record($changed, $actor->id);
+        $this->audit->recordUnchanged([PosSettings::USE_RECEIPT_NAME => $useReceiptName], $actor->id);
     }
 }

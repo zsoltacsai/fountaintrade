@@ -79,6 +79,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - Az `Onboarding\FirstLocationStep` a Core `OnboardingStep` címkéjén át kerül a beállítás-varázslóba (kulcs `location`, sorrend 50, jogosultság `inventory.locations.manage`, beállító oldal `inventory.locations.index`). Csak akkor releváns, ha a bérlőnek még nincs telephelye; a varázslóban a már elvégzett lépés ezután is látszik.
 - A mentés az új `Services\LocationCreator` szolgáltatáson át hozza létre a telephelyet (csomag-korlát, kód-ütközés, `LocationCreated` esemény); a `LocationController::store` ugyanezt hívja, a viselkedése nem változott. Új flag, jogosultság és migráció nincs.
+- A lépés `apply()`-ja visszafelé is védett: ha a bérlőnek már van telephelye (a lépés kezelt állapotban is listázott), a mentés `code` mezőn 422-t ad (`inventory::onboarding.location.already_exists`), és nem hoz létre újabb telephelyet; továbbiakat a Telephelyek oldalon lehet felvenni.
 
 ## Nyilvános szerződések (`src/Contracts`)
 

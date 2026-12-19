@@ -33,4 +33,26 @@ final readonly class PosSettingsAudit
             occurredAt: now()->toImmutable(),
         ));
     }
+
+    /**
+     * @param  array<string, bool>  $reviewed
+     */
+    public function recordUnchanged(array $reviewed, ?int $actorId): void
+    {
+        $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
+
+        if ($reviewed === [] || $tenantId <= 0) {
+            return;
+        }
+
+        $this->audit->record(new AuditEntry(
+            action: 'pos.settings.reviewed',
+            tenantId: $tenantId,
+            actorId: $actorId,
+            subjectType: 'pos_settings',
+            subjectId: $tenantId,
+            context: ['unchanged' => $reviewed],
+            occurredAt: now()->toImmutable(),
+        ));
+    }
 }

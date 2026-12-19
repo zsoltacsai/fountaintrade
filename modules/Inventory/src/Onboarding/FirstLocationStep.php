@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Services\LocationCreator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final readonly class FirstLocationStep implements OnboardingStep
 {
@@ -93,6 +94,10 @@ final readonly class FirstLocationStep implements OnboardingStep
 
     public function apply(User $actor, array $input): void
     {
+        if (Location::query()->exists()) {
+            throw ValidationException::withMessages(['code' => __('inventory::onboarding.location.already_exists')]);
+        }
+
         $this->locations->create([
             'code' => (string) $input['code'],
             'name' => (string) $input['name'],

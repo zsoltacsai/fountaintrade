@@ -187,6 +187,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 ## Varázsló-lépés: blokk vagy nyugta (B3, `core.onboarding`)
 
 - A `Onboarding\ReceiptTypeStep` a Core `OnboardingStep` címkéjén át kerül a beállítás-varázslóba (kulcs `receipt`, sorrend 30, modul-entitlement `pos`, jogosultság `pos.settings.manage`, beállító oldal `pos.settings.edit`). Egy választás: `slip` (blokk) vagy `receipt` (nyugta); a mai érték a `PosSettings::documentKind()`, a mentés a meglévő `pos.receipt.use_receipt_name` kulcsot írja, ugyanazzal a `pos.settings.updated` audittal (a közös `Settings\PosSettingsAudit` szolgáltatás, amelyet a `SettingsController` is használ). A lépés csak címkét állít: nem érinti a bizonylat tartalmát, a sorszámozást, és a NAV felé semmit nem kapcsol be.
+- Ha a választás megegyezik a mai értékkel, a beállítás nem változik és `pos.settings.updated` nem készül; helyette a `Settings\PosSettingsAudit::recordUnchanged()` `pos.settings.reviewed` bejegyzést ír (`unchanged` kulcs a kontextusban), így a varázsló `onboarding.step.completed` auditja mellett látszik, hogy érdemi módosítás nem történt (hu/en címke: `core::audit.actions.pos_settings_reviewed`).
 - A lépés szövege és a választék: `lang/{hu,en}/onboarding.php`. Új flag, jogosultság és migráció nincs.
 
 ## Nyilvános szerződések
