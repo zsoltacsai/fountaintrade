@@ -61,6 +61,21 @@ final class FeedSelectionTest extends TestCase
         return $ids;
     }
 
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return array<string, array<string, mixed>>
+     */
+    private function bySku(array $rows): array
+    {
+        $indexed = [];
+
+        foreach ($rows as $row) {
+            $indexed[(string) $row['sku']] = $row;
+        }
+
+        return $indexed;
+    }
+
     private function category(int $tenantId, string $name): int
     {
         return (int) DB::table('catalog_categories')->insertGetId([
@@ -202,7 +217,7 @@ final class FeedSelectionTest extends TestCase
         $removed = $this->product($this->tenantId, 'REMOVED', 1000, barcode: '5901234123457');
         $this->actingAs($this->owner)->postJson(route('channels.feeds.selection', $this->profileId), ['action' => 'remove', 'product_ids' => [$removed]])->assertOk();
 
-        $rows = collect($this->actingAs($this->owner)->getJson(route('channels.feeds.products', $this->profileId))->assertOk()->json('rows'))->keyBy('sku');
+        $rows = $this->bySku($this->actingAs($this->owner)->getJson(route('channels.feeds.products', $this->profileId))->assertOk()->json('rows'));
 
         $this->assertTrue($rows['OK']['in_feed']);
         $this->assertSame([], $rows['OK']['reasons']);
@@ -241,7 +256,7 @@ final class FeedSelectionTest extends TestCase
 
         $response = $this->actingAs($this->owner)->getJson(route('channels.feeds.products', ['profile' => $this->profileId, 'problems' => 1]))->assertOk();
 
-        $this->assertSame(['NOGTIN', 'NOPRICE'], collect($response->json('rows'))->pluck('sku')->all());
+        $this->assertSame(['NOGTIN', 'NOPRICE'], array_keys($this->bySku($response->json('rows'))));
         $response->assertJsonPath('filters.problems', true)->assertJsonPath('next_cursor', null);
     }
 
@@ -253,7 +268,7 @@ final class FeedSelectionTest extends TestCase
         $this->stockOf($this->tenantId, $stocked, '3');
         $this->product($this->tenantId, 'EMPTY', 1000, barcode: '5901234123458');
 
-        $rows = collect($this->actingAs($this->owner)->getJson(route('channels.feeds.products', $this->profileId))->assertOk()->json('rows'))->keyBy('sku');
+        $rows = $this->bySku($this->actingAs($this->owner)->getJson(route('channels.feeds.products', $this->profileId))->assertOk()->json('rows'));
 
         $this->assertTrue($rows['STOCKED']['in_feed']);
         $this->assertSame(['out_of_stock'], $rows['EMPTY']['reasons']);
