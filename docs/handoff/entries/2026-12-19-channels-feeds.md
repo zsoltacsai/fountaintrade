@@ -1,4 +1,4 @@
-### 2026-12-19, ChannelsFeeds: kimenő termékfeed (Google Merchant) a `channels.feeds` flag mögött
+### 2026-12-19, ChannelsFeeds, Feed: kimenő termékfeed (Google Merchant) a `channels.feeds` flag mögött
 - Készült: új `channels-feeds` modul (`FeedProfiles`, `FeedGate`, `FeedServer`, `GoogleMerchantWriter`, `FeedItemFactory`, `FeedController`, `FeedProfile` modell, `channels_feed_profiles` migráció, szolgáltató), `composer.json`/`composer.lock` bejegyzés kézzel (a content-hash újraszámolva), a `channels.feeds` flag a Channels `module.json`-jában (a verzió nem változott), a `ChannelsModuleTest` flag-listája.
 - Döntés: az Árukereső hivatalos feed-specifikációja nem olvasható (403), ezért a megbízás szerinti tartalék, a Google Merchant (RSS 2.0) feed készült; az Árukereső-formátum a TD57-re vár. Az eMAG és a Pepita nem épül nem hivatalos forrásból (TD55, TD56); a három tétel az `owner-decisions.md` D pontjában.
 - Biztonság: titkos 48 hex karakteres token, csak a hash tárolódik, forgatható; minden hiba azonos 404; a kiszolgálás a profil bérlőjének környezetében fut; kezeléshez jogosultság + flag + entitlement, explicit `tenant_id` feltétellel.

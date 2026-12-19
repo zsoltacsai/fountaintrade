@@ -30,7 +30,7 @@ final readonly class FeedProfiles
     {
         $tenantId = $this->gate->authorize(FeedGate::VIEW);
 
-        return FeedProfile::query()
+        return array_values(FeedProfile::query()
             ->where('tenant_id', $tenantId)
             ->orderBy('name')
             ->orderBy('id')
@@ -45,8 +45,7 @@ final readonly class FeedProfiles
                 $profile->enabled,
                 $profile->token_rotated_at,
             ))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
