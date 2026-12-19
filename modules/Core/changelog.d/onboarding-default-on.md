@@ -1,0 +1,1 @@
+- 2.4.0: a `core.onboarding` flag a `features.platform_defaults` listán: a beállítás-varázsló platformszinten alapból be van (tulajdonosi döntés), a tárolt érték (a kikapcsolás is) felülírja.

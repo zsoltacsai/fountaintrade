@@ -2,7 +2,7 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { CircleCheck } from '@lucide/vue';
 import type { Component } from 'vue';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import CompanyStepForm from '@/components/onboarding/CompanyStepForm.vue';
@@ -66,6 +66,7 @@ const indicatorSteps = computed(() =>
     steps.value.map((step) => ({ key: step.key, label: step.title })),
 );
 const processing = ref(false);
+const sectionRef = ref<{ $el: HTMLElement } | null>(null);
 
 function advance(): void {
     const list = steps.value;
@@ -78,6 +79,7 @@ function advance(): void {
 
     if (next) {
         activeKey.value = next.key;
+        void nextTick(() => sectionRef.value?.$el?.focus());
     }
 }
 
@@ -126,7 +128,11 @@ function reopenGuide(): void {
             :description="t('core::onboarding.page.closed.description')"
             data-test="onboarding-closed"
         >
-            <Button data-test="onboarding-reopen" @click="reopenGuide">
+            <Button
+                v-if="overview.can_manage"
+                data-test="onboarding-reopen"
+                @click="reopenGuide"
+            >
                 {{ t('core::onboarding.page.closed.reopen') }}
             </Button>
         </EmptyState>
@@ -160,6 +166,9 @@ function reopenGuide(): void {
 
             <PageSection
                 v-if="hasPending && active"
+                ref="sectionRef"
+                tabindex="-1"
+                class="outline-none"
                 :title="active.title"
                 :description="active.description"
                 tone="editing"
@@ -281,7 +290,7 @@ function reopenGuide(): void {
                 </div>
             </PageSection>
 
-            <div class="flex justify-end">
+            <div v-if="overview.can_manage" class="flex justify-end">
                 <Button
                     type="button"
                     variant="ghost"

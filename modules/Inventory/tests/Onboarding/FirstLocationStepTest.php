@@ -117,7 +117,7 @@ final class FirstLocationStepTest extends TestCase
         $this->assertSame(0, DB::table('inventory_locations')->count());
     }
 
-    public function test_a_member_without_the_location_permission_cannot_apply_the_step(): void
+    public function test_a_member_who_cannot_manage_the_wizard_cannot_apply_the_location_step(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);

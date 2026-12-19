@@ -1,0 +1,1 @@
+- Beállítás-varázsló: a lépés `can_apply` jelzése a `core.settings.manage` jogosultságot is figyelembe veszi, az áttekintés `can_manage` mezőt kap; az elvégzett lépés kihagyása nem módosítja az állapotot.

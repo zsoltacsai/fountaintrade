@@ -44,7 +44,7 @@ final readonly class OnboardingWizard implements OnboardingProgress
     ) {}
 
     /**
-     * @return array{dismissed: bool, total: int, done: int, steps: list<array<string, mixed>>}
+     * @return array{dismissed: bool, can_manage: bool, total: int, done: int, steps: list<array<string, mixed>>}
      */
     public function overview(): array
     {
@@ -56,6 +56,7 @@ final readonly class OnboardingWizard implements OnboardingProgress
 
         return [
             'dismissed' => isset($states[self::WIZARD_KEY]),
+            'can_manage' => Gate::allows(self::MANAGE_PERMISSION),
             'total' => count($steps),
             'done' => $done,
             'steps' => $steps,
@@ -142,6 +143,10 @@ final readonly class OnboardingWizard implements OnboardingProgress
         $step = $this->step($key);
 
         Gate::authorize($step->permission());
+
+        if (($this->states()[$step->key()]->status ?? null) === OnboardingStatus::Completed) {
+            return $this->present($step, $this->states()[$step->key()]);
+        }
 
         $this->remember($step->key(), OnboardingStatus::Skipped, $actor);
         $this->record('onboarding.step.skipped', $actor, ['step' => $step->key()]);
@@ -233,7 +238,7 @@ final readonly class OnboardingWizard implements OnboardingProgress
             'title' => $step->title(),
             'description' => $step->description(),
             'status' => ($state->status ?? OnboardingStatus::Pending)->value,
-            'can_apply' => Gate::allows($step->permission()),
+            'can_apply' => Gate::allows(self::MANAGE_PERMISSION) && Gate::allows($step->permission()),
             'settings_url' => $route !== null && Route::has($route) ? route($route) : null,
             'current' => $step->current(),
             'options' => $step->options(),

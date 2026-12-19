@@ -262,6 +262,44 @@ final class OnboardingWizardTest extends TestCase
         $this->actingAs($admin)->postJson(route('core.onboarding.skip', ['step' => 'company']))->assertOk();
     }
 
+    public function test_a_member_who_may_view_but_not_manage_the_wizard_sees_every_step_as_not_applicable(): void
+    {
+        $fake = new FakeOnboardingStep(key: 'fake', permission: 'core.settings.view');
+        $this->app->instance(FakeOnboardingStep::class, $fake);
+        $this->app->tag([FakeOnboardingStep::class], OnboardingStep::TAG);
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $manager = $this->memberWithRole($this->tenant, SystemRole::Manager);
+
+        $this->actingAs($owner)->getJson(route('core.onboarding.index'))
+            ->assertOk()
+            ->assertJsonPath('can_manage', true)
+            ->assertJsonPath('steps.0.can_apply', true);
+
+        $this->actingAs($manager)->getJson(route('core.onboarding.index'))
+            ->assertOk()
+            ->assertJsonPath('can_manage', false)
+            ->assertJsonPath('steps.0.key', 'fake')
+            ->assertJsonPath('steps.0.can_apply', false);
+        $this->assertSame([], $fake->applied);
+    }
+
+    public function test_skipping_a_completed_step_changes_nothing(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        $this->actingAs($owner)
+            ->postJson(route('core.onboarding.apply', ['step' => 'company']), ['contact_name' => 'Owner'])
+            ->assertOk();
+
+        $this->actingAs($owner)
+            ->postJson(route('core.onboarding.skip', ['step' => 'company']))
+            ->assertOk()
+            ->assertJsonPath('step.status', 'completed');
+
+        $this->assertSame('completed', DB::table('core_onboarding_steps')->where('tenant_id', $this->tenant->id)->where('step', 'company')->value('status'));
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'onboarding.step.skipped')->count());
+    }
+
     public function test_an_irrelevant_step_is_not_offered(): void
     {
         $this->app->instance(FakeOnboardingStep::class, new FakeOnboardingStep(relevant: false));
