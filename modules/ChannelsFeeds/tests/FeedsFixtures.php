@@ -100,6 +100,18 @@ trait FeedsFixtures
         return $id;
     }
 
+    protected function brandFor(int $tenantId, int $productId, string $name): void
+    {
+        $brandId = (int) DB::table('catalog_brands')->insertGetId([
+            'tenant_id' => $tenantId,
+            'name' => $name,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('catalog_products')->where('id', $productId)->update(['brand_id' => $brandId]);
+    }
+
     protected function stockOf(int $tenantId, int $productId, string $quantity): void
     {
         $locationId = DB::table('inventory_locations')->where('tenant_id', $tenantId)->value('id')

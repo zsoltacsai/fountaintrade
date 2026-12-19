@@ -54,6 +54,10 @@ final readonly class GoogleMerchantWriter
         $xml->writeElement('link', $item->link);
         $xml->writeElement('g:image_link', $item->imageLink);
         $xml->writeElement('g:availability', $item->inStock ? 'in_stock' : 'out_of_stock');
+        if ($item->brand !== null) {
+            $xml->writeElement('g:brand', $item->brand);
+        }
+
         $xml->writeElement('g:condition', 'new');
         $xml->writeElement('g:price', $item->price);
 

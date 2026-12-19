@@ -39,7 +39,7 @@ return [
         'shipping_delay_days' => 'Szállítási idő (nap)',
         'shipping_delay_hint' => 'Nem kötelező. A Pepita ezt mutatja a termékek szállítási idejeként; ha üresen hagyod, nem kerül be.',
         'default_brand' => 'Alapértelmezett márka',
-        'default_brand_hint' => 'A Meta minden termékhez márkát vagy vonalkódot kér. A márka minden sorba bekerül; csak akkor hagyd üresen, ha minden termékednek van vonalkódja.',
+        'default_brand_hint' => 'A Meta minden termékhez márkát vagy vonalkódot kér. A márka minden olyan termékhez bekerül, amelynek nincs saját márkája; csak akkor hagyd üresen, ha minden termékednek van vonalkódja.',
         'scope' => 'Mely termékek kerüljenek a feedbe',
         'submit' => 'Feed létrehozása',
     ],

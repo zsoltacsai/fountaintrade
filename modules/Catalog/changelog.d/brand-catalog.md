@@ -1,0 +1,1 @@
+- Új, visszafelé kompatibilis `ProductBrandCatalog` szerződés (`ProductBrandData`, `EloquentProductBrandCatalog`): a bérlő márkáinak listája.
