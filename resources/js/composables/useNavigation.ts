@@ -217,6 +217,13 @@ export function useNavigation(): {
                     feature: 'ai.actions',
                     permission: 'ai.actions.approve',
                 },
+                {
+                    title: 'ai::ai.stock.nav',
+                    href: '/app/ai/stock',
+                    icon: Bot,
+                    feature: 'ai.stock-advice',
+                    permission: 'ai.assistant.use',
+                },
             ],
         },
         {

@@ -214,6 +214,23 @@ final class StockAnalyzerTest extends TestCase
         $this->assertNotNull($this->find($analysis, FindingKind::NegativeStock, 5));
     }
 
+    public function test_the_selection_keeps_only_the_extremes_across_locations(): void
+    {
+        $stock = $this->stock()->location(2);
+
+        for ($product = 1; $product <= 10; $product++) {
+            $stock->withLevel(1, $product, $product.'.000')->withLevel(2, $product + 10, ($product + 10).'.000');
+        }
+
+        $analysis = $this->analyze($stock, new StockThresholds(maxPairs: 4));
+        $products = array_map(static fn (StockFinding $finding): int => $finding->productId, $analysis->findings);
+        sort($products);
+
+        $this->assertSame([1, 2, 19, 20], $products);
+        $this->assertSame(4, $analysis->analysedPairs);
+        $this->assertTrue($analysis->truncated);
+    }
+
     public function test_the_findings_are_capped_and_sorted_by_severity(): void
     {
         $stock = $this->stock()->withLevel(1, 1, '10.000')->withLevel(1, 2, '-1.000')->withLevel(1, 3, '-2.000');

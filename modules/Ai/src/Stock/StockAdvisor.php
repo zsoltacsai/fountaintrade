@@ -84,6 +84,18 @@ TEXT;
         });
     }
 
+    /**
+     * @throws AdviceRefused
+     */
+    public function findings(int $tenantId, User $user): StockAnalysis
+    {
+        return $this->tenants->runAs($tenantId, function () use ($tenantId, $user): StockAnalysis {
+            $this->assertAllowed($tenantId, $user);
+
+            return $this->analyzer->analyze();
+        });
+    }
+
     private function explained(StockAnalysis $analysis, string $locale, ?string $profile): StockAdvice
     {
         $shown = array_slice($analysis->findings, 0, self::MAX_FINDINGS_TO_EXPLAIN);
