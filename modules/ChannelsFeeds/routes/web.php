@@ -5,12 +5,17 @@ declare(strict_types=1);
 use FountainTrade\ChannelsFeeds\Http\FeedController;
 use FountainTrade\ChannelsFeeds\Http\FeedProfileController;
 use FountainTrade\ChannelsFeeds\Http\FeedSelectionController;
+use FountainTrade\ChannelsFeeds\Http\StockFeedController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('feeds/channels/{token}.xml', FeedController::class)
     ->defaults('extension', 'xml')
     ->middleware('throttle:channels-feeds')
     ->name('channels.feeds.show');
+
+Route::get('feeds/channels/{token}/stock.xml', StockFeedController::class)
+    ->middleware('throttle:channels-feeds')
+    ->name('channels.feeds.stock');
 
 Route::get('feeds/channels/{token}.csv', FeedController::class)
     ->defaults('extension', 'csv')

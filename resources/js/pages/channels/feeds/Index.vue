@@ -26,10 +26,12 @@ type FeedProfile = {
     only_in_stock: boolean;
     enabled: boolean;
     scope: string;
+    shipping_delay_days: number | null;
     token_rotated_at: string | null;
 };
 
 const FLASH_KEY = 'feed_url';
+const FLASH_STOCK_KEY = 'feed_stock_url';
 
 const props = defineProps<{
     profiles: FeedProfile[];
@@ -41,25 +43,27 @@ const { t } = useI18n();
 const page = usePage();
 
 const revealedUrl = ref<string | null>(null);
-const copied = ref(false);
+const revealedStockUrl = ref<string | null>(null);
+const copiedValue = ref<string | null>(null);
 
-const copyUrl = async () => {
-    if (revealedUrl.value === null) {
-        return;
-    }
-
+const copyUrl = async (value: string) => {
     try {
-        await navigator.clipboard.writeText(revealedUrl.value);
-        copied.value = true;
+        await navigator.clipboard.writeText(value);
+        copiedValue.value = value;
     } catch {
-        copied.value = false;
+        copiedValue.value = null;
     }
 };
 
-const reveal = (value: unknown) => {
+const hasPepita = computed(() =>
+    props.profiles.some((profile) => profile.format === 'pepita_xml'),
+);
+const reveal = (value: unknown, stock: unknown) => {
     if (typeof value === 'string' && value !== '') {
         revealedUrl.value = value;
-        copied.value = false;
+        revealedStockUrl.value =
+            typeof stock === 'string' && stock !== '' ? stock : null;
+        copiedValue.value = null;
     }
 };
 
@@ -71,15 +75,18 @@ onMounted(() => {
             | Record<string, unknown>
             | undefined;
 
-        reveal(flash?.[FLASH_KEY]);
+        reveal(flash?.[FLASH_KEY], flash?.[FLASH_STOCK_KEY]);
     });
 
-    reveal((page.flash as Record<string, unknown> | undefined)?.[FLASH_KEY]);
+    const current = page.flash as Record<string, unknown> | undefined;
+
+    reveal(current?.[FLASH_KEY], current?.[FLASH_STOCK_KEY]);
 });
 
 onUnmounted(() => {
     stopListening?.();
     revealedUrl.value = null;
+    revealedStockUrl.value = null;
 });
 
 const feedError = computed(() => {
@@ -102,6 +109,7 @@ const createForm = useForm({
     scope: 'all',
     format: 'google_merchant',
     default_brand: '',
+    shipping_delay_days: '',
 });
 
 const submit = () =>
@@ -151,6 +159,32 @@ const destroy = (profile: FeedProfile) => {
                 data-test="feed-url"
                 >{{ revealedUrl }}</code
             >
+            <template v-if="revealedStockUrl">
+                <p class="text-sm font-medium">
+                    {{ t('channels-feeds::feeds.revealed.stock_title') }}
+                </p>
+                <code
+                    class="rounded-md bg-muted p-2 text-sm break-all"
+                    data-test="feed-stock-url"
+                    >{{ revealedStockUrl }}</code
+                >
+                <div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        data-test="feed-stock-url-copy"
+                        @click="copyUrl(revealedStockUrl)"
+                    >
+                        {{
+                            t(
+                                copiedValue === revealedStockUrl
+                                    ? 'channels-feeds::feeds.revealed.copied'
+                                    : 'channels-feeds::feeds.revealed.copy',
+                            )
+                        }}
+                    </Button>
+                </div>
+            </template>
             <p class="text-sm text-muted-foreground">
                 {{ t('channels-feeds::feeds.revealed.warning') }}
             </p>
@@ -159,11 +193,11 @@ const destroy = (profile: FeedProfile) => {
                     type="button"
                     variant="outline"
                     data-test="feed-url-copy"
-                    @click="copyUrl"
+                    @click="copyUrl(revealedUrl)"
                 >
                     {{
                         t(
-                            copied
+                            copiedValue === revealedUrl
                                 ? 'channels-feeds::feeds.revealed.copied'
                                 : 'channels-feeds::feeds.revealed.copy',
                         )
@@ -173,11 +207,20 @@ const destroy = (profile: FeedProfile) => {
                     type="button"
                     variant="outline"
                     data-test="feed-url-dismiss"
-                    @click="revealedUrl = null"
+                    @click="
+                        revealedUrl = null;
+                        revealedStockUrl = null;
+                    "
                 >
                     {{ t('channels-feeds::feeds.revealed.dismiss') }}
                 </Button>
             </div>
+        </PageSection>
+
+        <PageSection v-if="hasPepita" as="div" data-test="pepita-unvalidated">
+            <p class="text-sm text-muted-foreground">
+                {{ t('channels-feeds::feeds.pepita.unvalidated') }}
+            </p>
         </PageSection>
 
         <p v-if="profiles.length === 0" class="text-sm" data-test="feeds-empty">
@@ -382,6 +425,9 @@ const destroy = (profile: FeedProfile) => {
                     <option value="meta_csv">
                         {{ t('channels-feeds::feeds.format.meta_csv') }}
                     </option>
+                    <option value="pepita_xml">
+                        {{ t('channels-feeds::feeds.format.pepita_xml') }}
+                    </option>
                 </select>
             </div>
             <div v-if="createForm.format === 'meta_csv'" class="grid gap-2">
@@ -397,6 +443,30 @@ const destroy = (profile: FeedProfile) => {
                     {{ t('channels-feeds::feeds.create.default_brand_hint') }}
                 </p>
             </div>
+            <template v-if="createForm.format === 'pepita_xml'">
+                <div class="grid gap-2">
+                    <Label for="feed-delay">{{
+                        t('channels-feeds::feeds.create.shipping_delay_days')
+                    }}</Label>
+                    <Input
+                        id="feed-delay"
+                        v-model="createForm.shipping_delay_days"
+                        type="number"
+                        min="0"
+                        max="365"
+                    />
+                    <p class="text-xs text-muted-foreground">
+                        {{
+                            t(
+                                'channels-feeds::feeds.create.shipping_delay_hint',
+                            )
+                        }}
+                    </p>
+                </div>
+                <p class="text-sm text-muted-foreground">
+                    {{ t('channels-feeds::feeds.pepita.unvalidated') }}
+                </p>
+            </template>
             <div class="grid gap-2">
                 <Label for="feed-scope">{{
                     t('channels-feeds::feeds.create.scope')

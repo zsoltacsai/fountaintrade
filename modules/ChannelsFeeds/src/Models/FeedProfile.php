@@ -24,6 +24,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property list<int>|null $category_ids
  * @property string $token_hash
  * @property CarbonImmutable|null $token_rotated_at
+ * @property int|null $shipping_delay_days
+ * @property CarbonImmutable|null $full_fetched_at
+ * @property int|null $full_max_product_id
  */
 final class FeedProfile extends Model
 {
@@ -49,6 +52,9 @@ final class FeedProfile extends Model
             'enabled' => 'boolean',
             'category_ids' => 'array',
             'token_rotated_at' => 'immutable_datetime',
+            'full_fetched_at' => 'immutable_datetime',
+            'shipping_delay_days' => 'integer',
+            'full_max_product_id' => 'integer',
         ];
     }
 }

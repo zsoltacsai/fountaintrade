@@ -16,9 +16,14 @@ final readonly class FeedProfiles
 
     public const string FORMAT_META_CSV = 'meta_csv';
 
+    public const string FORMAT_PEPITA_XML = 'pepita_xml';
+
+    public const int MAX_SHIPPING_DELAY_DAYS = 365;
+
     public const array EXTENSIONS = [
         self::FORMAT_GOOGLE_MERCHANT => 'xml',
         self::FORMAT_META_CSV => 'csv',
+        self::FORMAT_PEPITA_XML => 'xml',
     ];
 
     public const int BRAND_LIMIT = 100;
@@ -57,6 +62,7 @@ final readonly class FeedProfiles
                 $profile->scope,
                 $profile->default_brand,
                 $profile->token_rotated_at,
+                $profile->shipping_delay_days,
             ))
             ->all());
     }
@@ -64,7 +70,7 @@ final readonly class FeedProfiles
     /**
      * @throws InvalidFeedOperation
      */
-    public function create(string $name, string $locale, string $currencyCode, string $linkTemplate, string $imageTemplate, bool $onlyInStock = false, string $scope = FeedProfile::SCOPE_ALL, string $format = self::FORMAT_GOOGLE_MERCHANT, ?string $defaultBrand = null): FeedProfileCreated
+    public function create(string $name, string $locale, string $currencyCode, string $linkTemplate, string $imageTemplate, bool $onlyInStock = false, string $scope = FeedProfile::SCOPE_ALL, string $format = self::FORMAT_GOOGLE_MERCHANT, ?string $defaultBrand = null, ?int $shippingDelayDays = null): FeedProfileCreated
     {
         $tenantId = $this->gate->authorize(FeedGate::MANAGE);
 
@@ -80,6 +86,10 @@ final readonly class FeedProfiles
 
         if ($defaultBrand !== null && trim($defaultBrand) !== '' && ($brand === '' || mb_strlen(trim($defaultBrand)) > self::BRAND_LIMIT)) {
             throw InvalidFeedOperation::because('invalid_brand');
+        }
+
+        if ($shippingDelayDays !== null && ($format !== self::FORMAT_PEPITA_XML || $shippingDelayDays < 0 || $shippingDelayDays > self::MAX_SHIPPING_DELAY_DAYS)) {
+            throw InvalidFeedOperation::because('invalid_delay');
         }
 
         if (! in_array($scope, [FeedProfile::SCOPE_ALL, FeedProfile::SCOPE_SELECTED], true)) {
@@ -105,6 +115,7 @@ final readonly class FeedProfiles
             'link_template' => $linkTemplate,
             'image_template' => $imageTemplate,
             'default_brand' => $brand === '' ? null : $brand,
+            'shipping_delay_days' => $shippingDelayDays,
             'only_in_stock' => $onlyInStock,
             'scope' => $scope,
             'enabled' => true,
@@ -114,7 +125,7 @@ final readonly class FeedProfiles
 
         $this->record('created', $profile);
 
-        return new FeedProfileCreated($profile->id, $this->urlFor($token, $format));
+        return new FeedProfileCreated($profile->id, $this->urlFor($token, $format), $this->stockUrlFor($token, $format));
     }
 
     /**
@@ -126,10 +137,10 @@ final readonly class FeedProfiles
         $profile = $this->load($tenantId, $profileId);
         $token = $this->newToken();
 
-        $profile->forceFill(['token_hash' => hash('sha256', $token), 'token_rotated_at' => now()])->save();
+        $profile->forceFill(['token_hash' => hash('sha256', $token), 'token_rotated_at' => now(), 'full_fetched_at' => null, 'full_max_product_id' => null])->save();
         $this->record('rotated', $profile);
 
-        return new FeedProfileCreated($profile->id, $this->urlFor($token, $profile->format));
+        return new FeedProfileCreated($profile->id, $this->urlFor($token, $profile->format), $this->stockUrlFor($token, $profile->format));
     }
 
     /**
@@ -176,6 +187,11 @@ final readonly class FeedProfiles
     private function urlFor(string $token, string $format): string
     {
         return route($format === self::FORMAT_META_CSV ? 'channels.feeds.show_csv' : 'channels.feeds.show', ['token' => $token]);
+    }
+
+    private function stockUrlFor(string $token, string $format): ?string
+    {
+        return $format === self::FORMAT_PEPITA_XML ? route('channels.feeds.stock', ['token' => $token]) : null;
     }
 
     private function validate(string $name, string $locale, string $currencyCode, string $linkTemplate, string $imageTemplate): void

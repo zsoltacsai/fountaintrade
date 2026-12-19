@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Catalog xmlns="https://pepita.hu/feed/1.0">
+  <Product>
+    <Id>wps-9216</Id>
+    <Availability>
+      <Available>true</Available>
+      <Quantity>849</Quantity>
+      <ShippingDelay>2</ShippingDelay>
+    </Availability>
+    <Prices>
+      <Currency>HUF</Currency>
+      <Price>1050</Price>
+    </Prices>
+  </Product>
+</Catalog>

@@ -11,6 +11,7 @@ return [
     'format' => [
         'google_merchant' => 'Google Merchant (RSS 2.0)',
         'meta_csv' => 'Meta catalog (CSV)',
+        'pepita_xml' => 'Pepita (XML)',
     ],
     'columns' => [
         'name' => 'Name',
@@ -35,6 +36,8 @@ return [
         'image_hint' => 'Must start with https://. Use {sku} to point to a different image per product.',
         'only_in_stock' => 'Only products in stock',
         'format' => 'Feed format',
+        'shipping_delay_days' => 'Shipping delay (days)',
+        'shipping_delay_hint' => 'Optional. Pepita shows it as the delivery time of products; leave it empty to omit it.',
         'default_brand' => 'Default brand',
         'default_brand_hint' => 'Meta needs a brand or a barcode for every product. The brand is written to every row; leave it empty only if all your products have a barcode.',
         'scope' => 'Which products go into the feed',
@@ -92,6 +95,9 @@ return [
             'bad_price' => 'The price is zero or negative',
             'out_of_stock' => 'Out of stock (this feed only lists products in stock)',
             'meta_needs_brand_or_gtin' => 'No brand and no barcode: Meta needs one of them (set a default brand on the feed or add a barcode)',
+            'pepita_missing_description' => 'No description: Pepita requires one',
+            'pepita_missing_category' => 'No category: Pepita requires one',
+            'pepita_missing_vat' => 'The VAT rate is missing or invalid (0 to 100 percent)',
             'no_name' => 'The product name is missing',
         ],
         'warning_labels' => [
@@ -120,9 +126,13 @@ return [
         'confirm_delete' => 'Delete this feed? The address stops working.',
         'confirm_rotate' => 'Create a new address? The current one stops working immediately.',
     ],
+    'pepita' => [
+        'unvalidated' => 'The Pepita feed has not been validated against the live Pepita yet. Check the result with Pepita before you rely on it.',
+    ],
     'revealed' => [
         'title' => 'Your feed address',
         'warning' => 'Copy it now: it is shown only once. Anyone with this address can read your product feed.',
+        'stock_title' => 'The address of the stock and price feed',
         'copy' => 'Copy to clipboard',
         'copied' => 'Copied',
         'dismiss' => 'I copied it',
@@ -143,6 +153,7 @@ return [
         'name_taken' => 'A feed with this name already exists.',
         'profile_limit_reached' => 'The feed limit is reached; delete one first.',
         'invalid_format' => 'Choose Google Merchant or Meta catalog.',
+        'invalid_delay' => 'Give a shipping delay between 0 and 365 days (Pepita feeds only).',
         'invalid_brand' => 'Give a brand of at most 100 characters.',
         'invalid_scope' => 'Choose whether all products or only selected products go into the feed.',
         'invalid_category' => 'One of the chosen categories does not exist.',

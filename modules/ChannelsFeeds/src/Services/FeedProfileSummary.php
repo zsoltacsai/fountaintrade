@@ -19,5 +19,6 @@ final readonly class FeedProfileSummary
         public string $scope,
         public ?string $defaultBrand,
         public ?CarbonImmutable $tokenRotatedAt,
+        public ?int $shippingDelayDays = null,
     ) {}
 }

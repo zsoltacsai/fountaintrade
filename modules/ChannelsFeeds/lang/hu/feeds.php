@@ -11,6 +11,7 @@ return [
     'format' => [
         'google_merchant' => 'Google Merchant (RSS 2.0)',
         'meta_csv' => 'Meta katalógus (CSV)',
+        'pepita_xml' => 'Pepita (XML)',
     ],
     'columns' => [
         'name' => 'Név',
@@ -35,6 +36,8 @@ return [
         'image_hint' => 'https://-sel kell kezdődnie. A {sku} jelölővel termékenként más képre mutathatsz.',
         'only_in_stock' => 'Csak raktáron lévő termékek',
         'format' => 'Feed formátuma',
+        'shipping_delay_days' => 'Szállítási idő (nap)',
+        'shipping_delay_hint' => 'Nem kötelező. A Pepita ezt mutatja a termékek szállítási idejeként; ha üresen hagyod, nem kerül be.',
         'default_brand' => 'Alapértelmezett márka',
         'default_brand_hint' => 'A Meta minden termékhez márkát vagy vonalkódot kér. A márka minden sorba bekerül; csak akkor hagyd üresen, ha minden termékednek van vonalkódja.',
         'scope' => 'Mely termékek kerüljenek a feedbe',
@@ -92,6 +95,9 @@ return [
             'bad_price' => 'Az ár nulla vagy negatív',
             'out_of_stock' => 'Nincs készleten (ez a feed csak a készleten lévő termékeket tartalmazza)',
             'meta_needs_brand_or_gtin' => 'Nincs márka és nincs vonalkód: a Meta valamelyiket kéri (adj meg alapértelmezett márkát a feednél, vagy vigyél fel vonalkódot)',
+            'pepita_missing_description' => 'Nincs leírás: a Pepita kötelezőnek tekinti',
+            'pepita_missing_category' => 'Nincs kategória: a Pepita kötelezőnek tekinti',
+            'pepita_missing_vat' => 'Hiányzik vagy érvénytelen az áfakulcs (0–100 százalék)',
             'no_name' => 'Hiányzik a termék neve',
         ],
         'warning_labels' => [
@@ -120,9 +126,13 @@ return [
         'confirm_delete' => 'Törlöd ezt a feedet? A címe megszűnik működni.',
         'confirm_rotate' => 'Új címet készítesz? A mostani azonnal megszűnik működni.',
     ],
+    'pepita' => [
+        'unvalidated' => 'A Pepita feedet még nem validáltuk az éles Pepitán. Támaszkodás előtt ellenőriztesd az eredményt a Pepitával.',
+    ],
     'revealed' => [
         'title' => 'A feed címe',
         'warning' => 'Másold ki most: csak egyszer látható. Aki ismeri ezt a címet, olvashatja a termékfeedet.',
+        'stock_title' => 'A készlet- és árfeed címe',
         'copy' => 'Másolás a vágólapra',
         'copied' => 'Kimásolva',
         'dismiss' => 'Kimásoltam',
@@ -143,6 +153,7 @@ return [
         'name_taken' => 'Már van ilyen nevű feed.',
         'profile_limit_reached' => 'Elérted a feedek számának korlátját; előbb törölj egyet.',
         'invalid_format' => 'Válassz Google Merchant vagy Meta katalógus formátumot.',
+        'invalid_delay' => '0 és 365 nap közötti szállítási időt adj meg (csak Pepita feednél).',
         'invalid_brand' => 'Legfeljebb 100 karakteres márkát adj meg.',
         'invalid_scope' => 'Válaszd ki, hogy minden termék vagy csak a kijelöltek kerüljenek a feedbe.',
         'invalid_category' => 'A kiválasztott kategóriák egyike nem létezik.',

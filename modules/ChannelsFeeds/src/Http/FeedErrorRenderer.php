@@ -26,6 +26,7 @@ final readonly class FeedErrorRenderer
         'name_taken' => 'channels-feeds::feeds.errors.name_taken',
         'profile_limit_reached' => 'channels-feeds::feeds.errors.profile_limit_reached',
         'invalid_format' => 'channels-feeds::feeds.errors.invalid_format',
+        'invalid_delay' => 'channels-feeds::feeds.errors.invalid_delay',
         'invalid_brand' => 'channels-feeds::feeds.errors.invalid_brand',
         'invalid_scope' => 'channels-feeds::feeds.errors.invalid_scope',
         'invalid_category' => 'channels-feeds::feeds.errors.invalid_category',

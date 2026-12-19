@@ -14,6 +14,7 @@ final readonly class FeedServer
         private FeedGate $gate,
         private GoogleMerchantWriter $writer,
         private MetaCsvWriter $metaCsv,
+        private PepitaXmlWriter $pepita,
     ) {}
 
     public function open(string $token): ?FeedProfile
@@ -35,12 +36,23 @@ final readonly class FeedServer
         return $this->tenants->runAs($profile->tenant_id, fn (): ?FeedProfile => $this->gate->open() ? $profile : null);
     }
 
+    public function streamStock(FeedProfile $profile): void
+    {
+        $this->tenants->runAs($profile->tenant_id, function () use ($profile): void {
+            if ($this->gate->open()) {
+                $this->pepita->writeStock($profile);
+            }
+        });
+    }
+
     public function stream(FeedProfile $profile): void
     {
         $this->tenants->runAs($profile->tenant_id, function () use ($profile): void {
             if ($this->gate->open()) {
                 if ($profile->format === FeedProfiles::FORMAT_META_CSV) {
                     $this->metaCsv->write($profile);
+                } elseif ($profile->format === FeedProfiles::FORMAT_PEPITA_XML) {
+                    $this->pepita->writeFull($profile);
                 } else {
                     $this->writer->write($profile);
                 }

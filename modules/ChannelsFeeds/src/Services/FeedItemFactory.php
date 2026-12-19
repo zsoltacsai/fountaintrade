@@ -6,6 +6,7 @@ namespace FountainTrade\ChannelsFeeds\Services;
 
 use Brick\Math\BigInteger;
 use Brick\Math\RoundingMode;
+use FountainTrade\Catalog\Contracts\ProductCategoryData;
 use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\ChannelsFeeds\Models\FeedProfile;
 use FountainTrade\Core\Contracts\Money\Money;
@@ -50,6 +51,12 @@ final readonly class FeedItemFactory
             $blockers[] = 'no_name';
         }
 
+        if ($profile->format === FeedProfiles::FORMAT_PEPITA_XML) {
+            $blockers = [...$blockers, ...$this->pepitaBlockers($product)];
+
+            return new FeedDiagnosis($blockers, []);
+        }
+
         return new FeedDiagnosis($blockers, $this->gtin($product) === null ? ['no_gtin'] : []);
     }
 
@@ -79,6 +86,76 @@ final readonly class FeedItemFactory
             price: $price->majorAmount().' '.$price->currencyCode(),
             gtin: $this->gtin($product),
         );
+    }
+
+    public function makePepita(FeedProfile $profile, FeedEntry $entry): ?PepitaItem
+    {
+        $product = $entry->product;
+
+        if ($this->diagnose($profile, $product, $entry->inStock)->blockers !== []) {
+            return null;
+        }
+
+        $price = $this->grossPrice($product, $profile->currency_code);
+        $name = FeedText::clean($product->name, self::TITLE_LIMIT);
+        $description = FeedText::clean((string) $product->description, self::DESCRIPTION_LIMIT);
+
+        if ($price === null || $name === '' || $description === '' || $product->vatRateBasisPoints === null || $entry->categories === []) {
+            return null;
+        }
+
+        $sku = rawurlencode($product->sku);
+        $quantity = $entry->quantity->toScale(0, RoundingMode::Down);
+
+        return new PepitaItem(
+            id: self::pepitaId($product->id),
+            lastModified: $product->updatedAt?->getTimestamp() ?? 0,
+            gtin: $this->gtin($product),
+            productNumber: $product->sku,
+            name: $name,
+            description: $description,
+            currency: $price->currencyCode(),
+            price: self::trimDecimals($price->majorAmount()),
+            vatPercent: self::trimDecimals(sprintf('%.2F', $product->vatRateBasisPoints / 100)),
+            categories: array_map(static fn (ProductCategoryData $category): array => ['id' => $category->id, 'name' => FeedText::clean($category->name, 200)], $entry->categories),
+            imageUrl: str_replace('{sku}', $sku, $profile->image_template),
+            productUrl: str_replace('{sku}', $sku, $profile->link_template),
+            available: $entry->inStock,
+            quantity: $quantity->isNegative() ? '0' : (string) $quantity,
+            shippingDelayDays: $profile->shipping_delay_days,
+        );
+    }
+
+    public static function pepitaId(int $productId): string
+    {
+        return 'vd-'.$productId;
+    }
+
+    private static function trimDecimals(string $amount): string
+    {
+        return str_contains($amount, '.') ? rtrim(rtrim($amount, '0'), '.') : $amount;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function pepitaBlockers(ProductData $product): array
+    {
+        $blockers = [];
+
+        if (FeedText::clean((string) $product->description, self::DESCRIPTION_LIMIT) === '') {
+            $blockers[] = 'pepita_missing_description';
+        }
+
+        if ($product->categoryId === null) {
+            $blockers[] = 'pepita_missing_category';
+        }
+
+        if ($product->vatRateBasisPoints === null || $product->vatRateBasisPoints < 0 || $product->vatRateBasisPoints > 10000) {
+            $blockers[] = 'pepita_missing_vat';
+        }
+
+        return $blockers;
     }
 
     private function priceProblem(ProductData $product, string $currencyCode): ?string
