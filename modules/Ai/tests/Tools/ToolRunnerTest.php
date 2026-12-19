@@ -205,6 +205,32 @@ final class ToolRunnerTest extends TestCase
         $this->assertSame(ToolOutcome::Ok, $wide->outcome);
     }
 
+    public function test_a_personal_data_tool_does_not_run_on_the_external_surface_even_with_a_wide_scope(): void
+    {
+        [$tenantId, $user] = $this->tenantWithMember();
+        $runner = $this->runner(PersonalProbeTool::class);
+        $scopes = [ToolRisk::Read, ToolRisk::ReadPersonal];
+
+        $external = $runner->run(new Principal($user->id, $tenantId, $scopes, Surface::Mcp, tokenKeyId: 'surfacekey01'), 'personal_probe', []);
+        $internal = $runner->run(new Principal($user->id, $tenantId, $scopes, Surface::Assistant), 'personal_probe', []);
+
+        $this->assertSame(ToolOutcome::Denied, $external->outcome);
+        $this->assertSame('surface_denied', $external->reason);
+        $this->assertSame([], $external->rows);
+        $this->assertSame(ToolOutcome::Ok, $internal->outcome);
+        $this->assertSame(['denied', 'ok'], DB::table('ai_tool_calls')->where('tenant_id', $tenantId)->orderBy('id')->pluck('outcome')->all());
+        $this->assertSame('mcp', DB::table('ai_tool_calls')->where('tenant_id', $tenantId)->orderBy('id')->value('surface'));
+    }
+
+    public function test_a_read_tool_runs_on_the_external_surface(): void
+    {
+        [$tenantId, $user] = $this->tenantWithMember();
+
+        $result = $this->runner(EchoTool::class)->run(new Principal($user->id, $tenantId, surface: Surface::Mcp, tokenKeyId: 'surfacekey02'), 'echo_rows', ['count' => 1]);
+
+        $this->assertSame(ToolOutcome::Ok, $result->outcome);
+    }
+
     public function test_a_member_without_the_permission_is_denied(): void
     {
         [$tenantId, $user] = $this->tenantWithMember(null);

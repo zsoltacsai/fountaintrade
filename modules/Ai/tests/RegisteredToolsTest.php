@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Ai\Tests\Support\InteractsWithAiTenants;
 use FountainTrade\Ai\Tools\BuiltInTools;
 use FountainTrade\Ai\Tools\Principal;
+use FountainTrade\Ai\Tools\Surface;
 use FountainTrade\Ai\Tools\ToolOutcome;
 use FountainTrade\Ai\Tools\ToolRegistry;
 use FountainTrade\Ai\Tools\ToolResult;
@@ -286,6 +287,59 @@ final class RegisteredToolsTest extends TestCase
         $this->assertSame(count($result->rows), (int) $row->rows_returned);
         $this->assertSame(64, strlen((string) $row->arguments_hash));
         $this->assertStringNotContainsString($seed['marker'], (string) json_encode($row));
+    }
+
+    public function test_the_customer_search_never_finds_the_customers_of_another_tenant(): void
+    {
+        [$ownTenant, $user] = $this->tenantWithMember();
+        [$otherTenant, $otherUser] = $this->tenantWithMember();
+        $own = $this->scenario('search_customers', $ownTenant, 1);
+        $other = $this->scenario('search_customers', $otherTenant, 2);
+        DB::table('customers_customers')->where('tenant_id', $otherTenant)->update(['tax_number' => '99887766-2-13', 'phone' => '+36209998877']);
+
+        foreach (['name' => $other['marker'], 'email' => strtolower('MARK-2-'.$otherTenant.'-search_customers').'@example.test', 'tax' => '99887766', 'phone' => '+36209998877'] as $term) {
+            $result = $this->runTool('search_customers', $user->id, $ownTenant, ['query' => $term]);
+
+            $this->assertSame(ToolOutcome::Ok, $result->outcome);
+            $this->assertSame([], $result->rows);
+            $this->assertFalse($result->truncated);
+            $this->assertStringNotContainsString($other['marker'], $this->encoded($result));
+        }
+
+        $this->assertSame(1, count($this->runTool('search_customers', $user->id, $ownTenant, $own['input'])->rows));
+        $this->assertSame(1, count($this->runTool('search_customers', $otherUser->id, $otherTenant, $other['input'])->rows));
+        $this->assertSame(0, DB::table('ai_tool_calls')->where('tenant_id', $otherTenant)->where('user_id', $user->id)->count());
+    }
+
+    public function test_the_customer_search_stops_when_the_membership_is_suspended_between_two_calls(): void
+    {
+        [$tenantId, $user] = $this->tenantWithMember();
+        $seed = $this->scenario('search_customers', $tenantId, 1);
+
+        $first = $this->runTool('search_customers', $user->id, $tenantId, $seed['input']);
+        DB::table('core_tenant_user')->where('tenant_id', $tenantId)->where('user_id', $user->id)->update(['status' => 'suspended']);
+        $second = $this->runTool('search_customers', $user->id, $tenantId, $seed['input']);
+
+        $this->assertSame(ToolOutcome::Ok, $first->outcome);
+        $this->assertSame(ToolOutcome::Denied, $second->outcome);
+        $this->assertSame('permission_denied', $second->reason);
+        $this->assertSame([], $second->rows);
+    }
+
+    public function test_the_customer_search_does_not_run_on_the_external_surface(): void
+    {
+        [$tenantId, $user] = $this->tenantWithMember();
+        $seed = $this->scenario('search_customers', $tenantId, 1);
+
+        $result = $this->app->make(ToolRunner::class)->run(
+            new Principal($user->id, $tenantId, [ToolRisk::Read, ToolRisk::ReadPersonal], Surface::Mcp, tokenKeyId: 'externalkey1'),
+            'search_customers',
+            $seed['input'],
+        );
+
+        $this->assertSame('surface_denied', $result->reason);
+        $this->assertStringNotContainsString($seed['marker'], $this->encoded($result));
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'privacy.access.listed')->where('tenant_id', $tenantId)->count());
     }
 
     public function test_the_read_scope_cannot_run_the_customer_search_but_the_wider_scope_can(): void

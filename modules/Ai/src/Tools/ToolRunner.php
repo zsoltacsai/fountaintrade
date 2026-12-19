@@ -165,6 +165,10 @@ final readonly class ToolRunner
             }
         }
 
+        if (! $principal->surface->allows($definition->risk)) {
+            return 'surface_denied';
+        }
+
         if (! $principal->allows($definition->risk)) {
             return 'scope_denied';
         }

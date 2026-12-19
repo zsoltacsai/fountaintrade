@@ -167,7 +167,7 @@ final class InputSchema
      */
     private static function validString(array $property, mixed $value): bool
     {
-        if (! is_string($value) || ! mb_check_encoding($value, 'UTF-8')) {
+        if (! is_string($value) || ! mb_check_encoding($value, 'UTF-8') || preg_match('/\p{Cc}/u', $value) === 1) {
             return false;
         }
 

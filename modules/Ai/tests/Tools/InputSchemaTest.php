@@ -20,6 +20,7 @@ final class InputSchemaTest extends TestCase
             'kind' => ['type' => 'string', 'maxLength' => 8, 'enum' => ['a', 'b']],
             'day' => ['type' => 'string', 'format' => 'date', 'maxLength' => 10],
             'ids' => ['type' => 'array', 'items' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 9], 'maxItems' => 2],
+            'tags' => ['type' => 'array', 'items' => ['type' => 'string', 'maxLength' => 5], 'maxItems' => 2],
         ],
         'required' => ['query'],
         'additionalProperties' => false,
@@ -48,6 +49,14 @@ final class InputSchemaTest extends TestCase
         yield 'too many items' => [['query' => 'abc', 'ids' => [1, 2, 3]], ['ids']];
         yield 'item out of range' => [['query' => 'abc', 'ids' => [10]], ['ids']];
         yield 'object instead of a list' => [['query' => 'abc', 'ids' => ['a' => 1]], ['ids']];
+        yield 'bell character' => [['query' => "ab\x07c"], ['query']];
+        yield 'newline' => [['query' => "ab\ncd"], ['query']];
+        yield 'tab' => [['query' => "ab\tcd"], ['query']];
+        yield 'null byte' => [['query' => "ab\x00c"], ['query']];
+        yield 'delete character' => [['query' => "ab\x7Fc"], ['query']];
+        yield 'c1 control character' => [['query' => "ab\u{0085}c"], ['query']];
+        yield 'control character in an array item' => [['query' => 'abc', 'tags' => ["x\x07"]], ['tags']];
+        yield 'accented text' => [['query' => 'árvíz'], []];
         yield 'invalid utf-8' => [['query' => "ab\xC3\x28"], ['query']];
     }
 
