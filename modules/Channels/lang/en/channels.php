@@ -496,6 +496,7 @@ return [
         'title' => 'Products by channel',
         'description' => 'See on one page where each product is listed, and why it is missing. Click a channel to change it there.',
         'empty' => 'No product matches the filters.',
+        'unavailable_channel' => 'A channel',
         'no_channels' => 'No channel is set up for your products yet.',
         'next' => 'Next page',
         'back' => 'Back to channels',
@@ -517,6 +518,7 @@ return [
             'pending' => 'Pending',
             'out' => 'Not listed',
             'problem' => 'Needs fixing',
+            'unavailable' => 'Unavailable',
         ],
         'reasons' => [
             'not_selected' => 'Not selected for this channel',
@@ -527,6 +529,7 @@ return [
             'sku_too_long' => 'The SKU is longer than 50 characters',
             'waiting_for_publish' => 'Selected, waiting to be sent to the store',
             'publishing' => 'Being sent to the store',
+            'source_unavailable' => 'The state of this channel could not be read right now. Try again later.',
             'not_linked' => 'Not linked to a store product',
             'feed_disabled' => 'The feed is switched off',
             'inactive' => 'The product is not active',

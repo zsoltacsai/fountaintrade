@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/table';
 import { useI18n } from '@/composables/useI18n';
 
-type ChannelState = 'in' | 'pending' | 'out' | 'problem';
+type ChannelState = 'in' | 'pending' | 'out' | 'problem' | 'unavailable';
 
 type ChannelStatus = {
     channel: string;
@@ -64,12 +64,15 @@ const stateLabels = computed<Record<ChannelState, string>>(() => ({
     pending: t('channels::channels.products.state.pending'),
     out: t('channels::channels.products.state.out'),
     problem: t('channels::channels.products.state.problem'),
+    unavailable: t('channels::channels.products.state.unavailable'),
 }));
 
 const stateClasses: Record<ChannelState, string> = {
     in: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
     pending: 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200',
     out: 'bg-muted text-muted-foreground',
+    unavailable:
+        'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
     problem: 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200',
 };
 
@@ -85,6 +88,9 @@ const reasonLabels = computed<Record<string, string>>(() => ({
     ),
     publishing: t('channels::channels.products.reasons.publishing'),
     not_linked: t('channels::channels.products.reasons.not_linked'),
+    source_unavailable: t(
+        'channels::channels.products.reasons.source_unavailable',
+    ),
     feed_disabled: t('channels::channels.products.reasons.feed_disabled'),
     inactive: t('channels::channels.products.reasons.inactive'),
     no_price: t('channels::channels.products.reasons.no_price'),

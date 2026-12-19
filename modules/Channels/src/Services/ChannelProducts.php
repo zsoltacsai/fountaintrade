@@ -10,6 +10,8 @@ use FountainTrade\Catalog\Contracts\ProductListFilter;
 use FountainTrade\Catalog\Contracts\ProductListing;
 use FountainTrade\Channels\Contracts\ProductChannelStatus;
 use FountainTrade\Channels\Contracts\ProductChannelStatusSource;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 final readonly class ChannelProducts
 {
@@ -100,7 +102,14 @@ final readonly class ChannelProducts
         $byProduct = [];
 
         foreach ($this->sources as $source) {
-            foreach ($source->statusesFor($products) as $productId => $statuses) {
+            try {
+                $collected = $source->statusesFor($products);
+            } catch (Throwable $exception) {
+                Log::warning('channels.product_status_source_failed', ['source' => $source::class, 'exception' => $exception::class]);
+                $collected = $this->unavailable($source, $products);
+            }
+
+            foreach ($collected as $productId => $statuses) {
                 $byProduct[$productId] = [...($byProduct[$productId] ?? []), ...$statuses];
             }
         }
@@ -117,6 +126,22 @@ final readonly class ChannelProducts
                 array_any($statuses, static fn (ProductChannelStatus $status): bool => $status->state === ProductChannelStatus::STATE_PROBLEM),
             );
         }, $products);
+    }
+
+    /**
+     * @param  list<ProductData>  $products
+     * @return array<int, list<ProductChannelStatus>>
+     */
+    private function unavailable(ProductChannelStatusSource $source, array $products): array
+    {
+        $status = new ProductChannelStatus('source:'.hash('crc32b', $source::class), ProductChannelStatus::KIND_STORE, __('channels::channels.products.unavailable_channel'), ProductChannelStatus::STATE_UNAVAILABLE, ['source_unavailable'], route('channels.index'));
+        $statuses = [];
+
+        foreach ($products as $product) {
+            $statuses[$product->id] = [$status];
+        }
+
+        return $statuses;
     }
 
     /**

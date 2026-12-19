@@ -18,6 +18,8 @@ final readonly class ProductChannelStatus
 
     public const string STATE_PROBLEM = 'problem';
 
+    public const string STATE_UNAVAILABLE = 'unavailable';
+
     /**
      * @param  list<string>  $reasons
      */

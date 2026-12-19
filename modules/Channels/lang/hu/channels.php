@@ -496,6 +496,7 @@ return [
         'title' => 'Termékek csatornánként',
         'description' => 'Egy oldalon látod, hogy melyik termék hol van fent, és ha hiányzik, miért. A csatornára kattintva ott módosíthatod.',
         'empty' => 'Nincs a szűrőknek megfelelő termék.',
+        'unavailable_channel' => 'Egy csatorna',
         'no_channels' => 'Még nincs beállított csatorna a termékeidhez.',
         'next' => 'Következő oldal',
         'back' => 'Vissza a csatornákhoz',
@@ -517,6 +518,7 @@ return [
             'pending' => 'Folyamatban',
             'out' => 'Nincs fent',
             'problem' => 'Javítandó',
+            'unavailable' => 'Nem elérhető',
         ],
         'reasons' => [
             'not_selected' => 'Nincs kijelölve ehhez a csatornához',
@@ -527,6 +529,7 @@ return [
             'sku_too_long' => 'A cikkszám hosszabb 50 karakternél',
             'waiting_for_publish' => 'Kijelölve, a bolti küldésre vár',
             'publishing' => 'Küldés a boltba folyamatban',
+            'source_unavailable' => 'Ennek a csatornának az állapota most nem olvasható. Próbáld újra később.',
             'not_linked' => 'Nincs bolti termékhez kapcsolva',
             'feed_disabled' => 'A feed ki van kapcsolva',
             'inactive' => 'A termék nem aktív',

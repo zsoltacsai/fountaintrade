@@ -146,4 +146,6 @@ Egy oldal (`GET /app/channels/products`, `channels.products.index`, flag: `chann
 - **Boltok:** csak az aktív, elakadt (`degraded`) és szüneteltetett kapcsolatok szerepelnek; a függő, párosított és visszavont kapcsolatok nem. A közzététel flag (`channels.product-publish`) nélkül a kijelöletlen termék „nincs bolti termékhez kapcsolva" állapotú.
 - **Feedek:** minden profil megjelenik (a kikapcsoltak is, `feed_disabled` okkal), a hibaokok ugyanazok, mint a feed termékoldalán (`FeedSelections::rowsFor`).
 - **Javítandó szűrő:** a `?problems=1` csak azokat a termékeket listázza, amelyeknél legalább egy csatornán `problem` az állapot; a lapozás kulcskészletes (`after`), a vizsgálat költségkerete 2000 termék (mint az F3-nál).
+- **Hibatűrés:** ha egy forrás kivételt dob, az oldal nem esik le: az érintett sorokon „nem elérhető” állapot jelenik meg (`unavailable`, ok: `source_unavailable`), a többi forrás eredménye megmarad; a napló csak a forrás és a kivétel osztályát rögzíti, az üzenetet nem.
+- **Lekérdezésszám:** a bolt-forrás kapcsolatonként kérdez le (a kapcsolat-azonosítóra és a lapra szűrve, a `Connection` bérlő-hatókörével), így a lekérdezésszám a kapcsolatok számával nő; kevés kapcsolatnál ez elhanyagolható.
 - **Nincs benne:** csoportos művelet az oldalon (a kezelés a csatorna oldalán történik), összesítő számlálók, a többszintű kategória-fa.

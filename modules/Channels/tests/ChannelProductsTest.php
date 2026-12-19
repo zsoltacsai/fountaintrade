@@ -7,6 +7,7 @@ namespace FountainTrade\Channels\Tests;
 use App\Models\User;
 use FountainTrade\Channels\Contracts\ConnectionStatus;
 use FountainTrade\Channels\Contracts\LinkStatus;
+use FountainTrade\Channels\Contracts\ProductChannelStatusSource;
 use FountainTrade\Channels\Models\ProductLink;
 use FountainTrade\Channels\Models\PublishSelection;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithCatalogProducts;
@@ -14,6 +15,7 @@ use FountainTrade\Channels\Tests\Concerns\InteractsWithChannelsTenants;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithConnections;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use RuntimeException;
 use Tests\TestCase;
 
 final class ChannelProductsTest extends TestCase
@@ -133,6 +135,21 @@ final class ChannelProductsTest extends TestCase
         $this->assertNull($second->json('next_cursor'));
     }
 
+    public function test_a_failing_source_shows_an_unavailable_channel_and_keeps_the_other_results(): void
+    {
+        $this->catalogProduct($this->tenantId, 'A');
+        $this->app->tag([ThrowingStatusSource::class], 'channels.product-status-sources');
+
+        $channels = $this->rowsBySku()['A']['channels'];
+        $states = array_column($channels, 'state');
+
+        $this->assertContains('out', $states);
+        $this->assertContains('unavailable', $states);
+        $unavailable = $channels[array_search('unavailable', $states, true)];
+        $this->assertSame(['source_unavailable'], $unavailable['reasons']);
+        $this->assertStringNotContainsString('secret detail', (string) json_encode($channels));
+    }
+
     public function test_a_connection_that_is_not_live_is_not_listed(): void
     {
         $this->catalogProduct($this->tenantId, 'A');
@@ -162,5 +179,13 @@ final class ChannelProductsTest extends TestCase
         $this->disableFeature('channels.connections');
 
         $this->actingAs($this->owner)->getJson('/app/channels/products')->assertNotFound();
+    }
+}
+
+final class ThrowingStatusSource implements ProductChannelStatusSource
+{
+    public function statusesFor(array $products): array
+    {
+        throw new RuntimeException('secret detail');
     }
 }
