@@ -37,7 +37,7 @@ final class ImportStockThresholdsFlowTest extends TestCase
         parent::setUp();
 
         $this->prepareImports();
-        $this->enableFeature('import.stock_thresholds');
+        $this->enableFeature('import.stock-thresholds');
         $this->enableFeature('import.undo');
         [$this->tenantId, $this->user] = $this->tenantWithMember(SystemRole::Manager);
         $this->mainId = $this->location($this->tenantId, 'MAIN', 'Main shop');
@@ -154,7 +154,7 @@ final class ImportStockThresholdsFlowTest extends TestCase
         $labels = collect($this->actingAs($this->user)->getJson(route('import.index'))->assertOk()->json('targets'))->pluck('label', 'key')->all();
         $this->assertSame(['stock' => 'Induló készlet', 'stock_thresholds' => 'Minimum készlet'], $labels);
 
-        $this->disableFeature('import.stock_thresholds');
+        $this->disableFeature('import.stock-thresholds');
         $this->assertSame(['stock'], array_column($this->actingAs($this->user)->getJson(route('import.index'))->json('targets'), 'key'));
     }
 
@@ -289,7 +289,7 @@ final class ImportStockThresholdsFlowTest extends TestCase
 
     public function test_the_target_is_hidden_while_its_flag_is_off(): void
     {
-        $this->disableFeature('import.stock_thresholds');
+        $this->disableFeature('import.stock-thresholds');
 
         $index = $this->actingAs($this->user)->getJson(route('import.index'))->assertOk();
         $this->assertNotContains('stock_thresholds', array_column($index->json('targets'), 'key'));

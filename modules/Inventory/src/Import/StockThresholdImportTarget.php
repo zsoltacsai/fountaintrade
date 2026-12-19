@@ -52,7 +52,7 @@ final readonly class StockThresholdImportTarget implements ImportTarget
 
     public function featureFlag(): string
     {
-        return 'import.stock_thresholds';
+        return 'import.stock-thresholds';
     }
 
     public function fields(): array

@@ -58,7 +58,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 ## Import: minimum készlet (`stock_thresholds` célpont)
 
-- `Import\StockThresholdImportTarget` (`core.import.targets` tag; kulcs `stock_thresholds`), `import.stock_thresholds` feature flag (az Import `module.json`-ban, alapból ki), jogosultság `import.run` + `inventory.stock.manage`. Mezők: `sku`, `barcode`, `location`, `min_quantity` (kötelező, nemnegatív, legfeljebb 3 tizedes, a 0 érvényes); kulcs telephely + termék. Írás és visszavonás kizárólag a `LowStockMonitor::setThreshold()`-on át (`inventory.stock.threshold_changed` audit); a közös telephely-feloldás és a `default_location` opció az `Import\ImportLocations`-ben van (a `stock` célpont is ezt használja). Új tábla és migráció nincs. Részletek, forgatókönyvek: Import `details.md` („Minimum készlet célpont”).
+- `Import\StockThresholdImportTarget` (`core.import.targets` tag; kulcs `stock_thresholds`), `import.stock-thresholds` feature flag (az Import `module.json`-ban, alapból ki), jogosultság `import.run` + `inventory.stock.manage`. Mezők: `sku`, `barcode`, `location`, `min_quantity` (kötelező, nemnegatív, legfeljebb 3 tizedes, a 0 érvényes); kulcs telephely + termék. Írás és visszavonás kizárólag a `LowStockMonitor::setThreshold()`-on át (`inventory.stock.threshold_changed` audit); a közös telephely-feloldás és a `default_location` opció az `Import\ImportLocations`-ben van (a `stock` célpont is ezt használja). Új tábla és migráció nincs. Részletek, forgatókönyvek: Import `details.md` („Minimum készlet célpont”).
 
 ## Import: visszavonás (I5)
 

@@ -38,7 +38,7 @@
             "description": "Opening stock import from CSV files (inventory).",
             "since": "2.0.0"
         },
-        "import.stock_thresholds": {
+        "import.stock-thresholds": {
             "description": "Minimum stock level (reorder threshold) import from CSV files (inventory).",
             "since": "2.3.0"
         },
