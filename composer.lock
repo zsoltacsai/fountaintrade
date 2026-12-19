@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8e0cecc36e9eb2f310e96e74bc36e29a",
+    "content-hash": "c7da3b1fdd62717f8a861b4371c453c5",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1197,6 +1197,32 @@
             ],
             "time": "2026-11-22T16:52:20+00:00",
             "published-time": "2026-11-22T22:05:57+00:00"
+        },
+        {
+            "name": "fountaintrade/module-ai",
+            "version": "2.1.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/Ai",
+                "reference": "382ffaa39f41195d64db6bb56720de64db994a7e"
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\Ai\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade AI channel module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
         },
         {
             "name": "fountaintrade/module-billing",

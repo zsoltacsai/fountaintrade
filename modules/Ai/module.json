@@ -1,0 +1,50 @@
+{
+    "name": "ai",
+    "version": "2.1.0",
+    "description": "AI channel: a governed tool layer over the module contracts (tool registry and runner); MCP entry, approvals and the assistant follow in later slices.",
+    "requires": {
+        "core": "^2.0",
+        "catalog": "^2.0",
+        "inventory": "^2.0",
+        "pos": "^2.0"
+    },
+    "provides": [],
+    "permissions": {
+        "ai.assistant.use": {
+            "description": "Use the built-in assistant (every tool still asks for its own permission).",
+            "roles": [
+                "manager"
+            ]
+        },
+        "ai.tokens.manage": {
+            "description": "Create and revoke your own MCP access tokens.",
+            "roles": [
+                "manager"
+            ]
+        },
+        "ai.actions.approve": {
+            "description": "Approve or reject action proposals (in addition to the permission of the action itself).",
+            "roles": [
+                "manager"
+            ]
+        },
+        "ai.usage.view": {
+            "description": "View AI usage, cost and the tool call log.",
+            "roles": []
+        },
+        "ai.settings.manage": {
+            "description": "Choose the allowed scopes and tools for the tenant and revoke other users' tokens.",
+            "roles": []
+        }
+    },
+    "plans": [],
+    "features": {
+        "ai.tools": {
+            "description": "The AI tool layer: registry and runner behind every AI surface.",
+            "since": "2.1.0"
+        }
+    },
+    "providers": [
+        "FountainTrade\\Ai\\Providers\\AiServiceProvider"
+    ]
+}

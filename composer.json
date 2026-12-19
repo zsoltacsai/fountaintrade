@@ -13,6 +13,7 @@
         "brick/money": "^0.15.2",
         "composer/semver": "^3.4",
         "dompdf/dompdf": "^3.1",
+        "fountaintrade/module-ai": "^2.0",
         "fountaintrade/module-billing": "^2.0",
         "fountaintrade/module-cash": "^2.0",
         "fountaintrade/module-catalog": "^2.0",
@@ -68,6 +69,7 @@
     "autoload-dev":  {
                          "psr-4":  {
                                        "Tests\\":  "tests/",
+                                       "FountainTrade\\Ai\\Tests\\":  "modules/Ai/tests/",
                                        "FountainTrade\\Billing\\Tests\\":  "modules/Billing/tests/",
                                        "FountainTrade\\Catalog\\Tests\\":  "modules/Catalog/tests/",
                                        "FountainTrade\\Channels\\Tests\\":  "modules/Channels/tests/",

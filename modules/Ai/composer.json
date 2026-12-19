@@ -1,0 +1,15 @@
+{
+    "name": "fountaintrade/module-ai",
+    "description": "FountainTrade AI channel module.",
+    "type": "library",
+    "version": "2.1.0",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "FountainTrade\\Ai\\": "src/"
+        }
+    }
+}
