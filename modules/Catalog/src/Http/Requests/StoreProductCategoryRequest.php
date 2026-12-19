@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Catalog\Http\Requests;
 
+use FountainTrade\Catalog\Services\ProductCategoryTree;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -38,6 +39,7 @@ final class StoreProductCategoryRequest extends FormRequest
                 'max:120',
                 Rule::unique('catalog_categories', 'name')->where('tenant_id', $this->currentTenantId()),
             ],
+            'parent_id' => ProductCategoryTree::parentRules(null, $this->currentTenantId()),
         ];
     }
 

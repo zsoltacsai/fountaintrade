@@ -15,13 +15,14 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $tenant_id
  * @property string $name
+ * @property int|null $parent_id
  * @property-read int $products_count
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  * @property-read HasMany<Product, $this> $products
  */
-#[Fillable(['name'])]
+#[Fillable(['name', 'parent_id'])]
 final class ProductCategory extends Model
 {
     use BelongsToTenant;

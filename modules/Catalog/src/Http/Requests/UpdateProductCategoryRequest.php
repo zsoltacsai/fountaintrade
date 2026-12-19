@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\Catalog\Http\Requests;
 
+use FountainTrade\Catalog\Models\ProductCategory;
+use FountainTrade\Catalog\Services\ProductCategoryTree;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -40,7 +42,15 @@ final class UpdateProductCategoryRequest extends FormRequest
                     ->where('tenant_id', $this->currentTenantId())
                     ->ignore($this->route('category')),
             ],
+            'parent_id' => ['sometimes', ...ProductCategoryTree::parentRules($this->categoryId(), $this->currentTenantId())],
         ];
+    }
+
+    private function categoryId(): ?int
+    {
+        $category = $this->route('category');
+
+        return $category instanceof ProductCategory ? $category->id : null;
     }
 
     private function currentTenantId(): int

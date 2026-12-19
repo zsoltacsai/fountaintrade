@@ -1,0 +1,1 @@
+- Kategória-fa: a kategóriának nem kötelező szülője van (`parent_id`, expand migráció, legfeljebb 4 szint, kör és túl mély fa tiltva); a `ProductCategoryPaths` útvonala mostantól gyökértől a levélig tart (szignatúra változatlan, visszafelé kompatibilis); a kategóriák oldalán szülőválasztó és fa-sorrendű lista.

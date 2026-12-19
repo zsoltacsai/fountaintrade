@@ -114,11 +114,17 @@ return [
         'show_active' => 'Aktívak mutatása',
         'empty' => 'Még nincs kategória. Add hozzá az elsőt fent.',
         'uncategorized' => 'Kategória nélkül',
+        'errors' => [
+            'parent_cycle' => 'A kategória nem kerülhet saját maga vagy az alkategóriája alá.',
+            'parent_too_deep' => 'A kategóriák legfeljebb 4 szintig ágyazhatók egymásba.',
+        ],
         'product_count_heading' => 'Termékek',
         'product_count' => 'Termékek: :count',
         'form' => [
             'name' => 'Név',
             'name_placeholder' => 'pl. Kávé',
+            'parent' => 'Szülőkategória',
+            'parent_none' => 'Legfelső szint',
             'create' => 'Kategória hozzáadása',
             'update' => 'Kategória mentése',
             'edit' => 'Szerkesztés',

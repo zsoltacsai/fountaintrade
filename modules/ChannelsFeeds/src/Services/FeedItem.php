@@ -22,5 +22,6 @@ final readonly class FeedItem
         public array $additionalImages = [],
         public ?string $salePrice = null,
         public ?string $saleWindow = null,
+        public ?string $productType = null,
     ) {}
 }

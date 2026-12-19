@@ -61,7 +61,10 @@ final readonly class FeedItemFactory
         return new FeedDiagnosis($blockers, $this->gtin($product) === null ? ['no_gtin'] : []);
     }
 
-    public function make(FeedProfile $profile, ProductData $product, bool $inStock, ?string $brand = null, ?FeedPromotion $promotion = null): ?FeedItem
+    /**
+     * @param  list<ProductCategoryData>  $categories
+     */
+    public function make(FeedProfile $profile, ProductData $product, bool $inStock, ?string $brand = null, ?FeedPromotion $promotion = null, array $categories = []): ?FeedItem
     {
         if ($this->diagnose($profile, $product, $inStock, null, $brand)->blockers !== []) {
             return null;
@@ -91,6 +94,7 @@ final readonly class FeedItemFactory
             additionalImages: $this->additionalImages($profile, $sku),
             salePrice: $sale === null ? null : $sale->majorAmount().' '.$sale->currencyCode(),
             saleWindow: $sale === null ? null : self::saleWindow($promotion),
+            productType: self::productType($categories),
         );
     }
 
@@ -153,6 +157,19 @@ final readonly class FeedItemFactory
         }
 
         return $images;
+    }
+
+    /**
+     * @param  list<ProductCategoryData>  $categories
+     */
+    private static function productType(array $categories): ?string
+    {
+        $names = array_values(array_filter(
+            array_map(static fn (ProductCategoryData $category): string => FeedText::clean($category->name, 200), $categories),
+            static fn (string $name): bool => $name !== '',
+        ));
+
+        return $names === [] ? null : implode(' > ', $names);
     }
 
     private static function salePrice(?FeedPromotion $promotion, Money $regular): ?Money

@@ -114,11 +114,17 @@ return [
         'show_active' => 'Show active',
         'empty' => 'There are no categories yet. Add the first one above.',
         'uncategorized' => 'Uncategorized',
+        'errors' => [
+            'parent_cycle' => 'A category cannot be placed under itself or one of its subcategories.',
+            'parent_too_deep' => 'Categories can be nested at most 4 levels deep.',
+        ],
         'product_count_heading' => 'Products',
         'product_count' => 'Products: :count',
         'form' => [
             'name' => 'Name',
             'name_placeholder' => 'e.g. Coffee',
+            'parent' => 'Parent category',
+            'parent_none' => 'Top level',
             'create' => 'Add category',
             'update' => 'Save category',
             'edit' => 'Edit',

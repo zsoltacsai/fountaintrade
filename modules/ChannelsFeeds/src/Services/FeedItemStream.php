@@ -33,7 +33,7 @@ final readonly class FeedItemStream
     public function items(FeedProfile $profile): iterable
     {
         foreach ($this->entries($profile) as $entry) {
-            yield $entry === null ? null : $this->items->make($profile, $entry->product, $entry->inStock, $entry->brand, $entry->promotion);
+            yield $entry === null ? null : $this->items->make($profile, $entry->product, $entry->inStock, $entry->brand, $entry->promotion, $entry->categories);
         }
     }
 
