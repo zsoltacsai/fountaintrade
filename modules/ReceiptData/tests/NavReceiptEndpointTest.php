@@ -26,7 +26,7 @@ final class NavReceiptEndpointTest extends TestCase
 
     private function approveProduction(int $tenantId): void
     {
-        DB::table('receipt_data_production_approvals')->insert(['tenant_id' => $tenantId, 'approved_at' => now(), 'confirmed_with' => 'tax_number', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('receiptdata_production_approvals')->insert(['tenant_id' => $tenantId, 'approved_at' => now(), 'confirmed_with' => 'tax_number', 'created_at' => now(), 'updated_at' => now()]);
     }
 
     public function test_the_production_endpoint_is_disabled_by_default(): void

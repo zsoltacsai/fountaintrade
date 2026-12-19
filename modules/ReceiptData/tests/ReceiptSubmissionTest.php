@@ -1871,7 +1871,7 @@ final class ReceiptSubmissionTest extends TestCase
 
     private function approveProduction(): void
     {
-        DB::table('receipt_data_production_approvals')->updateOrInsert(
+        DB::table('receiptdata_production_approvals')->updateOrInsert(
             ['tenant_id' => $this->tenantId],
             ['approved_by' => null, 'approved_at' => now(), 'confirmed_with' => 'tax_number', 'revoked_by' => null, 'revoked_at' => null, 'created_at' => now(), 'updated_at' => now()],
         );

@@ -72,7 +72,7 @@ final class ReceiptProductionTest extends TestCase
         $this->approvals()->approve($owner, 'Invoice Store Ltd.', 'password', null, null);
 
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'receipt_data.production_approval.approved')->count());
-        $this->assertSame('legal_name', DB::table('receipt_data_production_approvals')->value('confirmed_with'));
+        $this->assertSame('legal_name', DB::table('receiptdata_production_approvals')->value('confirmed_with'));
     }
 
     /**
@@ -90,7 +90,7 @@ final class ReceiptProductionTest extends TestCase
 
         $this->assertRefused($reason, fn () => $this->approvals()->approve($user, $confirmation, $password, null, null));
 
-        $this->assertSame(0, DB::table('receipt_data_production_approvals')->count());
+        $this->assertSame(0, DB::table('receiptdata_production_approvals')->count());
         $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'like', 'receipt_data.production_approval.%')->count());
     }
 
@@ -124,8 +124,8 @@ final class ReceiptProductionTest extends TestCase
 
         $this->actAsTenant($tenantA);
         $this->assertTrue($this->approvals()->status($ownerA)->approved);
-        $this->assertSame($tenantA, (int) DB::table('receipt_data_production_approvals')->value('tenant_id'));
-        $this->assertSame(1, DB::table('receipt_data_production_approvals')->count());
+        $this->assertSame($tenantA, (int) DB::table('receiptdata_production_approvals')->value('tenant_id'));
+        $this->assertSame(1, DB::table('receiptdata_production_approvals')->count());
     }
 
     public function test_the_approval_can_be_withdrawn_only_when_no_production_submission_is_open(): void
@@ -155,7 +155,7 @@ final class ReceiptProductionTest extends TestCase
         $this->approvals()->approve($owner, '12345678-2-06', 'password', null, null);
         $this->assertSame(NavEnvironment::Production, NavReceiptEndpoint::environment());
 
-        DB::table('receipt_data_production_approvals')->where('tenant_id', $tenantId)->update(['revoked_at' => now()]);
+        DB::table('receiptdata_production_approvals')->where('tenant_id', $tenantId)->update(['revoked_at' => now()]);
         $this->assertEquals(NavEnvironment::Sandbox, NavReceiptEndpoint::environment());
     }
 
@@ -355,7 +355,7 @@ final class ReceiptProductionTest extends TestCase
         $this->actingAs($owner)->postJson(route('receipt-data.production.credentials.revoke'), ['current_password' => 'password'])->assertOk()->assertJsonPath('production.credentials_configured', false);
         $this->actingAs($owner)->postJson(route('receipt-data.production.approval.revoke'), ['current_password' => 'password'])->assertOk()->assertJsonPath('production.approved', false);
         $this->app->make('auth')->forgetGuards();
-        $this->postJson(route('receipt-data.production.approval.approve'), $approval)->assertNotFound();
+        $this->postJson(route('receipt-data.production.approval.approve'), $approval)->assertUnauthorized();
     }
 
     /**

@@ -13,7 +13,7 @@ final readonly class ReceiptProductionApprovalLookup
 
     public function isApproved(int $tenantId): bool
     {
-        return DB::table('receipt_data_production_approvals')
+        return DB::table('receiptdata_production_approvals')
             ->where('tenant_id', $tenantId)
             ->whereNull('revoked_at')
             ->exists();

@@ -23,7 +23,7 @@ final class ReceiptProductionApproval extends Model
 {
     use BelongsToTenant;
 
-    protected $table = 'receipt_data_production_approvals';
+    protected $table = 'receiptdata_production_approvals';
 
     protected function casts(): array
     {

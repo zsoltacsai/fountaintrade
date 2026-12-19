@@ -128,7 +128,7 @@ final class ReceiptEnvironmentRaceTest extends TestCase
         $this->assertFileExists($built);
 
         if ($switch) {
-            DB::table('receipt_data_production_approvals')->insert(['tenant_id' => $this->tenantId, 'approved_at' => now(), 'confirmed_with' => 'tax_number', 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('receiptdata_production_approvals')->insert(['tenant_id' => $this->tenantId, 'approved_at' => now(), 'confirmed_with' => 'tax_number', 'created_at' => now(), 'updated_at' => now()]);
             $this->enableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
         }
 

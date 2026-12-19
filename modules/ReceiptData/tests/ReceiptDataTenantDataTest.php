@@ -49,7 +49,7 @@ final class ReceiptDataTenantDataTest extends TestCase
         $actual = [];
 
         foreach (Schema::getTableListing(schemaQualified: false) as $table) {
-            if (str_starts_with($table, 'receipt_data_') && Schema::hasColumn($table, 'tenant_id')) {
+            if ((str_starts_with($table, 'receipt_data_') || str_starts_with($table, 'receiptdata_')) && Schema::hasColumn($table, 'tenant_id')) {
                 $actual[] = $table;
             }
         }
@@ -153,7 +153,7 @@ final class ReceiptDataTenantDataTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        DB::table('receipt_data_production_approvals')->insert([
+        DB::table('receiptdata_production_approvals')->insert([
             'tenant_id' => $tenantId,
             'approved_by' => $requestedBy,
             'approved_at' => now(),

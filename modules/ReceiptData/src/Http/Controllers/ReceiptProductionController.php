@@ -148,7 +148,21 @@ final readonly class ReceiptProductionController
         };
 
         throw ValidationException::withMessages([
-            $field => __('receipt-data::production.errors.'.$refused->reason),
+            $field => $this->message($refused),
         ]);
+    }
+
+    private function message(ReceiptProductionRefused $refused): string
+    {
+        return match ($refused->reason) {
+            ReceiptProductionRefused::TWO_FACTOR_REQUIRED => __('receipt-data::production.errors.two_factor_required'),
+            ReceiptProductionRefused::PASSWORD_INVALID => __('receipt-data::production.errors.password_invalid'),
+            ReceiptProductionRefused::CONFIRMATION_MISMATCH => __('receipt-data::production.errors.confirmation_mismatch'),
+            ReceiptProductionRefused::NOT_APPROVED => __('receipt-data::production.errors.not_approved'),
+            ReceiptProductionRefused::CREDENTIALS_INCOMPLETE => __('receipt-data::production.errors.credentials_incomplete'),
+            ReceiptProductionRefused::TAX_NUMBER_MISMATCH => __('receipt-data::production.errors.tax_number_mismatch'),
+            ReceiptProductionRefused::VERIFICATION_FAILED => __('receipt-data::production.errors.verification_failed'),
+            default => __('receipt-data::production.errors.production_work_open'),
+        };
     }
 }

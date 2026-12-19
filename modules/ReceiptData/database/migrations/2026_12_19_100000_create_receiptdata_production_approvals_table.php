@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('receipt_data_production_approvals', static function (Blueprint $table): void {
+        Schema::create('receiptdata_production_approvals', static function (Blueprint $table): void {
             $table->id();
             $table->foreignId('tenant_id')->unique()->constrained('tenants')->cascadeOnDelete();
             $table->unsignedBigInteger('approved_by')->nullable();
@@ -24,6 +24,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('receipt_data_production_approvals');
+        Schema::dropIfExists('receiptdata_production_approvals');
     }
 };

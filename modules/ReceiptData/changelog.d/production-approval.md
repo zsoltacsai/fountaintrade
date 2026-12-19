@@ -1,2 +1,2 @@
-- Éles hitelesítők böngészős felülete (csak a Tulajdonosnak, mentés NAV-ellenőrzés után), bérlőnkénti éles jóváhagyás (`receipt_data_production_approvals`), a `receipt-data.enyugta-production` flag és a jóváhagyás védelme éles nyitott beküldés mellett; az éles végpont a jóváhagyást is kéri.
+- Éles hitelesítők böngészős felülete (csak a Tulajdonosnak, mentés NAV-ellenőrzés után), bérlőnkénti éles jóváhagyás (`receiptdata_production_approvals`), a `receipt-data.enyugta-production` flag és a jóváhagyás védelme éles nyitott beküldés mellett; az éles végpont a jóváhagyást is kéri.
 - A flag felhasználói hatókörű kikapcsolását az őr elutasítja (hu/en üzenet), és az éles eNyugta-döntés a flaget csak bérlői kontextusban értékeli, a felhasználói felülírás nem számít.
