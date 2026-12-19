@@ -1,0 +1,1 @@
+- A Billing-értesítők a címzett Tulajdonos nyelvén készülnek: a `NoticeSender` a felhasználó nyelvét, ennek hiányában a munkaterület nyelvét (`LocaleResolver::forTenant`) állítja az értesítésre, a `BillingNotice` a nyelvfüggő értékeket (csomagnév, pénzösszeg az árváltozás-értesítőben) a címzett nyelvével számolja. Új: nincs séma- vagy szerződésváltozás.

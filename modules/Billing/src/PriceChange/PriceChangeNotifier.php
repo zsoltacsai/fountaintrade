@@ -41,12 +41,11 @@ final readonly class PriceChangeNotifier
         }
 
         $plan = $this->plans->find($notice->plan_slug);
-        $locale = app()->getLocale();
 
         $this->notices->sendOnce($notice->tenant_id, $notice->subscription_id, 'price_change:'.$notice->id, 'price_change', [
-            'plan' => $plan === null ? $notice->plan_slug : ($locale === 'hu' ? $plan->nameHu : $plan->nameEn),
-            'old' => Money::ofMinor($notice->old_amount_minor, $notice->currency)->format($locale),
-            'new' => Money::ofMinor($notice->new_amount_minor, $notice->currency)->format($locale),
+            'plan' => static fn (string $locale): string => $plan === null ? $notice->plan_slug : ($locale === 'hu' ? $plan->nameHu : $plan->nameEn),
+            'old' => static fn (string $locale): string => Money::ofMinor($notice->old_amount_minor, $notice->currency)->format($locale),
+            'new' => static fn (string $locale): string => Money::ofMinor($notice->new_amount_minor, $notice->currency)->format($locale),
             'date' => $notice->effective_at->toDateString(),
         ]);
 
